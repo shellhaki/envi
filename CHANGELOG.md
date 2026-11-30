@@ -2,6 +2,21 @@
 
 What changed in Envi, newest first. The same list is published at https://envisecrets.com/changelog.
 
+## 2026-11-30 · v1.8.0: envi get, envi set and envi delete
+
+Read, change or remove one secret from the terminal, without pulling a `.env` or opening the dashboard.
+
+- `envi get KEY` prints just the value, so `$(envi get DATABASE_URL)` works in scripts. It works in CI with only a service token, like `envi run`.
+- `envi set KEY=value` adds or updates secrets and leaves the rest alone. `envi set KEY` on its own asks for the value without showing it, or reads it from a pipe, so it never lands in your shell history.
+- `envi delete KEY` removes secrets after asking; `--yes` skips the question.
+- All three take `--origin`, and writing to a production origin asks first.
+
+## 2026-11-26: Installer warns when an old envi shadows the new one
+
+The install script now tells you if another `envi` earlier on your PATH will keep running instead of the copy it just installed.
+
+- `curl -fsSL https://install.envisecrets.com | sh` (and `install.ps1` on Windows) warns with the shadowing copy's path instead of reporting success while `envi` still runs an old, possibly broken, npm or bun install.
+
 ## 2026-11-26 · v1.7.0: Send secrets to Cloudflare Workers
 
 `envi workers` puts an origin's secrets on a Cloudflare Worker through your own wrangler, and runs `wrangler dev` with them, so there is no `.dev.vars` to keep in sync.

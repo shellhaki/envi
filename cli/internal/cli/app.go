@@ -173,6 +173,8 @@ func (a App) Run(args []string) int {
 		})
 	case "workers":
 		return a.workers(args[1:])
+	case "get", "set", "delete":
+		return a.secret(args[0], args[1:])
 	case "run":
 		origin, preserve, argv, e := parseRunArgs(args[1:])
 		if e != nil {
@@ -592,8 +594,53 @@ func (a App) Run(args []string) int {
 		return ExitUsage
 	}
 }
+
+// secret runs envi get, envi set and envi delete.
+func (a App) secret(command string, args []string) int {
+	usage := map[string]string{"get": getUsage, "set": setUsage, "delete": deleteUsage}[command]
+	origin, yes, keys, e := parseSecretArgs(command, args)
+	if e != nil || len(keys) == 0 || (command == "get" && len(keys) != 1) {
+		if e != nil {
+			fmt.Fprintln(a.Err, e)
+		}
+		fmt.Fprintln(a.Err, usage)
+		return ExitUsage
+	}
+	var values map[string]string
+	if command == "set" {
+		// Read the value before signing in, so a prompt isn't drawn over by the spinner.
+		if values, e = parseAssignments(keys, readValue(a.input(), a.Err)); e != nil {
+			fmt.Fprintln(a.Err, e)
+			return ExitUsage
+		}
+	}
+	c, code := a.session()
+	if code != ExitOK {
+		return code
+	}
+	dir, e := os.Getwd()
+	if e != nil {
+		fmt.Fprintln(a.Err, e)
+		return ExitConfig
+	}
+	ctx := context.Background()
+	switch command {
+	case "get":
+		e = GetSecret(ctx, c, dir, origin, keys[0], a.Out)
+	case "set":
+		e = SetSecrets(ctx, c, a.input(), a.Out, dir, origin, values, yes)
+	default:
+		e = DeleteSecrets(ctx, c, a.input(), a.Out, dir, origin, keys, yes)
+	}
+	if e != nil {
+		fmt.Fprintln(a.Err, e)
+		return ExitCode(e)
+	}
+	return ExitOK
+}
+
 func (a App) help() {
-	fmt.Fprintln(a.Out, "Usage: envi <command> [flags]\n\nCommands:\n  auth       Sign in to Envi Cloud or your own instance (--cloud | --url <api-url>; --email for a code, --key for an API key)\n  logout     Revoke this device's session\n  set-url    Use a self-hosted Envi (set-url <api-url> | set-url --reset | set-url to show it)\n  key        Personal API keys (key create --name <name> | key list | key revoke <id>)\n  project    Create a project (project create <name>)\n  origin     This project's origins (origin list | origin switch <name> | origin create <name>)\n  env        Alias for origin create\n  init       Initialize project context\n  pull       Write remote secrets to .env\n  push       Send .env secrets to Envi (push [file] [origin <name>] [--force] [--clean])\n  diff       Compare local and remote keys\n  mod        Edit this origin's secrets in a terminal editor, nothing written to disk\n  clean      Delete the local .env once the server already has it\n  copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)\n  run        Run a command with the secrets injected, no .env on disk (run -- npm start)\n  workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)\n  activity   Show recent activity for your organization\n  share      Invite a project collaborator\n  invite     Accept an invitation\n  token      Manage service tokens\n  update     Check for or install a new version (update check | update now)\n  uninstall  Remove envi from this machine\n  version    Print version\n  help       Show help")
+	fmt.Fprintln(a.Out, "Usage: envi <command> [flags]\n\nCommands:\n  auth       Sign in to Envi Cloud or your own instance (--cloud | --url <api-url>; --email for a code, --key for an API key)\n  logout     Revoke this device's session\n  set-url    Use a self-hosted Envi (set-url <api-url> | set-url --reset | set-url to show it)\n  key        Personal API keys (key create --name <name> | key list | key revoke <id>)\n  project    Create a project (project create <name>)\n  origin     This project's origins (origin list | origin switch <name> | origin create <name>)\n  env        Alias for origin create\n  init       Initialize project context\n  pull       Write remote secrets to .env\n  push       Send .env secrets to Envi (push [file] [origin <name>] [--force] [--clean])\n  diff       Compare local and remote keys\n  mod        Edit this origin's secrets in a terminal editor, nothing written to disk\n  clean      Delete the local .env once the server already has it\n  copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)\n  run        Run a command with the secrets injected, no .env on disk (run -- npm start)\n  get        Print one secret's value (get KEY [--origin <name>])\n  set        Add or update secrets (set KEY=value ... | set KEY to type it in) [--origin <name>] [--yes]\n  delete     Delete secrets (delete KEY ...) [--origin <name>] [--yes]\n  workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)\n  activity   Show recent activity for your organization\n  share      Invite a project collaborator\n  invite     Accept an invitation\n  token      Manage service tokens\n  update     Check for or install a new version (update check | update now)\n  uninstall  Remove envi from this machine\n  version    Print version\n  help       Show help")
 }
 
 // tokenStore resolves the session store, reporting the exit code to use when it cannot be opened.

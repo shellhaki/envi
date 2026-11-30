@@ -208,6 +208,52 @@ Compares local `.env` against remote without changing either side. Prints `added
 envi diff
 ```
 
+### `envi get <key>`
+
+Prints one secret's value and nothing else, so it drops straight into a script.
+
+```bash
+envi get DATABASE_URL
+psql "$(envi get DATABASE_URL)"
+envi get STRIPE_SECRET_KEY --origin production
+```
+
+Like `envi run`, it works in CI with only a [service token](/ci-service-tokens) and no `envi.toml`. A key that doesn't exist is an error, not an empty line.
+
+### `envi set KEY=value`
+
+Adds or updates secrets in the origin. Every other secret is left as it is.
+
+```bash
+envi set LOG_LEVEL=debug
+envi set API_URL=https://api.example.com FEATURE_X=on
+```
+
+Give a key on its own and envi asks for the value without showing it, or reads it from standard input. Either way it stays out of your shell's history:
+
+```bash
+envi set STRIPE_SECRET_KEY            # asks for the value
+pbpaste | envi set STRIPE_SECRET_KEY  # reads it from the pipe
+```
+
+<ParamField query="--origin" type="string">
+  Write to another origin. `envi.toml` is not changed.
+</ParamField>
+<ParamField query="--yes" type="boolean">
+  Don't ask before writing to a production origin. A value piped in on standard input leaves nothing to answer the question with, so a production write from a pipe needs `--yes`.
+</ParamField>
+
+### `envi delete <key>`
+
+Deletes one or more secrets from the origin, after asking. `--yes` skips the question; `--origin` picks another origin.
+
+```bash
+envi delete OLD_TOKEN
+envi delete LEGACY_A LEGACY_B --origin staging --yes
+```
+
+`envi set` and `envi delete` keep `envi.toml` in step when it was already up to date, so the next `envi push` isn't refused. Neither touches a local `.env`.
+
 ### `envi run -- <command>`
 
 Runs a command with the origin's secrets in its environment, without writing a `.env` at all. This is the better default for most projects: the secrets live for as long as the process does and never touch the disk.

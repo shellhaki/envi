@@ -106,6 +106,9 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 | `envi push <file> [origin <name>]` | Push a named file, optionally to another environment |
 | `envi push --clean` | Push, then delete the file |
 | `envi diff` | Show what's changed between local and remote before you push |
+| `envi get KEY` | Print one secret's value (`$(envi get DATABASE_URL)` in scripts) |
+| `envi set KEY=value` | Add or update secrets; `envi set KEY` asks for the value so it stays out of shell history |
+| `envi delete KEY` | Delete secrets, after asking |
 | `envi run -- <command>` | Run a command with the secrets injected, without writing a `.env` |
 | `envi workers push` | Send the origin's secrets to a Cloudflare Worker through your own wrangler (also `status`, `delete`, `dev`, `deploy`) |
 | `envi mod` | Edit this origin's secrets in a terminal editor, nothing written to disk |
