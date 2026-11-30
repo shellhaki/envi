@@ -79,3 +79,11 @@ if ($userPath -notlike "*$installDir*") {
 }
 
 & (Join-Path $installDir "$Binary.exe") version
+
+# An older envi earlier on PATH keeps running instead of this copy, and
+# nothing above shows the install did not take.
+$resolved = Get-Command $Binary -ErrorAction SilentlyContinue
+$installed = Join-Path $installDir "$Binary.exe"
+if ($resolved -and $resolved.Source -ne $installed) {
+    Write-Warning "'envi' on your PATH is $($resolved.Source), not the copy just installed. That older copy will keep running instead; remove it, or put $installDir first on your PATH."
+}

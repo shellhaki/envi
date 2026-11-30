@@ -115,12 +115,21 @@ chmod +x "$install_dir/$BINARY"
 
 echo "envi: installed $tag to $install_dir/$BINARY"
 
-case ":$PATH:" in
-  *":$install_dir:"*) ;;
-  *) echo "envi: $install_dir is not on your PATH — add this to your shell profile:"
-     echo "  export PATH=\"$install_dir:\$PATH\"" ;;
-esac
-
 if command -v "$install_dir/$BINARY" >/dev/null 2>&1; then
   "$install_dir/$BINARY" version
+fi
+
+# An older envi earlier on PATH (an npm/bun install, say) keeps running
+# instead of this copy, and nothing above shows the install did not take.
+resolved=$(command -v "$BINARY" 2>/dev/null || true)
+if [ -n "$resolved" ] && [ "$resolved" != "$install_dir/$BINARY" ]; then
+  echo "envi: warning: 'envi' on your PATH is $resolved, not the copy just installed." >&2
+  echo "envi: that older copy will keep running instead. Remove it, or put $install_dir first on your PATH:" >&2
+  echo "  export PATH=\"$install_dir:\$PATH\"" >&2
+else
+  case ":$PATH:" in
+    *":$install_dir:"*) ;;
+    *) echo "envi: $install_dir is not on your PATH — add this to your shell profile:"
+       echo "  export PATH=\"$install_dir:\$PATH\"" ;;
+  esac
 fi
