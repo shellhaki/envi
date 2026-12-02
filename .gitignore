@@ -16,5 +16,6 @@ brag-output/
 .claude
 .DS_Store
 
-fek.txt.hstack/
+fek.txt
+.hstack/
 video/
