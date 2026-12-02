@@ -1,7 +1,7 @@
 // Access and refresh tokens. Only their SHA-256 hashes are stored.
 
 import { hashToken, randomToken } from "../crypto";
-import type { Db } from "../db";
+import type { Db, Queryable } from "../db";
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
@@ -9,7 +9,7 @@ export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
 export type Tokens = { access: string; refresh: string };
 
 // startSession creates an access and refresh token pair. A permission caps what the session may do (API keys).
-export async function startSession(db: Db, userId: string, permission = "", apiKeyId = ""): Promise<Tokens> {
+export async function startSession(db: Queryable, userId: string, permission = "", apiKeyId = ""): Promise<Tokens> {
   const access = randomToken();
   const refresh = randomToken();
   await db.exec(
@@ -20,25 +20,32 @@ export async function startSession(db: Db, userId: string, permission = "", apiK
   return { access, refresh };
 }
 
-// refreshSession swaps a refresh token for a new pair. Each refresh token works once.
+// refreshSession swaps a refresh token for a new pair. Each refresh token works once: the old one is
+// revoked and the new pair created in the same transaction. A refresh token used a second time is
+// logged, since it can mean it was copied.
 export async function refreshSession(db: Db, refreshToken: string): Promise<Tokens> {
   const hash = await hashToken(refreshToken);
-  const session = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const row = await tx.one(
-      `SELECT id, user_id, permission, api_key_id FROM sessions
-        WHERE refresh_token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
+      `SELECT id, user_id, permission, api_key_id, revoked_at FROM sessions
+        WHERE refresh_token_hash = $1 AND expires_at > now()
           FOR UPDATE`,
       [hash],
     );
-    if (!row) throw new Error("invalid refresh token");
+    if (row?.revoked_at) console.warn(`refresh token reused for session ${row.id}`);
+    if (!row || row.revoked_at) throw new Error("invalid refresh token");
     await tx.exec(`UPDATE sessions SET revoked_at = now() WHERE id = $1`, [row.id]);
-    return row;
+    return startSession(tx, row.user_id, row.permission ?? "", row.api_key_id ?? "");
   });
-  return startSession(db, session.user_id, session.permission ?? "", session.api_key_id ?? "");
 }
 
+// endSession revokes the session a refresh token belongs to. An unknown or already revoked token throws.
 export async function endSession(db: Db, refreshToken: string): Promise<void> {
-  await db.exec(`UPDATE sessions SET revoked_at = now() WHERE refresh_token_hash = $1`, [await hashToken(refreshToken)]);
+  const changed = await db.exec(
+    `UPDATE sessions SET revoked_at = now() WHERE refresh_token_hash = $1 AND revoked_at IS NULL`,
+    [await hashToken(refreshToken)],
+  );
+  if (changed === 0) throw new Error("invalid refresh token");
 }
 
 // userForAccessToken returns who an access token belongs to and its permission ceiling ("" for none).

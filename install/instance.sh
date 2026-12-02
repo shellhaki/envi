@@ -242,7 +242,9 @@ COMPOSE_PROFILES=$profiles
 EOF
   ok "$ROOT/.env with fresh keys"
 
+  # Both go inside TOML double quotes, so backslashes and quotes are escaped.
   local escaped; escaped=$(printf '%s' "$ADMIN_PASSWORD" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  local escaped_email; escaped_email=$(printf '%s' "$ADMIN_EMAIL" | sed 's/\\/\\\\/g; s/"/\\"/g')
   cat >"$ROOT/data/users.toml" <<EOF
 # The people who can sign in to this Envi instance.
 #
@@ -251,7 +253,7 @@ EOF
 # then sign in with it. Envi hashes it and rewrites the line.
 
 [[user]]
-email = "$ADMIN_EMAIL"
+email = "$escaped_email"
 role = "admin"
 password = "$escaped"
 EOF

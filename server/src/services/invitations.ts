@@ -2,7 +2,7 @@
 
 import { hashToken, randomToken } from "../crypto";
 import type { Deps } from "../deps";
-import type { Queryable } from "../db";
+import type { Queryable, Row } from "../db";
 import { invitationEmail } from "../emails/invitation";
 import { Forbidden, Invalid, RateLimited } from "../errors";
 import * as billing from "./billing";
@@ -204,7 +204,7 @@ async function orgOf(db: Queryable, projectId: string): Promise<string> {
   return row!.org_id;
 }
 
-function collaborator(row: Record<string, any>, status: "active" | "pending"): Collaborator {
+function collaborator(row: Row, status: "active" | "pending"): Collaborator {
   const c: Collaborator = { id: row.id, email: row.email, permission: row.permission, status };
   if (row.environment_id) c.environment_id = row.environment_id;
   if (row.expires_at) c.expires_at = row.expires_at;
@@ -215,7 +215,7 @@ async function sendInvitationEmail(deps: Deps, invitation: Invitation) {
   const project = await deps.db.one(`SELECT name FROM projects WHERE id = $1`, [invitation.ProjectID]).catch(() => undefined);
   const webUrl = deps.config.webUrl;
   if (webUrl.includes("localhost") || webUrl.includes("127.0.0.1")) {
-    console.warn(`WARNING: emailing ${invitation.Email} an invitation link on ${webUrl} — it will not resolve for them. Set ENVI_WEB_URL to the public dashboard URL.`);
+    console.warn(`WARNING: emailing invitation ${invitation.ID} with a link on ${webUrl} — it will not resolve for them. Set ENVI_WEB_URL to the public dashboard URL.`);
   }
   try {
     await deps.mailer.send(invitationEmail(invitation, project?.name || "a project", webUrl));

@@ -29,10 +29,18 @@ function rotateOnce(refresh: string): Promise<Rotated | null> {
   void pending.finally(() => setTimeout(() => inflight.delete(refresh), 10_000));
   return pending;
 }
+// originHost is the host an Origin header names, or "" when it isn't a URL (which then fails the check).
+function originHost(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return "";
+  }
+}
 async function handle(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     const origin = request.headers.get("origin");
-    if (origin && new URL(origin).host !== (await headers()).get("host")) return Response.json({ error: "invalid request origin" }, { status: 403 });
+    if (origin && originHost(origin) !== (await headers()).get("host")) return Response.json({ code: "forbidden", error: "invalid request origin" }, { status: 403 });
   }
   const store = await cookies();
   const session = readSession(store.get(sessionCookie)?.value);

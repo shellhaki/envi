@@ -1,5 +1,7 @@
 // The Cloudflare Workers entry. Workers can't keep connections between requests, so each
 // request (and each cron run) opens its own Neon pool and closes it afterwards.
+// This is Envi Cloud: it signs in by email code only. Password sign-in (a users file) and the
+// immediate billing pass at start-up belong to server.ts, which is what a self-hosted instance runs.
 
 import { neonConfig, Pool, types } from "@neondatabase/serverless";
 import { app } from "./app";

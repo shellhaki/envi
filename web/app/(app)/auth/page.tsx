@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { Terminal } from "lucide-react";
 import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
 import { account, firstName, instance } from "@/lib/server-api";
+import { INSTALL_CLI } from "@/lib/site";
 import AuthForm from "./auth-form";
+import CopyCommand from "./copy-command";
+import OAuthButtons from "./oauth-buttons";
 import PasswordForm from "./password-form";
+
 export default async function AuthPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const rawNext = (await searchParams).next;
   const next = (Array.isArray(rawNext) ? rawNext[0] : rawNext) ?? "";
@@ -11,5 +16,54 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : undefined;
   const [user, server] = await Promise.all([account(), instance()]);
   const password = server.sign_in === "password";
-  return <main className="auth-page"><header><Brand /><ThemeToggle /></header><section className="auth-box">{user ? <><span className="kicker">Signed in</span><h1>Welcome back, {firstName(user.Email)}</h1><p>Your Envi session is active.</p><Link className="button accent large" href={safeNext ?? "/dashboard"}>{safeNext ? "Continue" : "Go to dashboard"}</Link><Link className="text-link" href="/">Return home</Link></> : <>{password ? <><span className="kicker">Self-hosted</span><h1>Sign in to Envi</h1><p>Use the email and password your admin gave you.</p><PasswordForm next={safeNext} /><small>Forgot your password? Ask your admin for a new one.</small></> : <><span className="kicker">Passwordless access</span><h1>Sign in to Envi</h1><p>We will send a short-lived code to your email.</p><AuthForm next={safeNext} /><small>By continuing, you agree to use Envi responsibly and keep account access secure.</small></>}</>}</section></main>;
+
+  let body;
+  if (user) {
+    body = <>
+      <h1>Welcome back, {firstName(user.Email)}</h1>
+      <p>Your Envi session is active.</p>
+      <Link className="button accent large" href={safeNext ?? "/dashboard"}>{safeNext ? "Continue" : "Go to dashboard"}</Link>
+      <Link className="text-link" href="/">Return home</Link>
+    </>;
+  } else if (password) {
+    body = <>
+      <h1>Sign in to Envi</h1>
+      <p>Use the email and password your admin gave you.</p>
+      <PasswordForm next={safeNext} />
+      <small>Forgot your password? Ask your admin for a new one.</small>
+    </>;
+  } else {
+    body = <>
+      <h1>Get started with Envi</h1>
+      <div className="cli-box">
+        <div className="cli-box-head"><Terminal /> Install the CLI</div>
+        <CopyCommand command={INSTALL_CLI} />
+      </div>
+      <div className="auth-divider"><span>or sign in</span></div>
+      <OAuthButtons />
+      <AuthForm next={safeNext} />
+      <small>We email you a short-lived code; there is no password to remember.</small>
+    </>;
+  }
+
+  return <main className="auth-split">
+    <section className="auth-card">
+      <header><Brand /><ThemeToggle /></header>
+      <div className="auth-body">{body}</div>
+    </section>
+    <aside className="auth-aside" aria-hidden>
+      <div className="auth-aside-inner">
+        <h2>Your team&apos;s secrets<span>without the .env file</span>on every machine</h2>
+        <div className="auth-term">
+          <p><b>$</b> envi run -- npm start</p>
+          <p className="dim">northwind · production · 12 secrets injected</p>
+          <p className="ok">Ready on http://localhost:3000</p>
+        </div>
+        <div className="auth-works">
+          <span className="label">Works with</span>
+          <ul><li>Your own server</li><li>Docker</li><li>GitHub Actions</li><li>Cloudflare Workers</li></ul>
+        </div>
+      </div>
+    </aside>
+  </main>;
 }

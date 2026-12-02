@@ -11,6 +11,45 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-02",
+    title: "Security hardening",
+    summary: "Fixes from a security review of the API, the web app and the installers. Nothing changes for normal use.",
+    changes: [
+      "Project names in invitation emails are escaped, so a name can't inject HTML into someone's inbox.",
+      "Starting a CLI sign-in, approving one, refreshing a session and exchanging an API key are now rate limited.",
+      "A single secrets write takes at most 1000 keys and 64 KiB per value, and is written in one transaction.",
+      "Service tokens work only on the secrets routes, and a write API key can't manage access, credentials or billing, including on any route added later.",
+      "A write service token can now delete secrets, not just set them.",
+      "Every API error has the same `{code, error}` shape, and too many attempts at a login code answers 429.",
+      "The self-hosted installer escapes the admin email it writes to the users file, and only fetches the instance installer over HTTPS.",
+    ],
+  },
+  {
+    date: "2026-12-02",
+    title: "A new logo",
+    summary: "Envi has a new mark: a yellow folded e beside the envi wordmark.",
+    changes: [
+      "The site, docs, Envi Cloud dashboard, favicons and app icons use the new logo in light and dark mode.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    title: "Sign-in page holds only GitHub for now",
+    summary: "The Google placeholder is gone; the sign-in page holds a single disabled GitHub button until OAuth is wired up.",
+    changes: [
+      "Removed the Google sign-in placeholder. GitHub stays as a disabled Soon button above the email code form.",
+    ],
+  },
+  {
+    date: "2026-12-01",
+    title: "Welcome screen for new sign-ups",
+    summary: "New accounts land on a setup page: install the CLI, sign it in, and optionally add a payment method for a free first month of Team.",
+    changes: [
+      "After sign-up you see install and `envi auth` commands with copy buttons. Skip finishes setup and takes you to the dashboard.",
+      "Adding a payment method starts the Team plan with the first month free. The welcome screen never shows again, on any device.",
+    ],
+  },
+  {
     date: "2026-11-30",
     version: "v1.8.0",
     title: "envi get, envi set and envi delete",

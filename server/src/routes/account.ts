@@ -8,7 +8,8 @@ import { roleOf } from "../services/members";
 export async function me(c: Ctx) {
   const row = await c.env.deps.db
     .one(
-      `SELECT u.id AS "ID", u.email AS "Email", o.id AS "OrganizationID"
+      `SELECT u.id AS "ID", u.email AS "Email", o.id AS "OrganizationID",
+              u.onboarded_at IS NOT NULL AS "Onboarded"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
@@ -18,6 +19,15 @@ export async function me(c: Ctx) {
     .catch(() => undefined);
   if (!row) return fail(c, 500, "internal", "account unavailable");
   return c.json({ ...row, Role: await roleOf(c.env.deps, c.get("userId")) });
+}
+
+// POST /me/onboarded marks the welcome screen done. Idempotent: running it
+// twice changes nothing, and there is no body to validate.
+export async function completeOnboarding(c: Ctx) {
+  await c.env.deps.db.exec(`UPDATE users SET onboarded_at = COALESCE(onboarded_at, now()) WHERE id = $1`, [
+    c.get("userId"),
+  ]);
+  return c.body(null, 204);
 }
 
 // POST /me/api-keys {name, permission, ttl_seconds}. The key's secret is only ever returned here.
@@ -41,7 +51,7 @@ export async function listApiKeys(c: Ctx) {
   try {
     return c.json(await listKeys(c.env.deps.db, c.get("userId")));
   } catch {
-    return c.json({ error: "unable to list api keys" }, 500);
+    return fail(c, 500, "internal", "unable to list api keys");
   }
 }
 
@@ -51,7 +61,7 @@ export async function revokeApiKey(c: Ctx) {
     await revokeKey(c.env.deps.db, c.get("userId"), param(c, "id"));
   } catch (err) {
     if (err instanceof NotFound) return fail(c, 404, "not_found", "api key not found");
-    return c.json({ error: "unable to revoke api key" }, 500);
+    return fail(c, 500, "internal", "unable to revoke api key");
   }
   return c.body(null, 204);
 }

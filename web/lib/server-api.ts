@@ -11,7 +11,7 @@ export async function account() {
   const session = readSession((await cookies()).get(sessionCookie)?.value);
   if (!session) return null;
   const response = await upstream("/me", { headers: { Authorization: `Bearer ${session.access}` } });
-  return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Role: "" | "admin" | "contributor" }> : null;
+  return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; Role: "" | "admin" | "contributor" }> : null;
 }
 
 export type Instance = { mode: string; sign_in: "email" | "password"; billing: boolean };

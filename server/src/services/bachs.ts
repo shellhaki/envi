@@ -8,7 +8,26 @@ export const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
 export type Checkout = { checkout_id: string; checkout_url: string };
 export type Charge = { id: string; status: string };
-export type BachsEvent = { id: string; type: string; created_at?: string; data: any };
+// EventData is the part of a webhook event's data Envi reads. Every field is optional: events differ.
+export type EventData = {
+  customer_id?: string;
+  customer?: string | { id?: string; customer_id?: string } | null;
+  metadata?: Record<string, string | undefined>;
+  mode?: string;
+  card_brand?: string;
+  card_last4?: string;
+  product_id?: string;
+  status?: string;
+  subscription_id?: string;
+  current_period_end?: string;
+  cancel_at_period_end?: boolean;
+  charge_id?: string;
+  reference?: string;
+  reason?: string;
+};
+export type BachsEvent = { id: string; type: string; created_at?: string; data: EventData };
+// Reply is the fields Envi reads from a Bachs API reply.
+type Reply = { id?: string; customer_id?: string; charge_id?: string; status?: string; url?: string };
 
 // Bachs is the part of the provider billing uses; tests replace it with a fake.
 export interface Bachs {
@@ -37,7 +56,7 @@ export function bachsClient(rawKey: string): Bachs {
   else if (key === "") throw new Error("no Bachs key");
   else throw new Error("unrecognised Bachs key: expected sk_sandbox_ or sk_live_");
 
-  async function call(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<any> {
+  async function call<T = Reply>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
@@ -49,7 +68,7 @@ export function bachsClient(rawKey: string): Bachs {
     });
     const text = (await res.text()).slice(0, 1 << 20);
     if (res.status >= 300) throw new BachsError(res.status, text.trim());
-    return text ? JSON.parse(text) : {};
+    return (text ? JSON.parse(text) : {}) as T;
   }
 
   return {
@@ -61,7 +80,7 @@ export function bachsClient(rawKey: string): Bachs {
       return id;
     },
     saveCardCheckout(customerId, successUrl, cancelUrl, metadata) {
-      return call("POST", "/v1/checkout-sessions", {
+      return call<Checkout>("POST", "/v1/checkout-sessions", {
         customer: { customer_id: customerId },
         save_payment_method: true,
         success_url: successUrl,
@@ -70,7 +89,7 @@ export function bachsClient(rawKey: string): Bachs {
       });
     },
     subscriptionCheckout(customerId, productId, successUrl, cancelUrl, metadata) {
-      return call("POST", "/v1/checkout-sessions", {
+      return call<Checkout>("POST", "/v1/checkout-sessions", {
         product_cart: [{ product_id: productId, quantity: 1 }],
         customer: { customer_id: customerId },
         billing_currency: "USD",
@@ -94,7 +113,7 @@ export function bachsClient(rawKey: string): Bachs {
       return { id: out.charge_id || out.id || "", status: out.status || "" };
     },
     async portalUrl(customerId) {
-      return (await call("POST", `/v1/customers/${customerId}/portal-sessions`, {})).url;
+      return (await call("POST", `/v1/customers/${customerId}/portal-sessions`, {})).url ?? "";
     },
   };
 }

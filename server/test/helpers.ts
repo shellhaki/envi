@@ -21,6 +21,11 @@ export const ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef";
 let ready: Promise<Db> | undefined;
 
 async function createDatabase(): Promise<Db> {
+  // The tests drop and recreate their database, so they only ever run against a local server.
+  const host = new URL(ADMIN_URL).hostname;
+  if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(host) && process.env.ENVI_TEST_ALLOW_REMOTE !== "1") {
+    throw new Error(`TEST_ADMIN_DATABASE_URL points at ${host}; tests only run against a local Postgres (set ENVI_TEST_ALLOW_REMOTE=1 to override)`);
+  }
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`);

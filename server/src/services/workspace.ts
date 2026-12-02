@@ -35,7 +35,7 @@ export async function provision(deps: Deps, rawEmail: string): Promise<Personal>
   if (result.created) {
     deps.background(
       deps.mailer.send(welcomeEmail(email, deps.config.webUrl, deps.config.docsUrl)).catch((err) => {
-        console.error(`welcome email to ${email} failed: ${err.message}`);
+        console.error(`welcome email for user ${result.userId} failed: ${err.message}`);
       }),
     );
   }

@@ -24,6 +24,8 @@ export const signedIn: Middleware = async (c, next) => {
 
   const service = await authenticateToken(db, token);
   if (service) {
+    // A service token reads and writes its environment's secrets and nothing else.
+    if (!SERVICE_TOKEN_ROUTES.has(route(c))) return c.json({ code: "forbidden", error: "a service token can't use this" }, 403);
     c.set("serviceId", service.serviceId);
     c.set("serviceEnv", service.envId);
     c.set("servicePermission", service.permission);
@@ -32,13 +34,34 @@ export const signedIn: Middleware = async (c, next) => {
   return c.json({ code: "unauthenticated", error: "authentication required" }, 401);
 };
 
+// The routes a service token may call. Anything else, including any route added later, is refused.
+const SERVICE_TOKEN_ROUTES = new Set([
+  "/environments/:id/secrets",
+  "/environments/:id/secrets/snapshot",
+  "/environments/:id/secrets/:key",
+  "/values",
+  "/kv",
+]);
+
+// The routes a write API key may change things through: projects, environments and their values.
+// Reads are open to it; every other write (access, credentials, billing, any route added later) is refused.
+const WRITE_KEY_ROUTES = new Set([
+  "/projects",
+  "/projects/:id",
+  "/projects/:id/environments",
+  "/environments/:id",
+  "/environments/:id/secrets",
+  "/environments/:id/secrets/snapshot",
+  "/environments/:id/secrets/:key",
+  "/kv",
+]);
+
 // blockedByCeiling enforces the limit an API key puts on its session, returning why it refuses or "".
-// A read key may only read; a write key may not hand out access or create credentials.
+// A read key may only read; a write key may only write through WRITE_KEY_ROUTES.
 function blockedByCeiling(c: Ctx, ceiling: string): string {
-  if (ceiling === "read" && c.req.method !== "GET" && c.req.method !== "HEAD") return "this api key is read-only";
-  if (ceiling === "write" && ["/api-keys", "/invitations", "/service-tokens", "/collaborators"].some((p) => route(c).includes(p))) {
-    return "this api key may not manage access or credentials";
-  }
+  const reading = c.req.method === "GET" || c.req.method === "HEAD";
+  if (ceiling === "read" && !reading) return "this api key is read-only";
+  if (ceiling === "write" && !reading && !WRITE_KEY_ROUTES.has(route(c))) return "this api key may not manage access or credentials";
   return "";
 }
 

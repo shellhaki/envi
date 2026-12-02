@@ -58,6 +58,25 @@ export function fail(c: Ctx, status: number, code: string, error: string) {
   return c.json({ code, error }, status as 400);
 }
 
+// clientIp is the caller's address as the edge saw it: Cloudflare's header on Workers, the proxy's
+// X-Forwarded-For on a self-hosted instance (whose app port is never published).
+export function clientIp(c: Ctx): string {
+  const cf = c.req.header("cf-connecting-ip");
+  if (cf) return cf.trim();
+  const forwarded = c.req.header("x-forwarded-for");
+  return forwarded ? forwarded.split(",")[0].trim() : "unknown";
+}
+
+// throttled counts one call against `limit` per `seconds` for this bucket and says whether it is over.
+export async function throttled(c: Ctx, bucket: string, limit: number, seconds: number): Promise<boolean> {
+  const count = await c.env.deps.redis.incr(`rl:${bucket}`, seconds);
+  return count > limit;
+}
+
+export function tooMany(c: Ctx) {
+  return fail(c, 429, "rate_limited", "too many requests; try again later");
+}
+
 export function forbidden(c: Ctx) {
   return fail(c, 403, "forbidden", "access denied");
 }

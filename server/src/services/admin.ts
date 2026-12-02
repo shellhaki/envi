@@ -10,7 +10,7 @@ export const ROLE_ANNOUNCER = "announcer";
 export const mayAnnounce = (role: string) => role === ROLE_ADMIN || role === ROLE_ANNOUNCER;
 export const mayManage = (role: string) => role === ROLE_ADMIN;
 
-// Dates are returned the way the Go server wrote them: "2026-11-12T00:00:00Z".
+// Dates are returned in the format the retired Go server used, which the dashboard still reads: "2026-11-12T00:00:00Z".
 const asTime = (column: string) => `to_char(${column}, 'YYYY-MM-DD"T00:00:00Z"')`;
 
 // snapshot is everything the admin screen shows, in one round trip.

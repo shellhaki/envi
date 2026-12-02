@@ -258,9 +258,10 @@ export async function portal(deps: Deps, orgId: string): Promise<string> {
 export async function retryNow(deps: Deps, orgId: string): Promise<void> {
   enabledBachs(deps);
   const changed = await deps.db.exec(
-    `UPDATE payg_charges SET attempts = LEAST(attempts, $2 - 1), next_attempt_at = now(), updated_at = now()
+    // Due "now" by the same clock retryDue checks against, not the database's.
+    `UPDATE payg_charges SET attempts = LEAST(attempts, $2 - 1), next_attempt_at = $3, updated_at = now()
       WHERE org_id = $1 AND status = 'failed'`,
-    [orgId, MAX_ATTEMPTS],
+    [orgId, MAX_ATTEMPTS, deps.now()],
   );
   if (changed === 0) throw new BillingError("there is no failed charge to retry");
   await retryDue(deps);

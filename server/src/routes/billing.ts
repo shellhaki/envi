@@ -104,18 +104,20 @@ export async function retry(c: Ctx) {
 export async function webhook(c: Ctx) {
   const deps = c.env.deps;
   if (!deps.bachs) return c.body(null, 404);
-  // The signature covers these exact bytes, so read them raw rather than decoding JSON.
-  const body = (await c.req.text()).slice(0, 1 << 20);
+  // The signature covers these exact bytes, so read them whole and raw rather than decoding JSON.
+  // A body over 5 MiB is refused with 413 rather than cut short, which would only fail the signature.
+  const body = await c.req.text();
+  if (body.length > 5 << 20) return fail(c, 413, "too_large", "webhook body too large");
   let event;
   try {
     event = await verifyWebhook(deps.config.bachs.webhookSecret, c.req.raw.headers, body, deps.now());
   } catch {
-    return c.json({ error: "signature does not verify" }, 400);
+    return fail(c, 400, "bad_signature", "signature does not verify");
   }
   try {
     await applyEvent(deps, event);
   } catch {
-    return c.json({ error: "could not apply event" }, 500);
+    return fail(c, 500, "internal", "could not apply event");
   }
   return c.body(null, 200);
 }

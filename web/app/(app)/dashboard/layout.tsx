@@ -14,6 +14,9 @@ import Workspace from "./workspace";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [user, server] = await Promise.all([account(), instance()]);
   if (!user) redirect("/auth");
+  // New sign-ups finish the welcome screen (install the CLI, optionally add a
+  // payment method) before they see the workspace.
+  if (!user.Onboarded) redirect("/welcome");
   const admin = user.Role === "admin";
   return (
     <div className="product-shell">

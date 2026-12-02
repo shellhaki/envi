@@ -1,4 +1,4 @@
-// Secrets are AES-256-GCM, stored as nonce + ciphertext + tag: the same bytes the Go server wrote.
+// Secrets are AES-256-GCM, stored as nonce + ciphertext + tag: the same bytes the retired Go server wrote, so data it stored still reads.
 
 const NONCE_BYTES = 12;
 

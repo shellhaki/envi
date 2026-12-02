@@ -1,6 +1,6 @@
 # Envi API endpoints
 
-Every route the API server registers, grouped by area. 63 in total.
+Every route the API server registers, grouped by area. 64 in total.
 
 All source paths are under `server/src/routes/`. Every route is registered in one place: `server/src/app.ts`.
 `server/test/routes.test.ts` fails when this file and the routes stop matching.
@@ -10,7 +10,7 @@ All source paths are under `server/src/routes/`. Every route is registered in on
 | Name | Meaning |
 |---|---|
 | none | Public. No credential needed. |
-| Auth | `signedIn` (`server/src/middleware.ts`). Accepts a user session (`Authorization: Bearer <access token>`) or a service token. Sets `user_id`, or `service_env` and the token permission for a service token. |
+| Auth | `signedIn` (`server/src/middleware.ts`). Accepts a user session (`Authorization: Bearer <access token>`) or a service token. Sets `user_id`, or `service_env` and the token permission for a service token. A service token is only accepted on the secrets routes, `/values` and `/kv` (403 elsewhere). A session from a read API key may only use GET; one from a write key may only write through projects, environments, secrets and `/kv`. |
 | Owner | Auth, plus the caller must own the personal org. Service tokens are refused. |
 | Operator | Auth, plus the caller's email is in `ENVI_ADMINS` or the `operators` table (`operator`). Refusal is a 404, so the admin area looks like it does not exist. |
 | Manage | Operator with the `admin` role (`canManage`). 404 on refusal. |
@@ -36,9 +36,9 @@ Source: `auth.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/auth/request-otp` | none | body `{email}` | Emails a 6 digit login code. Rate limited. 404 `password_sign_in` on a self-hosted instance with a users file. |
-| POST | `/auth/verify-otp` | none | body `{email, code}` | Checks the code, creates the account on first sign-in (and sends the welcome email), returns access and refresh tokens. 404 on a password instance. |
-| POST | `/auth/refresh` | none | body `{refresh_token}` | Swaps a refresh token for a new pair. Refresh tokens are single use. |
-| POST | `/auth/logout` | none | body `{refresh_token}` | Revokes the refresh token. |
+| POST | `/auth/verify-otp` | none | body `{email, code}` | Checks the code, creates the account on first sign-in (and sends the welcome email), returns access and refresh tokens. 401 `invalid_code` when wrong; 429 after 10 wrong guesses. 404 on a password instance. |
+| POST | `/auth/refresh` | none | body `{refresh_token}` | Swaps a refresh token for a new pair, in one transaction. Refresh tokens are single use; a reused one is logged. Rate limited per client IP. |
+| POST | `/auth/logout` | none | body `{refresh_token}` | Revokes the refresh token. 401 when it is unknown or already revoked. Rate limited per client IP. |
 
 ## Sign-in (password, self-hosted)
 
@@ -55,9 +55,9 @@ Source: `auth.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| POST | `/auth/device/code` | none | none | Starts a CLI login. Returns a device code, a user code and the URL to approve it in the browser. |
-| POST | `/auth/device/token` | none | body `{device_code}` | The CLI polls this. Returns pending, denied, expired, or the tokens once approved. |
-| POST | `/auth/device/approve` | Auth | body `{user_code}` | The signed-in browser approves a waiting CLI. |
+| POST | `/auth/device/code` | none | none | Starts a CLI login. Returns a device code, a user code and the URL to approve it in the browser. 429 after 30 an hour from one IP. |
+| POST | `/auth/device/token` | none | body `{device_code}` | The CLI polls this. Returns pending, denied, expired, or the tokens once approved. Rate limited per client IP. |
+| POST | `/auth/device/approve` | Auth | body `{user_code}` | The signed-in browser approves a waiting CLI. 429 after 10 tries in 10 minutes per account. |
 | POST | `/auth/device/deny` | Auth | body `{user_code}` | The signed-in browser rejects a waiting CLI. |
 
 ## API keys
@@ -77,7 +77,8 @@ Source: `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| GET | `/me` | Auth | none | The signed-in user, their personal org and `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise). Needs a user session; a service token has no user. |
+| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise) and `Onboarded` (whether the welcome screen is done). Needs a user session; a service token has no user. |
+| POST | `/me/onboarded` | Auth | none | Marks the welcome screen done. Idempotent. |
 
 ## Projects and environments
 
@@ -105,7 +106,7 @@ Source: `secrets.ts`
 | PUT | `/environments/:id/secrets/snapshot` | Auth | path `id`, body `{values, expected_revision}` | Writes every given key in one write; keys left out are kept. Returns 409 `stale_revision` if someone else wrote first. This is what `envi push` uses. |
 | DELETE | `/environments/:id/secrets/:key` | Auth | path `id`, `key` | Deletes one secret. |
 
-A service token only reaches its own environment (`service_env`). A read-only service token or key cannot use the PUT and DELETE routes. Every read and write is recorded in the audit log.
+A service token only reaches its own environment (`service_env`). A read-only service token or key cannot use the PUT and DELETE routes; a write service token can use all of them. One write takes at most 1000 keys, names of 1 to 256 characters without `=`, newlines or null bytes, and values up to 64 KiB (400 `invalid_request` otherwise); `PUT /environments/:id/secrets` writes them in one transaction. Every read and write is recorded in the audit log.
 
 ## Lookup by name
 
@@ -195,4 +196,5 @@ Source: `admin.ts`
 ## Notes
 
 - Error bodies use one shape: `{"code": "...", "error": "..."}`.
-- Common codes: 400 bad input, 401 bad or expired credential, 402 billing refused, 403 not allowed, 404 not found (also used to hide the admin area), 409 stale revision.
+- Common codes: 400 bad input, 401 bad or expired credential, 402 billing refused, 403 not allowed, 404 not found (also used to hide the admin area), 409 stale revision, 413 body too large (webhook), 429 rate limited (`rate_limited`).
+- Every reply carries the standard security headers (`hono/secure-headers`). There are no CORS headers: browsers reach the API through the web app's server-side proxy.

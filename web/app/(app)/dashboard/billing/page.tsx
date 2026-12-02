@@ -1,4 +1,5 @@
 "use client";
+import { leaveTo } from "@/lib/redirect";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Check, CreditCard, ExternalLink, RefreshCw, Users } from "lucide-react";
@@ -84,7 +85,7 @@ export default function BillingPage() {
     setError("");
     try {
       const result = await call(path, body);
-      if (result.url) { window.location.href = result.url; return; }
+      if (result.url && leaveTo(result.url)) return;
       await load();
     } catch (e) {
       setError((e as Error).message);

@@ -48,12 +48,12 @@ export async function getSnapshot(c: Ctx) {
 export async function putSecrets(c: Ctx) {
   const values = await readStringMap(c);
   if (!values) return fail(c, 400, "invalid_request", "secret map required");
+  const problem = secrets.checkSecretMap(values);
+  if (problem) return fail(c, 400, "invalid_request", problem);
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
   const { db, cipher } = c.env.deps;
   try {
-    for (const [key, value] of Object.entries(values)) {
-      await secrets.put(db, cipher, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), key, value);
-    }
+    await secrets.putMany(db, cipher, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), values);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "secret write failed");
@@ -66,6 +66,8 @@ export async function putSecrets(c: Ctx) {
 export async function putSnapshot(c: Ctx) {
   const body = await readBody(c, { values: "strings", expected_revision: "number" });
   if (!body?.values) return fail(c, 400, "invalid_request", "secret snapshot required");
+  const problem = secrets.checkSecretMap(body.values);
+  if (problem) return fail(c, 400, "invalid_request", problem);
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
   const { db, cipher } = c.env.deps;
   try {
@@ -81,8 +83,9 @@ export async function putSnapshot(c: Ctx) {
 
 // DELETE /environments/:id/secrets/:key
 export async function deleteSecret(c: Ctx) {
+  if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
   try {
-    await secrets.remove(c.env.deps.db, c.get("userId"), param(c, "id"), param(c, "key"));
+    await secrets.remove(c.env.deps.db, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), param(c, "key"));
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 404, "not_found", "secret not found");

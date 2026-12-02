@@ -10,7 +10,8 @@ const drawn = new Set(texts);
 
 test("every route is drawn", () => {
   const rows = texts.flatMap((t) => [...t.matchAll(/^(GET|POST|PUT|PATCH|DELETE) +(\S+)/gm)].map((m) => `${m[1]} ${m[2]}`));
-  const routes = [...new Set(app.routes.map((r) => `${r.method} ${r.path}`))];
+  // "ALL" entries are app-wide middleware (security headers), not routes.
+  const routes = [...new Set(app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`))];
   expect(rows.sort()).toEqual(routes.sort());
 });
 

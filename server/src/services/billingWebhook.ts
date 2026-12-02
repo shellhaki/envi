@@ -2,7 +2,7 @@
 
 import type { Deps } from "../deps";
 import type { Queryable } from "../db";
-import type { BachsEvent } from "./bachs";
+import type { BachsEvent, EventData } from "./bachs";
 import { collaboratorsSql, monthOf, nextAttemptAt, PER_MEMBER } from "./billing";
 
 class Unmatched extends Error {}
@@ -34,7 +34,7 @@ export async function applyEvent(deps: Deps, event: BachsEvent): Promise<void> {
 }
 
 // customerId reads the customer however the event spells it: an id, or an object with "id" or "customer_id".
-function customerId(data: any): string {
+function customerId(data: EventData): string {
   if (data.customer_id) return data.customer_id;
   const customer = data.customer;
   if (typeof customer === "string") return customer;
@@ -43,7 +43,7 @@ function customerId(data: any): string {
 }
 
 // orgFor finds which organization an event is about.
-async function orgFor(tx: Queryable, data: any): Promise<string> {
+async function orgFor(tx: Queryable, data: EventData): Promise<string> {
   const fromMetadata = data.metadata?.org_id;
   if (fromMetadata) {
     const org = await tx.one(`SELECT id FROM organizations WHERE id::text = $1`, [String(fromMetadata)]);
@@ -62,7 +62,7 @@ async function ensureRow(tx: Queryable, orgId: string) {
 }
 
 // checkoutCompleted is the only signal for a save-card checkout. It starts pay as you go.
-async function checkoutCompleted(deps: Deps, tx: Queryable, data: any) {
+async function checkoutCompleted(deps: Deps, tx: Queryable, data: EventData) {
   if (data.mode !== "setup") return; // subscription checkouts report through their own events
   const orgId = await orgFor(tx, data);
   await ensureRow(tx, orgId);
@@ -81,7 +81,7 @@ async function checkoutCompleted(deps: Deps, tx: Queryable, data: any) {
   );
 }
 
-async function cardSaved(tx: Queryable, data: any) {
+async function cardSaved(tx: Queryable, data: EventData) {
   const orgId = await orgFor(tx, data);
   await ensureRow(tx, orgId);
   await tx.exec(

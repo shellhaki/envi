@@ -464,12 +464,74 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 /* ============================================================================
    Auth + device
    ========================================================================== */
+/* The device and invitation pages: one centred column. */
 .auth-page { min-height: 100vh; }
 .auth-page > header { height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .auth-box { width: min(100% - 32px, 400px); margin: 88px auto; }
 .auth-box h1 { margin: 12px 0 8px; font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: var(--tracking-tighter); overflow-wrap: anywhere; }
 .auth-box > p { margin: 0 0 28px; color: var(--muted); line-height: 1.6; }
 .auth-box > small { display: block; margin-top: 24px; color: var(--faint); font-size: 11px; line-height: 1.55; }
+.auth-box > .button { width: 100%; margin-top: 18px; }
+.auth-box > .text-link { display: block; margin-top: 18px; text-align: center; }
+
+/* Sign-in: the form on a card at the left, a dark panel at the right (hidden on narrow screens). */
+.auth-split { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 580px) 1fr; gap: 14px; padding: 14px; background: #09090b; }
+.auth-card { display: flex; flex-direction: column; min-height: calc(100vh - 28px); padding: 26px 32px 30px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
+.auth-card > header { display: flex; align-items: center; justify-content: space-between; }
+.auth-body { flex: 1; width: min(100%, 420px); margin: 0 auto; padding: 48px 0; display: flex; flex-direction: column; justify-content: center; }
+.auth-body h1 { margin: 0 0 22px; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: var(--tracking-tighter); text-align: center; overflow-wrap: anywhere; }
+.auth-body > p { margin: -12px 0 24px; color: var(--muted); line-height: 1.6; text-align: center; }
+.auth-body > small { display: block; margin-top: 22px; color: var(--faint); font-size: 11px; line-height: 1.55; text-align: center; }
+.auth-body > .button { width: 100%; }
+.auth-body > .text-link { display: block; margin-top: 18px; text-align: center; }
+.cli-box { border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+.cli-box-head { display: flex; align-items: center; gap: 9px; padding: 11px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.cli-box-head svg { width: 15px; }
+.copy-command { display: flex; align-items: stretch; }
+.copy-command code { flex: 1; min-width: 0; padding: 13px 14px; font-family: var(--font-mono), monospace; font-size: 12px; white-space: nowrap; overflow-x: auto; color: var(--text-2); }
+.copy-command code span { color: var(--faint); }
+.copy-command button { width: 46px; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; transition: color .15s ease, background .15s ease; }
+.copy-command button:hover { color: var(--text); background: var(--surface-2); }
+.copy-command button svg { width: 15px; }
+.auth-divider { display: flex; align-items: center; gap: 14px; margin: 26px 0 20px; color: var(--muted); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.oauth-stack { display: grid; gap: 10px; margin-bottom: 18px; }
+.oauth-button { width: 100%; height: 44px; margin-bottom: 0; gap: 10px; background: var(--text); color: var(--bg); font-weight: 600; }
+/* The first run after sign-up: install the CLI, optionally add a card. */
+.welcome { max-width: 780px; }
+.welcome-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
+.welcome-eyebrow { text-transform: uppercase; }
+.welcome-stack { display: grid; gap: 16px; margin: 26px 0; }
+.welcome-commands .copy-command + .copy-command { border-top: 1px solid var(--line); }
+.welcome-hint { margin: 0; padding: 14px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.welcome-hint code { font-family: var(--font-mono), monospace; font-size: 12px; }
+.welcome .panel .button { margin: 0 14px 14px; }
+.welcome .panel .form-error { margin: 0 14px 10px; }
+.welcome-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.welcome-top button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; }
+.welcome-top button:hover { color: var(--text); }
+.welcome-top button svg { width: 15px; }
+.welcome-skip { display: inline-flex; align-items: center; gap: 10px; }
+.oauth-button svg { width: 17px; }
+.oauth-button:disabled { opacity: .55; }
+.oauth-button .soon { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-on); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.auth-aside { position: relative; overflow: hidden; border-radius: 20px; color: #fafafa;
+  background: radial-gradient(700px 380px at 70% 105%, rgba(245, 231, 63, .14), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) 0 0 / 28px 28px, #0d0d0f; }
+.auth-aside-inner { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 64px clamp(40px, 7vw, 110px); }
+.auth-aside h2 { margin: 0; font-size: clamp(36px, 3.6vw, 56px); font-weight: 600; line-height: 1.12; letter-spacing: -.035em; }
+.auth-aside h2 span { display: block; color: #71717a; }
+.auth-term { width: min(100%, 520px); padding: 18px 20px; border: 1px solid #232327; border-radius: 14px; background: rgba(9, 9, 11, .7); font-family: var(--font-mono), monospace; font-size: 13px; line-height: 1.9; }
+.auth-term p { margin: 0; }
+.auth-term b { color: var(--accent); font-weight: 600; }
+.auth-term .dim { color: #71717a; }
+.auth-term .ok { color: #4ade80; }
+.auth-works .label { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; }
+.auth-works ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 500; color: #d4d4d8; }
+@media (max-width: 900px) {
+  .auth-split { grid-template-columns: 1fr; padding: 0; background: var(--surface); }
+  .auth-card { min-height: 100vh; border: 0; border-radius: 0; padding: 18px 16px 24px; }
+  .auth-aside { display: none; }
+}
 .auth-form { display: grid; gap: 14px; }
 .auth-form label, .dialog label, .settings-content label { display: grid; gap: 7px; font-size: 12px; font-weight: 500; color: var(--text-2); }
 .auth-form input, .dialog input, .dialog select, .dialog textarea, .settings-content input, .context-bar select, .panel-search input {
@@ -488,8 +550,6 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .form-error { margin: 0; color: var(--danger); font-size: 12px; }
 .link-button, .text-link { border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; transition: color .15s ease; }
 .link-button:hover, .text-link:hover { color: var(--text); }
-.auth-box > .button { width: 100%; margin-top: 18px; }
-.auth-box > .text-link { display: block; margin-top: 18px; text-align: center; }
 .auth-box > p.invite-summary {
   display: inline-flex; align-items: center; gap: 8px; width: fit-content; margin: -4px 0 18px;
   padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2);

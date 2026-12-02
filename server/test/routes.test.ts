@@ -19,6 +19,7 @@ function documented() {
 function served() {
   const handlers = new Map<string, unknown[]>();
   for (const r of app.routes) {
+    if (r.method === "ALL") continue; // app-wide middleware (security headers), not a route
     const key = `${r.method} ${r.path}`;
     handlers.set(key, [...(handlers.get(key) ?? []), r.handler]);
   }

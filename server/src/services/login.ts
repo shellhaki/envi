@@ -26,11 +26,12 @@ export async function sendLoginCode(deps: Deps, rawEmail: string): Promise<void>
 export async function checkLoginCode(deps: Deps, rawEmail: string, code: string): Promise<string> {
   const email = normalise(rawEmail);
   const guesses = await deps.redis.incr(`otp:try:${email}`, CODE_SECONDS);
-  if (guesses > MAX_GUESSES) throw new Error("too many attempts");
+  if (guesses > MAX_GUESSES) throw new RateLimited("too many attempts");
 
   const stored = await deps.redis.get(`otp:${email}`);
   if (!stored || !equalHex(stored, await sha256Hex(code.trim()))) throw new Error("invalid or expired OTP");
   await deps.redis.del(`otp:${email}`);
+  await deps.redis.del(`otp:try:${email}`);
   return findOrCreateAccount(deps, email);
 }
 

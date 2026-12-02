@@ -29,8 +29,12 @@ if [ -z "$what" ] && [ -z "${1:-}" ] && [ -z "${CI:-}" ] && [ -t 2 ] && [ -r /de
   [ "$answer" = 2 ] && what=instance
 fi
 if [ "$what" = instance ]; then
+  base="${ENVI_INSTALL_URL:-https://install.envisecrets.com}"
+  # The instance installer runs as root, so it only ever comes over HTTPS.
+  case "$base" in https://*) ;; *) fail "ENVI_INSTALL_URL must be an https:// URL" ;; esac
+  [ "$base" = "https://install.envisecrets.com" ] || printf 'envi: using the instance installer from %s\n' "$base" >&2
   script=$(mktemp)
-  curl -fsSL "${ENVI_INSTALL_URL:-https://install.envisecrets.com}/instance.sh" -o "$script" || fail "couldn't download the instance installer"
+  curl -fsSL --proto '=https' --tlsv1.2 "$base/instance.sh" -o "$script" || fail "couldn't download the instance installer"
   if [ -r /dev/tty ]; then exec bash "$script" </dev/tty; else exec bash "$script"; fi
 fi
 

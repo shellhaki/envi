@@ -6,15 +6,15 @@ import * as projects from "../services/projects";
 // POST /projects {org_id, name}
 export async function createProject(c: Ctx) {
   const body = await readBody(c, { org_id: "string", name: "string" });
-  if (!body?.org_id || !body.name) return c.json({ error: "org_id and name required" }, 400);
+  if (!body?.org_id || !body.name) return fail(c, 400, "invalid_request", "org_id and name required");
   if (c.env.deps.users && (await roleOf(c.env.deps, c.get("userId"))) !== "admin") {
-    return c.json({ error: "on this instance, only the admin creates projects" }, 403);
+    return fail(c, 403, "forbidden", "on this instance, only the admin creates projects");
   }
   try {
     return c.json(await projects.createProject(c.env.deps.db, c.get("userId"), body.org_id, body.name), 201);
   } catch (err) {
-    if (err instanceof Forbidden) return c.json({ error: "forbidden" }, 403);
-    return c.json({ error: "project could not be created" }, 409);
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 409, "conflict", "project could not be created");
   }
 }
 
@@ -23,7 +23,7 @@ export async function listProjects(c: Ctx) {
   try {
     return c.json(await projects.listProjects(c.env.deps.db, c.get("userId")));
   } catch {
-    return c.json({ error: "projects unavailable" }, 500);
+    return fail(c, 500, "internal", "projects unavailable");
   }
 }
 
@@ -41,13 +41,13 @@ export async function deleteProject(c: Ctx) {
 // POST /projects/:id/environments {name, is_production}
 export async function createEnvironment(c: Ctx) {
   const body = await readBody(c, { name: "string", is_production: "boolean" });
-  if (!body?.name) return c.json({ error: "name required" }, 400);
+  if (!body?.name) return fail(c, 400, "invalid_request", "name required");
   try {
     const env = await projects.createEnvironment(c.env.deps.db, c.get("userId"), param(c, "id"), body.name, body.is_production);
     return c.json(env, 201);
   } catch (err) {
-    if (err instanceof Forbidden) return c.json({ error: "forbidden" }, 403);
-    return c.json({ error: "environment could not be created" }, 409);
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 409, "conflict", "environment could not be created");
   }
 }
 
@@ -56,8 +56,8 @@ export async function listEnvironments(c: Ctx) {
   try {
     return c.json(await projects.listEnvironments(c.env.deps.db, c.get("userId"), param(c, "id")));
   } catch (err) {
-    if (err instanceof Forbidden) return c.json({ error: "forbidden" }, 403);
-    return c.json({ error: "environments unavailable" }, 500);
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 500, "internal", "environments unavailable");
   }
 }
 

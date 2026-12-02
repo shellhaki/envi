@@ -43,7 +43,8 @@ describe("login codes", () => {
     for (let i = 0; i < 10; i++) {
       expect((await call(deps, "/auth/verify-otp", { method: "POST", body: { email, code: wrong } })).status).toBe(401);
     }
-    expect((await call(deps, "/auth/verify-otp", { method: "POST", body: { email, code } })).status).toBe(401);
+    // Out of guesses: even the right code is refused, as too many attempts.
+    expect((await call(deps, "/auth/verify-otp", { method: "POST", body: { email, code } })).status).toBe(429);
   });
 
   test("requests are rate limited per email", async () => {

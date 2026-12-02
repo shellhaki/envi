@@ -46,12 +46,32 @@ export async function revision(db: Db, envId: string): Promise<number> {
   return Number(row.revision);
 }
 
-// put sets one secret. An empty userId means a service token, which was checked by the route.
-export async function put(db: Db, cipher: Cipher, userId: string, envId: string, key: string, value: string): Promise<void> {
+// Limits on one write, so a single request can't fill the database or hold a transaction for long.
+export const MAX_KEYS_PER_WRITE = 1000;
+export const MAX_KEY_LENGTH = 256;
+export const MAX_VALUE_BYTES = 64 * 1024;
+
+// checkSecretMap says what is wrong with a map of secrets about to be written, or returns null.
+export function checkSecretMap(values: Record<string, string>): string | null {
+  const keys = Object.keys(values);
+  if (keys.length > MAX_KEYS_PER_WRITE) return `at most ${MAX_KEYS_PER_WRITE} secrets per write`;
+  for (const key of keys) {
+    if (!key || key.length > MAX_KEY_LENGTH) return `secret names must be 1 to ${MAX_KEY_LENGTH} characters`;
+    if (/[=\0\r\n]/.test(key)) return `secret name ${JSON.stringify(key.slice(0, 40))} contains "=", a newline or a null byte`;
+    if (new TextEncoder().encode(values[key]).length > MAX_VALUE_BYTES) return `the value of ${key} is over ${MAX_VALUE_BYTES / 1024} KiB`;
+  }
+  return null;
+}
+
+// putMany sets several secrets in one transaction, moving the revision forward once.
+// An empty userId means a service token, which was checked by the route.
+export async function putMany(db: Db, cipher: Cipher, userId: string, envId: string, values: Record<string, string>): Promise<void> {
   if (userId) await allow(db, userId, envId, "write");
   await db.transaction(async (tx) => {
     await tx.exec(`UPDATE environments SET revision = revision + 1 WHERE id = $1`, [envId]);
-    await writeVersion(tx, cipher, userId, envId, key, value);
+    for (const key of Object.keys(values).sort()) {
+      await writeVersion(tx, cipher, userId, envId, key, values[key]);
+    }
   });
 }
 
@@ -74,8 +94,9 @@ export async function putAll(
 }
 
 // remove marks one secret deleted. Its versions are kept.
+// An empty userId means a service token, which was checked by the route.
 export async function remove(db: Db, userId: string, envId: string, key: string): Promise<void> {
-  await allow(db, userId, envId, "write");
+  if (userId) await allow(db, userId, envId, "write");
   await db.transaction(async (tx) => {
     const secret = await tx.one(
       `UPDATE secrets SET deleted_at = now()
@@ -89,7 +110,7 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
        SELECT p.org_id, $1, 'secret.delete', 'secret', $2
          FROM environments e JOIN projects p ON p.id = e.project_id
         WHERE e.id = $3`,
-      [userId, secret.id, envId],
+      [userId || null, secret.id, envId],
     );
   });
 }

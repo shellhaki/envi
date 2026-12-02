@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
 import type { AppEnv } from "./deps";
 import { canAnnounce, canManage, operator, signedIn } from "./middleware";
 import * as account from "./routes/account";
@@ -12,6 +13,10 @@ import * as sharing from "./routes/sharing";
 
 // Every route, in one place. Handlers get their dependencies from c.env.deps.
 export const app = new Hono<AppEnv>();
+
+// No CORS headers on purpose: browsers reach the API only through the web app's server-side proxy, and
+// the CLI isn't a browser, so a page on another origin can't read a reply.
+app.use(secureHeaders());
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/instance", instance.about);
@@ -35,6 +40,7 @@ app.get("/me", signedIn, account.me);
 app.post("/me/api-keys", signedIn, account.createApiKey);
 app.get("/me/api-keys", signedIn, account.listApiKeys);
 app.delete("/me/api-keys/:id", signedIn, account.revokeApiKey);
+app.post("/me/onboarded", signedIn, account.completeOnboarding);
 app.post("/me/password", signedIn, instance.changePassword);
 
 // Projects and environments
