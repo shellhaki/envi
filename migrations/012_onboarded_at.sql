@@ -8,5 +8,13 @@
 -- Safe to run while the API is serving: a nullable column takes no meaningful
 -- lock, and the old code keeps working (it never selects the column).
 
-ALTER TABLE users ADD COLUMN IF NOT EXISTS onboarded_at timestamptz;
-UPDATE users SET onboarded_at = now() WHERE onboarded_at IS NULL;
+-- Self-hosted instances re-run every migration on each update, so the backfill
+-- only happens in the run that adds the column; later runs leave new sign-ups
+-- (still NULL) gated.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'onboarded_at') THEN
+    ALTER TABLE users ADD COLUMN onboarded_at timestamptz;
+    UPDATE users SET onboarded_at = now();
+  END IF;
+END $$;
