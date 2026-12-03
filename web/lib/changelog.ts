@@ -11,6 +11,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-03",
+    title: "Add several secrets at once",
+    summary: "The dashboard's Add secret dialog now takes as many secrets as you like and saves them together.",
+    changes: [
+      "Type a key and value, press Add (or Enter), and the pair joins a list; save the whole list with one click.",
+      "Click a queued key to edit it, or remove it before saving. Keys that already exist are marked, since saving replaces them.",
+      "A pair left in the fields is saved too, and closing the dialog asks before discarding anything unsaved.",
+    ],
+  },
+  {
     date: "2026-12-02",
     title: "Security hardening",
     summary: "Fixes from a security review of the API, the web app and the installers. Nothing changes for normal use.",

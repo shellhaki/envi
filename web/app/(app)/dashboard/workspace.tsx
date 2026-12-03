@@ -1,6 +1,6 @@
 "use client";
 import { Activity, ArrowRight, Check, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, FolderPlus, KeyRound, Layers, Pencil, Plus, RefreshCw, Search, Shield, Trash2, UploadCloud, UserPlus } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Greeting from "@/components/greeting";
@@ -256,14 +256,14 @@ export default function Workspace({ name, instance = false, admin = false }: { n
 
   // importValues merges parsed KEY=VALUE pairs into the current project.
   // Throws on failure so both the drop target and the import dialog can react.
-  async function importValues(incoming: Record<string, string>) {
+  async function importValues(incoming: Record<string, string>, verb = "Imported") {
     if (!env) throw new Error("Select a project first.");
     const count = Object.keys(incoming).length;
     if (!count) throw new Error("No secrets found in that file.");
     const values = { ...snap.values, ...incoming };
     const x = await api<{ revision: number }>(`/environments/${env.ID}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
     setSnap({ values, revision: x.revision });
-    setNotice(`Imported ${count} secret${count > 1 ? "s" : ""} into ${project?.Name ?? "project"}.`);
+    setNotice(`${verb} ${count} secret${count > 1 ? "s" : ""} in ${project?.Name ?? "project"}.`);
   }
   async function onDrop(e: React.DragEvent) {
     e.preventDefault();
@@ -481,7 +481,8 @@ export default function Workspace({ name, instance = false, admin = false }: { n
       warning="Every secret in this environment, and its history, goes with it. Other environments in the project are untouched."
       close={() => setDeletingEnv(undefined)} onDelete={() => deleteEnvironment(deletingEnv)} />}
     {modal === "import" && <ImportDialog projectName={project?.Name || ""} close={() => setModal(undefined)} onImport={importValues} />}
-    {modal && modal !== "import" && <Dialog type={modal} close={() => setModal(undefined)} submit={(d) => submit(modal, d)} />}
+    {modal === "secret" && <AddSecretsDialog existing={snap.values} close={() => setModal(undefined)} onSave={async (v) => { await importValues(v, "Saved"); setModal(undefined); }} />}
+    {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={() => setModal(undefined)} submit={(d) => submit(modal, d)} />}
     {editing && <Dialog type="secret" editing={editing} close={() => setEditing(undefined)} submit={(d) => submit("secret", d)} />}
   </main>;
 }
@@ -574,6 +575,64 @@ function Field({ name, label, type = "text", placeholder, defaultValue, readOnly
   // readOnly rather than disabled: a disabled input is left out of FormData, and
   // the key is exactly what the submit handler needs to know which secret to write.
   return <label>{label}<input required name={name} type={type} placeholder={placeholder} defaultValue={defaultValue} readOnly={readOnly} /></label>;
+}
+
+// AddSecretsDialog queues any number of key/value pairs and writes them in one save.
+function AddSecretsDialog({ existing, close, onSave }: { existing: Record<string, string>; close: () => void; onSave: (v: Record<string, string>) => Promise<void> }) {
+  const [pending, setPending] = useState<Record<string, string>>({});
+  const [key, setKey] = useState("");
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const keyInput = useRef<HTMLInputElement>(null);
+  const count = Object.keys(pending).length;
+  const typed = key.trim();
+
+  function add() {
+    if (!typed) { setError("Enter a key first."); keyInput.current?.focus(); return; }
+    setPending((prev) => ({ ...prev, [typed]: value }));
+    setKey(""); setValue(""); setError("");
+    keyInput.current?.focus();
+  }
+  function remove(k: string) { setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
+  function edit(k: string) { setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
+  function tryClose() {
+    if (busy) return;
+    if ((count || typed) && !window.confirm("Discard the secrets you haven't saved?")) return;
+    close();
+  }
+  async function save() {
+    // A pair still in the fields counts too, so nothing typed is lost by skipping Add.
+    const values = typed ? { ...pending, [typed]: value } : pending;
+    if (!Object.keys(values).length) { setError("Add at least one secret."); return; }
+    setBusy(true); setError("");
+    try { await onSave(values); } catch (x) { setBusy(false); setError((x as Error).message); }
+  }
+  const total = count + (typed && !(typed in pending) ? 1 : 0);
+
+  return <div className="dialog-backdrop" onMouseDown={tryClose}>
+    <form className="dialog" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); add(); }}>
+      <header><h2>Add secrets</h2><button type="button" onClick={tryClose}>×</button></header>
+      <p className="dialog-sub">Add as many as you like, then save them together. Enter in the key field adds the pair.</p>
+      <label>Key<input ref={keyInput} autoFocus autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="API_KEY" /></label>
+      <label>Value<textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="secret value"
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
+      {typed && typed in existing && <p className="dialog-sub">{typed} already exists; saving replaces its value.</p>}
+      <button type="submit" className="button secondary"><Plus />Add</button>
+      {count > 0 && <ul className="pending-secrets">
+        {Object.entries(pending).map(([k, v]) => <li key={k}>
+          <button type="button" className="pending-key" title="Edit" onClick={() => edit(k)}>{k}</button>
+          <span className="pending-value">{v ? "•".repeat(Math.min(v.length, 12)) : "empty"}</span>
+          {k in existing && <span className="badge pending">replaces</span>}
+          <button type="button" className="icon-btn danger" title={`Remove ${k}`} onClick={() => remove(k)}><Trash2 /></button>
+        </li>)}
+      </ul>}
+      {error && <p className="form-error">{error}</p>}
+      <button type="button" className="button primary" disabled={busy || !total} onClick={() => void save()}>
+        {busy && <span className="spinner" />}{busy ? "Saving..." : total ? `Save ${total} secret${total > 1 ? "s" : ""}` : "Save"}
+      </button>
+    </form>
+  </div>;
 }
 
 function ImportDialog({ projectName, close, onImport }: { projectName: string; close: () => void; onImport: (v: Record<string, string>) => Promise<void> }) {

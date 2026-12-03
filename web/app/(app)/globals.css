@@ -1344,3 +1344,12 @@ html[data-theme=dark] .lp-hero-art .hero-art-dark { display: block; }
 .password-form { display: grid; gap: 12px; max-width: 380px; }
 .password-form .button { justify-self: start; }
 .form-success { margin: 0; color: var(--success, #16a34a); font-size: 13px; }
+
+/* Add secrets dialog: the queue of pairs waiting for one save */
+.pending-secrets { margin: 0; padding: 0; list-style: none; display: grid; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.pending-secrets li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px 4px 12px; border-top: 1px solid var(--line); }
+.pending-secrets li:first-child { border-top: 0; }
+.pending-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; padding: 0; background: transparent; color: var(--text); font-family: var(--font-mono), monospace; font-size: 12px; text-align: left; cursor: pointer; }
+.pending-key:hover { text-decoration: underline; }
+.pending-value { flex: 1; color: var(--faint); font-family: var(--font-mono), monospace; font-size: 12px; }
+.pending-secrets .icon-btn { flex: none; }
