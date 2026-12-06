@@ -109,6 +109,52 @@ describe("secrets", () => {
     expect((await call(deps, path, { token: user.token })).json).toEqual({ values: { A: "1", B: "2" }, revision: second.json.revision });
   });
 
+  test("deleting a secret moves the revision forward", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const { env } = await newProject(deps, user);
+    const path = `/environments/${env.ID}/secrets`;
+    await call(deps, path, { method: "PUT", token: user.token, body: { A: "1", B: "2" } });
+    const before = (await call(deps, `${path}/snapshot`, { token: user.token })).json.revision;
+    await call(deps, `${path}/A`, { method: "DELETE", token: user.token });
+    expect((await call(deps, `${path}/snapshot`, { token: user.token })).json.revision).toBe(before + 1);
+  });
+
+  test("a snapshot the client already holds is a 304 with no audit event", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const { env } = await newProject(deps, user);
+    const path = `/environments/${env.ID}/secrets/snapshot`;
+    await call(deps, `/environments/${env.ID}/secrets`, { method: "PUT", token: user.token, body: { A: "1" } });
+    const reads = async () => (await deps.db.query(`SELECT 1 FROM audit_events WHERE action = 'secret.read' AND target_id = $1`, [env.ID])).length;
+
+    const first = await call(deps, path, { token: user.token });
+    const tag = first.headers.get("ETag")!;
+    expect(tag).toBe(`"rev-${first.json.revision}"`);
+    expect(first.headers.get("Cache-Control")).toBe("no-store");
+    expect(await reads()).toBe(1);
+
+    const same = await call(deps, path, { token: user.token, headers: { "If-None-Match": tag } });
+    expect(same.status).toBe(304);
+    expect(same.text).toBe("");
+    expect(await reads()).toBe(1);
+
+    await call(deps, `/environments/${env.ID}/secrets`, { method: "PUT", token: user.token, body: { A: "2" } });
+    const changed = await call(deps, path, { token: user.token, headers: { "If-None-Match": tag } });
+    expect(changed.status).toBe(200);
+    expect(changed.json.values).toEqual({ A: "2" });
+    expect(await reads()).toBe(2);
+  });
+
+  test("a stranger with a guessed ETag still gets a 403", async () => {
+    const deps = await testDeps();
+    const owner = await newUser(deps);
+    const stranger = await newUser(deps);
+    const { env } = await newProject(deps, owner);
+    const res = await call(deps, `/environments/${env.ID}/secrets/snapshot`, { token: stranger.token, headers: { "If-None-Match": `"rev-0"` } });
+    expect(res.status).toBe(403);
+  });
+
   test("bad bodies are a 400", async () => {
     const deps = await testDeps();
     const user = await newUser(deps);

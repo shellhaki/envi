@@ -134,7 +134,7 @@ export async function call(deps: Deps, path: string, options: RequestOptions = {
   } catch {
     json = undefined;
   }
-  return { status: response.status, json, text };
+  return { status: response.status, json, text, headers: response.headers };
 }
 
 let counter = 0;

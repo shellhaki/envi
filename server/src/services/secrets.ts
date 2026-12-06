@@ -40,6 +40,13 @@ export async function readForService(db: Db, cipher: Cipher, serviceId: string, 
   return values;
 }
 
+// readableRevision is the revision of an environment the user may read. Checking it costs no decryption
+// and records no audit event, so a client can ask cheaply whether its copy is still current.
+export async function readableRevision(db: Db, userId: string, envId: string): Promise<number> {
+  await allow(db, userId, envId, "read");
+  return revision(db, envId);
+}
+
 export async function revision(db: Db, envId: string): Promise<number> {
   const row = await db.one(`SELECT revision FROM environments WHERE id = $1`, [envId]);
   if (!row) throw new NotFound("environment not found");
@@ -93,7 +100,7 @@ export async function putAll(
   });
 }
 
-// remove marks one secret deleted. Its versions are kept.
+// remove marks one secret deleted and moves the revision forward. Its versions are kept.
 // An empty userId means a service token, which was checked by the route.
 export async function remove(db: Db, userId: string, envId: string, key: string): Promise<void> {
   if (userId) await allow(db, userId, envId, "write");
@@ -105,6 +112,7 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
       [envId, key],
     );
     if (!secret) throw new NotFound("secret not found");
+    await tx.exec(`UPDATE environments SET revision = revision + 1 WHERE id = $1`, [envId]);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
        SELECT p.org_id, $1, 'secret.delete', 'secret', $2

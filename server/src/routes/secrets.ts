@@ -27,6 +27,8 @@ export async function getSecrets(c: Ctx) {
   }
 }
 
+const revisionTag = (revision: number) => `"rev-${revision}"`;
+
 // GET /environments/:id/secrets/snapshot returns every value plus the environment's revision.
 export async function getSnapshot(c: Ctx) {
   const { db, cipher } = c.env.deps;
@@ -37,7 +39,15 @@ export async function getSnapshot(c: Ctx) {
       const values = await secrets.readForService(db, cipher, c.get("serviceId"), envId);
       return c.json({ values, revision: await secrets.revision(db, envId) });
     }
-    return c.json(await secrets.snapshot(db, cipher, c.get("userId"), envId));
+    // A client that already holds this revision sends its ETag back and gets a 304: no values, no audit event.
+    const held = c.req.header("If-None-Match");
+    if (held && held === revisionTag(await secrets.readableRevision(db, c.get("userId"), envId))) {
+      return c.body(null, 304, { ETag: held, "Cache-Control": "no-store" });
+    }
+    const snap = await secrets.snapshot(db, cipher, c.get("userId"), envId);
+    c.header("ETag", revisionTag(snap.revision));
+    c.header("Cache-Control", "no-store");
+    return c.json(snap);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "secrets unavailable");
