@@ -202,3 +202,147 @@ impl Api {
         self.store.clear().map_err(ApiError::local)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// A tiny HTTP server. `answer` gets "METHOD /path", the bearer token and the body, and returns
+    /// a status and body. Every request it saw is kept in order.
+    async fn fake(answer: fn(&str, &str, &str) -> (u16, String)) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&seen);
+        tokio::spawn(async move {
+            loop {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 4096];
+                // Read the head, then as much body as Content-Length says.
+                let (head, mut body) = loop {
+                    let n = sock.read(&mut chunk).await.unwrap();
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break (String::from_utf8_lossy(&buf[..i]).to_string(), buf[i + 4..].to_vec());
+                    }
+                };
+                let header = |name: &str| {
+                    head.lines().find_map(|l| l.split_once(':').filter(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()))
+                };
+                let len: usize = header("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
+                while body.len() < len {
+                    let n = sock.read(&mut chunk).await.unwrap();
+                    body.extend_from_slice(&chunk[..n]);
+                }
+                let line: Vec<&str> = head.lines().next().unwrap().split(' ').collect();
+                let route = format!("{} {}", line[0], line[1]);
+                let token = header("authorization").unwrap_or_default().trim_start_matches("Bearer ").to_string();
+                let body = String::from_utf8_lossy(&body).to_string();
+                log.lock().unwrap().push(format!("{route} [{token}]"));
+                let (status, reply) = answer(&route, &token, &body);
+                let res = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                sock.write_all(res.as_bytes()).await.unwrap();
+            }
+        });
+        (base, seen)
+    }
+
+    fn api(base: String) -> (tempfile::TempDir, Api) {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("session.db") };
+        (dir, Api::new(base, store))
+    }
+
+    fn pair(access: &str, refresh: &str) -> String {
+        json!({ "access_token": access, "refresh_token": refresh, "expires_in": 900 }).to_string()
+    }
+
+    #[tokio::test]
+    async fn no_session_means_not_signed_in() {
+        let (base, _) = fake(|_, _, _| (200, "{}".into())).await;
+        let (_d, a) = api(base);
+        assert_eq!(a.call(Method::GET, "/projects", None).await.unwrap_err().code, "not_signed_in");
+    }
+
+    #[tokio::test]
+    async fn an_expired_token_is_refreshed_before_the_call_and_saved() {
+        let (base, seen) = fake(|route, token, body| match route {
+            "POST /auth/refresh" if body.contains("r1") => (200, pair("a2", "r2")),
+            "GET /projects" if token == "a2" => (200, "[]".into()),
+            _ => (401, "{}".into()),
+        })
+        .await;
+        let (_d, a) = api(base);
+        a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 1 }).unwrap();
+        assert_eq!(a.call(Method::GET, "/projects", None).await.unwrap(), json!([]));
+        assert_eq!(a.store.load().unwrap().unwrap().refresh, "r2");
+        assert_eq!(*seen.lock().unwrap(), vec!["POST /auth/refresh []", "GET /projects [a2]"]);
+    }
+
+    #[tokio::test]
+    async fn a_401_refreshes_once_and_retries() {
+        let (base, seen) = fake(|route, token, _| match route {
+            "POST /auth/refresh" => (200, pair("a2", "r2")),
+            "GET /me" if token == "a2" => (200, r#"{"Email":"x"}"#.into()),
+            _ => (401, r#"{"code":"unauthorized","error":"authentication required"}"#.into()),
+        })
+        .await;
+        let (_d, a) = api(base);
+        a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 0 }).unwrap();
+        assert_eq!(a.call(Method::GET, "/me", None).await.unwrap()["Email"], "x");
+        assert_eq!(seen.lock().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn a_refresh_lost_to_the_cli_uses_the_pair_the_cli_saved() {
+        // The server refuses r1 because the CLI already swapped it; the CLI saved a3/r3 meanwhile.
+        static STORE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+        let (base, _) = fake(|route, token, _| match route {
+            "POST /auth/refresh" => {
+                let path = STORE.lock().unwrap().clone().unwrap();
+                Store { path }.save(&Session { access: "a3".into(), refresh: "r3".into(), access_expiry: 0 }).unwrap();
+                (401, r#"{"code":"invalid_refresh","error":"refresh token already used"}"#.into())
+            }
+            "GET /me" if token == "a3" => (200, "{}".into()),
+            _ => (401, "{}".into()),
+        })
+        .await;
+        let (_d, a) = api(base);
+        *STORE.lock().unwrap() = Some(a.store.path.clone());
+        a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 1 }).unwrap();
+        assert_eq!(a.call(Method::GET, "/me", None).await.unwrap(), json!({}));
+    }
+
+    #[tokio::test]
+    async fn a_refused_refresh_with_nothing_newer_means_sign_in_again() {
+        let (base, _) = fake(|_, _, _| (401, "{}".into())).await;
+        let (_d, a) = api(base);
+        a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 1 }).unwrap();
+        assert_eq!(a.call(Method::GET, "/me", None).await.unwrap_err(), ApiError::not_signed_in());
+    }
+
+    #[tokio::test]
+    async fn errors_carry_the_servers_code_and_message() {
+        let (base, _) = fake(|route, _, _| match route {
+            "PUT /bad" => (409, r#"{"code":"stale_revision","error":"someone else wrote first"}"#.into()),
+            _ => (500, "oops".into()),
+        })
+        .await;
+        let (_d, a) = api(base);
+        let e = a.raw(Method::PUT, "/bad", Some(&json!({})), Some("t")).await.unwrap_err();
+        assert_eq!(e, ApiError { status: 409, code: "stale_revision".into(), message: "someone else wrote first".into() });
+        let e = a.raw(Method::GET, "/other", None, Some("t")).await.unwrap_err();
+        assert_eq!((e.status, e.code.as_str(), e.message.as_str()), (500, "", "The server answered 500."));
+    }
+
+    #[tokio::test]
+    async fn an_unreachable_server_is_offline_not_signed_out() {
+        let (_d, a) = api("http://127.0.0.1:9".into());
+        a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 1 }).unwrap();
+        assert_eq!(a.call(Method::GET, "/me", None).await.unwrap_err().code, "offline");
+    }
+}
