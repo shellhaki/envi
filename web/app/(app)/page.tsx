@@ -61,7 +61,7 @@ export default async function Home() {
     <header className="site-header">
       <div className="site-header-inner">
         <Brand />
-        <nav><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link href="/download">Mac app</Link><Link href="/changelog">Changelog</Link></nav>
+        <nav><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link href="/download">Desktop</Link><Link href="/changelog">Changelog</Link></nav>
         <div className="header-actions">
           <ThemeToggle />
           <a className="button ghost" href={CLOUD_URL}>Envi Cloud</a>
@@ -268,7 +268,7 @@ export default async function Home() {
 
     <footer className="lp-footer">
       <div><Brand /><span>Secrets workflow for modern teams.</span></div>
-      <nav><a href={DOCS}>Docs</a><Link href="/download">Mac app</Link><Link href="/changelog">Changelog</Link><a href={GITHUB}>GitHub</a><a href={CLOUD_URL}>Envi Cloud</a></nav>
+      <nav><a href={DOCS}>Docs</a><Link href="/download">Desktop</Link><Link href="/changelog">Changelog</Link><a href={GITHUB}>GitHub</a><a href={CLOUD_URL}>Envi Cloud</a></nav>
     </footer>
     <CookieConsent />
   </div>;
