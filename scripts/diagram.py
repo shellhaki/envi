@@ -161,7 +161,7 @@ dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envi
 text(370, 420, "make deploy-web", 16, GREY)
 
 live = box(370, 460, 500, 90, "ProjectLive · Durable Object (server/src/live.ts)\none per project: holds watching apps' WebSockets,\nsays \"changed\" after a write")
-inst = box(370, 890, 500, 80, "envi-install · install/index.ts\ninstall.envisecrets.com · install.sh / .ps1")
+inst = box(370, 890, 500, 80, "envi-install · install/index.ts\ninstall.envisecrets.com · install.sh / .ps1\n/desktop: Mac app download and update feed")
 api = box(370, 620, 500, 150, f"envi-api · server/src/worker.ts\napi.envisecrets.com\n{TOTAL} endpoints, see below\ncron trigger: billing pass, hourly", YELLOW)
 text(370, 800, "the same app runs under Bun.serve\n(server/src/server.ts) for self-hosting", 16, GREY)
 
@@ -190,6 +190,7 @@ arrow([(874, 630), (940, 630), (940, 170), (1356, 170)], "checkout, charges\nweb
 arrow([(874, 760), (940, 760), (940, 905), (1356, 905)], "login codes, invites,\nwelcome, announcements",
       start=api, end=resend, color=PURPLE)
 arrow([(120, 1056), (120, 664)], "downloads\nbinary", start=gh, end=term, color=PURPLE)
+arrow([(366, 950), (300, 950), (300, 1000), (180, 1000), (180, 1056)], "newest desktop-v\nrelease", start=inst, end=gh, color=PURPLE, dashed=True)
 arrow([(524, 1110), (620, 1110), (620, 1004)], "wrangler deploy\nafter tests pass", start=gh, color=PURPLE, dashed=True)
 
 
