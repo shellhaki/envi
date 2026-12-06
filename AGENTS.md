@@ -1,3 +1,9 @@
+# Envi: start here
+
+Read these before changing anything:
+* docs/GUIDELINES.md: how the repo fits together, how to run and test it, and the habits for code, commits and safety.
+* docs/DESIGN.md: colours, type, components, motion and writing for the website, dashboard and docs. Read it before any UI work, and update it when you change a design token or a shared component.
+
 # rules for makig changes to the api:
 * the API server is the TypeScript app in server/ (Hono). src/app.ts holds every route; src/worker.ts runs it on Cloudflare Workers (production), src/server.ts on Bun (local). install/ holds the install scripts and the Worker that serves them, a separate project with no secrets. web/ is the Next.js site, docs and Envi Cloud dashboard, deployed as the envi-web Worker with OpenNext (`make deploy-web`). The only Go left is the CLI, in cli/ (cmd/envi, internal/cli).
 * if you make a new endpoint, or any new endpoints added, report back to me what they do and the endpoint (method & param/body & middleware if possible)

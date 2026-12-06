@@ -1,0 +1,169 @@
+# Envi design
+
+How Envi looks and behaves, for anyone (person or agent) changing the website, the dashboard or the docs.
+The source of truth is the token block at the top of `web/app/(app)/globals.css`. If this file and the
+CSS disagree, the CSS wins and this file needs fixing.
+
+## The idea
+
+The logo is a `.env` line with its value hidden: a black bar (the key) and three ember dots (the hidden
+value). The interface follows it:
+
+- Black and white do almost all of the work.
+- Ember orange is the one colour. It marks the single most important action or state on a screen.
+- Grays are true neutrals, with no blue tint.
+- Type is tight Inter. Code and keys are JetBrains Mono.
+- Dark mode is true black (`#000`), not dark gray.
+
+The look aims to feel like a precise tool: calm, dense where it needs to be, and with nothing on screen
+just for decoration.
+
+## Colour
+
+Always use the CSS variables, never raw hex in components. Both themes define every token, so a
+component written with tokens works in light and dark without extra rules.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--bg` | `#fafafa` | `#000000` | Page background |
+| `--surface` | `#ffffff` | `#0a0a0a` | Cards, panels, dialogs, inputs |
+| `--surface-2` | `#f5f5f5` | `#141414` | Hover fills, table heads, quiet fills |
+| `--surface-3` | `#ebebeb` | `#1f1f1f` | Pressed or nested fills |
+| `--line` | `#e8e8e8` | `#222222` | Default borders and dividers |
+| `--line-strong` | `#d6d6d6` | `#333333` | Input borders, hovered borders |
+| `--text` | `#000000` | `#fafafa` | Headings, main text |
+| `--text-2` | `#404040` | `#d4d4d4` | Body text, labels |
+| `--muted` | `#737373` | `#a3a3a3` | Secondary text, descriptions |
+| `--faint` | `#a3a3a3` | `#737373` | Eyebrows, placeholders, idle icons |
+| `--primary` / `--primary-text` | black / white | white / black | Primary buttons |
+| `--accent` | `#ff9b3d` | `#ff9b3d` | Ember, as a fill |
+| `--accent-on` | `#000000` | `#000000` | Text on ember |
+| `--accent-weak` | ember 16% | ember 14% | Selected rows, soft highlights |
+| `--accent-line` | ember 45% | ember 45% | Selected borders |
+| `--success`, `--warning`, `--danger`, `--info` (and `-weak`) | | | Status only |
+
+### Ember rules
+
+- The ember gradient is `linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a)`. It is the logo's dots.
+- Ember is a **fill with black on top**. Never use it as text colour on a light background: it fails
+  contrast.
+- One ember call to action per screen (`.button.accent`). A second one cancels the first. Everything else
+  is primary (black or white), secondary (outlined) or ghost.
+- Small ember marks are fine for state: the active nav item's left tick, the "Selected" badge, a selected
+  card's border, the soft ring around a focused input, text selection.
+- Red (`--danger`) is only for destructive actions and production badges. Do not use it for emphasis.
+
+### Things that stay dark in both themes
+
+The sign-in page's right-hand panel and code blocks on the landing page are always dark. Anything placed
+on them uses fixed dark colours (see `.auth-aside .cli-box` in `globals.css`), not the theme tokens.
+
+## Type
+
+- **Inter** (`--font-inter`) for everything, 14px body, `letter-spacing: var(--tracking-body)` (-0.006em).
+- **JetBrains Mono** (`--font-mono`) for secret keys, values, commands, IDs and code.
+- Headings are weight 600 with tight tracking: `--tracking-tight` (-0.019em) for h2/h3 and dialog titles,
+  `--tracking-tighter` (-0.032em) for page titles (26px) and large numbers.
+- Eyebrows and table heads: 11px, weight 600, uppercase, `letter-spacing: .1em`, colour `--faint` or
+  `--muted` (`.kicker`, `.page-title .eyebrow`).
+- Numbers that change or line up use `font-variant-numeric: tabular-nums`.
+
+## Shape and depth
+
+- Radii: `--r-sm` 6px (small chips, focus rings), `--r` 8px (buttons, inputs), `--r-lg` 12px (panels,
+  cards, dialogs), `--r-xl` 16px (large landing blocks). Pills and badges are fully round (999px).
+- Borders do the structural work, not shadows. A panel is `1px solid var(--line)` on `--surface`.
+- Shadows are soft and rare: `--shadow-sm` for raised controls, `--shadow-lg` for dialogs and popovers.
+- No coloured shadows, no glows, no gradients other than the ember one.
+
+## Components
+
+All styles are plain CSS classes in `web/app/(app)/globals.css`, grouped by area. Tailwind is installed
+but the app does not use utility classes; keep to the existing class names and add new rules next to the
+area they belong to. The docs site has its own copy of the tokens in `web/app/docs/docs.css` (it deploys
+separately), so a token change goes in both files.
+
+| Need | Use |
+|---|---|
+| Main action | `.button.primary` (or `.button.accent` if it is the screen's one ember action) |
+| Other actions | `.button.secondary`, `.button.ghost`; `.button.large` for 44px auth and hero buttons |
+| Destructive | `.button.danger` in a confirm step, `.button.danger-text` or `.button.ghost.danger` inline |
+| Icon only | `.icon-button` (36px square), always with `aria-label` |
+| Status label | `.badge` with `.prod`, `.dev`, `.success`, `.pending`, `.selected` |
+| Page header | `.page-title` with `.eyebrow`, `h1`, one-line `p`, and the page action on the right |
+| Section | `.panel` with `.panel-head` |
+| Numbers | `.stat-cards` / `.stat-card` |
+| Lists | `.data-table` |
+| Project and environment pickers | `.context-bar` with `components/select.tsx` |
+| Forms in a dialog | `.dialog` with `label > input` (labels sit above fields, 12px, `--text-2`) |
+| Feedback | `components/toast.tsx`; errors stay longer than notices |
+| Loading | `components/loader.tsx`, `.spinner` inside buttons, skeletons for stat numbers |
+
+### Dialogs
+
+Dialogs open as a sheet from the right edge (`.dialog-backdrop` > `.dialog`): full height, 480px wide,
+sliding in over 320ms with `cubic-bezier(.32, .72, 0, 1)`. On phones the sheet takes the full screen.
+Closing plays it backwards in 220ms: wrap every close handler in `leave()` from `web/lib/sheet.ts`, which slides
+the sheet out before React removes it. The last button or action row sits at the bottom edge of the sheet.
+Clicking the backdrop closes it, except while a request is in flight. A dialog holding unsaved input asks
+before it throws the input away.
+
+### Icons
+
+`lucide-react` only. 15px inside buttons, 16-17px in icon buttons and nav, 1.5-2px stroke as shipped.
+Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inline SVG.
+
+## Motion
+
+- Fast and purposeful. Hover and colour changes: 150ms ease. Entrances: 200-320ms, ease-out or the sheet
+  curve above. Nothing bounces on hover.
+- Things enter from where they come from: toasts rise from the bottom, sheets slide from the right,
+  swapped text fades and slides a few pixels.
+- Every animation has a `prefers-reduced-motion: reduce` rule that turns it off.
+
+## The homepage
+
+The homepage (everything under `.site-page`) has its own stricter style, like a technical drawing. The dashboard
+does not use it.
+
+- One 1200px column framed by 1px lines, sections split by full-width lines, and a small "+" where a section
+  line meets the frame.
+- Headings are weight 500 with -0.035em tracking. Each heading marks one word with `<mark className="hl">`:
+  the ember gradient as a block behind black text. One mark per heading, never more.
+- Buttons, cards, panels and pills are square (no radius). Main buttons start with a `ChevronRight` icon.
+- Labels (`.kicker`) are 11px code-font caps after a small ember square.
+- Product shots are real dashboard markup on an ember gradient panel with a little grain.
+- One inverted band (the security facts), with stepped pixel squares leading into it.
+
+## Layout
+
+- Dashboard: fixed sidebar (collapsible), a thin top bar, and `.product-page` content up to 1160px wide
+  (28px side padding, 16px on phones). Page title, then the context bar, then panels with 16px gaps.
+- Marketing pages: sections up to 1200px wide with 24px side padding and large vertical gaps (128px).
+- The page never scrolls sideways. Long keys and values truncate with an ellipsis or scroll inside their
+  own box.
+- Below 560px, dialogs go full screen and grids collapse to one column. Check every change at 390px wide.
+
+## Writing in the interface
+
+- Plain words, short sentences, sentence case ("Add secret", not "Add Secret").
+- Say what happens, not what the system is: "We email you a short-lived code", not "OTP authentication".
+- Button labels are verbs. Empty states say what will appear and how to make it appear.
+- No emoji anywhere in the product or the docs.
+- Never show a secret value unless the person asked to reveal it; mask with dots by default.
+
+## Accessibility
+
+- Text contrast at least 4.5:1. This is why ember is never text on white.
+- Every icon-only control has an `aria-label`; decorative SVGs have `aria-hidden="true"`.
+- Focus is always visible: a 2px outline in `--text`, offset 2px. Focused inputs get a `--text` border
+  and a 3px `--accent-weak` ring instead.
+- Everything works with the keyboard. Enter submits; in the add-secrets dialog Enter in the key field adds
+  the pair.
+
+## Brand assets
+
+Logo files live in `web/public/` (`envi-logo-with-text-light-mode.png`, `-dark-mode.png`, `envi-icon.png`,
+favicons, `apple-touch-icon.png`). Use `components/brand.tsx` to show the logo; it switches with the theme.
+Logo rules: the dots always sit under the bar, only the dots carry colour, and keep one dot's width of
+clear space around the mark.
