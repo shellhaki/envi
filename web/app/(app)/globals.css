@@ -441,6 +441,15 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .changelog-entry h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; }
 .changelog-entry p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.65; }
 .changelog-entry ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; font-size: 14px; line-height: 1.6; }
+
+/* envisecrets.com/download: the changelog's page frame, a download button and the first-open steps. */
+.download-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+.download kbd { font-family: var(--font-mono); font-size: .9em; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); }
+.download-steps { padding: 40px 0; border-top: 1px solid var(--line); }
+.download-steps h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; }
+.download-steps p { margin: 0 0 18px; max-width: 640px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+.download-steps p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.download-steps ol { margin: 0; padding-left: 20px; list-style: decimal; display: grid; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
 .changelog-entry li::marker { color: var(--muted); }
 .changelog code { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-2); font-family: var(--font-mono), monospace; font-size: .88em; overflow-wrap: anywhere; }
 @media (max-width: 720px) {

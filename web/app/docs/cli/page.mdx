@@ -530,6 +530,12 @@ Scripts checking `envi`'s exit status can distinguish failure kinds without pars
 | `6` | API error |
 | `7` | Payment required — the organization's plan doesn't allow it, e.g. adding a second person on the free plan |
 
+## The Mac app
+
+### `envi desktop`
+
+Opens Envi for Mac. If it isn't installed, it says so and prints where to download it ([envisecrets.com/download](https://envisecrets.com/download)), exiting with `5`. On Linux and Windows it explains that the app is macOS only for now. The app and the CLI share one sign-in, so signing in to either signs in both.
+
 ## Updating
 
 ### `envi update check`

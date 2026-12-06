@@ -12,6 +12,19 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-06",
+    title: "Envi for Mac, and envi desktop",
+    summary: "A Mac app with a menu bar panel and a window, downloadable from envisecrets.com/download. It keeps itself up to date.",
+    changes: [
+      "Press `⌥⌘E` in any app to find a secret and copy it; the clipboard clears after 30 seconds.",
+      "The window does everything the dashboard does, plus Compare (secrets missing or different across environments) and a `⌘K` command menu.",
+      "Pages show what they loaded last at once and refresh in the background; a teammate's change appears within seconds. Offline, a crossed-out cloud shows and the last data stays on screen.",
+      "The app checks for updates on its own and offers a restart when one is downloaded, or use Envi > Check for Updates.",
+      "`envi desktop` opens the app, or tells you where to download it.",
+      "Deleting a secret now moves the environment's revision forward, so other clients see the change.",
+    ],
+  },
+  {
+    date: "2026-12-06",
     title: "A new logo",
     summary: "Envi's mark is now KEY = •••: the equals sign of a .env line, with the value side hidden behind the three dots Envi shows for a secret.",
     changes: [
