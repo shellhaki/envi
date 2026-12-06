@@ -1,0 +1,76 @@
+name: Desktop release
+
+# Builds the Mac app when a desktop-v<version> tag is pushed, and publishes Envi.dmg plus what the
+# in-app updater reads. Releases are never marked "latest": install.sh reads the latest release to
+# find the CLI, and install.envisecrets.com/desktop finds the newest desktop-v release by its tag.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           contents of ~/.tauri/envi-desktop.key
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  contents of ~/.tauri/envi-desktop.key.password
+# The app is ad-hoc signed (no Apple account), so the first open of a downloaded copy needs
+# System Settings > Privacy & Security > Open Anyway.
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Rust for both Mac chips
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: The tag matches the app's version
+        run: |
+          tag="${GITHUB_REF_NAME#desktop-v}"
+          version=$(bun -e 'console.log(require("./src-tauri/tauri.conf.json").version)')
+          if [ "$tag" != "$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match tauri.conf.json version $version" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - run: bun install --frozen-lockfile
+      - run: bun test src && bunx tsc --noEmit
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build one app for both chips
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bun run tauri build --target universal-apple-darwin
+
+      - name: Collect the files and write the update manifest
+        run: |
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir -p ../dist
+          cp "$bundle"/dmg/*.dmg ../dist/Envi.dmg
+          cp "$bundle"/macos/Envi.app.tar.gz ../dist/Envi.app.tar.gz
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/Envi.app.tar.gz"
+          SIGNATURE="$(cat "$bundle"/macos/Envi.app.tar.gz.sig)" URL="$url" bun -e '
+            const entry = { signature: process.env.SIGNATURE, url: process.env.URL };
+            const manifest = {
+              version: process.env.VERSION,
+              notes: "See envisecrets.com/changelog",
+              pub_date: new Date().toISOString(),
+              platforms: { "darwin-aarch64": entry, "darwin-x86_64": entry },
+            };
+            await Bun.write("../dist/latest.json", JSON.stringify(manifest, null, 2));
+          '
+
+      - name: Publish, without marking it the latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ../dist/Envi.dmg ../dist/Envi.app.tar.gz ../dist/latest.json \
+            --title "Envi for Mac $VERSION" --notes "Download: https://envisecrets.com/download" --latest=false

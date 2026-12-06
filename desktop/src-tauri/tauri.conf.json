@@ -77,6 +77,18 @@
     ],
     "category": "DeveloperTool",
     "shortDescription": "The environment secrets manager for your team",
-    "copyright": "Envi"
+    "copyright": "Envi",
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ1NDMxOTU1RjA3NEY2RTMKUldUajluVHdWUmxEUmN5Y1kyNUh3ekJhTy84eDMwYXdKRTNFaXYzajlkcWl2TlFHUzUyWHVlUE4K",
+      "endpoints": [
+        "https://install.envisecrets.com/desktop/latest.json"
+      ]
+    }
   }
 }

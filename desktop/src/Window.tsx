@@ -16,7 +16,8 @@ import { SharingPage } from "./pages/Sharing";
 import { TokensPage } from "./pages/Tokens";
 import { UsersPage } from "./pages/Users";
 import { SignIn, SyncIndicator, useAccount, useBackgroundChecks } from "./shared";
-import { Kbd, Mark, Toasts } from "./ui";
+import { Kbd, Mark, Toasts, useToast } from "./ui";
+import { UpdateReady, useUpdates } from "./update";
 
 export default function Window() {
   const { status, error, reload } = useAccount();
@@ -38,6 +39,8 @@ function Shell() {
   const [newProject, setNewProject] = useState(false);
   useIntent("new-project", () => setNewProject(true));
   useBackgroundChecks();
+  const toast = useToast();
+  const updates = useUpdates(useCallback((text: string, error?: boolean) => toast(text, { error }), [toast]));
 
   const nav: NavItem[] = [
     { page: "overview", label: "Overview", icon: <LayoutGrid />, keys: "1" },
@@ -61,6 +64,7 @@ function Shell() {
       if (kind === "go") app.go(name as Page);
       else if (name === "palette") setPalette((p) => !p);
       else if (name === "new-project") setNewProject(true);
+      else if (name === "check-update") updates.look(false);
       else if (name === "reload") { app.reloadProjects(); app.reloadEnvs(); app.reloadSnap(); }
       else {
         if (["new-secret", "import", "copy-env", "find"].includes(name) && app.page !== "secrets") app.go("secrets");
@@ -68,7 +72,7 @@ function Shell() {
       }
     });
     return () => { off.then((f) => f()); };
-  }, [app.go, app.ask, app.page, app.reloadProjects, app.reloadEnvs, app.reloadSnap]);
+  }, [app.go, app.ask, app.page, app.reloadProjects, app.reloadEnvs, app.reloadSnap, updates.look]);
 
   const PageView = {
     overview: OverviewPage, secrets: SecretsPage, compare: ComparePage, sharing: SharingPage, tokens: TokensPage,
@@ -88,6 +92,7 @@ function Shell() {
           <span className="nav-label">Account</span>
           {account.filter((n) => n.show !== false).map((n) => <NavButton key={n.page} item={n} />)}
         </nav>
+        <UpdateReady version={updates.ready} busy={updates.busy} restart={updates.restart} />
         <div className="sidebar-foot">
           <span className="avatar">{app.me.Email.slice(0, 2).toUpperCase()}</span>
           <span className="who" title={app.me.Email}>{app.me.Email}</span>

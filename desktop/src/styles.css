@@ -288,6 +288,11 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .nav-item.active { background: var(--sidebar-active); color: var(--text); font-weight: 500; }
 .nav-item.active svg { color: var(--text); }
 .nav-item.active::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ember); }
+/* A downloaded update waiting for a restart. */
+.update-ready { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: 12.5px; text-align: left; }
+.update-ready:hover { background: var(--sidebar-hover); }
+.update-ready svg { width: 14px; height: 14px; color: var(--accent); }
+.update-ready .update-action { font-weight: 600; }
 .sidebar-foot { display: flex; align-items: center; gap: 8px; padding: 8px 6px 0; border-top: 1px solid var(--line); }
 .who { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

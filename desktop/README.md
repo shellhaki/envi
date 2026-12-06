@@ -33,4 +33,17 @@ ENVI_API_URL=http://127.0.0.1:8090 bun tauri dev   # against a local API
 make test-desktop                                  # bun test, tsc, cargo test
 ```
 
-Signing, the `.dmg` and auto-update are still to do.
+## Release
+
+Bump `version` in `src-tauri/tauri.conf.json`, commit, then push a tag `desktop-v<version>`.
+`.github/workflows/desktop-release.yml` builds one app for both Mac chips, then publishes `Envi.dmg`,
+the update bundle and `latest.json` as a GitHub release that is not marked latest, so `install.sh`
+still finds the CLI.
+
+- envisecrets.com/download links to `install.envisecrets.com/desktop`, which sends people to the newest
+  `Envi.dmg`. The app's updater reads `install.envisecrets.com/desktop/latest.json`.
+- Updates are signed with the key in `~/.tauri/envi-desktop.key`; its public half is in
+  `tauri.conf.json`. The workflow needs the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Lose the key and installed apps can't update.
+- The app is ad-hoc signed, not notarized, so a downloaded copy needs Open Anyway in Privacy & Security
+  the first time. `envi desktop` opens it from the terminal.

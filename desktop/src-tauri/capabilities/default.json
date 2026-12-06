@@ -9,6 +9,8 @@
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
-    "core:window:allow-hide"
+    "core:window:allow-hide",
+    "updater:default",
+    "process:allow-restart"
   ]
 }
