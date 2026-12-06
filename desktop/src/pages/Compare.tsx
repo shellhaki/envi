@@ -1,6 +1,7 @@
 // Every environment of the project side by side: which names are missing where, and which values differ.
 import { ArrowLeftRight, Check, Eye, EyeOff, Plus, RefreshCw, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp } from "../app";
 import { Env, envi, errorText } from "../lib/envi";
 import { compareRows, matches } from "../lib/format";
@@ -21,11 +22,11 @@ export function ComparePage() {
 
   const load = useCallback(async () => {
     if (!ids) return;
-    setValues(null);
     try { setValues((await Promise.all(ids.split(",").map((id) => envi.snapshot(id)))).map((s) => s.values)); }
     catch (e) { setValues([]); app.fail(e); }
   }, [ids, app.fail]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setValues(null); load(); }, [load]);
+  useChanged(load);
   useEffect(() => {
     const hide = () => setReveal(false);
     addEventListener("blur", hide);

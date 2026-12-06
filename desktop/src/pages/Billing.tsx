@@ -1,6 +1,7 @@
 // The plan for your own organization. Payment pages open in the browser; the rest happens here.
 import { CreditCard, ExternalLink, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp } from "../app";
 import { call, envi } from "../lib/envi";
 import { money, shortDate } from "../lib/format";
@@ -30,6 +31,7 @@ export function BillingPage() {
     call<Overview>("GET", "/billing").then((d) => { setData(d); if (d.account.plan === "payg") setCurrency(d.account.currency); }).catch((e) => app.fail(e));
   }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
 
   // Checkout and the card portal are payment pages, so they open in the browser.
   async function act(name: string, path: string, body?: unknown) {

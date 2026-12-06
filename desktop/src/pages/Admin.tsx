@@ -2,6 +2,7 @@
 // Announcers see only announcements; the rest needs the manage role.
 import { Gauge, Megaphone, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp } from "../app";
 import { call, errorText, Operator } from "../lib/envi";
 import { money, shortDate } from "../lib/format";
@@ -49,6 +50,7 @@ function useStats() {
   const [stats, setStats] = useState<Stats | null>(null);
   const load = useCallback(() => { call<Stats>("GET", "/admin/stats").then(setStats).catch(app.fail); }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
   return [stats, load] as const;
 }
 
@@ -154,6 +156,7 @@ function Operators() {
   const [adding, setAdding] = useState(false);
   const load = useCallback(() => { call<{ operators: Operator[] }>("GET", "/admin/operators").then((r) => setList(r.operators ?? [])).catch(app.fail); }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
   if (!list) return <Loading />;
   return <section className="panel">
     <div className="panel-head"><h2>Operators</h2><button className="button secondary small" onClick={() => setAdding(true)}><UserPlus />Add operator</button></div>
@@ -198,6 +201,7 @@ function Announce() {
   const [writing, setWriting] = useState(false);
   const load = useCallback(() => { call<{ announcements: Announcement[]; recipients: number }>("GET", "/admin/announcements").then(setData).catch(app.fail); }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
   if (!data) return <Loading />;
   return <section className="panel">
     <div className="panel-head"><div><h2>Announcements</h2><p className="muted small">Goes to {nf.format(data.recipients)} people who haven't unsubscribed.</p></div>

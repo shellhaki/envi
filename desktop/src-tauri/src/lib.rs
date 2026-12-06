@@ -1,8 +1,10 @@
 // The Envi desktop app: a window and a menu bar panel, both its own client of the Envi API.
 
 mod api;
+mod cache;
 mod session;
 
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,9 +19,42 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
 use api::{Api, ApiError, DeviceCode};
+use cache::Cache;
 use session::Store;
 
 type Shared = Arc<Api>;
+
+/// What both windows show about freshness: the cache, whether a background check is running, and
+/// whether the API could be reached last time.
+#[derive(Default)]
+struct Freshness {
+    cache: Cache,
+    checking: AtomicUsize,
+    offline: AtomicBool,
+}
+
+type Synced = Arc<Freshness>;
+
+impl Freshness {
+    fn state(&self) -> Value {
+        json!({ "checking": self.checking.load(Ordering::SeqCst) > 0, "online": !self.offline.load(Ordering::SeqCst) })
+    }
+
+    /// Notes whether a request reached the API, and tells the windows when that changes.
+    fn reached(&self, app: &AppHandle, ok: bool) {
+        if self.offline.swap(!ok, Ordering::SeqCst) == ok {
+            let _ = app.emit("sync", self.state());
+        }
+    }
+
+    fn note<T>(&self, app: &AppHandle, result: &Result<T, ApiError>) {
+        match result {
+            Err(e) if e.code == "offline" => self.reached(app, false),
+            Err(e) if e.status == 0 => {}
+            _ => self.reached(app, true),
+        }
+    }
+}
 
 // How long a copied secret stays on the clipboard.
 const CLIPBOARD_SECONDS: u64 = 30;
@@ -35,32 +70,124 @@ async fn status(api: State<'_, Shared>) -> Result<Value, ApiError> {
 
 /// Starts a browser sign-in and returns the code to show. "auth-changed" fires when it ends.
 #[tauri::command]
-async fn sign_in(app: AppHandle, api: State<'_, Shared>) -> Result<DeviceCode, ApiError> {
+async fn sign_in(app: AppHandle, api: State<'_, Shared>, sync: State<'_, Synced>) -> Result<DeviceCode, ApiError> {
     let d = api.start_device().await?;
     let target = if d.verification_uri_complete.is_empty() { &d.verification_uri } else { &d.verification_uri_complete };
     let _ = app.opener().open_url(target, None::<&str>);
     let api = Arc::clone(&api);
+    let sync = Arc::clone(&sync);
     let pending = d.clone();
     tauri::async_runtime::spawn(async move {
         let result = api.finish_device(&pending).await;
+        sync.cache.clear();
         let _ = app.emit("auth-changed", json!({ "ok": result.is_ok(), "error": result.err().map(|e| e.message) }));
     });
     Ok(d)
 }
 
 #[tauri::command]
-async fn sign_out(app: AppHandle, api: State<'_, Shared>) -> Result<(), ApiError> {
+async fn sign_out(app: AppHandle, api: State<'_, Shared>, sync: State<'_, Synced>) -> Result<(), ApiError> {
     api.sign_out().await?;
+    sync.cache.clear();
     let _ = app.emit("auth-changed", json!({ "ok": false }));
     Ok(())
 }
 
 /// Any API call the interface needs, sent with the session. The routes that hand out or take tokens
 /// stay on this side, so the interface never holds one.
+///
+/// A GET answers from the cache when it can and checks with the API in the background; "changed" tells
+/// the windows when the answer moved. Any write empties the cache, since it can change what any page
+/// shows.
 #[tauri::command]
-async fn request(api: State<'_, Shared>, method: String, path: String, body: Option<Value>) -> Result<Value, ApiError> {
+async fn request(app: AppHandle, api: State<'_, Shared>, sync: State<'_, Synced>, method: String, path: String, body: Option<Value>) -> Result<Value, ApiError> {
     let method = allowed(&method, &path)?;
-    api.call(method, &path, body).await
+    if method != Method::GET {
+        let result = api.call(method, &path, body).await;
+        sync.note(&app, &result);
+        if result.is_ok() {
+            sync.cache.clear();
+        }
+        return result;
+    }
+    if let Some((value, due)) = sync.cache.get(&path) {
+        if due {
+            tauri::async_runtime::spawn(check(app, Arc::clone(&api), Arc::clone(&sync), vec![path]));
+        }
+        return Ok(value);
+    }
+    let result = api.call_reply(Method::GET, &path, None, None).await;
+    sync.note(&app, &result);
+    let reply = result?;
+    let value = reply.value.unwrap_or(Value::Null);
+    sync.cache.put(&path, value.clone(), reply.etag);
+    Ok(value)
+}
+
+/// Checks cached answers with the API, sending each one's ETag so an unchanged snapshot costs a 304.
+async fn check(app: AppHandle, api: Shared, sync: Synced, paths: Vec<String>) {
+    if paths.is_empty() {
+        return;
+    }
+    if sync.checking.fetch_add(1, Ordering::SeqCst) == 0 {
+        let _ = app.emit("sync", sync.state());
+    }
+    let mut paths = paths.into_iter();
+    for path in paths.by_ref() {
+        let etag = sync.cache.etag(&path);
+        let header = etag.as_deref().map(|t| ("If-None-Match", t));
+        let result = api.call_reply(Method::GET, &path, None, header).await;
+        sync.note(&app, &result);
+        match result {
+            Ok(reply) => match reply.value {
+                None => sync.cache.unchanged(&path),
+                Some(value) => {
+                    if sync.cache.put(&path, value, reply.etag) {
+                        let _ = app.emit("changed", &path);
+                    }
+                }
+            },
+            // Offline: keep what we have and stop; the rest would fail the same way.
+            Err(e) if e.code == "offline" => {
+                sync.cache.check_failed(&path);
+                break;
+            }
+            // Access was lost or the thing is gone: forget it so the page asks again and shows why.
+            Err(_) => {
+                sync.cache.remove(&path);
+                let _ = app.emit("changed", &path);
+            }
+        }
+    }
+    for path in paths {
+        sync.cache.check_failed(&path);
+    }
+    if sync.checking.fetch_sub(1, Ordering::SeqCst) == 1 {
+        let _ = app.emit("sync", sync.state());
+    }
+}
+
+/// Checks what the windows showed lately. The main window calls it when it comes forward and every
+/// 30 seconds while it is on screen.
+#[tauri::command]
+async fn recheck(app: AppHandle, window: tauri::Window, api: State<'_, Shared>, sync: State<'_, Synced>) -> Result<(), ApiError> {
+    if !window.is_visible().unwrap_or(false) {
+        return Ok(());
+    }
+    let paths = sync.cache.due();
+    if paths.is_empty() && sync.offline.load(Ordering::SeqCst) {
+        // Nothing to check, but the windows still need to know when the connection is back.
+        let ok = api.reachable().await;
+        sync.reached(&app, ok);
+        return Ok(());
+    }
+    tauri::async_runtime::spawn(check(app, Arc::clone(&api), Arc::clone(&sync), paths));
+    Ok(())
+}
+
+#[tauri::command]
+fn sync_state(sync: State<'_, Synced>) -> Value {
+    sync.state()
 }
 
 /// Revokes a service token. The API takes the token in a header, which `request` doesn't send.
@@ -217,8 +344,18 @@ pub fn run() {
                 .build(),
         )
         .manage(api)
-        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, request, revoke_service_token, copy_secret, open_main, open_url])
+        .manage(Synced::default())
+        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, request, recheck, sync_state, revoke_service_token, copy_secret, open_main, open_url])
         .setup(|app| {
+            // Drop cached answers nobody has looked at for a while, secret values included.
+            let sync = Arc::clone(&*app.state::<Synced>());
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    sync.cache.drop_idle(cache::IDLE);
+                }
+            });
+
             app.set_menu(app_menu(app.handle())?)?;
             app.on_menu_event(|app, e| {
                 let id = e.id().as_ref();

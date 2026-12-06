@@ -1,6 +1,7 @@
 // Who read or changed what, and when, across the organization that owns the project.
 import { Activity, Eye, Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp } from "../app";
 import { relativeTime } from "../lib/dotenv";
 import { AuditEvent, envi } from "../lib/envi";
@@ -19,10 +20,10 @@ export function ActivityPage() {
 
   const load = useCallback(() => {
     if (!orgId) return;
-    setEvents(null);
     envi.activity(orgId).then(setEvents).catch((e) => { setEvents([]); app.fail(e); });
   }, [orgId, app.fail]);
-  useEffect(load, [load]);
+  useEffect(() => { setEvents(null); load(); }, [load]);
+  useChanged(load);
 
   const shown = useMemo(() => (events ?? []).filter((e) => (filter === "all" || actionKind(e.action) === filter)
     && matches(`${e.actor} ${actionLabel(e.action)} ${e.target_type} ${e.target_id}`, query)), [events, filter, query]);

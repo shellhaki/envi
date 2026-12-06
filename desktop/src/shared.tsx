@@ -1,9 +1,9 @@
 // State both the window and the menu bar panel use: the signed-in account, the chosen project and
 // environment, the theme, and the sign-in screen.
 import { listen } from "@tauri-apps/api/event";
-import { LogIn } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { DeviceCode, Env, envi, errorText, Project, Status } from "./lib/envi";
+import { CloudOff, LogIn } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DeviceCode, Env, envi, errorText, Project, recheck, Status, syncState, SyncState } from "./lib/envi";
 import { Mark } from "./ui";
 
 // The signed-in state. It reloads when a sign-in ends or the person signs out, in this window or another.
@@ -64,6 +64,8 @@ export function useSelection(signedIn: boolean, onError: (e: unknown) => void = 
     return () => removeEventListener("storage", onStorage);
   }, []);
 
+  useChanged(() => { reloadProjects(); reloadEnvs(); });
+
   return { projects, envs, project, env, pickProject, pickEnv, reloadProjects, reloadEnvs };
 }
 
@@ -123,4 +125,69 @@ export function SignIn({ compact = false }: { compact?: boolean }) {
       </div>
     </div>
   );
+}
+
+// Runs fn when a background check finds that something the app showed has changed. The cache already
+// holds the new answer, so reloading is instant. Several changes at once run fn once.
+export function useChanged(fn: () => void) {
+  const latest = useRef(fn);
+  latest.current = fn;
+  useEffect(() => {
+    let timer = 0;
+    const off = listen<string>("changed", () => { clearTimeout(timer); timer = window.setTimeout(() => latest.current(), 60); });
+    return () => { clearTimeout(timer); off.then((f) => f()); };
+  }, []);
+}
+
+// Checks for changes when the window comes forward, when the network returns, and every 30 seconds.
+// The app skips the check while the window is hidden.
+export function useBackgroundChecks() {
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === "visible") recheck().catch(() => {}); };
+    const timer = setInterval(check, 30_000);
+    addEventListener("focus", check);
+    addEventListener("online", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("focus", check);
+      removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+}
+
+// The spinner stays at least this long, so a quick check doesn't flicker.
+const SPIN_AT_LEAST = 500;
+
+export function useSyncState(): SyncState {
+  const [state, setState] = useState<SyncState>({ checking: false, online: true });
+  const [spinning, setSpinning] = useState(false);
+  const started = useRef(0);
+  useEffect(() => {
+    syncState().then((s) => s && setState(s)).catch(() => {});
+    const off = listen<SyncState>("sync", (e) => setState(e.payload));
+    return () => { off.then((f) => f()); };
+  }, []);
+  useEffect(() => {
+    if (state.checking) { started.current = Date.now(); setSpinning(true); return; }
+    const t = setTimeout(() => setSpinning(false), Math.max(0, SPIN_AT_LEAST - (Date.now() - started.current)));
+    return () => clearTimeout(t);
+  }, [state.checking]);
+  return { checking: spinning, online: state.online };
+}
+
+// A spinner while a background check runs, a crossed-out cloud while the API can't be reached, and
+// nothing when everything is current. Offline, the pages keep showing what was loaded last.
+export function SyncIndicator() {
+  const { checking, online } = useSyncState();
+  if (!online) {
+    return (
+      <span className="sync offline" role="status" title="Offline. Showing what was loaded last; changes can't be saved until the connection is back.">
+        <CloudOff aria-label="Offline" />
+      </span>
+    );
+  }
+  if (checking) return <span className="sync" role="status" title="Checking for changes"><span className="spinner" aria-label="Checking for changes" /></span>;
+  return null;
 }

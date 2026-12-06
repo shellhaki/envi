@@ -77,6 +77,12 @@ pub struct DeviceCode {
     pub interval: u64,
 }
 
+/// An answer and its ETag. `value` is None when the server said 304: what you hold is current.
+pub struct Reply {
+    pub value: Option<Value>,
+    pub etag: Option<String>,
+}
+
 pub struct Api {
     pub base: String,
     pub store: Store,
@@ -87,6 +93,7 @@ impl Api {
     pub fn new(base: String, store: Store) -> Api {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
+            .connect_timeout(Duration::from_secs(5))
             .user_agent(concat!("envi-desktop/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("http client");
@@ -99,6 +106,11 @@ impl Api {
     }
 
     async fn raw_with(&self, method: Method, path: &str, body: Option<&Value>, token: Option<&str>, header: Option<(&str, &str)>) -> Result<Value, ApiError> {
+        Ok(self.raw_reply(method, path, body, token, header).await?.value.unwrap_or(Value::Null))
+    }
+
+    /// One request, keeping the ETag. A 304 comes back with no value.
+    async fn raw_reply(&self, method: Method, path: &str, body: Option<&Value>, token: Option<&str>, header: Option<(&str, &str)>) -> Result<Reply, ApiError> {
         let mut req = self.http.request(method, format!("{}{}", self.base, path)).header("Accept", "application/json");
         if let Some((name, value)) = header {
             req = req.header(name, value);
@@ -111,6 +123,10 @@ impl Api {
         }
         let res = req.send().await.map_err(|e| ApiError::new(0, "offline", format!("Can't reach {}: {e}", self.base)))?;
         let status = res.status().as_u16();
+        let etag = res.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
+        if status == 304 {
+            return Ok(Reply { value: None, etag });
+        }
         let text = res.text().await.unwrap_or_default();
         if status >= 400 {
             let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -119,9 +135,10 @@ impl Api {
             return Err(ApiError { status, code, message });
         }
         if text.trim().is_empty() {
-            return Ok(Value::Null);
+            return Ok(Reply { value: Some(Value::Null), etag });
         }
-        serde_json::from_str(&text).map_err(|_| ApiError::local("The server sent a reply the app can't read."))
+        let value = serde_json::from_str(&text).map_err(|_| ApiError::local("The server sent a reply the app can't read."))?;
+        Ok(Reply { value: Some(value), etag })
     }
 
     /// A signed-in request. Refreshes an expired access token, and retries once after a 401.
@@ -131,20 +148,31 @@ impl Api {
 
     /// call, with one extra header.
     pub async fn call_with(&self, method: Method, path: &str, body: Option<Value>, header: Option<(&str, &str)>) -> Result<Value, ApiError> {
+        Ok(self.call_reply(method, path, body, header).await?.value.unwrap_or(Value::Null))
+    }
+
+    /// call_with, keeping the ETag. Send `If-None-Match` as the header to get no value back when
+    /// nothing changed.
+    pub async fn call_reply(&self, method: Method, path: &str, body: Option<Value>, header: Option<(&str, &str)>) -> Result<Reply, ApiError> {
         if let Ok(t) = std::env::var("ENVI_TOKEN") {
             if !t.trim().is_empty() {
-                return self.raw_with(method, path, body.as_ref(), Some(t.trim()), header).await;
+                return self.raw_reply(method, path, body.as_ref(), Some(t.trim()), header).await;
             }
         }
         let s = self.store.load().map_err(ApiError::local)?.ok_or_else(ApiError::not_signed_in)?;
         let token = if s.access_expired() { self.refresh(&s.refresh).await? } else { s.access.clone() };
-        match self.raw_with(method.clone(), path, body.as_ref(), Some(&token), header).await {
+        match self.raw_reply(method.clone(), path, body.as_ref(), Some(&token), header).await {
             Err(e) if e.status == 401 => {
                 let fresh = self.refresh(&s.refresh).await?;
-                self.raw_with(method, path, body.as_ref(), Some(&fresh), header).await
+                self.raw_reply(method, path, body.as_ref(), Some(&fresh), header).await
             }
             other => other,
         }
+    }
+
+    /// Whether the API answers at all. Needs no sign-in.
+    pub async fn reachable(&self) -> bool {
+        self.raw(Method::GET, "/health", None, None).await.is_ok()
     }
 
     /// Swaps a refresh token for a new pair. Refresh tokens work once, and the CLI shares this
@@ -251,12 +279,15 @@ mod tests {
                     body.extend_from_slice(&chunk[..n]);
                 }
                 let line: Vec<&str> = head.lines().next().unwrap().split(' ').collect();
-                let route = format!("{} {}", line[0], line[1]);
+                let mut route = format!("{} {}", line[0], line[1]);
+                if let Some(held) = header("if-none-match") {
+                    route.push_str(&format!(" if {held}"));
+                }
                 let token = header("authorization").unwrap_or_default().trim_start_matches("Bearer ").to_string();
                 let body = String::from_utf8_lossy(&body).to_string();
                 log.lock().unwrap().push(format!("{route} [{token}]"));
                 let (status, reply) = answer(&route, &token, &body);
-                let res = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
+                let res = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nETag: \"rev-7\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len());
                 sock.write_all(res.as_bytes()).await.unwrap();
             }
         });
@@ -356,5 +387,25 @@ mod tests {
         let (_d, a) = api("http://127.0.0.1:9".into());
         a.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 1 }).unwrap();
         assert_eq!(a.call(Method::GET, "/me", None).await.unwrap_err().code, "offline");
+    }
+
+    #[tokio::test]
+    async fn a_held_etag_gets_no_value_when_nothing_changed() {
+        let (base, _) = fake(|route, _, _| match route {
+            "GET /environments/e/secrets/snapshot if \"rev-7\"" => (304, String::new()),
+            "GET /environments/e/secrets/snapshot" => (200, r#"{"values":{"A":"1"},"revision":7}"#.into()),
+            _ => (404, "{}".into()),
+        })
+        .await;
+        let (_dir, api) = api(base);
+        api.store.save(&Session { access: "a1".into(), refresh: "r1".into(), access_expiry: 0 }).unwrap();
+
+        let first = api.call_reply(Method::GET, "/environments/e/secrets/snapshot", None, None).await.unwrap();
+        assert_eq!(first.value.unwrap()["revision"], 7);
+        let tag = first.etag.unwrap();
+        assert_eq!(tag, "\"rev-7\"");
+
+        let again = api.call_reply(Method::GET, "/environments/e/secrets/snapshot", None, Some(("If-None-Match", &tag))).await.unwrap();
+        assert!(again.value.is_none());
     }
 }

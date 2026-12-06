@@ -1,6 +1,7 @@
 // A project at a glance: numbers, recent activity, environments, and the common next steps.
 import { Activity, ArrowRight, FolderPlus, KeyRound, Layers, Plus, Terminal, Ticket, Trash2, Upload, UserPlus, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp } from "../app";
 import { relativeTime } from "../lib/dotenv";
 import { AuditEvent, Collaborator, envi } from "../lib/envi";
@@ -16,12 +17,13 @@ export function OverviewPage() {
   const [deleting, setDeleting] = useState(false);
   const project = app.project;
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!project) return;
-    setEvents(null); setPeople(null);
     envi.activity(project.OrgID).then(setEvents).catch(() => setEvents([]));
     envi.collaborators(project.ID).then(setPeople).catch(() => setPeople([]));
-  }, [project?.ID]);
+  }, [project?.ID]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setEvents(null); setPeople(null); load(); }, [load]);
+  useChanged(load);
 
   if (!project) return <NoProject />;
   const hour = new Date().getHours();

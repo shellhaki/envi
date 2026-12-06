@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, useIntent } from "../app";
 import { ApiKey, envi, errorText } from "../lib/envi";
 import { EXPIRY, PERMISSIONS, shortDate } from "../lib/format";
-import { Theme, useTheme } from "../shared";
+import { Theme, useChanged, useTheme } from "../shared";
 import { Field, Kbd, Loading, Once, PageHead, Segmented, Select, Sheet, SheetButtons } from "../ui";
 
 export function SettingsPage() {
@@ -94,6 +94,7 @@ function ApiKeys() {
   const [creating, setCreating] = useState(false);
   const load = useCallback(() => { envi.apiKeys().then(setKeys).catch((e) => { setKeys([]); app.fail(e); }); }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
   return (
     <Section title="API keys" text="Personal keys for scripts and tools. A key can do what you can, up to its access, until it expires or you revoke it."
       action={<button className="button secondary" onClick={() => setCreating(true)}><Plus />New key</button>}>

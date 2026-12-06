@@ -1,6 +1,7 @@
 // Self-hosted instances: everyone who can sign in, their passwords, and the projects each one has.
 import { FolderPlus, KeyRound, Shield, Trash2, UserPlus, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp, useIntent } from "../app";
 import { Env, envi, errorText, Grant, Member } from "../lib/envi";
 import { PERMISSIONS } from "../lib/format";
@@ -17,6 +18,7 @@ export function UsersPage() {
   const [revealed, setRevealed] = useState<Revealed | null>(null);
   const load = useCallback(() => { envi.members().then(setMembers).catch((e) => { setMembers([]); app.fail(e); }); }, [app.fail]);
   useEffect(load, [load]);
+  useChanged(load);
   useIntent("invite", () => setAdding(true));
 
   if (!app.selfHosted || !app.isAdmin) return <div className="page"><PageHead title="Users" /><div className="content"><Empty icon={<Shield />} title="For the instance admin" text="Only the admin of a self-hosted Envi manages users." /></div></div>;

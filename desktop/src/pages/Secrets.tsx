@@ -169,9 +169,12 @@ function SecretRow({ name, value, shown, active, editing, select, toggle, copy, 
 }) {
   const app = useApp();
   const [draft, setDraft] = useState(value);
+  const [base, setBase] = useState(revision);
   const [busy, setBusy] = useState(false);
   const row = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (editing) setDraft(value); }, [editing, value]);
+  // The draft and the revision it starts from are taken when editing begins. A background refresh must not
+  // replace what is being typed, nor let the save skip the check for someone else's change.
+  useEffect(() => { if (editing) { setDraft(value); setBase(revision); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: "nearest" }); }, [active]);
   const multiline = value.includes("\n") || draft.includes("\n");
 
@@ -179,7 +182,7 @@ function SecretRow({ name, value, shown, active, editing, select, toggle, copy, 
     if (draft === value) return stopEditing();
     setBusy(true);
     try {
-      await envi.saveSecrets(env.ID, { [name]: draft }, revision);
+      await envi.saveSecrets(env.ID, { [name]: draft }, base);
       await app.reloadSnap();
       app.notify(`Saved ${name}.`);
       stopEditing();

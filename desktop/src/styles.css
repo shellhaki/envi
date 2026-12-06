@@ -232,7 +232,11 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 /* ---------- Window layout ---------- */
 .app { height: 100%; display: grid; grid-template-columns: 236px 1fr; }
 .sidebar { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; background: var(--sidebar); border-right: 1px solid var(--line); min-width: 0; }
-.sidebar-top { height: 46px; flex-shrink: 0; }
+.sidebar-top { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; }
+/* Background checks and offline: a small spinner, or a crossed-out cloud. Nothing when all is current. */
+.sync { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; color: var(--muted); }
+.sync .spinner { width: 13px; height: 13px; border-width: 1.5px; }
+.sync.offline svg { width: 16px; height: 16px; }
 
 .switcher { position: relative; }
 .switcher-button {

@@ -6,7 +6,7 @@ import { AppWindow, Check, ChevronDown, Copy, Search, Terminal } from "lucide-re
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterKeys } from "./lib/dotenv";
 import { envi, errorText, Snapshot } from "./lib/envi";
-import { SignIn, useAccount, useSelection } from "./shared";
+import { SignIn, SyncIndicator, useAccount, useChanged, useSelection } from "./shared";
 import { Kbd, Mark } from "./ui";
 
 export default function Panel() {
@@ -33,6 +33,7 @@ function SignedInPanel() {
     envi.snapshot(envId).then((s) => { setSnap(s); setError(""); }).catch((e) => setError(errorText(e)));
   }, [envId]);
   useEffect(load, [load]);
+  useChanged(load);
 
   // Each time the panel opens: fresh values, an empty search with the cursor in it.
   useEffect(() => {
@@ -74,7 +75,7 @@ function SignedInPanel() {
   return (
     <div className="panel" onKeyDown={onKey}>
       <div className="panel-head" data-tauri-drag-region>
-        <div className="panel-brand"><Mark size={16} /><span className="grow">Envi</span><Kbd>⌥⌘E</Kbd></div>
+        <div className="panel-brand"><Mark size={16} /><span className="grow">Envi</span><SyncIndicator /><Kbd>⌥⌘E</Kbd></div>
         <div className="panel-pickers">
           <label className="chip-select"><select aria-label="Project" value={sel.project?.ID ?? ""} onChange={(e) => sel.pickProject(e.target.value)}>
             {sel.projects?.map((p) => <option key={p.ID} value={p.ID}>{p.Name}</option>)}

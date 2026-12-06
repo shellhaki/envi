@@ -15,7 +15,7 @@ import { SettingsPage } from "./pages/Settings";
 import { SharingPage } from "./pages/Sharing";
 import { TokensPage } from "./pages/Tokens";
 import { UsersPage } from "./pages/Users";
-import { SignIn, useAccount } from "./shared";
+import { SignIn, SyncIndicator, useAccount, useBackgroundChecks } from "./shared";
 import { Kbd, Mark, Toasts } from "./ui";
 
 export default function Window() {
@@ -37,6 +37,7 @@ function Shell() {
   const [palette, setPalette] = useState(false);
   const [newProject, setNewProject] = useState(false);
   useIntent("new-project", () => setNewProject(true));
+  useBackgroundChecks();
 
   const nav: NavItem[] = [
     { page: "overview", label: "Overview", icon: <LayoutGrid />, keys: "1" },
@@ -77,7 +78,7 @@ function Shell() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="sidebar-top" data-tauri-drag-region />
+        <div className="sidebar-top" data-tauri-drag-region><SyncIndicator /></div>
         <ProjectSwitcher onNew={() => setNewProject(true)} />
         <button className="search-button" onClick={() => setPalette(true)}>
           <Search /><span>Search or jump to</span><Kbd>⌘K</Kbd>

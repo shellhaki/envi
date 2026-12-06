@@ -1,6 +1,7 @@
 // Who has access to the project, invitations still waiting, and inviting someone new.
 import { Clock, Eye, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useChanged } from "../shared";
 import { useApp, useIntent } from "../app";
 import { Collaborator, envi, errorCode, errorText } from "../lib/envi";
 import { PERMISSIONS, shortDate } from "../lib/format";
@@ -21,6 +22,7 @@ export function SharingPage() {
     envi.collaborators(projectId).then(setPeople).catch((e) => { setPeople([]); app.fail(e); });
   }, [projectId, app.fail]);
   useEffect(() => { setPeople(null); load(); }, [load]);
+  useChanged(load);
   useIntent("invite", () => { if (!app.selfHosted) setInviting(true); });
 
   if (!app.project) return <NoProject />;

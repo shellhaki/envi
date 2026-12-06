@@ -2,7 +2,7 @@
 // environment with its secrets, the current page, and requests from the menu bar.
 import { createContext, MutableRefObject, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { envi, errorCode, errorText, Instance, Me, Snapshot, Who } from "./lib/envi";
-import { useSelection } from "./shared";
+import { useChanged, useSelection } from "./shared";
 import { useToast } from "./ui";
 
 export type Page = "overview" | "secrets" | "compare" | "sharing" | "tokens" | "activity" | "settings" | "billing" | "users" | "admin";
@@ -65,6 +65,7 @@ export function AppProvider({ me, apiUrl, signedOut, children }: { me: Me; apiUr
     try { setSnap(await envi.snapshot(envId)); } catch (e) { fail(e); }
   }, [envId, fail]);
   useEffect(() => { setSnap(null); reloadSnap(); }, [reloadSnap]);
+  useChanged(reloadSnap);
 
   const go = useCallback((p: Page) => { setPage(p); localStorage.setItem("envi.page", p); }, []);
   const ask = useCallback((name: string) => setIntent((i) => ({ name, n: i.n + 1 })), []);

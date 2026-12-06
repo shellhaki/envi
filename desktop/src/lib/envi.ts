@@ -34,6 +34,12 @@ export function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pat
   return invoke<T>("request", { method, path, body: body ?? null });
 }
 
+// Whether a background check is running and whether the API answered last time. Both windows show it.
+export type SyncState = { checking: boolean; online: boolean };
+export const syncState = () => invoke<SyncState>("sync_state");
+// Asks the app to check what the window showed lately against the API.
+export const recheck = () => invoke<void>("recheck");
+
 const list = async <T,>(path: string) => (await call<T[] | null>("GET", path)) ?? [];
 
 // One path segment: ids pass through, secret names are percent-encoded.
