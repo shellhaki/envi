@@ -2,6 +2,7 @@
 
 mod api;
 mod cache;
+mod live;
 mod session;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -31,13 +32,20 @@ struct Freshness {
     cache: Cache,
     checking: AtomicUsize,
     offline: AtomicBool,
+    // A live connection is open, so changes arrive as they happen and polling can be rare.
+    live: AtomicBool,
+    watch: live::Watch,
 }
 
 type Synced = Arc<Freshness>;
 
 impl Freshness {
     fn state(&self) -> Value {
-        json!({ "checking": self.checking.load(Ordering::SeqCst) > 0, "online": !self.offline.load(Ordering::SeqCst) })
+        json!({
+            "checking": self.checking.load(Ordering::SeqCst) > 0,
+            "online": !self.offline.load(Ordering::SeqCst),
+            "live": self.live.load(Ordering::SeqCst),
+        })
     }
 
     /// Notes whether a request reached the API, and tells the windows when that changes.
@@ -55,6 +63,9 @@ impl Freshness {
         }
     }
 }
+
+// How often to check anyway while a live connection is open.
+const LIVE_POLL: Duration = Duration::from_secs(5 * 60);
 
 // How long a copied secret stays on the clipboard.
 const CLIPBOARD_SECONDS: u64 = 30;
@@ -89,6 +100,7 @@ async fn sign_in(app: AppHandle, api: State<'_, Shared>, sync: State<'_, Synced>
 async fn sign_out(app: AppHandle, api: State<'_, Shared>, sync: State<'_, Synced>) -> Result<(), ApiError> {
     api.sign_out().await?;
     sync.cache.clear();
+    sync.watch.set(None);
     let _ = app.emit("auth-changed", json!({ "ok": false }));
     Ok(())
 }
@@ -174,7 +186,8 @@ async fn recheck(app: AppHandle, window: tauri::Window, api: State<'_, Shared>, 
     if !window.is_visible().unwrap_or(false) {
         return Ok(());
     }
-    let paths = sync.cache.due();
+    // With a live connection, changes arrive as they happen; polling is only a rare safety net.
+    let paths = if sync.live.load(Ordering::SeqCst) { sync.cache.due_after(LIVE_POLL) } else { sync.cache.due() };
     if paths.is_empty() && sync.offline.load(Ordering::SeqCst) {
         // Nothing to check, but the windows still need to know when the connection is back.
         let ok = api.reachable().await;
@@ -188,6 +201,16 @@ async fn recheck(app: AppHandle, window: tauri::Window, api: State<'_, Shared>, 
 #[tauri::command]
 fn sync_state(sync: State<'_, Synced>) -> Value {
     sync.state()
+}
+
+/// The project whose changes should arrive as they happen. Ids are plain letters, digits and dashes.
+#[tauri::command]
+fn watch_project(sync: State<'_, Synced>, project: Option<String>) -> Result<(), ApiError> {
+    if project.as_deref().is_some_and(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
+        return Err(ApiError::local("That project id isn't allowed."));
+    }
+    sync.watch.set(project);
+    Ok(())
 }
 
 /// Revokes a service token. The API takes the token in a header, which `request` doesn't send.
@@ -345,8 +368,13 @@ pub fn run() {
         )
         .manage(api)
         .manage(Synced::default())
-        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, request, recheck, sync_state, revoke_service_token, copy_secret, open_main, open_url])
+        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, request, recheck, sync_state, watch_project, revoke_service_token, copy_secret, open_main, open_url])
         .setup(|app| {
+            // Listen for changes to the chosen project.
+            let api = Arc::clone(&*app.state::<Shared>());
+            let fresh = Arc::clone(&*app.state::<Synced>());
+            tauri::async_runtime::spawn(live::run(app.handle().clone(), api, fresh));
+
             // Drop cached answers nobody has looked at for a while, secret values included.
             let sync = Arc::clone(&*app.state::<Synced>());
             tauri::async_runtime::spawn(async move {

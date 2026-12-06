@@ -170,6 +170,18 @@ impl Api {
         }
     }
 
+    /// A current access token for a connection the API client doesn't make itself (the live WebSocket).
+    /// `force` swaps the refresh token even if the saved one looks current, after the server refused it.
+    pub async fn access_token(&self, force: bool) -> Result<String, ApiError> {
+        if let Ok(t) = std::env::var("ENVI_TOKEN") {
+            if !t.trim().is_empty() {
+                return Ok(t.trim().to_string());
+            }
+        }
+        let s = self.store.load().map_err(ApiError::local)?.ok_or_else(ApiError::not_signed_in)?;
+        if force || s.access_expired() { self.refresh(&s.refresh).await } else { Ok(s.access) }
+    }
+
     /// Whether the API answers at all. Needs no sign-in.
     pub async fn reachable(&self) -> bool {
         self.raw(Method::GET, "/health", None, None).await.is_ok()

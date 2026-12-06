@@ -35,10 +35,12 @@ export function call<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pat
 }
 
 // Whether a background check is running and whether the API answered last time. Both windows show it.
-export type SyncState = { checking: boolean; online: boolean };
+export type SyncState = { checking: boolean; online: boolean; live?: boolean };
 export const syncState = () => invoke<SyncState>("sync_state");
 // Asks the app to check what the window showed lately against the API.
 export const recheck = () => invoke<void>("recheck");
+// Tells the app which project's changes to hear about as they happen.
+export const watchProject = (project: string | null) => invoke<void>("watch_project", { project });
 
 const list = async <T,>(path: string) => (await call<T[] | null>("GET", path)) ?? [];
 

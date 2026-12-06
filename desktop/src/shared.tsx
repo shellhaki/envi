@@ -3,7 +3,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { CloudOff, LogIn } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DeviceCode, Env, envi, errorText, Project, recheck, Status, syncState, SyncState } from "./lib/envi";
+import { DeviceCode, Env, envi, errorText, Project, recheck, Status, syncState, SyncState, watchProject } from "./lib/envi";
 import { Mark } from "./ui";
 
 // The signed-in state. It reloads when a sign-in ends or the person signs out, in this window or another.
@@ -65,6 +65,7 @@ export function useSelection(signedIn: boolean, onError: (e: unknown) => void = 
   }, []);
 
   useChanged(() => { reloadProjects(); reloadEnvs(); });
+  useEffect(() => { if (signedIn) watchProject(project?.ID ?? null).catch(() => {}); }, [signedIn, project?.ID]);
 
   return { projects, envs, project, env, pickProject, pickEnv, reloadProjects, reloadEnvs };
 }
@@ -174,7 +175,7 @@ export function useSyncState(): SyncState {
     const t = setTimeout(() => setSpinning(false), Math.max(0, SPIN_AT_LEAST - (Date.now() - started.current)));
     return () => clearTimeout(t);
   }, [state.checking]);
-  return { checking: spinning, online: state.online };
+  return { checking: spinning, online: state.online, live: state.live };
 }
 
 // A spinner while a background check runs, a crossed-out cloud while the API can't be reached, and

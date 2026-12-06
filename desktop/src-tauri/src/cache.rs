@@ -76,10 +76,30 @@ impl Cache {
 
     /// Paths used lately and not checked lately, marked as being checked.
     pub fn due(&self) -> Vec<String> {
+        self.due_after(FRESH)
+    }
+
+    /// Paths used lately and not checked for at least `age`, marked as being checked.
+    pub fn due_after(&self, age: Duration) -> Vec<String> {
         let mut map = self.entries.lock().unwrap();
         let mut out = Vec::new();
         for (path, e) in map.iter_mut() {
-            if !e.checking && e.used.elapsed() < RECENT && e.checked.elapsed() >= FRESH {
+            if !e.checking && e.used.elapsed() < RECENT && e.checked.elapsed() >= age {
+                e.checking = true;
+                out.push(path.clone());
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// Paths used lately, however recently checked, marked as being checked. For when the API said
+    /// something changed.
+    pub fn due_now(&self) -> Vec<String> {
+        let mut map = self.entries.lock().unwrap();
+        let mut out = Vec::new();
+        for (path, e) in map.iter_mut() {
+            if !e.checking && e.used.elapsed() < RECENT {
                 e.checking = true;
                 out.push(path.clone());
             }
@@ -151,6 +171,15 @@ mod tests {
         c.unchanged("/p");
         assert!(c.due().is_empty());
         assert_eq!(c.get("/p"), Some((json!(1), false)));
+    }
+
+    #[test]
+    fn a_change_from_the_api_checks_even_fresh_answers() {
+        let c = Cache::default();
+        c.put("/p", json!(1), None);
+        assert!(c.due().is_empty());
+        assert_eq!(c.due_now(), vec!["/p".to_string()]);
+        assert!(c.due_now().is_empty());
     }
 
     #[test]
