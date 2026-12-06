@@ -6,6 +6,13 @@ import type { Redis } from "./redis";
 import type { Bachs } from "./services/bachs";
 import type { Users } from "./services/instance";
 
+// Live tells the apps watching a project that something in it changed. It is a Durable Object on
+// Cloudflare; null where there is none (a self-hosted Bun server, tests), and apps then poll instead.
+export type Live = {
+  changed(projectId: string): Promise<void>;
+  connect(projectId: string, request: Request): Promise<Response>;
+};
+
 // Deps is everything a request needs. Each entry file (server.ts, worker.ts) builds it.
 export type Deps = {
   config: Config;
@@ -15,6 +22,7 @@ export type Deps = {
   mailer: Mailer;
   bachs: Bachs | null; // null when billing is off
   users: Users | null; // the users file of a self-hosted instance, or null for email sign-in
+  live: Live | null;
   // background keeps work running after the response is sent (waitUntil on Workers).
   background(work: Promise<unknown>): void;
   now(): Date;

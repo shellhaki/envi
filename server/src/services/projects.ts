@@ -131,6 +131,12 @@ export async function describeEnvironment(db: Db, envId: string) {
   return { envName: row.env_name as string, projectName: row.project_name as string, projectId: row.project_id as string };
 }
 
+// projectOfEnvironment returns the project an environment belongs to, or "" if there is none.
+export async function projectOfEnvironment(db: Db, envId: string): Promise<string> {
+  const row = await db.one(`SELECT project_id FROM environments WHERE id = $1`, [envId]).catch(() => undefined);
+  return row ? String(row.project_id) : "";
+}
+
 // canView: a member of the project's organization, or anyone with a grant on it.
 export function canView(db: Db, userId: string, projectId: string) {
   return exists(db,

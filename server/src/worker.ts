@@ -7,6 +7,7 @@ import { neonConfig, Pool, types } from "@neondatabase/serverless";
 import { app } from "./app";
 import { readConfig } from "./config";
 import { makeDb, useTypes } from "./db";
+import { durableLive, ProjectLive } from "./live";
 import { upstashRedis } from "./redis";
 import { billingPass } from "./services/billing";
 import { makeDeps } from "./setup";
@@ -14,7 +15,10 @@ import { makeDeps } from "./setup";
 useTypes(types);
 neonConfig.poolQueryViaFetch = false;
 
-type Env = Record<string, string>;
+// Settings are strings; LIVE is the Durable Object binding from wrangler.toml.
+type Env = Record<string, string> & { LIVE?: DurableObjectNamespace<ProjectLive> };
+
+export { ProjectLive };
 
 async function depsFor(env: Env, ctx: ExecutionContext) {
   if (env.NEON_LOCAL_PROXY) useLocalProxy(env.NEON_LOCAL_PROXY);
@@ -23,7 +27,8 @@ async function depsFor(env: Env, ctx: ExecutionContext) {
   pool.on("error", (err: Error) => console.error(`database: ${err.message}`)); // a dropped idle connection, not a failed query
   const db = makeDb(pool);
   const redis = upstashRedis(config.upstashUrl, config.upstashToken);
-  const deps = await makeDeps(config, db, redis, (work) => ctx.waitUntil(work.catch((err) => console.error(err))));
+  const live = env.LIVE ? durableLive(env.LIVE) : null;
+  const deps = await makeDeps(config, db, redis, (work) => ctx.waitUntil(work.catch((err) => console.error(err))), null, live);
   return { deps, db };
 }
 

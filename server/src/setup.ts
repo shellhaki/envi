@@ -1,7 +1,7 @@
 import { isLocalUrl, type Config } from "./config";
 import { makeCipher } from "./crypto";
 import type { Db } from "./db";
-import type { Deps } from "./deps";
+import type { Deps, Live } from "./deps";
 import { noMailer, resendMailer } from "./mail";
 import type { Redis } from "./redis";
 import { bachsClient, type Bachs } from "./services/bachs";
@@ -10,6 +10,7 @@ import type { Users } from "./services/instance";
 // makeDeps assembles everything a request needs from the config and the runtime's db and redis.
 export async function makeDeps(
   config: Config, db: Db, redis: Redis, background: (work: Promise<unknown>) => void, users: Users | null = null,
+  live: Live | null = null,
 ): Promise<Deps> {
   return {
     config,
@@ -20,6 +21,7 @@ export async function makeDeps(
     mailer: config.resendApiKey ? resendMailer(config.resendApiKey, config.resendFrom) : noMailer,
     bachs: billingProvider(config),
     users,
+    live,
     background,
     now: () => new Date(),
   };

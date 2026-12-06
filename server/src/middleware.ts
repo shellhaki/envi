@@ -3,6 +3,7 @@ import { normaliseEmail } from "./config";
 import type { AppEnv } from "./deps";
 import { route, type Ctx } from "./http";
 import * as admin from "./services/admin";
+import { projectOfEnvironment } from "./services/projects";
 import { userForAccessToken } from "./services/sessions";
 import { authenticateToken } from "./services/serviceTokens";
 
@@ -84,3 +85,15 @@ export const canManage: Middleware = (c, next) => (admin.mayManage(c.get("operat
 
 // canAnnounce lets through admins and announcers.
 export const canAnnounce: Middleware = (c, next) => (admin.mayAnnounce(c.get("operatorRole")) ? next() : Promise.resolve(c.body(null, 404)));
+
+// announceChanges tells the apps watching a project after a write to it succeeds, so they refresh at
+// once. The message says only that something changed; apps fetch what they may see as usual.
+export const announceChanges: Middleware = async (c, next) => {
+  const { live, db, background } = c.env.deps;
+  if (!live || c.req.method === "GET" || c.req.method === "HEAD") return next();
+  const [, kind, id] = c.req.path.split("/");
+  // Looked up before the write, since deleting an environment removes the row.
+  const projectId = kind === "projects" && id ? id : kind === "environments" && id ? await projectOfEnvironment(db, id) : "";
+  await next();
+  if (projectId && c.res.status < 400) background(live.changed(projectId));
+};

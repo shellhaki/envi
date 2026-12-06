@@ -4,6 +4,15 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 routes = [{ pattern = "api.envisecrets.com", custom_domain = true }]
 
+# One Durable Object per project tells watching apps when it changes (src/live.ts).
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "ProjectLive"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProjectLive"]
+
 [triggers]
 crons = ["0 * * * *"]
 

@@ -84,3 +84,13 @@ export async function deleteEnvironment(c: Ctx) {
   }
   return c.body(null, 204);
 }
+
+// GET /projects/:id/live opens a WebSocket that says "changed" whenever something in the project changes.
+export async function live(c: Ctx) {
+  const { live, db } = c.env.deps;
+  if (!live) return fail(c, 501, "live_unavailable", "this server has no live updates; poll instead");
+  if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") return fail(c, 426, "upgrade_required", "open this as a WebSocket");
+  const projectId = param(c, "id");
+  if (!(await projects.canView(db, c.get("userId"), projectId).catch(() => false))) return fail(c, 403, "forbidden", "forbidden");
+  return live.connect(projectId, c.req.raw);
+}

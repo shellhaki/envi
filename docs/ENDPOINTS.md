@@ -91,6 +91,7 @@ Source: `projects.ts`
 | DELETE | `/projects/:id` | Auth | path `id` | Deletes a project and everything in it. Owner only. |
 | POST | `/projects/:id/environments` | Auth | path `id`, body `{name, is_production}` | Adds an environment. |
 | GET | `/projects/:id/environments` | Auth | path `id` | Lists the environments you can see in the project. |
+| GET | `/projects/:id/live` | Auth | path `id`, header `Upgrade: websocket` | Opens a WebSocket held by the project's Durable Object. It sends `{"type":"changed"}` after any successful write to the project or its environments, and nothing else; send `ping` to get `pong`. 403 if you can't see the project, 426 without the upgrade header, 501 `live_unavailable` on a server without Durable Objects (self-hosted), where apps poll instead. |
 | PATCH | `/environments/:id` | Auth | path `id`, body `{name, is_production}` | Renames an environment or flips its production flag. |
 | DELETE | `/environments/:id` | Auth | path `id` | Deletes an environment and its secrets. |
 

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppEnv } from "./deps";
-import { canAnnounce, canManage, operator, signedIn } from "./middleware";
+import { announceChanges, canAnnounce, canManage, operator, signedIn } from "./middleware";
 import * as account from "./routes/account";
 import * as admin from "./routes/admin";
 import * as auth from "./routes/auth";
@@ -17,6 +17,7 @@ export const app = new Hono<AppEnv>();
 // No CORS headers on purpose: browsers reach the API only through the web app's server-side proxy, and
 // the CLI isn't a browser, so a page on another origin can't read a reply.
 app.use(secureHeaders());
+app.use(announceChanges);
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/instance", instance.about);
@@ -49,6 +50,7 @@ app.get("/projects", signedIn, projects.listProjects);
 app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);
+app.get("/projects/:id/live", signedIn, projects.live);
 app.patch("/environments/:id", signedIn, projects.updateEnvironment);
 app.delete("/environments/:id", signedIn, projects.deleteEnvironment);
 
