@@ -3,29 +3,29 @@
 /* ============================================================================
    Design tokens
 
-   Primary is black/white. Secondary is the brand yellow, always used as a
-   fill with near-black on top — never as text or a thin line on a light
-   background, where it washes out. Neutrals are true grays (no blue tint):
+   Primary is black/white, like the logo. Secondary is the logo's ember
+   orange (#FF5A1F -> #FF9B3D -> #FFC07A), always used as a fill with black on
+   top: never as text on a light background, where it loses contrast. Neutrals are true grays (no blue tint):
    a cool-slate gray is what makes an interface read as generic SaaS.
    ========================================================================== */
 :root {
   --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #e9e9ec;
-  --line: #e8e8ea;
-  --line-strong: #d6d6da;
-  --text: #09090b;
-  --text-2: #3f3f46;
-  --muted: #71717a;
-  --faint: #a1a1aa;
+  --surface-2: #f5f5f5;
+  --surface-3: #ebebeb;
+  --line: #e8e8e8;
+  --line-strong: #d6d6d6;
+  --text: #000000;
+  --text-2: #404040;
+  --muted: #737373;
+  --faint: #a3a3a3;
 
-  --accent: #f5e73f;
-  --accent-on: #09090b;
-  --accent-weak: rgba(226, 208, 20, .16);
-  --accent-line: rgba(180, 162, 10, .45);
+  --accent: #ff9b3d;
+  --accent-on: #000000;
+  --accent-weak: rgba(255, 155, 61, .16);
+  --accent-line: rgba(255, 90, 31, .45);
 
-  --primary: #09090b;
+  --primary: #000000;
   --primary-text: #ffffff;
 
   --success: #15803d;
@@ -41,15 +41,15 @@
   --r-lg: 12px;
   --r-xl: 16px;
 
-  --shadow-sm: 0 1px 2px rgba(9, 9, 11, .04);
-  --shadow: 0 2px 8px rgba(9, 9, 11, .06), 0 1px 2px rgba(9, 9, 11, .04);
-  --shadow-lg: 0 16px 48px -12px rgba(9, 9, 11, .18), 0 4px 12px rgba(9, 9, 11, .05);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-lg: 0 16px 48px -12px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .05);
   --topbar: rgba(250, 250, 250, .8);
 
   /* Glass surfaces: translucent fill + blur, with a bright top sheen that
      reads as a lit edge rather than a flat overlay. */
   --glass: rgba(255, 255, 255, .72);
-  --glass-line: rgba(9, 9, 11, .12);
+  --glass-line: rgba(0, 0, 0, .12);
   --glass-sheen: rgba(255, 255, 255, .9);
 
   /* Tight tracking is the single strongest signal of a precision tool. */
@@ -58,26 +58,26 @@
   --tracking-tighter: -.032em;
 }
 html[data-theme=dark] {
-  --bg: #09090b;
-  --surface: #101012;
-  --surface-2: #17171a;
-  --surface-3: #202024;
-  --line: #232327;
-  --line-strong: #35353b;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1f1f1f;
+  --line: #222222;
+  --line-strong: #333333;
   --text: #fafafa;
-  --text-2: #d4d4d8;
-  --muted: #a1a1aa;
-  --faint: #71717a;
+  --text-2: #d4d4d4;
+  --muted: #a3a3a3;
+  --faint: #737373;
 
-  /* Yellow earns its keep here — it reads as a genuine brand signal against
+  /* Ember earns its keep here — it reads as a genuine brand signal against
      near-black instead of the washed-out note it becomes on white. */
-  --accent: #f5e73f;
-  --accent-on: #09090b;
-  --accent-weak: rgba(245, 231, 63, .13);
-  --accent-line: rgba(245, 231, 63, .45);
+  --accent: #ff9b3d;
+  --accent-on: #000000;
+  --accent-weak: rgba(255, 155, 61, .14);
+  --accent-line: rgba(255, 155, 61, .45);
 
   --primary: #fafafa;
-  --primary-text: #09090b;
+  --primary-text: #000000;
 
   --success: #4ade80;
   --success-weak: rgba(74, 222, 128, .12);
@@ -90,7 +90,7 @@ html[data-theme=dark] {
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
   --shadow: 0 2px 8px rgba(0, 0, 0, .55);
   --shadow-lg: 0 16px 48px -12px rgba(0, 0, 0, .75), 0 4px 12px rgba(0, 0, 0, .5);
-  --topbar: rgba(9, 9, 11, .72);
+  --topbar: rgba(0, 0, 0, .72);
 
   --glass: rgba(22, 22, 26, .72);
   --glass-line: rgba(255, 255, 255, .12);
@@ -158,10 +158,10 @@ html[data-theme=dark] .brand-logo-dark { display: block; }
 .button svg { width: 15px; }
 .button.primary { background: var(--primary); color: var(--primary-text); }
 .button.primary:hover { background: color-mix(in srgb, var(--primary) 86%, var(--muted)); }
-/* The one deliberate yellow CTA — black on yellow, the brand's signature
-   pairing. Used sparingly: a second one on the same screen kills the first. */
-.button.accent { background: var(--accent); color: var(--accent-on); font-weight: 600; }
-.button.accent:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+/* The one deliberate ember CTA: black on the logo's gradient. Used sparingly:
+   a second one on the same screen kills the first. */
+.button.accent { background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: var(--accent-on); font-weight: 600; }
+.button.accent:hover { background: linear-gradient(90deg, #f04d12, #f58d2b 60%, #ffb466); }
 .button.secondary { border-color: var(--line-strong); background: var(--surface); color: var(--text); }
 .button.secondary:hover { background: var(--surface-2); }
 .button.danger { border-color: var(--danger); background: var(--danger); color: #fff; }
@@ -178,7 +178,7 @@ html[data-theme=dark] .brand-logo-dark { display: block; }
 .badge.prod { border-color: color-mix(in srgb, var(--danger) 35%, transparent); background: var(--danger-weak); color: var(--danger); }
 .badge.dev { border-color: var(--line-strong); background: var(--surface-2); color: var(--muted); }
 .badge.success { border-color: color-mix(in srgb, var(--success) 35%, transparent); background: var(--success-weak); color: var(--success); }
-/* Selection is the brand moment: solid yellow, black text, no border. */
+/* Selection is the brand moment: solid ember, black text, no border. */
 .badge.selected { border-color: transparent; background: var(--accent); color: var(--accent-on); font-weight: 700; }
 .badge.pending { border-color: color-mix(in srgb, var(--warning) 35%, transparent); background: var(--warning-weak); color: var(--warning); text-transform: none; letter-spacing: 0; }
 .badge svg { width: 11px; }
@@ -221,7 +221,7 @@ html[data-theme=dark] .brand-logo-dark { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .lp-rotator > span, .greeting h1 > span { animation: none !important; }
 }
-/* Yellow as a fill with near-black on top, never as text colour. */
+/* Ember as a fill with black on top, never as text colour. */
 .lp-rotator mark { padding: 0 .1em; border-radius: .1em; background: var(--accent); color: var(--accent-on); font-family: var(--font-mono), monospace; font-size: .86em; font-weight: 600; letter-spacing: -.04em; }
 .lp-hero-row { margin: 28px 0 56px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 48px; }
 .lp-hero-row p { max-width: 520px; margin: 0; color: var(--muted); font-size: 18px; line-height: 1.55; }
@@ -298,14 +298,14 @@ html[data-theme=dark] .brand-logo-dark { display: block; }
   color: var(--text-2); font-size: 13px; font-weight: 500; transition: border-color .15s ease, color .15s ease;
 }
 .lp-pill:hover { border-color: var(--accent-line); color: var(--text); }
-.lp-pill b { padding: 2px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-on); font-size: 11px; font-weight: 700; }
+.lp-pill b { padding: 2px 9px; border-radius: 999px; background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: var(--accent-on); font-size: 11px; font-weight: 700; }
 .lp-pill svg { width: 14px; color: var(--muted); }
 /* The gradient goes on each rotating line, not the heading: clipped to the heading, it would paint the
    outgoing and incoming lines at full strength and the swap animation would not show. */
 .lp-rotator > span { background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 55%, transparent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lp-hero h1 mark { -webkit-text-fill-color: var(--accent-on); }
-/* Yellow type only where it can carry it: on the dark theme. Light theme keeps the words dark, underlined in yellow. */
-.lp-gradient { background: linear-gradient(90deg, #f5e73f, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Ember type only where it can carry it: on the dark theme. Light theme keeps the words dark, underlined in ember. */
+.lp-gradient { background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 html:not([data-theme=dark]) .lp-gradient { background: none; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .12em; text-underline-offset: .12em; }
 
 /* ---- The dashboard preview: the app, tilted back slightly and fading out at the bottom ---- */
@@ -367,15 +367,15 @@ html:not([data-theme=dark]) .dp-group span.active svg { color: var(--text); }
 html:not([data-theme=dark]) .install-tab-row button.active .install-tab-icon svg { color: var(--text); }
 .code-window { position: relative; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 22px; background: #050506; text-align: left; box-shadow: 0 40px 100px -40px rgba(0,0,0,.6); }
 .code-window::before { content: ""; position: absolute; top: 0; left: 15%; right: 15%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent); }
-.code-head { height: 58px; padding: 0 12px 0 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1d1d20; color: #a1a1aa; font: 13px var(--font-mono), monospace; }
-.code-head .icon-button { background: #101012; border-color: #232327; color: #d4d4d8; }
+.code-head { height: 58px; padding: 0 12px 0 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1d1d20; color: #a3a3a3; font: 13px var(--font-mono), monospace; }
+.code-head .icon-button { background: #0a0a0a; border-color: #222222; color: #d4d4d4; }
 .code-window pre { margin: 0; padding: 22px 0 26px; min-height: 260px; overflow-x: auto; font: 14px/1.9 var(--font-mono), monospace; color: #e4e4e7; animation: code-in .35s ease both; }
 @keyframes code-in { from { opacity: 0; transform: translateY(6px); } }
 .code-line { display: flex; gap: 22px; padding: 0 24px; }
 .code-num { width: 18px; flex: none; text-align: right; color: #52525b; user-select: none; }
 .code-line code { white-space: pre; }
-.tok-comment { color: #71717a; }
-.tok-string { color: #f5e73f; }
+.tok-comment { color: #737373; }
+.tok-string { color: #ffc07a; }
 .tok-cmd { color: #fff; font-weight: 600; }
 .lp-integrate-links { margin-top: 22px; display: flex; gap: 26px; }
 .lp-integrate-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; transition: color .15s ease; }
@@ -456,8 +456,8 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .preview-top b { padding: 3px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); background: var(--danger-weak); color: var(--danger); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .preview-row code, .command { font-family: var(--font-mono), monospace; font-size: 12px; letter-spacing: 0; }
 .preview-row span { color: var(--muted); }
-.command { margin: 18px; width: max-content; padding: 10px 13px; display: flex; align-items: center; gap: 9px; background: #09090b; color: #fafafa; border-radius: var(--r); }
-/* The prompt glyph is the one spot of yellow in the terminal chip. */
+.command { margin: 18px; width: max-content; padding: 10px 13px; display: flex; align-items: center; gap: 9px; background: #000000; color: #fafafa; border-radius: var(--r); }
+/* The prompt glyph is the one spot of ember in the terminal chip. */
 .command svg { width: 14px; color: var(--accent); }
 
 
@@ -475,7 +475,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .auth-box > .text-link { display: block; margin-top: 18px; text-align: center; }
 
 /* Sign-in: the form on a card at the left, a dark panel at the right (hidden on narrow screens). */
-.auth-split { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 580px) 1fr; gap: 14px; padding: 14px; background: #09090b; }
+.auth-split { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 580px) 1fr; gap: 14px; padding: 14px; background: #000000; }
 .auth-card { display: flex; flex-direction: column; min-height: calc(100vh - 28px); padding: 26px 32px 30px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
 .auth-card > header { display: flex; align-items: center; justify-content: space-between; }
 .auth-body { flex: 1; width: min(100%, 420px); margin: 0 auto; padding: 48px 0; display: flex; flex-direction: column; justify-content: center; }
@@ -495,8 +495,8 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .copy-command button svg { width: 15px; }
 .auth-divider { display: flex; align-items: center; gap: 14px; margin: 26px 0 20px; color: var(--muted); font-size: 12px; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.oauth-stack { display: grid; gap: 10px; margin-bottom: 18px; }
-.oauth-button { width: 100%; height: 44px; margin-bottom: 0; gap: 10px; background: var(--text); color: var(--bg); font-weight: 600; }
+.oauth-stack { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.oauth-button { height: 44px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--text); cursor: pointer; }
 /* The first run after sign-up: install the CLI, optionally add a card. */
 .welcome { max-width: 780px; }
 .welcome-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; }
@@ -512,21 +512,22 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .welcome-top button:hover { color: var(--text); }
 .welcome-top button svg { width: 15px; }
 .welcome-skip { display: inline-flex; align-items: center; gap: 10px; }
-.oauth-button svg { width: 17px; }
-.oauth-button:disabled { opacity: .55; }
-.oauth-button .soon { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-on); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.oauth-button svg { width: 20px; height: 20px; }
+.oauth-button:disabled { cursor: not-allowed; }
 .auth-aside { position: relative; overflow: hidden; border-radius: 20px; color: #fafafa;
-  background: radial-gradient(700px 380px at 70% 105%, rgba(245, 231, 63, .14), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) 0 0 / 28px 28px, #0d0d0f; }
+  background: radial-gradient(700px 380px at 70% 105%, rgba(255, 155, 61, .14), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) 0 0 / 28px 28px, #0d0d0f; }
 .auth-aside-inner { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 64px clamp(40px, 7vw, 110px); }
 .auth-aside h2 { margin: 0; font-size: clamp(36px, 3.6vw, 56px); font-weight: 600; line-height: 1.12; letter-spacing: -.035em; }
-.auth-aside h2 span { display: block; color: #71717a; }
-.auth-term { width: min(100%, 520px); padding: 18px 20px; border: 1px solid #232327; border-radius: 14px; background: rgba(9, 9, 11, .7); font-family: var(--font-mono), monospace; font-size: 13px; line-height: 1.9; }
-.auth-term p { margin: 0; }
-.auth-term b { color: var(--accent); font-weight: 600; }
-.auth-term .dim { color: #71717a; }
-.auth-term .ok { color: #4ade80; }
-.auth-works .label { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #a1a1aa; }
-.auth-works ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 500; color: #d4d4d8; }
+.auth-aside h2 span { display: block; color: #737373; }
+.auth-works .label { font-family: var(--font-mono), monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #a3a3a3; }
+.auth-works ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 500; color: #d4d4d4; }
+/* The install box sits on the always-dark side panel, so it keeps dark colours in both themes. */
+.auth-aside .cli-box { width: min(100%, 520px); border-color: #262626; background: rgba(0, 0, 0, .6); }
+.auth-aside .cli-box-head { background: #141414; border-color: #222222; color: #fafafa; }
+.auth-aside .copy-command code { color: #d4d4d4; }
+.auth-aside .copy-command code span { color: #737373; }
+.auth-aside .copy-command button { border-color: #222222; color: #a3a3a3; }
+.auth-aside .copy-command button:hover { color: #ffffff; background: #1a1a1a; }
 @media (max-width: 900px) {
   .auth-split { grid-template-columns: 1fr; padding: 0; background: var(--surface); }
   .auth-card { min-height: 100vh; border: 0; border-radius: 0; padding: 18px 16px 24px; }
@@ -573,7 +574,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 }
 .sidebar-nav a:hover, .sidebar-foot a:hover, .sidebar-foot button:hover { background: var(--surface-2); color: var(--text); }
 .sidebar-nav a.active { background: var(--surface-2); color: var(--text); font-weight: 500; }
-/* Yellow edge marker on the active item — the brand's persistent signature
+/* Ember edge marker on the active item — the brand's persistent signature
    in the shell, visible on every screen without coloring any text. */
 .sidebar-nav a.active::before {
   content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
@@ -657,8 +658,10 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .context-bar select { height: 36px; min-width: 190px; }
 .context-bar .field-grow { flex: 1; }
 .context-actions { display: flex; align-items: center; gap: 8px; }
-.checkbox-field { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-.checkbox-field input { width: 16px; height: 16px; margin-top: 2px; flex: none; accent-color: var(--danger); }
+.checkbox-field, .dialog .checkbox-field { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.checkbox-field:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.checkbox-field:has(input:checked) { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-weak); }
+.checkbox-field input, .dialog .checkbox-field input { width: 16px; height: 16px; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--danger); box-shadow: none; }
 .checkbox-field span { display: grid; gap: 3px; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.5; }
 .checkbox-field strong { font-size: 12px; font-weight: 600; color: var(--text); }
 .env-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -840,7 +843,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .project-card .proj-icon svg { width: 17px; }
 .project-card strong { margin-top: 12px; font-size: 14.5px; font-weight: 600; }
 .project-card small { color: var(--faint); font-size: 11px; font-family: var(--font-mono), monospace; letter-spacing: 0; }
-/* Selected project: yellow hairline, not a heavy ring. */
+/* Selected project: ember hairline, not a heavy ring. */
 .project-card.active { border-color: var(--accent-line); background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent-line); }
 
 .timeline { display: grid; }
@@ -908,11 +911,25 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .select-option .select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Dialog */
-.dialog-backdrop { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(9, 9, 11, .5); backdrop-filter: blur(3px); }
-.dialog { width: min(100%, 440px); padding: 20px; display: grid; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg); }
+/* Dialogs open as a sheet that slides in from the right edge. */
+.dialog-backdrop { position: fixed; z-index: 60; inset: 0; display: flex; justify-content: flex-end; padding: 10px; background: rgba(0, 0, 0, .4); backdrop-filter: blur(2px); animation: sheet-fade .2s ease-out; }
+.dialog { width: min(100%, 480px); height: 100%; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg); animation: sheet-in .32s cubic-bezier(.32, .72, 0, 1); }
+/* The sheet's last row (its Save button or action row) sits at the bottom edge, so the sheet reads as full. */
+.dialog > .button:last-child, .dialog > .dialog-actions:last-child { margin-top: auto; flex: none; }
+.dialog > .button:last-child { min-height: 44px; }
+.dialog > header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+@keyframes sheet-in { from { transform: translateX(calc(100% + 20px)); } }
+@keyframes sheet-fade { from { opacity: 0; } }
+/* Leaving plays the entrance backwards, a little faster; lib/sheet.ts waits for it before unmounting. */
+.dialog-backdrop.leaving { animation: sheet-fade-out .22s ease-in forwards; pointer-events: none; }
+.dialog-backdrop.leaving .dialog { animation: sheet-out .22s cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes sheet-out { to { transform: translateX(calc(100% + 20px)); } }
+@keyframes sheet-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dialog, .dialog-backdrop, .dialog-backdrop.leaving, .dialog-backdrop.leaving .dialog { animation: none; } }
+@media (max-width: 560px) { .dialog-backdrop { padding: 0; } .dialog { width: 100%; border-radius: 0; border: 0; } }
 .dialog header { display: flex; align-items: center; justify-content: space-between; }
 .dialog h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: var(--tracking-tight); }
-.dialog p.dialog-sub { margin: -6px 0 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.dialog p.dialog-sub { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
 .dialog header button { border: 0; background: transparent; color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; transition: color .15s ease; }
 .dialog header button:hover { color: var(--text); }
 .dialog .button { margin-top: 4px; }
@@ -1303,27 +1320,32 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 @media (prefers-reduced-motion: reduce) { .success-card, .success-mark { animation: none; } }
 
 /* ---- Hero object ----------------------------------------------------------- */
-/* Two columns from 960px: words left, the rendered object right. Below that the
-   object is hidden — on a phone the headline and the demo are the whole case,
-   and an image pushing the demo off the first screen costs more than it says. */
-.lp-hero-top { display: grid; grid-template-columns: minmax(0, 1fr); }
-.lp-hero-art { display: none; }
-/* Scoped under .lp-hero-art so these outrank the img rule below; at equal
-   footing that rule's display: block showed both renders at once. */
-.lp-hero-art .hero-art-dark { display: none; }
-html[data-theme=dark] .lp-hero-art .hero-art-light { display: none; }
-html[data-theme=dark] .lp-hero-art .hero-art-dark { display: block; }
-@media (min-width: 960px) {
-  .lp-hero-top { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); align-items: center; column-gap: 8px; }
-  .lp-hero-art { display: block; position: relative; margin: -48px -24px -24px 0; }
-  .lp-hero-art img { width: 100%; height: auto; display: block; animation: hero-art-in .9s .1s cubic-bezier(.16, 1, .3, 1) both; }
-  /* With the object beside it the headline has less room; keep it from
-     wrapping into four lines. */
-  .lp-hero-top .lp-hero-text h1 { font-size: clamp(40px, 5vw, 64px); }
-  .lp-hero-top .lp-hero-row { flex-direction: column; align-items: flex-start; }
+/* ---- Scattered: where secrets end up without Envi. Tiles float around the heading, joined by
+   faint curves. On phones the tiles line up above the copy instead. */
+.lp-scatter { position: relative; max-width: 1200px; min-height: 640px; margin: 0 auto; padding: 0 24px; display: grid; place-items: center; color: var(--text); }
+.lp-scatter-lines { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--text); pointer-events: none; }
+.lp-scatter-lines path { fill: none; stroke: url(#scatter-fade); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.lp-scatter-tiles { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.lp-scatter-tiles li { position: absolute; display: flex; align-items: center; gap: 0; animation: scatter-float 7s ease-in-out infinite; }
+.lp-scatter-icon { position: relative; width: 64px; height: 64px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 12px 32px -10px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .06); transform: rotate(-4deg); }
+.lp-scatter-tiles li:nth-child(even) .lp-scatter-icon { transform: rotate(5deg); }
+.lp-scatter-icon svg { width: 28px; height: 28px; stroke-width: 1.6; }
+.lp-scatter-icon i { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border: 2px solid var(--surface); border-radius: 50%; background: #ff5a1f; }
+.lp-scatter-tiles li.right { flex-direction: row-reverse; translate: -100% 0; margin-left: 64px; }
+.lp-scatter-tag { position: relative; z-index: 1; margin: 40px -12px 0; padding: 4px 10px; border-radius: 999px; background: var(--text); color: var(--bg); font: 500 11px var(--font-mono), monospace; white-space: nowrap; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .3); }
+.lp-scatter-copy { position: relative; max-width: 860px; text-align: center; }
+.lp-scatter-copy h2 { margin: 0; font-size: clamp(34px, 4.8vw, 58px); font-weight: 600; line-height: 1.06; letter-spacing: -.04em; }
+.lp-scatter-facts { margin: 40px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; text-align: left; font: 13px/1.6 var(--font-mono), monospace; color: var(--text-2); }
+.lp-scatter-answer { margin: 36px auto 0; max-width: 520px; color: var(--muted); font-size: 16px; line-height: 1.6; }
+@keyframes scatter-float { 50% { transform: translateY(-8px); } }
+@media (max-width: 860px) {
+  .lp-scatter { min-height: 0; padding: 72px 20px 0; display: block; }
+  .lp-scatter-lines { display: none; }
+  .lp-scatter-tiles { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 18px; margin-bottom: 40px; }
+  .lp-scatter-tiles li, .lp-scatter-tiles li.right { position: static; animation: none; flex-direction: row; translate: none; margin: 0; }
+  .lp-scatter-facts { grid-template-columns: 1fr; gap: 12px; text-align: center; }
 }
-@keyframes hero-art-in { from { opacity: 0; transform: translateY(14px); } }
-@media (prefers-reduced-motion: reduce) { .lp-hero-art img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lp-scatter-tiles li { animation: none; } }
 
 /* ---- Instance users ------------------------------------------------------ */
 .users-table .trow { grid-template-columns: minmax(200px, 1fr) minmax(200px, 2fr) auto; padding-block: 10px; }
@@ -1353,3 +1375,75 @@ html[data-theme=dark] .lp-hero-art .hero-art-dark { display: block; }
 .pending-key:hover { text-decoration: underline; }
 .pending-value { flex: 1; color: var(--faint); font-family: var(--font-mono), monospace; font-size: 12px; }
 .pending-secrets .icon-btn { flex: none; }
+
+
+/* ============================================================================
+   Homepage grid style: the page reads like a technical drawing. Sections sit in
+   one column framed by hairlines, with a small "+" where lines cross; headings
+   are regular weight with one word marked in ember; buttons and panels are
+   square; labels are small code-font caps. Scoped to .site-page, so the
+   dashboard keeps its own look.
+   ========================================================================== */
+.site-page main { max-width: 1200px; margin: 0 auto; border-inline: 1px solid var(--line); }
+.site-page main > section { position: relative; max-width: none; margin: 0; padding: 104px 56px; border-top: 1px solid var(--line); }
+.site-page main > section:first-child { border-top: 0; }
+/* The "+" marks at both ends of each section's top line, sitting on the frame. */
+.site-page main > section:not(:first-child)::after {
+  content: ""; position: absolute; top: -6px; left: -6px; right: -6px; height: 11px; pointer-events: none;
+  background-image: linear-gradient(var(--faint), var(--faint)), linear-gradient(var(--faint), var(--faint)), linear-gradient(var(--faint), var(--faint)), linear-gradient(var(--faint), var(--faint));
+  background-size: 1px 11px, 11px 1px, 1px 11px, 11px 1px;
+  background-position: 5px 0, 0 5px, calc(100% - 5px) 0, 100% 5px;
+  background-repeat: no-repeat;
+}
+.site-page h1, .site-page h2 { font-weight: 500 !important; letter-spacing: -.035em; }
+.site-page .button { border-radius: 0; }
+.site-page .button svg { width: 14px; }
+.site-header .button { border-radius: 0; }
+
+/* One highlighted word per heading: ember as a fill with black on top. */
+mark.hl { padding: 0 .1em; border-radius: 0; background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: #000; font: inherit; letter-spacing: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.lp-rotator mark.hl { -webkit-text-fill-color: #000; }
+
+/* Labels: small code-font caps after an ember square. */
+.site-page .kicker { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 500; letter-spacing: .08em; color: var(--text-2); }
+.site-page .kicker::before { content: ""; width: 7px; height: 7px; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
+.lp-copy li::before { border-radius: 0; }
+
+/* Hero: words on the left, a real secrets table on an ember panel on the right. */
+.site-page main > .lp-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: 56px; padding-top: 96px; padding-bottom: 96px; }
+.lp-hero h1 { font-size: clamp(40px, 5vw, 64px); }
+.lp-lede { max-width: 480px; margin: 22px 0 32px; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.lp-pill, .lp-pill b { border-radius: 0; }
+.lp-hero-shot .panel-head { min-height: 48px; }
+.lp-hero-env { display: inline-flex; align-items: center; gap: 10px; font: 500 13px var(--font-mono), monospace; }
+.lp-hero-shot .trow { grid-template-columns: minmax(140px, 1fr) minmax(110px, 1fr) auto; }
+
+/* Product shots sit on an ember panel with a little grain, square like everything else. */
+.site-page .lp-shot { border: 0; border-radius: 0; padding: 40px 40px 0;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"), linear-gradient(135deg, #ff5a1f, #ff9b3d 55%, #ffc07a); }
+.site-page .lp-shot-inner, .site-page .lp-shot-inner .panel { border-radius: 0; }
+.site-page .lp-shot-inner { box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .45); }
+.site-page .lp-card, .site-page .lp-plan, .site-page .lp-install-card, .site-page .lp-install-icon, .site-page .tile-icon,
+.site-page .install-tab-icon, .site-page .code-window, .site-page .code-window .icon-button, .site-page .dp-window { border-radius: 0; }
+.site-page .button.accent { border: 0; }
+.site-page .lp-scatter-lines { opacity: .55; }
+
+/* One inverted band: the security facts, with stepped pixels leading into it. */
+.site-page main > .lp-facts { padding: 0; background: var(--text); color: var(--bg); border-top: 0; }
+.site-page main > .lp-facts::after { display: none; }
+.site-page main > .lp-facts::before { content: ""; position: absolute; left: 0; top: -40px; width: 20px; height: 20px; background: var(--text); box-shadow: 20px 0 var(--text), 40px 20px var(--text), 80px 0 var(--text), 120px 20px var(--text), 0 20px var(--text), 20px 20px var(--text), 60px 20px var(--text); }
+.lp-facts > div { padding: 48px 28px 48px 56px; border-top: 0; }
+.lp-facts > div + div { padding-left: 28px; border-left: 1px solid color-mix(in srgb, var(--bg) 18%, transparent); }
+.lp-facts strong { font-weight: 500; }
+.lp-facts span { color: color-mix(in srgb, var(--bg) 62%, var(--text)); }
+
+@media (max-width: 960px) {
+  .site-page main > .lp-hero { grid-template-columns: 1fr; }
+  .site-page main > section { padding: 72px 24px; }
+}
+@media (max-width: 760px) {
+  .site-page main { border-inline: 0; }
+  .site-page main > section:not(:first-child)::after { display: none; }
+  .lp-hero-shot { display: none; }
+  .lp-facts > div, .lp-facts > div + div { padding: 28px 24px; border-left: 0; }
+}

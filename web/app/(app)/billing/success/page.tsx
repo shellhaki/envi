@@ -87,11 +87,11 @@ function Ribbons() {
     if (!ctx) return;
 
     const dark = document.documentElement.dataset.theme === "dark";
-    // The brand yellow carries it; the neutrals keep it from looking like a
+    // The logo's ember carries it; the neutrals keep it from looking like a
     // party supply catalogue.
     const colors = dark
-      ? ["#f5e73f", "#f5e73f", "#fafafa", "#a1a1aa", "#e2d014"]
-      : ["#f5e73f", "#f5e73f", "#09090b", "#a1a1aa", "#e2d014"];
+      ? ["#ff5a1f", "#ff9b3d", "#fafafa", "#a3a3a3", "#ffc07a"]
+      : ["#ff5a1f", "#ff9b3d", "#000000", "#a3a3a3", "#ffc07a"];
 
     let width = 0, height = 0;
     const resize = () => {

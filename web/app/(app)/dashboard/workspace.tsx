@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import Greeting from "@/components/greeting";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
+import { leave } from "@/lib/sheet";
 import { filterKeys, formatDotenv, parseDotenv, relativeTime } from "@/lib/utils";
 
 type Project = { ID: string; OrgID: string; Name: string };
@@ -250,8 +251,7 @@ export default function Workspace({ name, instance = false, admin = false }: { n
       setNotice(`Invitation sent to ${data.email}. They can accept it even without an existing account.`);
       loadCollaborators();
     }
-    setModal(undefined);
-    setEditing(undefined);
+    leave(() => { setModal(undefined); setEditing(undefined); })();
   }
 
   // importValues merges parsed KEY=VALUE pairs into the current project.
@@ -476,14 +476,14 @@ export default function Workspace({ name, instance = false, admin = false }: { n
 
     {deleting && <ConfirmDelete title={`Delete ${deleting.Name}`} name={deleting.Name}
       warning="Its environments, secrets, history and collaborator access go with it. This can't be undone."
-      close={() => setDeleting(undefined)} onDelete={() => deleteProject(deleting)} />}
+      close={leave(() => setDeleting(undefined))} onDelete={() => deleteProject(deleting)} />}
     {deletingEnv && <ConfirmDelete title={`Delete ${deletingEnv.Name}`} name={deletingEnv.Name}
       warning="Every secret in this environment, and its history, goes with it. Other environments in the project are untouched."
-      close={() => setDeletingEnv(undefined)} onDelete={() => deleteEnvironment(deletingEnv)} />}
-    {modal === "import" && <ImportDialog projectName={project?.Name || ""} close={() => setModal(undefined)} onImport={importValues} />}
-    {modal === "secret" && <AddSecretsDialog existing={snap.values} close={() => setModal(undefined)} onSave={async (v) => { await importValues(v, "Saved"); setModal(undefined); }} />}
-    {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={() => setModal(undefined)} submit={(d) => submit(modal, d)} />}
-    {editing && <Dialog type="secret" editing={editing} close={() => setEditing(undefined)} submit={(d) => submit("secret", d)} />}
+      close={leave(() => setDeletingEnv(undefined))} onDelete={() => deleteEnvironment(deletingEnv)} />}
+    {modal === "import" && <ImportDialog projectName={project?.Name || ""} close={leave(() => setModal(undefined))} onImport={importValues} />}
+    {modal === "secret" && <AddSecretsDialog existing={snap.values} close={leave(() => setModal(undefined))} onSave={async (v) => { await importValues(v, "Saved"); leave(() => setModal(undefined))(); }} />}
+    {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d) => submit(modal, d)} />}
+    {editing && <Dialog type="secret" editing={editing} close={leave(() => setEditing(undefined))} submit={(d) => submit("secret", d)} />}
   </main>;
 }
 

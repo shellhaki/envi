@@ -1,6 +1,8 @@
 The dashboard talks to the same API the CLI does — nothing you do here is a special code path, and nothing here is out of sync with what `envi pull` would show you.
 
-Sign in at your Envi instance's web address with the same passwordless flow as the CLI: a one-time email code, no password to manage.
+Sign in at your Envi instance's web address. On Envi Cloud you enter your email and type the one-time code it sends: no password to manage. GitHub and Google sign-in are shown on the page and are coming soon. A self-hosted instance with a users file asks for the email and password your admin gave you instead. The panel beside the form has the command that installs the CLI, with a button to copy it.
+
+Forms in the dashboard (adding secrets, a new environment, a new project, an invitation) open as a panel that slides in from the right, with the button that saves at the bottom. Press Escape, click the dimmed page or use the close button to slide it away; a panel holding unsaved secrets asks before it throws them away.
 
 ## Overview
 
@@ -17,6 +19,12 @@ Production environments carry a `PRODUCTION` badge next to the picker, so you kn
 ## Secrets
 
 The full key/value table for the selected environment. Values are masked by default; reveal one at a time, or copy a value directly without ever displaying it on screen. Revealing is per environment — switch to another and everything is masked again, so a value never stays on screen because of something you opened somewhere else.
+
+### Adding secrets
+
+**Add secret** opens a panel for adding as many secrets as you like and saving them together. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Save** writes the whole list in one go, including a pair still sitting in the fields.
+
+### Row actions
 
 Each row carries four actions: reveal, copy, edit, and delete. **Copy** puts that one value on the clipboard with no `KEY=` in front of it, ready for a field that wants only the value, and it works whether or not the row is revealed — `envi copy <key>` is the same thing from the terminal. **Edit** opens the value in a dialog with the key shown but locked, because changing a key is not an edit — it would leave the old secret in place and add a second one under the new name. To rename a key, add the new one and delete the old.
 

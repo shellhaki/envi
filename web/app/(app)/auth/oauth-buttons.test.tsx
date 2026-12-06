@@ -1,47 +1,47 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import OAuthButtons, { GitHubMark, OAUTH_PROVIDERS } from "./oauth-buttons";
+import OAuthButtons, { GitHubMark, GoogleMark, OAUTH_PROVIDERS } from "./oauth-buttons";
 
 function markup() {
   return renderToStaticMarkup(<OAuthButtons />);
 }
 
 describe("oauth providers", () => {
-  test("holds only GitHub", () => {
-    expect(OAUTH_PROVIDERS.map((p) => p.id)).toEqual(["github"]);
+  test("holds GitHub then Google", () => {
+    expect(OAUTH_PROVIDERS.map((p) => p.id)).toEqual(["github", "google"]);
   });
 
   test("uses the exact button label", () => {
-    expect(OAUTH_PROVIDERS.map((p) => p.label)).toEqual(["Continue with GitHub"]);
+    expect(OAUTH_PROVIDERS.map((p) => p.label)).toEqual(["Continue with GitHub", "Continue with Google"]);
   });
 
-  test("title says sign-in is coming soon", () => {
-    expect(OAUTH_PROVIDERS[0].title).toBe("GitHub sign-in is coming soon");
+  test("titles say sign-in is coming soon", () => {
+    expect(OAUTH_PROVIDERS.map((p) => p.title)).toEqual(["GitHub sign-in is coming soon", "Google sign-in is coming soon"]);
   });
 });
 
 describe("oauth buttons markup", () => {
-  test("renders one disabled placeholder button with no navigation", () => {
+  test("renders two disabled placeholder buttons with no navigation", () => {
     const html = markup();
-    expect(html.match(/<button/g)?.length).toBe(1);
-    expect(html.match(/disabled/g)?.length).toBe(1);
+    expect(html.match(/<button/g)?.length).toBe(2);
+    expect(html.match(/disabled=""/g)?.length).toBe(2);
     expect(html).not.toContain("<a");
     expect(html).not.toContain("href");
   });
 
-  test("names the provider", () => {
-    expect(markup()).toContain("Continue with GitHub");
+  test("shows only icons, naming each provider for screen readers", () => {
+    expect(markup()).toContain('aria-label="Continue with GitHub"');
+    expect(markup()).toContain('aria-label="Continue with Google"');
+    expect(markup()).not.toContain(">Continue with");
+    expect(markup()).not.toContain("Soon<");
   });
 
-  test("badges the button as Soon", () => {
-    expect(markup().match(/Soon/g)?.length).toBe(1);
-  });
-
-  test("keeps the mark decorative", () => {
+  test("keeps the marks decorative", () => {
     expect(renderToStaticMarkup(<GitHubMark />)).toContain('aria-hidden="true"');
+    expect(renderToStaticMarkup(<GoogleMark />)).toContain('aria-hidden="true"');
   });
 
-  test("wraps the button in an oauth stack", () => {
+  test("wraps the buttons in an oauth stack", () => {
     expect(markup()).toContain("oauth-stack");
   });
 });

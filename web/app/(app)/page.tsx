@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Activity, ArrowRight, Check, ChevronDown, ChevronRight, Clipboard, Clock, Cloud, Eye, EyeOff, Pencil, Search, Server, Shield, Terminal, Trash2 } from "lucide-react";
 import Brand from "@/components/brand";
@@ -6,6 +5,7 @@ import ThemeToggle from "@/components/theme-toggle";
 import HeroHeadline from "@/components/hero-headline";
 import CookieConsent from "@/components/cookie-consent";
 import DashboardPreview from "@/components/landing/dashboard-preview";
+import Scattered from "@/components/landing/scattered";
 import InstallTabs from "@/components/landing/install-tabs";
 import { redirect } from "next/navigation";
 import { instance } from "@/lib/server-api";
@@ -65,46 +65,50 @@ export default async function Home() {
         <div className="header-actions">
           <ThemeToggle />
           <a className="button ghost" href={CLOUD_URL}>Envi Cloud</a>
-          <a className="button primary" href="#install">Install</a>
+          <a className="button primary" href="#install"><ChevronRight />Install</a>
         </div>
       </div>
     </header>
 
     <main>
       <section className="lp-hero">
-        <div className="lp-hero-top">
-          <div className="lp-hero-text">
-            <a className="lp-pill" href="#install"><b>New</b>Self-host Envi with one command<ChevronRight /></a>
-            <HeroHeadline />
-            <div className="lp-hero-row">
-              <p>Envi keeps environment variables encrypted, versioned and scoped to the people who need them, from a laptop to production. Run it on your own server for free, or let us run it on Envi Cloud.</p>
-              <div className="lp-hero-actions">
-                <a className="button accent large" href="#install">Self-host Envi<ArrowRight /></a>
-                <a className="button secondary large" href={CLOUD_URL}>Try Envi Cloud</a>
+        <div className="lp-hero-text">
+          <a className="lp-pill" href="#install"><b>New</b>Self-host Envi with one command<ChevronRight /></a>
+          <HeroHeadline />
+          <p className="lp-lede">Encrypted, versioned environment variables for your whole team. Self-host it for free, or use Envi Cloud.</p>
+          <div className="lp-hero-actions">
+            <a className="button accent large" href="#install"><ChevronRight />Self-host Envi</a>
+            <a className="button secondary large" href={CLOUD_URL}><ChevronRight />Try Envi Cloud</a>
+          </div>
+        </div>
+        {/* A real piece of the product, on the ember panel the feature rows use. */}
+        <div className="lp-shot lp-hero-shot" inert aria-hidden="true">
+          <div className="lp-shot-inner">
+            <div className="panel">
+              <div className="panel-head">
+                <span className="lp-hero-env"><span className="badge prod">Production</span>northwind-api</span>
+                <span className="badge">rev 42</span>
+              </div>
+              <div className="data-table">
+                <div className="thead"><span>Key</span><span>Value</span><span /></div>
+                {SECRETS.map(([key, shown]) => <div className="trow" key={key}>
+                  <code>{key}</code>
+                  <code className="val">{shown ?? "•".repeat(12)}</code>
+                  <div className="cell-actions"><span className="icon-btn">{shown ? <EyeOff /> : <Eye />}</span><span className="icon-btn"><Clipboard /></span></div>
+                </div>)}
               </div>
             </div>
           </div>
-          {/* The .env being drawn into a sealed block. Decorative:
-              the headline already says it in words. Two renders, one per theme,
-              toggled the way the logo is. sizes collapses to almost nothing on
-              narrow screens, where it is hidden, so phones download a sliver
-              rather than the full image. Both load lazily, and a lazy image
-              that is display: none is never fetched — so each visitor
-              downloads only their own theme's render. */}
-          <div className="lp-hero-art" aria-hidden="true">
-            <Image className="hero-art-light" src="/hero/envi-hero-light.webp" alt="" width={1240} height={920}
-                   sizes="(min-width: 960px) 520px, 1px" />
-            <Image className="hero-art-dark" src="/hero/envi-hero-dark.webp" alt="" width={1240} height={920}
-                   sizes="(min-width: 960px) 520px, 1px" />
-          </div>
         </div>
       </section>
+
+      <Scattered />
 
       <section className="lp-preview"><DashboardPreview /></section>
 
       <section className="lp-integrate" id="install">
         <span className="tile-icon accent"><Terminal /></span>
-        <h2>Running in <span className="lp-gradient">five minutes</span></h2>
+        <h2>Running in <mark className="hl">five minutes</mark></h2>
         <p>One command on a server installs the whole of Envi: the dashboard, the API and the database, with HTTPS. One more on your laptop installs the CLI. Start wherever you are.</p>
         <InstallTabs />
         <div className="lp-integrate-links">
@@ -114,7 +118,7 @@ export default async function Home() {
       </section>
 
       <section className="lp-dx">
-        <h2>Made for the terminal.<br /><span>Clear to everyone else.</span></h2>
+        <h2>Made for the <mark className="hl">terminal</mark>.<br /><span>Clear to everyone else.</span></h2>
         <p>The CLI does the work where you already are. The dashboard and the audit trail show your whole team what happened, and who did it.</p>
         <div className="lp-dx-grid">
           <div className="lp-card">
@@ -141,7 +145,7 @@ export default async function Home() {
       <section className="lp-row" id="secrets">
         <div className="lp-copy">
           <span className="kicker">Secrets</span>
-          <h2>Every environment, one project.</h2>
+          <h2>Every environment, <mark className="hl">one project</mark>.</h2>
           <p>Development, staging and production live side by side, each with its own values. Values stay masked until someone reveals them, and every save bumps a revision so nobody overwrites a teammate&apos;s change without knowing.</p>
           <ul><li>Import an existing .env in one drop</li><li>Masked by default, revealed per key</li><li>A new revision on every change</li></ul>
         </div>
@@ -172,7 +176,7 @@ export default async function Home() {
       <section className="lp-row flip" id="access">
         <div className="lp-copy">
           <span className="kicker">Access</span>
-          <h2>Share a project, not the whole workspace.</h2>
+          <h2>Share a <mark className="hl">project</mark>, not the whole workspace.</h2>
           <p>Invite people by email and give each one read, write or manage. Production needs its own grant, so access to a project never quietly includes the environment that matters most.</p>
           <ul><li>Read, write and manage roles</li><li>Production is granted separately</li><li>Invitations expire on their own</li></ul>
         </div>
@@ -198,7 +202,7 @@ export default async function Home() {
       <section className="lp-row" id="audit">
         <div className="lp-copy">
           <span className="kicker">Audit</span>
-          <h2>Know who touched what, and when.</h2>
+          <h2>Know <mark className="hl">who</mark> touched what, and when.</h2>
           <p>Every write and delete is recorded against the person or token that made it. Reads are logged once per environment, so a deploy that runs all day still leaves a feed you can read.</p>
           <ul><li>People and service tokens side by side</li><li>Scoped to the exact environment</li><li>Kept for every project</li></ul>
         </div>
@@ -231,7 +235,7 @@ export default async function Home() {
       <section className="lp-pricing" id="pricing">
         <div className="lp-install-head">
           <span className="kicker">Pricing</span>
-          <h2>Free on your server.<br /><span>Or let us run it.</span></h2>
+          <h2><mark className="hl">Free</mark> on your server.<br /><span>Or let us run it.</span></h2>
         </div>
         <div className="lp-install-grid">
           <div className="lp-plan">
@@ -244,7 +248,7 @@ export default async function Home() {
               <li><Check />Your data never leaves your server</li>
               <li><Check />Updates and backups with one command</li>
             </ul>
-            <a className="button accent large" href="#install">Install it<ArrowRight /></a>
+            <a className="button accent large" href="#install"><ChevronRight />Install it</a>
           </div>
           <div className="lp-plan">
             <span className="lp-install-icon"><Cloud /></span>
@@ -256,7 +260,7 @@ export default async function Home() {
               <li><Check />Pay as you go, or Team, when you add people</li>
               <li><Check />Sign in with an email code</li>
             </ul>
-            <a className="button secondary large" href={`${CLOUD_URL}/auth`}>Start on Envi Cloud</a>
+            <a className="button secondary large" href={`${CLOUD_URL}/auth`}><ChevronRight />Start on Envi Cloud</a>
           </div>
         </div>
       </section>

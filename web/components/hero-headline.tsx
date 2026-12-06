@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const HOLD_MS = 2600;
 
 const LINES: React.ReactNode[] = [
-  <>The home for your team&apos;s secrets.</>,
+  <>The home for your team&apos;s <mark className="hl">secrets</mark>.</>,
   <>No more <mark>.env</mark> files passed around.</>,
   <>Fits the workflow you already have.</>,
   <>Production stays production.</>,

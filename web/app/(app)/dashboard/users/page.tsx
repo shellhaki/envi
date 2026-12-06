@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "lucide-react";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
+import { leave } from "@/lib/sheet";
 import { api } from "@/lib/api";
 
 /*
@@ -101,10 +102,10 @@ export default function UsersPage() {
         </div>}
     </section>
 
-    {adding && <AddPerson close={() => setAdding(false)} onAdded={async (reply) => { setAdding(false); setRevealed({ ...reply, isNew: true }); await load(); }} />}
-    {granting && <GiveAccess member={granting} projects={projects} close={() => setGranting(undefined)}
+    {adding && <AddPerson close={leave(() => setAdding(false))} onAdded={async (reply) => { setAdding(false); setRevealed({ ...reply, isNew: true }); await load(); }} />}
+    {granting && <GiveAccess member={granting} projects={projects} close={leave(() => setGranting(undefined))}
       onGranted={async (g) => { setGranting(undefined); setNotice(`${granting.email} now has ${g.project_name}.`); await load(); }} />}
-    {revealed && <PasswordReveal {...revealed} close={() => setRevealed(undefined)} />}
+    {revealed && <PasswordReveal {...revealed} close={leave(() => setRevealed(undefined))} />}
     {error && <Toast kind="error" message={error} onClose={() => setError("")} />}
     {notice && <Toast kind="notice" message={notice} onClose={() => setNotice("")} />}
   </main>;

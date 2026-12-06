@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Check, CreditCard, ExternalLink, RefreshCw, Users } from "lucide-react";
 import Toast from "@/components/toast";
+import { leave } from "@/lib/sheet";
 
 /*
   Billing: which plan you're on, what you're using, and how to change it.
@@ -262,7 +263,7 @@ export default function BillingPage() {
         <CancelDialog
           plan={a.plan === "team" ? "team" : "payg"}
           endsOn={a.current_period_end}
-          close={() => setCancelling(false)}
+          close={leave(() => setCancelling(false))}
           onConfirm={async () => {
             await call("/billing/cancel", {});
             setCancelling(false);

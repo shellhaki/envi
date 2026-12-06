@@ -2,6 +2,17 @@
 
 What changed in Envi, newest first. The same list is published at https://envisecrets.com/changelog.
 
+## 2026-12-06: A new logo
+
+Envi's mark is now KEY = •••: the equals sign of a .env line, with the value side hidden behind the three dots Envi shows for a secret.
+
+- The bar is black on light backgrounds and white on dark ones; the three dots are the only colour, in an ember gradient.
+- New favicon, app icons and wordmark across the website, the dashboard and the docs.
+- The website, dashboard and docs now use the logo's colours: black and white, with the ember orange as the one accent. Dark mode is true black.
+- A new homepage look: a framed grid, square buttons, one ember-highlighted word per heading, product shots on ember panels, and a new section on where secrets end up without Envi.
+- Sign-in is simpler: your email first, then GitHub and Google (coming soon) as icons; the CLI install command moved beside the form.
+- Dashboard dialogs now slide in from the right and slide back out when closed.
+
 ## 2026-12-03: Add several secrets at once
 
 The dashboard's Add secret dialog now takes as many secrets as you like and saves them together.

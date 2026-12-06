@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Send } from "lucide-react";
+import { leave } from "@/lib/sheet";
 
 /*
   Writing to everybody.
@@ -86,7 +87,7 @@ export default function Announce({
       </form>
 
       {pending && (
-        <ConfirmSend subject={pending.subject} people={people} close={() => setPending(null)} onConfirm={send} />
+        <ConfirmSend subject={pending.subject} people={people} close={leave(() => setPending(null))} onConfirm={send} />
       )}
 
       {sent.length > 0 && (

@@ -2,28 +2,28 @@
    Envi docs — standalone app.
 
    Shares the main site's design language: black/white primary, the brand
-   yellow as a deliberate secondary, true-neutral grays, tight Inter. Tokens
+   ember orange as a deliberate secondary, true-neutral grays, tight Inter. Tokens
    are duplicated here rather than imported because this deploys separately
    from the main site (docs.envisecrets.com vs envisecrets.com).
    ========================================================================== */
 :root {
   --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #e9e9ec;
-  --line: #e8e8ea;
-  --line-strong: #d6d6da;
-  --text: #09090b;
-  --text-2: #3f3f46;
-  --muted: #71717a;
-  --faint: #a1a1aa;
+  --surface-2: #f5f5f5;
+  --surface-3: #ebebeb;
+  --line: #e8e8e8;
+  --line-strong: #d6d6d6;
+  --text: #000000;
+  --text-2: #404040;
+  --muted: #737373;
+  --faint: #a3a3a3;
 
-  --accent: #f5e73f;
-  --accent-on: #09090b;
-  --accent-weak: rgba(226, 208, 20, .16);
-  --accent-line: rgba(180, 162, 10, .45);
+  --accent: #ff9b3d;
+  --accent-on: #000000;
+  --accent-weak: rgba(255, 155, 61, .16);
+  --accent-line: rgba(255, 90, 31, .45);
 
-  --primary: #09090b;
+  --primary: #000000;
   --primary-text: #ffffff;
 
   --success: #15803d;
@@ -39,15 +39,15 @@
   --r-lg: 12px;
   --r-xl: 16px;
 
-  --shadow-sm: 0 1px 2px rgba(9, 9, 11, .04);
-  --shadow: 0 2px 8px rgba(9, 9, 11, .06), 0 1px 2px rgba(9, 9, 11, .04);
-  --shadow-lg: 0 16px 48px -12px rgba(9, 9, 11, .18), 0 4px 12px rgba(9, 9, 11, .05);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-lg: 0 16px 48px -12px rgba(0, 0, 0, .18), 0 4px 12px rgba(0, 0, 0, .05);
   --topbar: rgba(250, 250, 250, .8);
 
   /* Glass surfaces: translucent fill + blur, with a bright top sheen that
      reads as a lit edge rather than a flat overlay. */
   --glass: rgba(255, 255, 255, .72);
-  --glass-line: rgba(9, 9, 11, .12);
+  --glass-line: rgba(0, 0, 0, .12);
   --glass-sheen: rgba(255, 255, 255, .9);
 
   /* Tight tracking is the single strongest signal of a precision tool. */
@@ -56,26 +56,26 @@
   --tracking-tighter: -.032em;
 }
 html[data-theme=dark] {
-  --bg: #09090b;
-  --surface: #101012;
-  --surface-2: #17171a;
-  --surface-3: #202024;
-  --line: #232327;
-  --line-strong: #35353b;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #1f1f1f;
+  --line: #222222;
+  --line-strong: #333333;
   --text: #fafafa;
-  --text-2: #d4d4d8;
-  --muted: #a1a1aa;
-  --faint: #71717a;
+  --text-2: #d4d4d4;
+  --muted: #a3a3a3;
+  --faint: #737373;
 
-  /* Yellow earns its keep here — it reads as a genuine brand signal against
+  /* Ember earns its keep here — it reads as a genuine brand signal against
      near-black instead of the washed-out note it becomes on white. */
-  --accent: #f5e73f;
-  --accent-on: #09090b;
-  --accent-weak: rgba(245, 231, 63, .13);
-  --accent-line: rgba(245, 231, 63, .45);
+  --accent: #ff9b3d;
+  --accent-on: #000000;
+  --accent-weak: rgba(255, 155, 61, .14);
+  --accent-line: rgba(255, 155, 61, .45);
 
   --primary: #fafafa;
-  --primary-text: #09090b;
+  --primary-text: #000000;
 
   --success: #4ade80;
   --success-weak: rgba(74, 222, 128, .12);
@@ -88,7 +88,7 @@ html[data-theme=dark] {
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
   --shadow: 0 2px 8px rgba(0, 0, 0, .55);
   --shadow-lg: 0 16px 48px -12px rgba(0, 0, 0, .75), 0 4px 12px rgba(0, 0, 0, .5);
-  --topbar: rgba(9, 9, 11, .72);
+  --topbar: rgba(0, 0, 0, .72);
 
   --glass: rgba(22, 22, 26, .72);
   --glass-line: rgba(255, 255, 255, .12);
@@ -321,3 +321,16 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* ============================================================================
+   Match the homepage's grid style: square buttons and badges, the ember
+   gradient on the one accent button, code-font section labels after an ember
+   square, and regular-weight headings. See docs/DESIGN.md, "The homepage".
+   ========================================================================== */
+.button, .icon-button, .docs-badge, .doc-card, .doc-card-icon, .doc-pager-link { border-radius: 0; }
+.button.accent { border: 0; background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: #000; }
+.button.accent:hover { background: linear-gradient(90deg, #f04d12, #f58d2b 60%, #ffb466); }
+.docs-nav-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-weight: 500; letter-spacing: .08em; }
+.docs-nav-label::before { content: ""; width: 6px; height: 6px; flex: none; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
+.doc-header h1 { font-weight: 500; letter-spacing: -.035em; color: var(--text); }
+.doc-body h2 { font-weight: 500; letter-spacing: -.02em; }

@@ -35,13 +35,9 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   } else {
     body = <>
       <h1>Get started with Envi</h1>
-      <div className="cli-box">
-        <div className="cli-box-head"><Terminal /> Install the CLI</div>
-        <CopyCommand command={INSTALL_CLI} />
-      </div>
-      <div className="auth-divider"><span>or sign in</span></div>
-      <OAuthButtons />
       <AuthForm next={safeNext} />
+      <div className="auth-divider"><span>or</span></div>
+      <OAuthButtons />
       <small>We email you a short-lived code; there is no password to remember.</small>
     </>;
   }
@@ -51,13 +47,12 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
       <header><Brand /><ThemeToggle /></header>
       <div className="auth-body">{body}</div>
     </section>
-    <aside className="auth-aside" aria-hidden>
+    <aside className="auth-aside">
       <div className="auth-aside-inner">
         <h2>Your team&apos;s secrets<span>without the .env file</span>on every machine</h2>
-        <div className="auth-term">
-          <p><b>$</b> envi run -- npm start</p>
-          <p className="dim">northwind · production · 12 secrets injected</p>
-          <p className="ok">Ready on http://localhost:3000</p>
+        <div className="cli-box">
+          <div className="cli-box-head"><Terminal /> Install the CLI</div>
+          <CopyCommand command={INSTALL_CLI} />
         </div>
         <div className="auth-works">
           <span className="label">Works with</span>
