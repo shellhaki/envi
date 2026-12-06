@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
+import Platforms from "./platforms";
 
 const DOCS = "https://docs.envisecrets.com";
 const GITHUB = "https://github.com/shellhaki/envi";
-// The install Worker sends this to the newest Envi.dmg on GitHub Releases.
-const DMG = "https://install.envisecrets.com/desktop";
 
 export const metadata: Metadata = {
-  title: "Download Envi for Mac",
+  title: "Download Envi",
   description: "A menu bar panel and a window for your secrets. Find a secret and copy it from any app with Option-Command-E.",
 };
 
@@ -26,19 +25,17 @@ export default function Download() {
     <main className="changelog download">
       <div className="changelog-head">
         <span className="kicker">Download</span>
-        <h1>Envi for Mac</h1>
+        <h1>Get Envi</h1>
         <p>
-          A menu bar panel and a window for your secrets. Press <kbd>⌥⌘E</kbd> in any app, type a name and press
-          Return to copy it. Everything the dashboard does is in the window too, and it updates itself.
+          The Mac app puts your secrets a keystroke away: press <kbd>⌥⌘E</kbd> in any app, type a name and press
+          Return to copy it. The CLI runs your apps with their secrets on any system.
         </p>
-        <div className="download-actions">
-          <a className="button accent large" href={DMG}>Download for Mac</a>
-          <span>Apple silicon and Intel · macOS 10.15 or later · free</span>
-        </div>
       </div>
 
+      <Platforms />
+
       <div className="download-steps">
-        <h2>First open</h2>
+        <h2>First open on a Mac</h2>
         <p>
           Envi for Mac isn&rsquo;t notarized by Apple yet, so macOS asks you to confirm it once. The app is
           open source; you can read every line on <a href={GITHUB}>GitHub</a>.
@@ -49,11 +46,6 @@ export default function Download() {
           <li>Open System Settings, then Privacy &amp; Security, and choose Open Anyway next to Envi.</li>
           <li>Sign in with your browser. The envi CLI on this Mac signs in at the same time.</li>
         </ol>
-      </div>
-
-      <div className="download-steps">
-        <h2>From the terminal</h2>
-        <p>With the CLI installed, <code>envi desktop</code> opens the app, or tells you where to get it.</p>
       </div>
     </main>
 

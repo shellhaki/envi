@@ -443,7 +443,22 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .changelog-entry ul { margin: 0; padding-left: 18px; display: grid; gap: 10px; font-size: 14px; line-height: 1.6; }
 
 /* envisecrets.com/download: the changelog's page frame, a download button and the first-open steps. */
-.download-actions { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+.download-cards { margin-bottom: 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.download-card { padding: 28px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); }
+.download-card h2 { margin: 0; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; }
+.download-card > p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.download-card code { font-family: var(--font-mono), monospace; font-size: .92em; }
+.download-os { display: flex; gap: 10px; color: var(--faint); }
+.download-os svg { width: 22px; height: 22px; transition: color .15s ease; }
+.download-os svg.on { color: var(--text); }
+.download-row { margin-top: 6px; display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: stretch; }
+.download-row .button { width: 100%; }
+.download-row .select-trigger { height: 100%; }
+.download-command { margin-top: 6px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); overflow: hidden; }
+.download-meta { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.download-meta span { font-size: 13px; font-weight: 600; }
+.download-meta p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+@media (max-width: 760px) { .download-cards { grid-template-columns: minmax(0, 1fr); } .download-card { padding: 22px; } }
 .download kbd { font-family: var(--font-mono); font-size: .9em; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); }
 .download-steps { padding: 40px 0; border-top: 1px solid var(--line); }
 .download-steps h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; }
