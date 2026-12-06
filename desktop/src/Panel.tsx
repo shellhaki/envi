@@ -1,11 +1,13 @@
 // The menu bar panel: find a secret and copy it, switch project or environment, approve a CLI sign-in.
+// Option-Command-E opens it from any app.
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, Check, Copy, KeyRound, Search, Terminal } from "lucide-react";
+import { AppWindow, Check, ChevronDown, Copy, Search, Terminal } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterKeys } from "./lib/dotenv";
 import { envi, errorText, Snapshot } from "./lib/envi";
-import { Mark, SignIn, useAccount, useSelection } from "./shared";
+import { SignIn, useAccount, useSelection } from "./shared";
+import { Kbd, Mark } from "./ui";
 
 export default function Panel() {
   const { status } = useAccount();
@@ -23,6 +25,7 @@ function SignedInPanel() {
   const [copied, setCopied] = useState("");
   const [approving, setApproving] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const envId = sel.env?.ID;
 
   const load = useCallback(() => {
@@ -37,22 +40,25 @@ function SignedInPanel() {
       setQuery(""); setActive(0); setCopied(""); setApproving(false);
       sel.reloadProjects();
       load();
-      search.current?.focus();
+      setTimeout(() => search.current?.focus(), 0);
     });
     return () => { off.then((f) => f()); };
   }, [load, sel.reloadProjects]);
 
   const keys = useMemo(() => (snap ? filterKeys(snap.values, query) : []), [snap, query]);
+  useEffect(() => { list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
 
   async function copy(key: string) {
     if (!snap) return;
     try {
       await envi.copy(snap.values[key]);
       setCopied(key);
+      setTimeout(() => getCurrentWindow().hide(), 450);
     } catch (e) { setError(errorText(e)); }
   }
 
   function onKey(e: React.KeyboardEvent) {
+    if (approving) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, keys.length - 1)); }
     if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
     if (e.key === "Enter" && keys[active]) { e.preventDefault(); copy(keys[active]); }
@@ -67,46 +73,44 @@ function SignedInPanel() {
 
   return (
     <div className="panel" onKeyDown={onKey}>
-      <div className="panel-head">
-        <div className="panel-brand"><Mark size={18} /><span className="grow">Envi</span>{sel.env?.Production && <span className="badge prod">Production</span>}</div>
+      <div className="panel-head" data-tauri-drag-region>
+        <div className="panel-brand"><Mark size={16} /><span className="grow">Envi</span><Kbd>⌥⌘E</Kbd></div>
         <div className="panel-pickers">
-          <select className="select" aria-label="Project" value={sel.project?.ID ?? ""} onChange={(e) => sel.pickProject(e.target.value)}>
+          <label className="chip-select"><select aria-label="Project" value={sel.project?.ID ?? ""} onChange={(e) => sel.pickProject(e.target.value)}>
             {sel.projects?.map((p) => <option key={p.ID} value={p.ID}>{p.Name}</option>)}
-          </select>
-          <select className="select" aria-label="Environment" value={sel.env?.ID ?? ""} onChange={(e) => sel.pickEnv(e.target.value)}>
+          </select><ChevronDown /></label>
+          <label className={"chip-select" + (sel.env?.Production ? " prod" : "")}><span className={"env-dot" + (sel.env?.Production ? " prod" : "")} /><select aria-label="Environment" value={sel.env?.ID ?? ""} onChange={(e) => sel.pickEnv(e.target.value)}>
             {sel.envs?.map((x) => <option key={x.ID} value={x.ID}>{x.Name}</option>)}
-          </select>
+          </select><ChevronDown /></label>
         </div>
-        <label className="search">
-          <Search />
-          <input ref={search} className="input" autoFocus placeholder="Find a secret" aria-label="Find a secret" value={query}
+        <label className="search big"><Search />
+          <input ref={search} className="input" autoFocus placeholder="Find a secret to copy" aria-label="Find a secret" value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }} spellCheck={false} />
         </label>
       </div>
 
-      <div className="panel-list" role="listbox" aria-label="Secrets">
+      <div className="panel-list" role="listbox" aria-label="Secrets" ref={list}>
         {error && <p className="panel-empty error-text">{error}</p>}
-        {!error && !snap && !empty && <div className="panel-empty"><span className="spinner" style={{ display: "inline-block" }} /></div>}
+        {!error && !snap && !empty && <div className="panel-empty"><span className="spinner" /></div>}
         {!error && empty && <p className="panel-empty">{empty}</p>}
         {keys.map((k, i) => (
-          <button key={k} role="option" aria-selected={i === active}
+          <button key={k} data-index={i} role="option" aria-selected={i === active}
             className={"panel-row" + (i === active ? " active" : "") + (copied === k ? " copied" : "")}
-            onMouseEnter={() => setActive(i)} onClick={() => copy(k)} title={`Copy ${k}`}>
-            <KeyRound size={14} color="var(--faint)" aria-hidden="true" />
+            onMouseMove={() => setActive(i)} onClick={() => copy(k)} title={`Copy ${k}`}>
             <code>{k}</code>
-            <span className="hint">{copied === k ? <><Check />Copied</> : <Copy />}</span>
+            <span className="hint">{copied === k ? <><Check />Copied</> : i === active ? <Kbd>↵</Kbd> : <Copy />}</span>
           </button>
         ))}
       </div>
 
       <div className="panel-foot">
-        {copied && <p className="panel-note muted">The clipboard clears in 30 seconds.</p>}
-        {approving ? <ApproveCli done={() => setApproving(false)} /> : (
+        {approving ? <ApproveCli done={() => setApproving(false)} /> : <>
+          <p className="panel-note muted">{copied ? "Copied. The clipboard clears in 30 seconds." : <><Kbd>↑</Kbd><Kbd>↓</Kbd> choose <Kbd>↵</Kbd> copy <Kbd>esc</Kbd> close</>}</p>
           <div className="panel-foot-row">
             <button className="button secondary" onClick={() => setApproving(true)}><Terminal />Approve CLI</button>
             <button className="button primary" onClick={() => envi.openMain()}><AppWindow />Open Envi</button>
           </div>
-        )}
+        </>}
       </div>
     </div>
   );
@@ -128,15 +132,15 @@ function ApproveCli({ done }: { done: () => void }) {
     } catch (err) { setError(errorText(err)); setState("idle"); }
   }
   return (
-    <form className="panel-foot" style={{ padding: 0, border: 0 }} onSubmit={submit}>
-      <div className="approve">
-        <input className="input" autoFocus placeholder="WXYZ-ABCD" aria-label="Code from the CLI" value={code}
+    <form className="approve" onSubmit={submit}>
+      <p className={"panel-note" + (state === "ok" ? " ok" : error ? " error-text" : " muted")}>
+        {state === "ok" ? "That terminal is signed in." : error || <>Enter the code <code>envi auth</code> printed.</>}
+      </p>
+      <div className="approve-row">
+        <input className="input mono" autoFocus placeholder="WXYZ-ABCD" aria-label="Code from the CLI" value={code}
           onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); done(); } }} spellCheck={false} />
         <button className="button primary" disabled={state !== "idle" || !code.trim()}>{state === "busy" ? <span className="spinner" /> : "Approve"}</button>
       </div>
-      {state === "ok" ? <p className="panel-note ok">The CLI is signed in.</p>
-        : error ? <p className="panel-note error-text">{error}</p>
-        : <p className="panel-note muted">Enter the code that <code>envi auth</code> printed.</p>}
     </form>
   );
 }

@@ -95,7 +95,14 @@ impl Api {
 
     /// One request with no sign-in handling. 204 and empty bodies come back as null.
     async fn raw(&self, method: Method, path: &str, body: Option<&Value>, token: Option<&str>) -> Result<Value, ApiError> {
+        self.raw_with(method, path, body, token, None).await
+    }
+
+    async fn raw_with(&self, method: Method, path: &str, body: Option<&Value>, token: Option<&str>, header: Option<(&str, &str)>) -> Result<Value, ApiError> {
         let mut req = self.http.request(method, format!("{}{}", self.base, path)).header("Accept", "application/json");
+        if let Some((name, value)) = header {
+            req = req.header(name, value);
+        }
         if let Some(t) = token {
             req = req.bearer_auth(t);
         }
@@ -119,17 +126,22 @@ impl Api {
 
     /// A signed-in request. Refreshes an expired access token, and retries once after a 401.
     pub async fn call(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value, ApiError> {
+        self.call_with(method, path, body, None).await
+    }
+
+    /// call, with one extra header.
+    pub async fn call_with(&self, method: Method, path: &str, body: Option<Value>, header: Option<(&str, &str)>) -> Result<Value, ApiError> {
         if let Ok(t) = std::env::var("ENVI_TOKEN") {
             if !t.trim().is_empty() {
-                return self.raw(method, path, body.as_ref(), Some(t.trim())).await;
+                return self.raw_with(method, path, body.as_ref(), Some(t.trim()), header).await;
             }
         }
         let s = self.store.load().map_err(ApiError::local)?.ok_or_else(ApiError::not_signed_in)?;
         let token = if s.access_expired() { self.refresh(&s.refresh).await? } else { s.access.clone() };
-        match self.raw(method.clone(), path, body.as_ref(), Some(&token)).await {
+        match self.raw_with(method.clone(), path, body.as_ref(), Some(&token), header).await {
             Err(e) if e.status == 401 => {
                 let fresh = self.refresh(&s.refresh).await?;
-                self.raw(method, path, body.as_ref(), Some(&fresh)).await
+                self.raw_with(method, path, body.as_ref(), Some(&fresh), header).await
             }
             other => other,
         }

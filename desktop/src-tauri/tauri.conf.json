@@ -15,32 +15,52 @@
         "label": "main",
         "title": "Envi",
         "url": "index.html",
-        "width": 1120,
-        "height": 740,
-        "minWidth": 860,
-        "minHeight": 560,
+        "width": 1180,
+        "height": 760,
+        "minWidth": 900,
+        "minHeight": 580,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "visible": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "sidebar"
+          ],
+          "state": "followsWindowActiveState"
+        },
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 22
+        }
       },
       {
         "label": "panel",
         "title": "Envi",
         "url": "index.html#panel",
         "width": 380,
-        "height": 540,
+        "height": 560,
         "resizable": false,
         "decorations": false,
         "visible": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "focus": true
+        "focus": true,
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "popover"
+          ],
+          "state": "active",
+          "radius": 12
+        }
       }
     ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

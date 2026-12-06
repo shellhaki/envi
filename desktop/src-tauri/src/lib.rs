@@ -8,10 +8,11 @@ use std::time::Duration;
 
 use reqwest::Method;
 use serde_json::{json, Value};
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, Wry, WindowEvent};
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_positioner::{Position, WindowExt};
 
@@ -54,49 +55,39 @@ async fn sign_out(app: AppHandle, api: State<'_, Shared>) -> Result<(), ApiError
     Ok(())
 }
 
+/// Any API call the interface needs, sent with the session. The routes that hand out or take tokens
+/// stay on this side, so the interface never holds one.
 #[tauri::command]
-async fn projects(api: State<'_, Shared>) -> Result<Value, ApiError> {
-    api.call(Method::GET, "/projects", None).await
+async fn request(api: State<'_, Shared>, method: String, path: String, body: Option<Value>) -> Result<Value, ApiError> {
+    let method = allowed(&method, &path)?;
+    api.call(method, &path, body).await
 }
 
+/// Revokes a service token. The API takes the token in a header, which `request` doesn't send.
 #[tauri::command]
-async fn environments(api: State<'_, Shared>, project_id: String) -> Result<Value, ApiError> {
-    api.call(Method::GET, &format!("/projects/{}/environments", seg(&project_id)), None).await
+async fn revoke_service_token(api: State<'_, Shared>, token: String) -> Result<(), ApiError> {
+    api.call_with(Method::DELETE, "/service-tokens", None, Some(("X-Service-Token", token.trim()))).await.map(|_| ())
 }
 
-/// Every value in an environment plus its revision: `{values: {KEY: value}, revision}`.
-#[tauri::command]
-async fn snapshot(api: State<'_, Shared>, environment_id: String) -> Result<Value, ApiError> {
-    api.call(Method::GET, &format!("/environments/{}/secrets/snapshot", seg(&environment_id)), None).await
-}
-
-/// Writes several values in one write. Keys left out are kept. The server answers 409
-/// `stale_revision` when someone else wrote since `expected_revision`.
-#[tauri::command]
-async fn save_secrets(api: State<'_, Shared>, environment_id: String, values: Value, expected_revision: i64) -> Result<Value, ApiError> {
-    let body = json!({ "values": values, "expected_revision": expected_revision });
-    api.call(Method::PUT, &format!("/environments/{}/secrets/snapshot", seg(&environment_id)), Some(body)).await
-}
-
-#[tauri::command]
-async fn delete_secret(api: State<'_, Shared>, environment_id: String, key: String) -> Result<(), ApiError> {
-    // A URL treats "." and ".." as moves between folders, so these two names can't be sent as a segment.
-    if key == "." || key == ".." {
-        return Err(ApiError::local("Delete this secret from the CLI."));
+/// Checks a request from the interface: a known method and a plain path inside the API.
+fn allowed(method: &str, path: &str) -> Result<Method, ApiError> {
+    let method = match method {
+        "GET" => Method::GET,
+        "POST" => Method::POST,
+        "PUT" => Method::PUT,
+        "PATCH" => Method::PATCH,
+        "DELETE" => Method::DELETE,
+        _ => return Err(ApiError::local("That request isn't allowed.")),
+    };
+    // A URL treats "." and ".." (also written %2e) as moves between folders, so no segment may be one.
+    let plain_segments = path.len() > 1
+        && path[1..].split('/').all(|s| !s.is_empty() && !matches!(s.to_ascii_lowercase().as_str(), "." | ".." | "%2e" | "%2e%2e" | ".%2e" | "%2e."));
+    let plain = path.starts_with('/') && !path.contains(['?', '#', '\\', ' ']) && !path.chars().any(char::is_control);
+    let token_route = path.starts_with("/auth/") && path != "/auth/device/approve" && path != "/auth/device/deny";
+    if !plain || !plain_segments || token_route {
+        return Err(ApiError::local("That request isn't allowed."));
     }
-    api.call(Method::DELETE, &format!("/environments/{}/secrets/{}", seg(&environment_id), escape(&key)), None).await.map(|_| ())
-}
-
-/// Recent audit events for an organization: who read or changed what, and when.
-#[tauri::command]
-async fn activity(api: State<'_, Shared>, org_id: String) -> Result<Value, ApiError> {
-    api.call(Method::GET, &format!("/orgs/{}/audit-events", seg(&org_id)), None).await
-}
-
-/// Approves a waiting `envi auth` with the code the CLI printed.
-#[tauri::command]
-async fn approve_cli(api: State<'_, Shared>, user_code: String) -> Result<(), ApiError> {
-    api.call(Method::POST, "/auth/device/approve", Some(json!({ "user_code": user_code.trim().to_uppercase() }))).await.map(|_| ())
+    Ok(method)
 }
 
 /// Copies a value, then clears the clipboard after a while if it still holds that value.
@@ -112,9 +103,13 @@ fn copy_secret(app: AppHandle, value: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Shows the window, optionally at a page ("secrets", "settings", ...).
 #[tauri::command]
-fn open_main(app: AppHandle) {
+fn open_main(app: AppHandle, page: Option<String>) {
     show_main(&app);
+    if let Some(page) = page {
+        let _ = app.emit_to("main", "menu", format!("go:{page}"));
+    }
 }
 
 #[tauri::command]
@@ -123,21 +118,6 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         return Err("only web links can be opened".into());
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
-}
-
-/// Keeps ids from changing the path they are put in.
-fn seg(id: &str) -> String {
-    id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect()
-}
-
-/// Percent-encodes a secret name for one path segment. Names may hold any character but `=`.
-fn escape(key: &str) -> String {
-    key.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
 }
 
 fn show_main(app: &AppHandle) {
@@ -157,10 +137,67 @@ fn toggle_panel(app: &AppHandle) {
         let _ = panel.hide();
         return;
     }
-    let _ = panel.move_window(Position::TrayBottomCenter);
+    // Under the menu bar icon when its place is known (after a click on it), else at the top right.
+    if panel.move_window(Position::TrayBottomCenter).is_err() {
+        let _ = panel.move_window(Position::TopRight);
+    }
     let _ = panel.show();
     let _ = panel.set_focus();
     let _ = app.emit_to("panel", "panel-opened", ());
+}
+
+/// The menu bar at the top of the screen. Items with an id starting "go:" or "do:" are passed to the
+/// window, which knows what they mean.
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let item = |id: &str, label: &str, keys: &str| MenuItemBuilder::with_id(id, label).accelerator(keys).build(app);
+    let envi = SubmenuBuilder::new(app, "Envi")
+        .about(None)
+        .separator()
+        .item(&item("go:settings", "Settings…", "CmdOrCtrl+,")?)
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+    let file = SubmenuBuilder::new(app, "File")
+        .item(&item("do:new-secret", "New secret", "CmdOrCtrl+N")?)
+        .item(&item("do:new-environment", "New environment", "CmdOrCtrl+Alt+N")?)
+        .item(&item("do:new-project", "New project", "CmdOrCtrl+Shift+N")?)
+        .separator()
+        .item(&item("do:import", "Import .env…", "CmdOrCtrl+O")?)
+        .item(&item("do:copy-env", "Copy environment as .env", "CmdOrCtrl+Shift+C")?)
+        .separator()
+        .close_window()
+        .build()?;
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .separator()
+        .item(&item("do:find", "Find", "CmdOrCtrl+F")?)
+        .build()?;
+    let go = SubmenuBuilder::new(app, "Go")
+        .item(&item("do:palette", "Command menu…", "CmdOrCtrl+K")?)
+        .separator()
+        .item(&item("go:overview", "Overview", "CmdOrCtrl+1")?)
+        .item(&item("go:secrets", "Secrets", "CmdOrCtrl+2")?)
+        .item(&item("go:compare", "Compare environments", "CmdOrCtrl+3")?)
+        .item(&item("go:sharing", "Sharing", "CmdOrCtrl+4")?)
+        .item(&item("go:tokens", "Service tokens", "CmdOrCtrl+5")?)
+        .item(&item("go:activity", "Activity", "CmdOrCtrl+6")?)
+        .separator()
+        .item(&item("do:reload", "Reload", "CmdOrCtrl+R")?)
+        .build()?;
+    let window = SubmenuBuilder::new(app, "Window").minimize().maximize().separator().fullscreen().build()?;
+    MenuBuilder::new(app).items(&[&envi, &file, &edit, &go, &window]).build()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -170,22 +207,42 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_positioner::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        toggle_panel(app);
+                    }
+                })
+                .build(),
+        )
         .manage(api)
-        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, projects, environments, snapshot, save_secrets, delete_secret, activity, approve_cli, copy_secret, open_main, open_url])
+        .invoke_handler(tauri::generate_handler![status, sign_in, sign_out, request, revoke_service_token, copy_secret, open_main, open_url])
         .setup(|app| {
+            app.set_menu(app_menu(app.handle())?)?;
+            app.on_menu_event(|app, e| {
+                let id = e.id().as_ref();
+                match id {
+                    "open" => show_main(app),
+                    "quit" => app.exit(0),
+                    _ if id.starts_with("go:") || id.starts_with("do:") => {
+                        show_main(app);
+                        let _ = app.emit_to("main", "menu", id.to_string());
+                    }
+                    _ => {}
+                }
+            });
+            // Option-Command-E opens the panel from anywhere. Another app may hold it already.
+            let _ = app.global_shortcut().register(Shortcut::new(Some(Modifiers::ALT | Modifiers::SUPER), Code::KeyE));
+
             let open = MenuItem::with_id(app, "open", "Open Envi", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Envi", true, Some("CmdOrCtrl+Q"))?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
             TrayIconBuilder::with_id("envi")
                 .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .tooltip("Envi")
+                .tooltip("Envi  ⌥⌘E")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
-                .on_menu_event(|app, e| match e.id().as_ref() {
-                    "open" => show_main(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
                 .on_tray_icon_event(|tray, e| {
                     tauri_plugin_positioner::on_tray_event(tray.app_handle(), &e);
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
@@ -223,16 +280,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seg_drops_anything_that_could_change_the_path() {
-        assert_eq!(seg("ab-12_c"), "ab-12_c");
-        assert_eq!(seg("../admin?x=1"), "adminx1");
+    fn plain_api_paths_are_allowed() {
+        assert_eq!(allowed("GET", "/projects").unwrap(), Method::GET);
+        assert_eq!(allowed("DELETE", "/environments/ab-12/secrets/a%2Fb%20c").unwrap(), Method::DELETE);
+        assert_eq!(allowed("POST", "/auth/device/approve").unwrap(), Method::POST);
     }
 
     #[test]
-    fn escape_keeps_a_key_inside_one_segment() {
-        assert_eq!(escape("DATABASE_URL"), "DATABASE_URL");
-        assert_eq!(escape("a/b c"), "a%2Fb%20c");
-        assert_eq!(escape("../x"), "..%2Fx");
-        assert_eq!(escape("é"), "%C3%A9");
+    fn unknown_methods_are_refused() {
+        assert!(allowed("TRACE", "/projects").is_err());
+        assert!(allowed("get", "/projects").is_err());
+    }
+
+    #[test]
+    fn paths_that_leave_the_api_or_add_a_query_are_refused() {
+        for p in ["", "/", "projects", "//evil.com", "/a/../b", "/a/%2E%2E/b", "/a/./b", "/a/.%2e", "/p?x=1", "/p#x", "/a b", "/a\\b", "/a\n"] {
+            assert!(allowed("GET", p).is_err(), "{p:?} should be refused");
+        }
+    }
+
+    #[test]
+    fn token_routes_stay_on_the_rust_side() {
+        for p in ["/auth/refresh", "/auth/logout", "/auth/device/token", "/auth/api-key", "/auth/verify-otp"] {
+            assert!(allowed("POST", p).is_err(), "{p} should be refused");
+        }
     }
 }
