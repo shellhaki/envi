@@ -19,6 +19,12 @@ test("/instance.sh serves the instance installer", async () => {
   expect(await reply.text()).toBe(await script("instance.sh"));
 });
 
+test("/desktop.sh serves the Mac app installer", async () => {
+  const reply = await get("/desktop.sh");
+  expect(reply.headers.get("Content-Type")).toBe("text/x-sh; charset=utf-8");
+  expect(await reply.text()).toBe(await script("desktop.sh"));
+});
+
 test("/install.ps1 serves the PowerShell script", async () => {
   const reply = await get("/install.ps1");
   expect(reply.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");

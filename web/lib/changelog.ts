@@ -11,6 +11,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-07",
+    title: "Install Envi for Mac from the terminal",
+    summary: "`curl -fsSL https://install.envisecrets.com/desktop.sh | sh` installs the Mac app and opens it, without macOS asking you to allow it first.",
+    changes: [
+      "The download page shows this command instead of a download button.",
+      "`envi desktop` prints the command when the app isn't installed.",
+    ],
+  },
+  {
     date: "2026-12-06",
     title: "Envi for Mac, and envi desktop",
     summary: "A Mac app with a menu bar panel and a window, downloadable from envisecrets.com/download. It keeps itself up to date.",

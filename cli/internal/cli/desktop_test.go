@@ -29,7 +29,7 @@ func TestDesktopNotInstalledPointsToTheDownload(t *testing.T) {
 	withDesktop(t, "darwin", func() error { return errors.New("Unable to find application") })
 	var out, errOut bytes.Buffer
 	code := App{Out: &out, Err: &errOut}.Run([]string{"desktop"})
-	if code != ExitConfig || !strings.Contains(errOut.String(), "isn't installed") || !strings.Contains(errOut.String(), DesktopDownloadURL) {
+	if code != ExitConfig || !strings.Contains(errOut.String(), "isn't installed") || !strings.Contains(errOut.String(), DesktopInstallCommand) {
 		t.Fatalf("code %d, err %q", code, errOut.String())
 	}
 }

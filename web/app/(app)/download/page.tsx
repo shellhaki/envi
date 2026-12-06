@@ -33,20 +33,6 @@ export default function Download() {
       </div>
 
       <Platforms />
-
-      <div className="download-steps">
-        <h2>First open on a Mac</h2>
-        <p>
-          Envi for Mac isn&rsquo;t notarized by Apple yet, so macOS asks you to confirm it once. The app is
-          open source; you can read every line on <a href={GITHUB}>GitHub</a>.
-        </p>
-        <ol>
-          <li>Open <code>Envi.dmg</code> and drag Envi into Applications.</li>
-          <li>Open Envi. When macOS says it can&rsquo;t check it, choose Done.</li>
-          <li>Open System Settings, then Privacy &amp; Security, and choose Open Anyway next to Envi.</li>
-          <li>Sign in with your browser. The envi CLI on this Mac signs in at the same time.</li>
-        </ol>
-      </div>
     </main>
 
     <footer className="lp-footer">

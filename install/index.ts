@@ -4,6 +4,7 @@
 import installSh from "./install.sh";
 import installPs1 from "./install.ps1";
 import instanceSh from "./instance.sh";
+import desktopSh from "./desktop.sh";
 
 const sh = { "Content-Type": "text/x-sh; charset=utf-8" };
 const ps1 = { "Content-Type": "text/plain; charset=utf-8" };
@@ -42,6 +43,7 @@ export async function serveInstall(request: Request, get: typeof fetch = fetch):
   }
   if (pathname === "/install.ps1") return new Response(installPs1, { headers: ps1 });
   if (pathname === "/instance.sh") return new Response(instanceSh, { headers: sh });
+  if (pathname === "/desktop.sh") return new Response(desktopSh, { headers: sh });
   // curl | sh ignores the path, so every other path serves the shell script.
   return new Response(installSh, { headers: sh });
 }

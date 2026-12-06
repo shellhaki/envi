@@ -3,8 +3,9 @@ import { useState, useSyncExternalStore } from "react";
 import CopyCommand from "../auth/copy-command";
 import Select from "@/components/select";
 
-// The install Worker sends this to the newest Envi.dmg on GitHub Releases.
-const DMG = "https://install.envisecrets.com/desktop";
+// Installs the newest Envi.app from GitHub Releases. A terminal download skips macOS's "could not verify"
+// prompt, which a browser download of an app that isn't notarized always gets.
+const DESKTOP = "curl -fsSL https://install.envisecrets.com/desktop.sh | sh";
 
 type Platform = "mac" | "windows" | "linux";
 
@@ -38,22 +39,24 @@ export default function Platforms() {
 
   return <div className="download-cards">
     <section className="download-card">
-      <div className="download-os" aria-hidden>
-        <AppleIcon className={platform === "mac" ? "on" : ""} />
-        <WindowsIcon className={platform === "windows" ? "on" : ""} />
-        <LinuxIcon className={platform === "linux" ? "on" : ""} />
+      <div className="download-top">
+        <div className="download-os" aria-hidden>
+          <AppleIcon className={platform === "mac" ? "on" : ""} />
+          <WindowsIcon className={platform === "windows" ? "on" : ""} />
+          <LinuxIcon className={platform === "linux" ? "on" : ""} />
+        </div>
+        <Select options={OPTIONS} value={platform} onChange={(v) => setPlatform(v as Platform)} ariaLabel="Operating system" />
       </div>
       <h2>Envi for {NAMES[platform]}</h2>
       <p>
         {ready
-          ? "A menu bar panel and a window for your secrets. It updates itself."
+          ? "A menu bar panel and a window for your secrets. Run this in Terminal: it installs Envi in Applications and opens it. It updates itself after that."
           : `The desktop app is coming soon to ${NAMES[platform]}. The CLI works there today.`}
       </p>
       <div className="download-row">
         {ready
-          ? <a className="button primary large" href={DMG}>Download for macOS</a>
+          ? <div className="download-command"><CopyCommand command={DESKTOP} /></div>
           : <button type="button" className="button secondary large" disabled>Coming soon</button>}
-        <Select options={OPTIONS} value={platform} onChange={(v) => setPlatform(v as Platform)} ariaLabel="Operating system" />
       </div>
       <div className="download-meta">
         <span>Minimum requirements</span>

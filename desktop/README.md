@@ -40,10 +40,11 @@ Bump `version` in `src-tauri/tauri.conf.json`, commit, then push a tag `desktop-
 the update bundle and `latest.json` as a GitHub release that is not marked latest, so `install.sh`
 still finds the CLI.
 
-- envisecrets.com/download links to `install.envisecrets.com/desktop`, which sends people to the newest
-  `Envi.dmg`. The app's updater reads `install.envisecrets.com/desktop/latest.json`.
+- People install with `curl -fsSL https://install.envisecrets.com/desktop.sh | sh` (install/desktop.sh),
+  which fetches the newest `Envi.dmg` through `install.envisecrets.com/desktop` and copies Envi.app into
+  Applications. The app's updater reads `install.envisecrets.com/desktop/latest.json`.
 - Updates are signed with the key in `~/.tauri/envi-desktop.key`; its public half is in
   `tauri.conf.json`. The workflow needs the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Lose the key and installed apps can't update.
-- The app is ad-hoc signed, not notarized, so a downloaded copy needs Open Anyway in Privacy & Security
-  the first time. `envi desktop` opens it from the terminal.
+- The app is ad-hoc signed, not notarized. A copy downloaded in a browser is quarantined and needs Open
+  Anyway in Privacy & Security the first time; one installed with desktop.sh opens straight away.
