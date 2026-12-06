@@ -33,4 +33,4 @@ ENVI_API_URL=http://127.0.0.1:8090 bun tauri dev   # against a local API
 make test-desktop                                  # bun test, tsc, cargo test
 ```
 
-`PLAN.md` has the milestones; signing, the `.dmg` and auto-update are still to do.
+Signing, the `.dmg` and auto-update are still to do.

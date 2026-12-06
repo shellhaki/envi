@@ -11,7 +11,7 @@ visual, read `docs/DESIGN.md` first.
 | `server/` | The API. Every route is in `src/app.ts`; `src/worker.ts` runs it on Cloudflare Workers (production), `src/server.ts` on Bun (local and self-hosted) | TypeScript, Hono |
 | `web/` | The website, the Envi Cloud dashboard and the docs, deployed as the `envi-web` Worker with OpenNext | TypeScript, Next.js 16 |
 | `cli/` | The `envi` command (`cmd/envi`, `internal/cli`) | Go |
-| `desktop/` | The Mac app: a menu bar panel and a window, its own client of the API (`src-tauri/` native side, `src/` interface). Plan in `desktop/PLAN.md` | Rust, TypeScript, Tauri 2 |
+| `desktop/` | The Mac app: a menu bar panel and a window, its own client of the API (`src-tauri/` native side, `src/` interface). | Rust, TypeScript, Tauri 2 |
 | `install/` | Install scripts and the Worker that serves them; separate project, no secrets | Shell, TypeScript |
 | `selfhost/` | What a self-hosted instance runs (`compose.yml`, `ecosystem.config.cjs`, `envi-instance`) | Shell, YAML |
 | `migrations/` | Numbered SQL migrations and `schema.sql`, the full current schema | SQL |
