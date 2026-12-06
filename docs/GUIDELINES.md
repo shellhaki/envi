@@ -11,13 +11,15 @@ visual, read `docs/DESIGN.md` first.
 | `server/` | The API. Every route is in `src/app.ts`; `src/worker.ts` runs it on Cloudflare Workers (production), `src/server.ts` on Bun (local and self-hosted) | TypeScript, Hono |
 | `web/` | The website, the Envi Cloud dashboard and the docs, deployed as the `envi-web` Worker with OpenNext | TypeScript, Next.js 16 |
 | `cli/` | The `envi` command (`cmd/envi`, `internal/cli`) | Go |
+| `desktop/` | The Mac app: a menu bar panel and a window, its own client of the API (`src-tauri/` native side, `src/` interface). Plan in `desktop/PLAN.md` | Rust, TypeScript, Tauri 2 |
 | `install/` | Install scripts and the Worker that serves them; separate project, no secrets | Shell, TypeScript |
 | `selfhost/` | What a self-hosted instance runs (`compose.yml`, `ecosystem.config.cjs`, `envi-instance`) | Shell, YAML |
 | `migrations/` | Numbered SQL migrations and `schema.sql`, the full current schema | SQL |
 | `docs/` | `ENDPOINTS.md`, the diagram (`excalidraw.json`), this file and `DESIGN.md` | Markdown |
 
 The API is the same for the CLI and the dashboard. The dashboard never talks to the database; it calls the
-API through `web/lib/server-api.ts` (server side) and its own `/api` routes.
+API through `web/lib/server-api.ts` (server side) and its own `/api` routes. The desktop app calls the API
+from Rust and shares the CLI's sign-in (`session.db` in the CLI's config folder).
 
 ## Two modes
 
@@ -63,6 +65,7 @@ make help         # every target
 - `web/`: `bun test` for component tests next to the component (`*.test.tsx`), `npx tsc --noEmit` for types,
   `bun run lint`.
 - `cli/`: `go test ./...`.
+- `desktop/`: `make test-desktop` (`bun test src`, `tsc`, `cargo test`).
 - Write the test for the behaviour you changed, with expected values worked out by hand. When you change a
   component's markup, update its test in the same change.
 

@@ -19,7 +19,7 @@ dev-worker: ## Run the API Worker locally against stand-ins for Neon and Upstash
 	docker compose -f server/test/worker/compose.yml up -d
 	cd server && bun run worker:local
 
-test: test-api test-install test-web test-cli ## Run every test
+test: test-api test-install test-web test-cli test-desktop ## Run every test
 
 test-api: ## API tests and typecheck
 	cd server && bun test && bun run typecheck
@@ -32,6 +32,12 @@ test-web: ## Site tests and lint
 
 test-cli: ## CLI vet and tests
 	cd cli && go vet ./... && go test ./...
+
+test-desktop: ## Desktop app tests and typecheck
+	cd desktop && bun test src && bunx tsc --noEmit && cd src-tauri && cargo test
+
+dev-desktop: ## Run the Mac app (ENVI_API_URL picks the API, as for the CLI)
+	cd desktop && bun tauri dev
 
 # Names set under [vars] in server/wrangler.toml are left out: Cloudflare refuses a secret and a var with one name.
 secrets: ## Upload .env as the API Worker's secrets
