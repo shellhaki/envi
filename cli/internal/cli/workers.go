@@ -52,6 +52,8 @@ func parseWorkersArgs(command string, args []string) (workersFlags, error) {
 	}
 	fs := flag.NewFlagSet("workers "+command, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	// --env is Wrangler's own environment here, so the Envi environment to send is --from.
+	fs.StringVar(&f.origin, "from", "", "")
 	fs.StringVar(&f.origin, "origin", "", "")
 	fs.StringVar(&f.env, "env", "", "")
 	fs.StringVar(&f.env, "e", "", "")
@@ -412,9 +414,9 @@ func WorkersPush(ctx context.Context, w worker, in io.Reader, out io.Writer, src
 		return 0, nil
 	}
 	if src.production && !f.yes {
-		ui.Warn("%s is a production origin.", src.origin)
+		ui.Warn("%s is a production environment.", src.origin)
 		if !confirmWith(ui, in, fmt.Sprintf("Send to %s?", w.wrangler.Target())) {
-			return 0, errors.New("not sent; pass --yes to send a production origin without asking")
+			return 0, errors.New("not sent; pass --yes to send a production environment without asking")
 		}
 	}
 

@@ -65,7 +65,7 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 		email = strings.TrimSpace(v)
 	}
 	if email == "" {
-		return errors.New("email is required")
+		return errors.New("give your email. Run: envi auth --email you@example.com")
 	}
 	if e := c.Do(ctx, "POST", "/auth/request-otp", map[string]string{"email": email}, nil); e != nil {
 		return e
@@ -77,7 +77,7 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 	}
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return errors.New("OTP code is required")
+		return errors.New("enter the code from the email. Run envi auth --email again for a new one")
 	}
 	var t sessionResponse
 	if e = c.Do(ctx, "POST", "/auth/verify-otp", map[string]string{"email": email, "code": code}, &t); e != nil {
@@ -174,7 +174,7 @@ func pollForToken(ctx context.Context, c Client, deviceCode string, interval tim
 		case "slow_down":
 			interval += 5 * time.Second
 		case "access_denied":
-			return Tokens{}, errors.New("authorization was denied")
+			return Tokens{}, errors.New("sign-in denied in the browser. Run envi to try again")
 		case "expired_token":
 			return Tokens{}, errors.New("the code expired; run envi auth again")
 		default:
@@ -206,6 +206,12 @@ func Logout(ctx context.Context, c Client, store TokenStore, out io.Writer) erro
 }
 
 // authorize returns a Client that carries the stored access token and can rotate it.
+// signInNeeded means there is no usable session. Commands sign in by themselves when a person is at the
+// terminal; otherwise the message says how.
+type signInNeeded struct{ reason string }
+
+func (e signInNeeded) Error() string { return e.reason + ". Run: envi auth" }
+
 func authorize(c Client, store TokenStore) (Client, error) {
 	if v := LoadConfig().Token; v != "" {
 		c.Token = v
@@ -214,12 +220,12 @@ func authorize(c Client, store TokenStore) (Client, error) {
 	t, err := store.Load()
 	if err != nil {
 		if errors.Is(err, session.ErrNotFound) {
-			return c, errors.New("not authenticated; run envi auth")
+			return c, signInNeeded{"You're not signed in"}
 		}
 		return c, err
 	}
 	if t.Access == "" {
-		return c, errors.New("not authenticated; run envi auth")
+		return c, signInNeeded{"You're not signed in"}
 	}
 	c.Token = t.Access
 	if t.Refresh == "" {
@@ -244,10 +250,10 @@ func refresh(c Client, store TokenStore, refreshToken string) (string, error) {
 	var t sessionResponse
 	bare := Client{BaseURL: c.BaseURL, HTTP: c.HTTP}
 	if err := bare.Do(context.Background(), "POST", "/auth/refresh", map[string]string{"refresh_token": refreshToken}, &t); err != nil {
-		return "", errors.New("session expired; run envi auth")
+		return "", signInNeeded{"Your session expired"}
 	}
 	if t.Access == "" || t.Refresh == "" {
-		return "", errors.New("session expired; run envi auth")
+		return "", signInNeeded{"Your session expired"}
 	}
 	if err := store.Save(t.tokens()); err != nil {
 		return "", fmt.Errorf("store credentials: %w", err)

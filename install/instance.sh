@@ -381,7 +381,8 @@ verify() {
 summary() {
   printf '\n  %s%sEnvi is running.%s\n\n' "$G" "$B" "$N"
   printf '  %-11s %s\n  %-11s %s\n' "Dashboard" "$WEB_URL" "" "${D}sign in, create projects, add people on the Users page${N}"
-  printf '  %-11s %s\n  %-11s %s\n' "API" "$API_URL" "" "${D}connect the CLI: envi set-url $API_URL && envi auth${N}"
+  printf '  %-11s %s\n' "API" "$API_URL"
+  printf '  %-11s %s\n  %-11s %s\n' "CLI" "curl -fsSL https://install.envisecrets.com | ENVI_API_URL=$API_URL sh" "" "${D}give this to your team: it installs envi pointed at this server${N}"
   printf '  %-11s %s\n\n' "Docs" "$DOCS_URL"
   if [ "$PROXY" = own ]; then
     printf '  %s%sOne step left:%s point your reverse proxy at Envi.\n' "$Y" "$B" "$N"

@@ -11,6 +11,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-08",
+    title: "Just type envi",
+    summary: "Run `envi` on its own: it signs you in if needed, then shows the project, the environment and what to do next. No command needs `envi auth` first any more.",
+    changes: [
+      "`envi switch <name>` changes environment; `envi env` lists them, `envi env create <name>` and `envi env delete <name>` add and remove them. Commands take `--env <name>`. The old `origin` words still work.",
+      "`envi mod` opens the secrets in your own editor (`$EDITOR`, nano or vi). Save and close to push; a mistake reopens the editor with the problem at the top.",
+      "`envi run`, `envi pull` and plain `envi` warn about keys another environment has and this one doesn't.",
+      "A self-hosted instance prints its own install line, which installs envi pointed at that server. Installing from envisecrets.com points it back at Envi Cloud, and `envi auth` no longer asks which server.",
+      "Every error now ends with the command that fixes it.",
+    ],
+  },
+  {
     date: "2026-12-07",
     title: "Install Envi for Mac from the terminal",
     summary: "`curl -fsSL https://install.envisecrets.com/desktop.sh | sh` installs the Mac app and opens it, without macOS asking you to allow it first.",

@@ -171,7 +171,7 @@ func resolveEnvFile(dir, file string) string {
 func readEnvFile(path string) (map[string]string, error) {
 	f, e := os.Open(path)
 	if os.IsNotExist(e) {
-		return nil, fmt.Errorf("%s not found", filepath.Base(path))
+		return nil, fmt.Errorf("%s not found; write it with envi pull, or name another file", filepath.Base(path))
 	}
 	if e != nil {
 		return nil, e

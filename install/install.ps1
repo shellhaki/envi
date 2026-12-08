@@ -80,6 +80,24 @@ if ($userPath -notlike "*$installDir*") {
 
 & (Join-Path $installDir "$Binary.exe") version
 
+# A self-hosted instance prints an install line that sets ENVI_API_URL first, so this envi talks to that
+# server; without it the CLI goes back to Envi Cloud. The variable is cleared so this shell uses the saved URL.
+$api = $env:ENVI_API_URL
+Remove-Item Env:ENVI_API_URL -ErrorAction SilentlyContinue
+$exe = Join-Path $installDir "$Binary.exe"
+if ($api) {
+    & $exe set-url $api *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "no Envi API answered at $api yet; saved it anyway."
+        & $exe set-url $api --force *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "$api is not an API URL like https://api.example.com" }
+    }
+    Write-Host "envi: this envi uses $api. Run envi to sign in."
+} else {
+    & $exe set-url --reset *> $null
+    Write-Host "envi: this envi uses Envi Cloud. Run envi to sign in."
+}
+
 # An older envi earlier on PATH keeps running instead of this copy, and
 # nothing above shows the install did not take.
 $resolved = Get-Command $Binary -ErrorAction SilentlyContinue

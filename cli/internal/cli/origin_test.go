@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -22,6 +23,10 @@ type originServer struct {
 	revision map[string]int64
 	pushedTo string
 	pushed   map[string]string
+	deleted  string
+	removed  []string // secrets deleted one by one
+	noKeys   bool     // an older server without /keys
+	forbid   bool     // every call is refused, as for someone without access
 }
 
 func newOriginServer() *originServer {
@@ -42,7 +47,32 @@ func (s *originServer) start(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if s.forbid {
+			w.WriteHeader(403)
+			_ = json.NewEncoder(w).Encode(map[string]string{"code": "forbidden", "error": "forbidden"})
+			return
+		}
 		switch {
+		case r.Method == "DELETE" && strings.Contains(r.URL.Path, "/secrets/"):
+			parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/environments/"), "/")
+			delete(s.secrets[parts[0]], parts[2])
+			s.removed = append(s.removed, parts[2])
+			s.revision[parts[0]]++
+			w.WriteHeader(204)
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/environments/") && strings.Count(r.URL.Path, "/") == 2:
+			s.deleted = strings.TrimPrefix(r.URL.Path, "/environments/")
+			w.WriteHeader(204)
+		case r.URL.Path == "/projects/p1/keys" && !s.noKeys:
+			var out []map[string]any
+			for _, e := range s.envs {
+				keys := []string{}
+				for k := range s.secrets[e["ID"].(string)] {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				out = append(out, map[string]any{"ID": e["ID"], "Name": e["Name"], "Keys": keys})
+			}
+			_ = json.NewEncoder(w).Encode(out)
 		case r.URL.Path == "/projects/p1/environments":
 			_ = json.NewEncoder(w).Encode(s.envs)
 		case strings.HasSuffix(r.URL.Path, "/secrets/snapshot") && r.Method == "GET":
@@ -285,5 +315,156 @@ func TestPushToOriginMissingNamedFile(t *testing.T) {
 	err := PushToOrigin(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader(""), &out, dir, ".env.nope", "production", true, false)
 	if err == nil || !strings.Contains(err.Error(), ".env.nope") {
 		t.Fatalf("got %v, expected an error naming the missing file", err)
+	}
+}
+
+// Deleting another environment asks first, then calls the API.
+func TestDeleteEnvAsksThenDeletes(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	var out bytes.Buffer
+	c := Client{BaseURL: srv.URL, Token: "t"}
+	if err := DeleteEnv(context.Background(), c, strings.NewReader("y\n"), &out, dir, "production", false); err != nil {
+		t.Fatal(err)
+	}
+	if s.deleted != "e-prod" {
+		t.Fatalf("deleted %q, want e-prod", s.deleted)
+	}
+	if !strings.Contains(out.String(), "production environment") {
+		t.Fatalf("expected the production warning, got %q", out.String())
+	}
+}
+
+// Answering no, or nothing, deletes nothing and says how to skip the question.
+func TestDeleteEnvNoMeansNo(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	err := DeleteEnv(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader("\n"), &bytes.Buffer{}, dir, "production", false)
+	if err == nil || !strings.Contains(err.Error(), "--yes") || s.deleted != "" {
+		t.Fatalf("err = %v, deleted = %q; want a refusal naming --yes and nothing deleted", err, s.deleted)
+	}
+}
+
+// The environment the folder is using can't be deleted out from under it.
+func TestDeleteEnvRefusesTheCurrentOne(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	err := DeleteEnv(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader("y\n"), &bytes.Buffer{}, dir, "development", true)
+	if err == nil || !strings.Contains(err.Error(), "envi switch") || s.deleted != "" {
+		t.Fatalf("err = %v, deleted = %q; want a refusal pointing to envi switch", err, s.deleted)
+	}
+}
+
+// Wrong shapes of the env and switch commands print their usage, before any network call.
+func TestEnvAndSwitchUsage(t *testing.T) {
+	for _, args := range [][]string{{"switch"}, {"switch", "--force"}, {"env", "bogus"}, {"env", "create"}, {"env", "delete", "--yes"}, {"origin", "create"}} {
+		var errOut bytes.Buffer
+		if code := (App{Out: &bytes.Buffer{}, Err: &errOut}).Run(args); code != ExitUsage || !strings.Contains(errOut.String(), "usage: envi") {
+			t.Errorf("envi %v = %d %q, want usage", args, code, errOut.String())
+		}
+	}
+}
+
+// A name production has and development lacks is reported, with the command that adds it.
+func TestMissingKeysWarnsWithTheFix(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	c := Client{BaseURL: srv.URL, Token: "t"}
+
+	name, missing := missingFor(context.Background(), c, dir, "")
+	if name != "development" || len(missing) != 1 || missing[0].Name != "ONLY_PROD" || missing[0].In[0] != "production" {
+		t.Fatalf("got %q %+v, want ONLY_PROD from production", name, missing)
+	}
+	var out bytes.Buffer
+	warnMissing(NewUI(&out), name, missing, true)
+	if !strings.Contains(out.String(), "development is missing 1 secret") || !strings.Contains(out.String(), "Add one: envi set ONLY_PROD") {
+		t.Fatalf("warning = %q", out.String())
+	}
+
+	// Production has everything development has, so naming it finds nothing.
+	if _, missing := missingFor(context.Background(), c, dir, "production"); len(missing) != 0 {
+		t.Fatalf("production should lack nothing, got %+v", missing)
+	}
+	// Another environment's fix names it with --env.
+	out.Reset()
+	warnMissing(NewUI(&out), "staging", []missingKey{{Name: "K", In: []string{"production"}}}, false)
+	if !strings.Contains(out.String(), "envi set K --env staging") {
+		t.Fatalf("fix for another environment = %q", out.String())
+	}
+}
+
+// A server without the names endpoint means no warning, and no error.
+func TestMissingKeysQuietOnAnOlderServer(t *testing.T) {
+	s := newOriginServer()
+	s.noKeys = true
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	if name, missing := missingFor(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, ""); name != "" || missing != nil {
+		t.Fatalf("got %q %+v, want nothing", name, missing)
+	}
+	var out bytes.Buffer
+	warnMissing(NewUI(&out), "", nil, true)
+	if out.Len() != 0 {
+		t.Fatalf("printed %q for nothing missing", out.String())
+	}
+}
+
+// Plain envi in a folder without envi.toml points to init and help, and isn't an error.
+func TestHomeNotSetUp(t *testing.T) {
+	var out bytes.Buffer
+	if err := Home(context.Background(), Client{}, t.TempDir(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "isn't connected") || !strings.Contains(out.String(), "envi init") || !strings.Contains(out.String(), "envi help") {
+		t.Fatalf("output = %q", out.String())
+	}
+}
+
+// Set up, no .env yet: the project, the environment, the count and the next steps.
+func TestHomeSetUpWithoutDotenv(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	var out bytes.Buffer
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"demo", "development", "1 secret", "missing 1 secret", "envi run -- <command>", "envi pull", "envi switch <name>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in %q", want, out.String())
+		}
+	}
+}
+
+// Local edits not pushed yet: say so, and offer push and diff.
+func TestHomeWithLocalChanges(t *testing.T) {
+	s := newOriginServer()
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "API_KEY=edited\n")
+	var out bytes.Buffer
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "changes Envi doesn't have") || !strings.Contains(out.String(), "envi push") {
+		t.Fatalf("output = %q", out.String())
+	}
+}
+
+// Someone who cloned a repo they can't read is told who can let them in, not shown an API error.
+func TestHomeWithoutAccess(t *testing.T) {
+	s := newOriginServer()
+	s.forbid = true
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	var out bytes.Buffer
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "don't have access to demo") {
+		t.Fatalf("output = %q", out.String())
 	}
 }

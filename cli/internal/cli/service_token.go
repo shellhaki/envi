@@ -10,7 +10,7 @@ import (
 
 func CreateServiceToken(ctx context.Context, c Client, dir, name, permission string, ttl int, out io.Writer) error {
 	if name == "" {
-		return errors.New("token name is required")
+		return errors.New("give the token a name. Run: envi token create --name <name>")
 	}
 	x, e := projectctx.Load(dir)
 	if e != nil {

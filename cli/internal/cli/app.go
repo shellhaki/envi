@@ -34,8 +34,7 @@ type App struct {
 
 func (a App) Run(args []string) int {
 	if len(args) == 0 {
-		a.help()
-		return ExitUsage
+		return a.home()
 	}
 	switch args[0] {
 	case "auth":
@@ -130,7 +129,7 @@ func (a App) Run(args []string) int {
 		file, originName, rest, e := parsePushArgs(args[1:])
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
-			fmt.Fprintln(a.Err, "usage: envi push [file] [origin <name>] [--force] [--yes]")
+			fmt.Fprintln(a.Err, "usage: envi push [file] [--env <name>] [--force] [--yes] [--clean]")
 			return ExitUsage
 		}
 		fs := flag.NewFlagSet("push", flag.ContinueOnError)
@@ -138,14 +137,18 @@ func (a App) Run(args []string) int {
 		force := fs.Bool("force", false, "overwrite the remote instead of requiring a pull first")
 		yes := fs.Bool("yes", false, "skip the confirmation prompt")
 		clean := fs.Bool("clean", false, "delete the file after a successful push")
+		envFlag := fs.String("env", "", "push to another environment, after asking")
 		if e := fs.Parse(rest); e != nil {
 			return ExitUsage
 		}
 		// Parse the positional words first: Go's flag package stops at the first non-flag word.
 		if fs.NArg() > 0 {
 			fmt.Fprintf(a.Err, "unexpected argument %q\n", fs.Arg(0))
-			fmt.Fprintln(a.Err, "usage: envi push [file] [origin <name>] [--force] [--yes]")
+			fmt.Fprintln(a.Err, "usage: envi push [file] [--env <name>] [--force] [--yes] [--clean]")
 			return ExitUsage
+		}
+		if *envFlag != "" {
+			originName = *envFlag
 		}
 		label := "Pushing secrets"
 		if originName != "" {
@@ -179,11 +182,11 @@ func (a App) Run(args []string) int {
 		origin, preserve, argv, e := parseRunArgs(args[1:])
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
-			fmt.Fprintln(a.Err, "usage: envi run [--origin <name>] [--preserve-env] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] -- <command> [args...]")
 			return ExitUsage
 		}
 		if len(argv) == 0 {
-			fmt.Fprintln(a.Err, "usage: envi run [--origin <name>] [--preserve-env] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] -- <command> [args...]")
 			return ExitUsage
 		}
 		c, code := a.session()
@@ -269,7 +272,8 @@ func (a App) Run(args []string) int {
 	case "copy":
 		fs := flag.NewFlagSet("copy", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
-		origin := fs.String("origin", "", "copy another origin instead of the linked one")
+		origin := fs.String("env", "", "copy another environment instead of the linked one")
+		fs.StringVar(origin, "origin", "", "same as --env")
 		stdout := fs.Bool("stdout", false, "write the text to stdout instead of the clipboard")
 		single := fs.Bool("single", false, "choose one secret from a list instead of copying them all")
 		// The key, if one was named, comes before the flags.
@@ -359,8 +363,13 @@ func (a App) Run(args []string) int {
 	case "mod":
 		fs := flag.NewFlagSet("mod", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
-		origin := fs.String("origin", "", "edit another origin instead of the linked one")
+		origin := fs.String("env", "", "edit another environment instead of the linked one")
+		fs.StringVar(origin, "origin", "", "same as --env")
 		if e := fs.Parse(args[1:]); e != nil {
+			return ExitUsage
+		}
+		if !isTerminal(a.In) {
+			fmt.Fprintln(a.Err, errNotATerminal)
 			return ExitUsage
 		}
 		c, code := a.session()
@@ -374,7 +383,7 @@ func (a App) Run(args []string) int {
 		}
 		// Stop the spinner before the editor takes the screen.
 		loading := NewUI(a.Out).Spinner("Loading secrets")
-		e = Mod(context.Background(), c, dir, *origin, loading.Stop)
+		e = Mod(context.Background(), c, a.input(), a.Out, dir, *origin, openEditor, loading.Stop)
 		loading.Stop()
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
@@ -395,7 +404,10 @@ func (a App) Run(args []string) int {
 			if e != nil {
 				return e
 			}
-			NewUI(out).Success("Pulled %d secret%s", count, plural(count))
+			ui := NewUI(out)
+			ui.Success("Pulled %d secret%s", count, plural(count))
+			name, missing := missingFor(context.Background(), c, dir, "")
+			warnMissing(ui, name, missing, true)
 			return nil
 		})
 	case "project":
@@ -406,80 +418,11 @@ func (a App) Run(args []string) int {
 		return a.authenticated("Creating project", func(c Client, out io.Writer) error {
 			return CreateProject(context.Background(), c, args[2], out)
 		})
-	case "origin":
-		sub := ""
-		if len(args) > 1 {
-			sub = args[1]
-		}
-		switch sub {
-		case "list":
-			return a.authenticated("Loading origins", func(c Client, out io.Writer) error {
-				dir, e := os.Getwd()
-				if e != nil {
-					return e
-				}
-				return ListOrigins(context.Background(), c, dir, out)
-			})
-		case "switch", "use":
-			if len(args) < 3 {
-				fmt.Fprintln(a.Err, "usage: envi origin switch <name> [--force]")
-				return ExitUsage
-			}
-			fs := flag.NewFlagSet("origin switch", flag.ContinueOnError)
-			fs.SetOutput(a.Err)
-			force := fs.Bool("force", false, "discard local .env changes instead of refusing")
-			if e := fs.Parse(args[3:]); e != nil {
-				return ExitUsage
-			}
-			return a.authenticated("Switching origin", func(c Client, out io.Writer) error {
-				dir, e := os.Getwd()
-				if e != nil {
-					return e
-				}
-				return SwitchOrigin(context.Background(), c, a.input(), out, dir, args[2], *force)
-			})
-		case "create":
-			if len(args) < 3 {
-				fmt.Fprintln(a.Err, "usage: envi origin create <name> [--project <name>] [--production]")
-				return ExitUsage
-			}
-			fs := flag.NewFlagSet("origin create", flag.ContinueOnError)
-			fs.SetOutput(a.Err)
-			project := fs.String("project", "", "project name (defaults to envi.toml)")
-			production := fs.Bool("production", false, "mark as a production origin")
-			if e := fs.Parse(args[3:]); e != nil {
-				return ExitUsage
-			}
-			return a.authenticated("Creating origin", func(c Client, out io.Writer) error {
-				dir, e := os.Getwd()
-				if e != nil {
-					return e
-				}
-				return CreateEnv(context.Background(), c, dir, *project, args[2], *production, out)
-			})
-		default:
-			fmt.Fprintln(a.Err, "usage: envi origin list | envi origin switch <name> | envi origin create <name>")
-			return ExitUsage
-		}
-	case "env":
-		if len(args) < 3 || args[1] != "create" {
-			fmt.Fprintln(a.Err, "usage: envi env create <name> [--project <name>] [--production]")
-			return ExitUsage
-		}
-		fs := flag.NewFlagSet("env create", flag.ContinueOnError)
-		fs.SetOutput(a.Err)
-		project := fs.String("project", "", "project name (defaults to envi.toml)")
-		production := fs.Bool("production", false, "mark as a production environment")
-		if e := fs.Parse(args[3:]); e != nil {
-			return ExitUsage
-		}
-		return a.authenticated("Creating environment", func(c Client, out io.Writer) error {
-			dir, e := os.Getwd()
-			if e != nil {
-				return e
-			}
-			return CreateEnv(context.Background(), c, dir, *project, args[2], *production, out)
-		})
+	case "switch":
+		return a.switchEnv(args[1:])
+	case "env", "origin":
+		// "origin" was the old word for an environment; it still works.
+		return a.env(args[1:])
 	case "activity":
 		fs := flag.NewFlagSet("activity", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
@@ -642,7 +585,47 @@ func (a App) secret(command string, args []string) int {
 }
 
 func (a App) help() {
-	fmt.Fprintln(a.Out, "Usage: envi <command> [flags]\n\nCommands:\n  auth       Sign in to Envi Cloud or your own instance (--cloud | --url <api-url>; --email for a code, --key for an API key)\n  logout     Revoke this device's session\n  set-url    Use a self-hosted Envi (set-url <api-url> | set-url --reset | set-url to show it)\n  key        Personal API keys (key create --name <name> | key list | key revoke <id>)\n  project    Create a project (project create <name>)\n  origin     This project's origins (origin list | origin switch <name> | origin create <name>)\n  env        Alias for origin create\n  init       Initialize project context\n  pull       Write remote secrets to .env\n  push       Send .env secrets to Envi (push [file] [origin <name>] [--force] [--clean])\n  diff       Compare local and remote keys\n  mod        Edit this origin's secrets in a terminal editor, nothing written to disk\n  clean      Delete the local .env once the server already has it\n  copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)\n  run        Run a command with the secrets injected, no .env on disk (run -- npm start)\n  get        Print one secret's value (get KEY [--origin <name>])\n  set        Add or update secrets (set KEY=value ... | set KEY to type it in) [--origin <name>] [--yes]\n  delete     Delete secrets (delete KEY ...) [--origin <name>] [--yes]\n  workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)\n  activity   Show recent activity for your organization\n  share      Invite a project collaborator\n  invite     Accept an invitation\n  token      Manage service tokens\n  update     Check for or install a new version (update check | update now)\n  desktop    Open the Envi app for Mac, or say where to download it\n  uninstall  Remove envi from this machine\n  version    Print version\n  help       Show help")
+	fmt.Fprint(a.Out, `Usage: envi <command> [flags]
+
+Run envi on its own to sign in and see where this folder stands.
+
+Start
+  init       Connect this folder to a project and environment (writes envi.toml)
+  project    Create a project (project create <name>)
+  auth       Sign in again, or with --key <api-key> or --email <address>
+  logout     Sign this device out
+
+Environments
+  switch     Change environment (switch <name>)
+  env        List, create or delete environments (env | env create <name> | env delete <name>)
+
+Secrets                    --env <name> works on another environment, envi.toml unchanged
+  run        Run a command with the secrets, no .env on disk (run -- npm start)
+  pull       Write the secrets to .env
+  push       Send .env up (push [file] [--force] [--clean])
+  diff       Compare .env with the server
+  mod        Edit the secrets in your editor; saved when it closes
+  get        Print one secret (get KEY)
+  set        Add or update secrets (set KEY=value ... | set KEY to type it in) [--yes]
+  delete     Delete secrets (delete KEY ...) [--yes]
+  copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)
+  clean      Delete .env once the server has everything in it
+  workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)
+
+Team and automation
+  share      Invite someone to a project (share <email>)
+  invite     Accept an invitation (invite accept <token>)
+  key        Personal API keys (key create --name <name> | key list | key revoke <id>)
+  token      Service tokens for CI (token create --name <name>)
+  activity   Recent activity in your organization
+
+This machine
+  desktop    Open the Envi app for Mac
+  update     Check for or install a new version (update check | update now)
+  uninstall  Remove envi from this machine
+  version    Print the version
+  help       Show this help
+`)
 }
 
 // tokenStore resolves the session store, reporting the exit code to use when it cannot be opened.
@@ -680,6 +663,16 @@ func (a App) session() (Client, int) {
 	connecting := NewUI(a.Out).Spinner("Authenticating")
 	c, err := authorize(a.client(), store)
 	connecting.Stop()
+	// No session and a person at the keyboard: sign in now rather than send them to envi auth.
+	var need signInNeeded
+	if errors.As(err, &need) && isTerminal(a.In) {
+		NewUI(a.Out).Print("%s. Signing you in first.", need.reason)
+		if e := AuthenticateDevice(context.Background(), a.client(), store, a.Out, true); e != nil {
+			fmt.Fprintln(a.Err, e)
+			return Client{}, ExitAuth
+		}
+		c, err = authorize(a.client(), store)
+	}
 	if err != nil {
 		fmt.Fprintln(a.Err, err)
 		return Client{}, ExitAuth
@@ -718,13 +711,13 @@ func ExitCode(err error) int {
 	if errors.Is(err, flag.ErrHelp) {
 		return ExitUsage
 	}
-	if strings.Contains(err.Error(), "envi.toml") || strings.Contains(err.Error(), "not initialized") {
+	if errors.Is(err, projectctx.ErrNotInitialized) || strings.Contains(err.Error(), "envi.toml") {
 		return ExitConfig
 	}
 	return ExitAPI
 }
 
-const copyUsage = "usage: envi copy [KEY | --single] [--origin <name>] [--stdout]"
+const copyUsage = "usage: envi copy [KEY | --single] [--env <name>] [--stdout]"
 
 // parseCopyArgs splits `envi copy [KEY] [flags]` into the key and the flags.
 func parseCopyArgs(args []string) (key string, rest []string) {
@@ -742,9 +735,85 @@ func parsePushArgs(args []string) (file, origin string, rest []string, err error
 	}
 	if len(rest) > 0 && rest[0] == "origin" {
 		if len(rest) < 2 || strings.HasPrefix(rest[1], "-") {
-			return "", "", nil, errors.New("origin needs a name")
+			return "", "", nil, errors.New("give the environment a name. Run: envi env create <name>")
 		}
 		origin, rest = rest[1], rest[2:]
 	}
 	return file, origin, rest, nil
+}
+
+// switchEnv runs envi switch <name> [--force].
+func (a App) switchEnv(args []string) int {
+	const usage = "usage: envi switch <environment> [--force]"
+	if len(args) < 1 || strings.HasPrefix(args[0], "-") {
+		fmt.Fprintln(a.Err, usage)
+		return ExitUsage
+	}
+	fs := flag.NewFlagSet("switch", flag.ContinueOnError)
+	fs.SetOutput(a.Err)
+	force := fs.Bool("force", false, "discard local .env changes instead of refusing")
+	if e := fs.Parse(args[1:]); e != nil || fs.NArg() > 0 {
+		fmt.Fprintln(a.Err, usage)
+		return ExitUsage
+	}
+	return a.authenticated("Switching environment", func(c Client, out io.Writer) error {
+		dir, e := os.Getwd()
+		if e != nil {
+			return e
+		}
+		return SwitchOrigin(context.Background(), c, a.input(), out, dir, args[0], *force)
+	})
+}
+
+// env runs envi env [list | create <name> | delete <name>]. Plain envi env lists them.
+func (a App) env(args []string) int {
+	const usage = "usage: envi env [list] | envi env create <name> [--production] | envi env delete <name> [--yes]"
+	sub := "list"
+	if len(args) > 0 {
+		sub, args = args[0], args[1:]
+	}
+	switch sub {
+	case "list", "ls":
+		return a.authenticated("Loading environments", func(c Client, out io.Writer) error {
+			dir, e := os.Getwd()
+			if e != nil {
+				return e
+			}
+			return ListOrigins(context.Background(), c, dir, out)
+		})
+	case "switch", "use":
+		return a.switchEnv(args)
+	case "create", "delete", "rm":
+		if len(args) < 1 || strings.HasPrefix(args[0], "-") {
+			fmt.Fprintln(a.Err, usage)
+			return ExitUsage
+		}
+		name := args[0]
+		fs := flag.NewFlagSet("env "+sub, flag.ContinueOnError)
+		fs.SetOutput(a.Err)
+		project := fs.String("project", "", "project name (defaults to envi.toml)")
+		production := fs.Bool("production", false, "mark as a production environment")
+		yes := fs.Bool("yes", false, "skip the confirmation prompt")
+		if e := fs.Parse(args[1:]); e != nil || fs.NArg() > 0 {
+			fmt.Fprintln(a.Err, usage)
+			return ExitUsage
+		}
+		label := "Creating environment"
+		if sub != "create" {
+			label = "Deleting environment"
+		}
+		return a.authenticated(label, func(c Client, out io.Writer) error {
+			dir, e := os.Getwd()
+			if e != nil {
+				return e
+			}
+			if sub == "create" {
+				return CreateEnv(context.Background(), c, dir, *project, name, *production, out)
+			}
+			return DeleteEnv(context.Background(), c, a.input(), out, dir, name, *yes)
+		})
+	default:
+		fmt.Fprintln(a.Err, usage)
+		return ExitUsage
+	}
 }

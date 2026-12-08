@@ -67,7 +67,7 @@ func resolveOrg(ctx context.Context, c Client, dir string) (string, error) {
 		return "", e
 	}
 	if me.OrganizationID == "" {
-		return "", errors.New("no organization found for this account")
+		return "", errors.New("no organization found for this account; sign in again: envi auth")
 	}
 	return me.OrganizationID, nil
 }

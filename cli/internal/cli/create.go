@@ -14,14 +14,14 @@ import (
 func CreateProject(ctx context.Context, c Client, name string, out io.Writer) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return errors.New("project name required")
+		return errors.New("give the project a name. Run: envi project create <name>")
 	}
 	var me struct{ OrganizationID string }
 	if e := c.Do(ctx, "GET", "/me", nil, &me); e != nil {
 		return e
 	}
 	if me.OrganizationID == "" {
-		return errors.New("no organization found for this account")
+		return errors.New("no organization found for this account; sign in again: envi auth")
 	}
 	var p struct{ ID, Name string }
 	if e := c.Do(ctx, "POST", "/projects", map[string]string{"org_id": me.OrganizationID, "name": name}, &p); e != nil {
@@ -35,7 +35,7 @@ func CreateProject(ctx context.Context, c Client, name string, out io.Writer) er
 func CreateEnv(ctx context.Context, c Client, dir, projectName, envName string, production bool, out io.Writer) error {
 	envName = strings.TrimSpace(envName)
 	if envName == "" {
-		return errors.New("environment name required")
+		return errors.New("give the environment a name. Run: envi env create <name>")
 	}
 	id, label, e := resolveProject(ctx, c, dir, projectName)
 	if e != nil {
@@ -59,7 +59,7 @@ func resolveProject(ctx context.Context, c Client, dir, name string) (id, label 
 	if name == "" {
 		x, e := projectctx.Load(dir)
 		if e != nil {
-			return "", "", errors.New("no project given; pass --project or run inside an initialized directory")
+			return "", "", errors.New("no project given; pass --project <name>, or connect this folder first: envi init")
 		}
 		return x.Project.ID, x.Project.Name, nil
 	}
@@ -72,5 +72,5 @@ func resolveProject(ctx context.Context, c Client, dir, name string) (id, label 
 			return p.ID, p.Name, nil
 		}
 	}
-	return "", "", fmt.Errorf("project %q not found", name)
+	return "", "", fmt.Errorf("no project named %q that you can see; check the name, or create it: envi project create %s", name, name)
 }

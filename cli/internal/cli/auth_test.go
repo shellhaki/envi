@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -146,7 +147,7 @@ func TestExpiredRefreshTokenAsksForReauth(t *testing.T) {
 	defer s.Close()
 	store := &memoryStore{tokens: Tokens{Access: "stale", Refresh: "dead", AccessExpiry: time.Now().Add(-time.Minute)}}
 	_, err := authorize(Client{BaseURL: s.URL}, store)
-	if err == nil || err.Error() != "session expired; run envi auth" {
+	if err == nil || err.Error() != "Your session expired. Run: envi auth" {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -228,7 +229,7 @@ func TestPollForTokenDenied(t *testing.T) {
 	}))
 	defer s.Close()
 	_, err := pollForToken(context.Background(), Client{BaseURL: s.URL}, "dev", time.Millisecond, time.Now().Add(time.Minute), instantWait)
-	if err == nil || err.Error() != "authorization was denied" {
+	if err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("err = %v, want denied", err)
 	}
 }

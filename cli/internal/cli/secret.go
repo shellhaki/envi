@@ -19,15 +19,16 @@ import (
 )
 
 const (
-	getUsage    = "usage: envi get <KEY> [--origin <name>]"
-	setUsage    = "usage: envi set KEY=value [KEY=value ...] | envi set KEY (value from stdin or a prompt) [--origin <name>] [--yes]"
-	deleteUsage = "usage: envi delete <KEY> [KEY ...] [--origin <name>] [--yes]"
+	getUsage    = "usage: envi get <KEY> [--env <name>]"
+	setUsage    = "usage: envi set KEY=value [KEY=value ...] | envi set KEY (value from stdin or a prompt) [--env <name>] [--yes]"
+	deleteUsage = "usage: envi delete <KEY> [KEY ...] [--env <name>] [--yes]"
 )
 
 // parseSecretArgs reads the flags the three commands share, before or after the keys.
 func parseSecretArgs(name string, args []string) (origin string, yes bool, keys []string, err error) {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	fs.StringVar(&origin, "env", "", "")
 	fs.StringVar(&origin, "origin", "", "")
 	fs.BoolVar(&yes, "yes", false, "")
 	fs.BoolVar(&yes, "y", false, "")
@@ -53,7 +54,7 @@ func GetSecret(ctx context.Context, c Client, dir, originName, key string, out i
 	}
 	value, ok := values[key]
 	if !ok {
-		return fmt.Errorf("no secret named %s in %s", key, source)
+		return fmt.Errorf("no secret named %s in %s. Add it: envi set %s=value", key, source, key)
 	}
 	_, err = fmt.Fprintln(out, value)
 	return err
@@ -150,9 +151,9 @@ func SetSecrets(ctx context.Context, c Client, in io.Reader, out io.Writer, dir,
 	ui := NewUI(out)
 	keys := sortedKeys(values)
 	if t.origin.Production && !yes {
-		ui.Warn("%s is a production origin.", t.origin.Name)
+		ui.Warn("%s is a production environment.", t.origin.Name)
 		if !confirmWith(ui, in, fmt.Sprintf("Set %s on %s?", strings.Join(keys, ", "), t.origin.Name)) {
-			return errors.New("not set; pass --yes to write to a production origin without asking")
+			return errors.New("not set; pass --yes to write to a production environment without asking")
 		}
 	}
 	// A snapshot write keeps every key it isn't given, and refuses if someone wrote since revision.
@@ -194,7 +195,7 @@ func DeleteSecrets(ctx context.Context, c Client, in io.Reader, out io.Writer, d
 
 	ui := NewUI(out)
 	if t.origin.Production {
-		ui.Warn("%s is a production origin.", t.origin.Name)
+		ui.Warn("%s is a production environment.", t.origin.Name)
 	}
 	if !yes && !confirmWith(ui, in, fmt.Sprintf("Delete %s from %s?", strings.Join(keys, ", "), t.origin.Name)) {
 		return errors.New("not deleted; pass --yes to delete without asking")
