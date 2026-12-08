@@ -1151,8 +1151,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n65 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n65 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n66 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n66 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3169,8 +3169,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 65 · api.envisecrets.com",
-   "originalText": "API endpoints · 65 · api.envisecrets.com",
+   "text": "API endpoints · 66 · api.envisecrets.com",
+   "originalText": "API endpoints · 66 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -3511,7 +3511,7 @@
    "x": 6241.4,
    "y": 661.0,
    "width": 501.59999999999997,
-   "height": 374.25,
+   "height": 409.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffd8a8",
@@ -3618,7 +3618,7 @@
    "x": 6265.4,
    "y": 748.75,
    "width": 378.0,
-   "height": 262.5,
+   "height": 297.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -3640,8 +3640,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
-   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -3654,7 +3654,7 @@
    "id": "rec85",
    "type": "rectangle",
    "x": 6241.4,
-   "y": 1075.25,
+   "y": 1110.25,
    "width": 501.59999999999997,
    "height": 234.25,
    "angle": 0,
@@ -3666,7 +3666,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card02335"
+    "card02370"
    ],
    "frameId": null,
    "roundness": {
@@ -3685,7 +3685,7 @@
    "id": "tex86",
    "type": "text",
    "x": 6265.4,
-   "y": 1099.25,
+   "y": 1134.25,
    "width": 338.8,
    "height": 27.5,
    "angle": 0,
@@ -3697,7 +3697,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02335"
+    "card02370"
    ],
    "frameId": null,
    "roundness": null,
@@ -3723,7 +3723,7 @@
    "id": "tex87",
    "type": "text",
    "x": 6265.4,
-   "y": 1132.75,
+   "y": 1167.75,
    "width": 85.8,
    "height": 16.25,
    "angle": 0,
@@ -3735,7 +3735,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02335"
+    "card02370"
    ],
    "frameId": null,
    "roundness": null,
@@ -3761,7 +3761,7 @@
    "id": "tex88",
    "type": "text",
    "x": 6265.4,
-   "y": 1163.0,
+   "y": 1198.0,
    "width": 453.59999999999997,
    "height": 122.5,
    "angle": 0,
@@ -3773,7 +3773,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02335"
+    "card02370"
    ],
    "frameId": null,
    "roundness": null,
@@ -3799,7 +3799,7 @@
    "id": "rec89",
    "type": "rectangle",
    "x": 6241.4,
-   "y": 1349.5,
+   "y": 1384.5,
    "width": 501.59999999999997,
    "height": 269.25,
    "angle": 0,
@@ -3811,7 +3811,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card02609"
+    "card02644"
    ],
    "frameId": null,
    "roundness": {
@@ -3830,7 +3830,7 @@
    "id": "tex90",
    "type": "text",
    "x": 6265.4,
-   "y": 1373.5,
+   "y": 1408.5,
    "width": 84.7,
    "height": 27.5,
    "angle": 0,
@@ -3842,7 +3842,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02609"
+    "card02644"
    ],
    "frameId": null,
    "roundness": null,
@@ -3868,7 +3868,7 @@
    "id": "tex91",
    "type": "text",
    "x": 6265.4,
-   "y": 1407.0,
+   "y": 1442.0,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -3880,7 +3880,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02609"
+    "card02644"
    ],
    "frameId": null,
    "roundness": null,
@@ -3906,7 +3906,7 @@
    "id": "tex92",
    "type": "text",
    "x": 6265.4,
-   "y": 1437.25,
+   "y": 1472.25,
    "width": 302.4,
    "height": 157.5,
    "angle": 0,
@@ -3918,7 +3918,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02609"
+    "card02644"
    ],
    "frameId": null,
    "roundness": null,
@@ -12981,8 +12981,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Projects and their environments, and who may\nsee or change them.\ntables: access_grants, environments,\nmemberships, projects\ntalks to: Postgres",
-   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: access_grants, environments,\nmemberships, projects\ntalks to: Postgres",
+   "text": "Projects and their environments, and who may\nsee or change them.\ntables: access_grants, environments,\nmemberships, projects, secrets\ntalks to: Postgres",
+   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: access_grants, environments,\nmemberships, projects, secrets\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",

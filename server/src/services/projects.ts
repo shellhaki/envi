@@ -73,6 +73,32 @@ export async function listEnvironments(db: Db, userId: string, projectId: string
   ).then((rows) => rows.map(({ created_at, ...env }) => env as Environment));
 }
 
+// listKeyNames gives the names of the secrets in each environment of a project the user can see, never the
+// values: nothing is decrypted and nothing is read in the audit sense. The CLI uses it to warn about a name
+// that one environment has and another lacks.
+export async function listKeyNames(db: Db, userId: string, projectId: string): Promise<{ ID: string; Name: string; Keys: string[] }[]> {
+  if (!(await canView(db, userId, projectId))) throw new Forbidden();
+  const rows = await db.query<{ id: string; name: string; key_name: string | null }>(
+    `SELECT DISTINCT e.id, e.name, e.created_at, s.key_name
+       FROM environments e
+       JOIN projects p ON p.id = e.project_id
+       LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
+       LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
+            AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
+       LEFT JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
+      WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
+      ORDER BY e.created_at, e.name, s.key_name`,
+    [projectId, userId],
+  );
+  const envs = new Map<string, { ID: string; Name: string; Keys: string[] }>();
+  for (const r of rows) {
+    const env = envs.get(r.id) ?? { ID: r.id, Name: r.name, Keys: [] };
+    envs.set(r.id, env);
+    if (r.key_name !== null) env.Keys.push(r.key_name);
+  }
+  return [...envs.values()];
+}
+
 // updateEnvironment renames an environment or changes its production flag. Only an org owner or admin may.
 export async function updateEnvironment(db: Db, userId: string, envId: string, name: string, production: boolean): Promise<Environment> {
   const env = await db.one<Environment>(

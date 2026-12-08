@@ -50,6 +50,7 @@ app.get("/projects", signedIn, projects.listProjects);
 app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);
+app.get("/projects/:id/keys", signedIn, projects.listKeys);
 app.get("/projects/:id/live", signedIn, projects.live);
 app.patch("/environments/:id", signedIn, projects.updateEnvironment);
 app.delete("/environments/:id", signedIn, projects.deleteEnvironment);

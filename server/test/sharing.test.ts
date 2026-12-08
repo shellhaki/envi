@@ -111,6 +111,35 @@ describe("invitations", () => {
   });
 });
 
+describe("secret names", () => {
+  test("lists names per environment, without values, only where you can see", async () => {
+    const deps = await testDeps();
+    const owner = await newUser(deps);
+    const guest = await newUser(deps);
+    const stranger = await newUser(deps);
+    const { project, env } = await newProject(deps, owner);
+    const prod = await call(deps, `/projects/${project.ID}/environments`, { method: "POST", token: owner.token, body: { name: "prod", is_production: true } });
+    await call(deps, `/environments/${env.ID}/secrets`, { method: "PUT", token: owner.token, body: { B: "2", A: "1" } });
+    await call(deps, `/environments/${prod.json.ID}/secrets`, { method: "PUT", token: owner.token, body: { A: "x", ONLY_PROD: "y" } });
+    await call(deps, `/environments/${env.ID}/secrets/B`, { method: "DELETE", token: owner.token });
+
+    const keys = await call(deps, `/projects/${project.ID}/keys`, { token: owner.token });
+    expect(keys.status).toBe(200);
+    expect(keys.json).toEqual([
+      { ID: env.ID, Name: env.Name, Keys: ["A"] },
+      { ID: prod.json.ID, Name: "prod", Keys: ["A", "ONLY_PROD"] },
+    ]);
+    expect(JSON.stringify(keys.json)).not.toContain("\"x\"");
+
+    // A guest invited to the whole project doesn't see production, here or anywhere.
+    const invited = await call(deps, `/projects/${project.ID}/invitations`, { method: "POST", token: owner.token, body: { email: guest.email } });
+    await call(deps, "/invitations/accept", { method: "POST", token: guest.token, body: { token: invited.json.Token } });
+    expect((await call(deps, `/projects/${project.ID}/keys`, { token: guest.token })).json).toEqual([{ ID: env.ID, Name: env.Name, Keys: ["A"] }]);
+
+    expect((await call(deps, `/projects/${project.ID}/keys`, { token: stranger.token })).status).toBe(403);
+  });
+});
+
 describe("audit log", () => {
   test("members see their organization's events", async () => {
     const deps = await testDeps();
