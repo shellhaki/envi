@@ -13,6 +13,7 @@ type Project = { ID: string; OrgID: string; Name: string };
 type Env = { ID: string; Name: string; Production: boolean };
 type Snap = { values: Record<string, string>; revision: number };
 type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
+type AccessRequest = { id: string; project_id: string; project_name: string; environment_id: string; environment_name: string; email: string; created_at: string };
 type Collaborator = { id: string; email: string; permission: string; environment_id?: string; status: "active" | "pending"; expires_at?: string };
 type Page = "overview" | "secrets" | "projects" | "sharing" | "activity";
 
@@ -80,6 +81,8 @@ export default function Workspace({ name, instance = false, admin = false }: { n
   const [snap, setSnap] = useState<Snap>({ values: {}, revision: 0 });
   const [events, setEvents] = useState<Event[]>([]);
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+  // Open access requests on every project you manage, not only the selected one.
+  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
@@ -187,8 +190,18 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     // project selected), and that needs to land outside the effect's own
     // synchronous pass.
     const id = requestAnimationFrame(() => loadCollaborators());
+    api<AccessRequest[]>("/access-requests").then((x) => setRequests(x ?? [])).catch(() => {});
     return () => cancelAnimationFrame(id);
   }, [page, loadCollaborators]);
+
+  async function decide(r: AccessRequest, approve: boolean, permission = "read") {
+    try {
+      await api(`/access-requests/${r.id}/${approve ? "approve" : "deny"}`, { method: "POST", body: JSON.stringify(approve ? { permission } : {}) });
+      setRequests((prev) => prev.filter((x) => x.id !== r.id));
+      setNotice(approve ? `${r.email} has ${permission} access to ${r.project_name}.` : `Declined ${r.email}'s request.`);
+      if (approve && project?.ID === r.project_id) loadCollaborators();
+    } catch (e) { setError((e as Error).message); }
+  }
 
   // Project and environment resolve as a waterfall, so anything downstream of
   // them is still loading while either is in flight.
@@ -450,6 +463,14 @@ export default function Workspace({ name, instance = false, admin = false }: { n
       {canCreate && <button className="project-card new" onClick={() => setModal("project")}><FolderPlus /><strong>New project</strong></button>}
     </div>)}
 
+    {page === "sharing" && requests.length > 0 && <section className="plain-section">
+      <div className="panel-head"><h2>Access requests</h2></div>
+      <div className="data-table">
+        <div className="thead"><span>Asked by</span><span>For</span><span /></div>
+        {requests.map((r) => <RequestRow key={r.id} request={r} decide={decide} />)}
+      </div>
+    </section>}
+
     {page === "sharing" && <section className="plain-section">
       {contextLoading || loadingCollaborators ? <Skeleton rows={3} label="Loading collaborators" /> : collaborators.length ? <div className="data-table">
         <div className="thead"><span>Collaborator</span><span>Access</span><span /></div>
@@ -485,6 +506,22 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d) => submit(modal, d)} />}
     {editing && <Dialog type="secret" editing={editing} close={leave(() => setEditing(undefined))} submit={(d) => submit("secret", d)} />}
   </main>;
+}
+
+// RequestRow is one access request: who asked, for what, and the access to give them.
+function RequestRow({ request: r, decide }: { request: AccessRequest; decide: (r: AccessRequest, approve: boolean, permission?: string) => Promise<void> }) {
+  const [permission, setPermission] = useState("read");
+  const [busy, setBusy] = useState(false);
+  const act = async (approve: boolean) => { setBusy(true); await decide(r, approve, permission); setBusy(false); };
+  return <div className="trow">
+    <span>{r.email}<small className="val"> · {relativeTime(r.created_at)}</small></span>
+    <span>{r.project_name}{r.environment_name ? ` · ${r.environment_name}` : ""}</span>
+    <div className="cell-actions request-actions">
+      <Select ariaLabel="Access to give" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read" }, { value: "write", label: "Write" }, { value: "manage", label: "Manage" }]} />
+      <button className="button primary" disabled={busy} onClick={() => act(true)}><Check />Approve</button>
+      <button className="button secondary" disabled={busy} onClick={() => act(false)}>Decline</button>
+    </div>
+  </div>;
 }
 
 function Empty({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {

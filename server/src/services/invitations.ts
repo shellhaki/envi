@@ -181,7 +181,7 @@ async function manageExec(deps: Deps, userId: string, projectId: string, stateme
 }
 
 // canManage: an org owner or admin, or anyone with a manage grant. A non-empty envId must belong to the project.
-async function canManage(db: Queryable, projectId: string, userId: string, envId: string): Promise<boolean> {
+export async function canManage(db: Queryable, projectId: string, userId: string, envId: string): Promise<boolean> {
   const row = await db
     .one(
       `SELECT EXISTS (
@@ -199,7 +199,7 @@ async function canManage(db: Queryable, projectId: string, userId: string, envId
 }
 
 // orgOf returns the organization that owns a project, which is who pays for its collaborators.
-async function orgOf(db: Queryable, projectId: string): Promise<string> {
+export async function orgOf(db: Queryable, projectId: string): Promise<string> {
   const row = await db.one(`SELECT org_id FROM projects WHERE id = $1`, [projectId]);
   return row!.org_id;
 }

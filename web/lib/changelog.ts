@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-08",
+    title: "Ask for access from a cloned repo",
+    summary: "Clone a repo with a committed envi.toml, run `envi`, and it offers to ask the project's owners for access. They get an email and approve it in a click.",
+    changes: [
+      "Requests show on the Sharing page of the dashboard and the Mac app, for every project you manage. Pick read, write or manage, then Approve, or Decline.",
+      "The person who asked gets an email when they're approved.",
+      "Asking again while a request is open sends nothing new; after a decline, there's a day before they can ask again.",
+      "A command refused for lack of access now says to run `envi` in the project's folder to ask.",
+    ],
+  },
+  {
+    date: "2026-12-08",
     title: "Just type envi",
     summary: "Run `envi` on its own: it signs you in if needed, then shows the project, the environment and what to do next. No command needs `envi auth` first any more.",
     changes: [

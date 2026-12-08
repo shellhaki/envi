@@ -144,6 +144,19 @@ Source: `sharing.ts`
 | DELETE | `/projects/:id/invitations/:invitationID` | Auth | path `id`, `invitationID` | Cancels a pending invitation. |
 | DELETE | `/projects/:id/collaborators/:grantID` | Auth | path `id`, `grantID` | Removes someone's access. |
 
+## Access requests
+
+Someone with a project's envi.toml but no access asks for it; the project's managers approve or deny it.
+
+Source: `sharing.ts`
+
+| Method | Path | Middleware | Input | What it does |
+|---|---|---|---|---|
+| POST | `/projects/:id/access-requests` | Auth | path `id`, body `{environment_id}` (optional) | Asks for access to the project. 201 and an email to its owners, admins and managers for a new request; 200 with the open one when asked again (no email). 404 for no such project, 409 `already_has_access`, 429 after 10 an hour or within a day of a denial. |
+| GET | `/access-requests` | Auth | none | Open requests on every project the caller manages: `[{id, project_id, project_name, environment_id, environment_name, email, created_at}]`. |
+| POST | `/access-requests/:requestID/approve` | Auth | path `requestID`, body `{permission, environment_id}` | Gives the requester a grant at `read` (default), `write` or `manage`: on `environment_id`, else the environment they asked about, else every non-production environment. Emails them. Needs manage on the project; 402 when the plan doesn't allow another person; 404 when the request isn't open. |
+| POST | `/access-requests/:requestID/deny` | Auth | path `requestID` | Declines the request. They can't ask for that project again for a day. |
+
 ## Instance users (self-hosted)
 
 Source: `instance.ts`. The people in the users file. Nothing is emailed: a new or reset password is in the reply, once.

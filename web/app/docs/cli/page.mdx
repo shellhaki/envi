@@ -23,6 +23,18 @@ northwind-api · development  14 secrets
 
 In a folder without `envi.toml` it says to run `envi init`, or `envi help` for every command.
 
+### Asking for access
+
+`envi.toml` is meant to be committed, so a teammate who clones the repo has it before anyone has shared the project with them. When they run `envi` there, it offers to ask:
+
+```text
+! You don't have access to northwind-api.
+Ask its owners for access? [Y/n]
+✓ Asked. northwind-api's owners have an email; you'll get one when they approve it. Then run envi again.
+```
+
+The project's owners, admins and managers get an email and see the request on the **Sharing** page of the dashboard and the Mac app, where they approve it with read, write or manage access, or decline it. Approval covers the environment in their `envi.toml`. Asking again while a request is open sends nothing new; after a decline they can't ask again for a day.
+
 ## Authentication
 
 ### `envi auth`

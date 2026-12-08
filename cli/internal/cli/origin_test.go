@@ -27,6 +27,8 @@ type originServer struct {
 	removed  []string // secrets deleted one by one
 	noKeys   bool     // an older server without /keys
 	forbid   bool     // every call is refused, as for someone without access
+	asked    string   // the environment_id of an access request
+	askCode  int      // the status an access request gets, 201 by default
 }
 
 func newOriginServer() *originServer {
@@ -47,6 +49,17 @@ func (s *originServer) start(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == "POST" && r.URL.Path == "/projects/p1/access-requests" {
+			var body map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			s.asked = body["environment_id"]
+			if s.askCode == 0 {
+				s.askCode = 201
+			}
+			w.WriteHeader(s.askCode)
+			_ = json.NewEncoder(w).Encode(map[string]string{"id": "r1", "status": "pending", "code": "rate_limited", "error": "your last request for this project was declined; ask its owner directly"})
+			return
+		}
 		if s.forbid {
 			w.WriteHeader(403)
 			_ = json.NewEncoder(w).Encode(map[string]string{"code": "forbidden", "error": "forbidden"})
@@ -416,7 +429,7 @@ func TestMissingKeysQuietOnAnOlderServer(t *testing.T) {
 // Plain envi in a folder without envi.toml points to init and help, and isn't an error.
 func TestHomeNotSetUp(t *testing.T) {
 	var out bytes.Buffer
-	if err := Home(context.Background(), Client{}, t.TempDir(), &out); err != nil {
+	if err := Home(context.Background(), Client{}, strings.NewReader(""), t.TempDir(), &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "isn't connected") || !strings.Contains(out.String(), "envi init") || !strings.Contains(out.String(), "envi help") {
@@ -430,7 +443,7 @@ func TestHomeSetUpWithoutDotenv(t *testing.T) {
 	srv := s.start(t)
 	dir := initDir(t, "e-dev", "development", 3, "")
 	var out bytes.Buffer
-	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader(""), dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"demo", "development", "1 secret", "missing 1 secret", "envi run -- <command>", "envi pull", "envi switch <name>"} {
@@ -446,7 +459,7 @@ func TestHomeWithLocalChanges(t *testing.T) {
 	srv := s.start(t)
 	dir := initDir(t, "e-dev", "development", 3, "API_KEY=edited\n")
 	var out bytes.Buffer
-	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader(""), dir, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "changes Envi doesn't have") || !strings.Contains(out.String(), "envi push") {
@@ -455,16 +468,43 @@ func TestHomeWithLocalChanges(t *testing.T) {
 }
 
 // Someone who cloned a repo they can't read is told who can let them in, not shown an API error.
-func TestHomeWithoutAccess(t *testing.T) {
+func TestHomeWithoutAccessAsksForIt(t *testing.T) {
 	s := newOriginServer()
 	s.forbid = true
 	srv := s.start(t)
 	dir := initDir(t, "e-dev", "development", 3, "")
 	var out bytes.Buffer
-	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, dir, &out); err != nil {
+	// Enter alone means yes.
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader("\n"), dir, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "don't have access to demo") {
-		t.Fatalf("output = %q", out.String())
+	if !strings.Contains(out.String(), "don't have access to demo") || !strings.Contains(out.String(), "Asked.") || s.asked != "e-dev" {
+		t.Fatalf("asked %q, output = %q", s.asked, out.String())
+	}
+}
+
+func TestHomeWithoutAccessNoMeansNo(t *testing.T) {
+	s := newOriginServer()
+	s.forbid = true
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	var out bytes.Buffer
+	if err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader("n\n"), dir, &out); err != nil {
+		t.Fatal(err)
+	}
+	if s.asked != "" || !strings.Contains(out.String(), "Not asked") {
+		t.Fatalf("asked %q, output = %q", s.asked, out.String())
+	}
+}
+
+func TestHomeAccessRequestRefused(t *testing.T) {
+	s := newOriginServer()
+	s.forbid = true
+	s.askCode = 429
+	srv := s.start(t)
+	dir := initDir(t, "e-dev", "development", 3, "")
+	err := Home(context.Background(), Client{BaseURL: srv.URL, Token: "t"}, strings.NewReader("y\n"), dir, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "declined") {
+		t.Fatalf("err = %v", err)
 	}
 }

@@ -1,6 +1,7 @@
-import { Forbidden, Invalid, RateLimited } from "../errors";
+import { Conflict, Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import { fail, forbidden, readBody, param, type Ctx } from "../http";
 import { Refusal } from "../services/billing";
+import * as accessRequests from "../services/accessRequests";
 import * as invitations from "../services/invitations";
 import { createToken, revokeToken } from "../services/serviceTokens";
 
@@ -105,4 +106,52 @@ export async function removeCollaborator(c: Ctx) {
     return fail(c, 500, "internal", "unable to remove collaborator");
   }
   return c.body(null, 204);
+}
+
+// POST /projects/:id/access-requests {environment_id}: someone without access asks for it.
+export async function requestAccess(c: Ctx) {
+  const body = await readBody(c, { environment_id: "string" });
+  try {
+    const r = await accessRequests.requestAccess(c.env.deps, c.get("userId"), param(c, "id"), body?.environment_id ?? "");
+    return c.json({ id: r.id, status: "pending" }, r.created ? 201 : 200);
+  } catch (err) {
+    if (err instanceof NotFound) return fail(c, 404, "not_found", "project not found");
+    if (err instanceof Conflict) return fail(c, 409, "already_has_access", err.message);
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+    return fail(c, 500, "internal", "unable to request access");
+  }
+}
+
+// GET /access-requests: open requests on the projects the caller manages.
+export async function listAccessRequests(c: Ctx) {
+  return c.json(await accessRequests.listRequests(c.env.deps, c.get("userId")));
+}
+
+// POST /access-requests/:requestID/approve {permission, environment_id}
+export async function approveAccessRequest(c: Ctx) {
+  const body = await readBody(c, { permission: "string", environment_id: "string" });
+  try {
+    await accessRequests.approveRequest(c.env.deps, c.get("userId"), param(c, "requestID"), body?.permission || "read", body?.environment_id ?? "");
+  } catch (err) {
+    return decisionFailed(c, err);
+  }
+  return c.body(null, 204);
+}
+
+// POST /access-requests/:requestID/deny
+export async function denyAccessRequest(c: Ctx) {
+  try {
+    await accessRequests.denyRequest(c.env.deps, c.get("userId"), param(c, "requestID"));
+  } catch (err) {
+    return decisionFailed(c, err);
+  }
+  return c.body(null, 204);
+}
+
+function decisionFailed(c: Ctx, err: unknown) {
+  if (err instanceof NotFound) return fail(c, 404, "not_found", "no open request with that id");
+  if (err instanceof Forbidden) return forbidden(c);
+  if (err instanceof Refusal) return c.json(err, 402);
+  if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
+  return fail(c, 500, "internal", "unable to decide the request");
 }

@@ -111,6 +111,20 @@ CREATE TABLE invitations (
   CHECK (project_id IS NOT NULL OR org_id IS NOT NULL)
 );
 
+-- Someone who cloned a repo with an envi.toml asks the project's owners for access. One open request per
+-- person and project.
+CREATE TABLE access_requests (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id     uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  environment_id uuid REFERENCES environments(id) ON DELETE SET NULL,
+  user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status         text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','denied')),
+  decided_by     uuid REFERENCES users(id) ON DELETE SET NULL,
+  decided_at     timestamptz,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX access_requests_one_pending ON access_requests (project_id, user_id) WHERE status = 'pending';
+
 -- Sign-in and tokens ----------------------------------------------------------
 
 CREATE TABLE sessions (
