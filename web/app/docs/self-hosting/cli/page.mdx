@@ -1,32 +1,33 @@
-`envi auth` asks whether you sign in to Envi Cloud or your own instance; choose your instance and give it the API address. `envi set-url` does the same without signing in. Use the **API** address, not the dashboard's.
+Your instance prints its own install line for the CLI. Give it to your team: it installs `envi` pointed at your instance, so nobody has to configure a server.
 
 ## On your machine
 
 ```bash
-envi auth --url https://api.envi.example.com
+curl -fsSL https://install.envisecrets.com | ENVI_API_URL=https://api.envi.example.com sh
+envi
 ```
 
-That's the same as answering `envi auth`'s question with your instance, or running `envi set-url https://api.envi.example.com` and then `envi auth`. `envi set-url` checks that an Envi API answers at that address before saving it, and signs you out of the server you were using. `envi auth` then opens your instance's dashboard to approve the sign-in, where you sign in with your email and password.
+Use the **API** address, not the dashboard's. `sudo envi-instance urls` on the server prints the line again. Plain `envi` then opens your instance's dashboard to approve the sign-in, where you sign in with your email and password. Everything else works the same: `envi init`, `envi push`, `envi run`.
 
-Everything else works the same: `envi init`, `envi push`, `envi run`.
+On Windows, in PowerShell:
 
-```bash
-envi set-url            # which server, and where that setting comes from
-envi set-url --reset    # back to Envi Cloud
+```powershell
+$env:ENVI_API_URL = "https://api.envi.example.com"; irm https://install.envisecrets.com/install.ps1 | iex
 ```
+
+Installing from envisecrets.com without `ENVI_API_URL` points `envi` back at Envi Cloud. Changing server signs you out, so a session from one server is never sent to another.
 
 ## On a server without a browser
 
-Create a personal API key in the dashboard's **Settings**, then:
+Install with the same line, create a personal API key in the dashboard's **Settings**, then:
 
 ```bash
-envi set-url https://api.envi.example.com
 envi auth --key envi_...
 ```
 
 ## In CI and containers
 
-Set the API address with `ENVI_API_URL` next to a [service token](/ci-service-tokens). No `envi set-url` is needed, since the environment variable takes precedence over it:
+Set the API address with `ENVI_API_URL` next to a [service token](/ci-service-tokens). The environment variable takes precedence over the address saved at install:
 
 ```yaml
 - name: Pull secrets
@@ -40,4 +41,4 @@ The same two variables work in [Docker](/docker).
 
 ## An instance with no domain
 
-Use the address the installer printed, such as `http://10.0.0.5:8080`. `envi set-url` accepts it and warns that it's plain HTTP: anyone on the network between you and the server could read your sign-in and secrets.
+Use the address the installer printed, such as `http://10.0.0.5:8080`. `envi` accepts it and warns that it's plain HTTP: anyone on the network between you and the server could read your sign-in and secrets.

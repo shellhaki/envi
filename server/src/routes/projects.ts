@@ -61,6 +61,16 @@ export async function listEnvironments(c: Ctx) {
   }
 }
 
+// GET /projects/:id/keys lists the secret names in each environment you can see, without values.
+export async function listKeys(c: Ctx) {
+  try {
+    return c.json(await projects.listKeyNames(c.env.deps.db, c.get("userId"), param(c, "id")));
+  } catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 500, "internal", "secret names unavailable");
+  }
+}
+
 // PATCH /environments/:id {name, is_production}
 export async function updateEnvironment(c: Ctx) {
   const body = await readBody(c, { name: "string", is_production: "boolean" });

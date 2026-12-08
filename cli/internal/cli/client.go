@@ -17,6 +17,9 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string {
+	if e.Status == 403 && (e.Code == "" || e.Code == "forbidden") {
+		return "you don't have access to this. In a project's folder, run envi to ask its owners for access"
+	}
 	if e.Code == "" {
 		return e.Message
 	}

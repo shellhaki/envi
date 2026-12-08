@@ -91,6 +91,7 @@ Source: `projects.ts`
 | DELETE | `/projects/:id` | Auth | path `id` | Deletes a project and everything in it. Owner only. |
 | POST | `/projects/:id/environments` | Auth | path `id`, body `{name, is_production}` | Adds an environment. |
 | GET | `/projects/:id/environments` | Auth | path `id` | Lists the environments you can see in the project. |
+| GET | `/projects/:id/keys` | Auth | path `id` | The secret names in each environment you can see, as `[{ID, Name, Keys}]`, never values: nothing is decrypted or logged as a read. The CLI uses it to warn about a name one environment has and another lacks. |
 | GET | `/projects/:id/live` | Auth | path `id`, header `Upgrade: websocket` | Opens a WebSocket held by the project's Durable Object. It sends `{"type":"changed"}` after any successful write to the project or its environments, and nothing else; send `ping` to get `pong`. 403 if you can't see the project, 426 without the upgrade header, 501 `live_unavailable` on a server without Durable Objects (self-hosted), where apps poll instead. |
 | PATCH | `/environments/:id` | Auth | path `id`, body `{name, is_production}` | Renames an environment or flips its production flag. |
 | DELETE | `/environments/:id` | Auth | path `id` | Deletes an environment and its secrets. |
@@ -142,6 +143,19 @@ Source: `sharing.ts`
 | POST | `/projects/:id/collaborators` | Auth | path `id`, body `{user_id, permission, environment_id}` | Self-hosted only: gives a user of this instance the project (or one environment of it) at `read`, `write` or `manage`, replacing what they had there. Needs manage on the project. 404 on an email-sign-in server. |
 | DELETE | `/projects/:id/invitations/:invitationID` | Auth | path `id`, `invitationID` | Cancels a pending invitation. |
 | DELETE | `/projects/:id/collaborators/:grantID` | Auth | path `id`, `grantID` | Removes someone's access. |
+
+## Access requests
+
+Someone with a project's envi.toml but no access asks for it; the project's managers approve or deny it.
+
+Source: `sharing.ts`
+
+| Method | Path | Middleware | Input | What it does |
+|---|---|---|---|---|
+| POST | `/projects/:id/access-requests` | Auth | path `id`, body `{environment_id}` (optional) | Asks for access to the project. 201 and an email to its owners, admins and managers for a new request; 200 with the open one when asked again (no email). 404 for no such project, 409 `already_has_access`, 429 after 10 an hour or within a day of a denial. |
+| GET | `/access-requests` | Auth | none | Open requests on every project the caller manages: `[{id, project_id, project_name, environment_id, environment_name, email, created_at}]`. |
+| POST | `/access-requests/:requestID/approve` | Auth | path `requestID`, body `{permission, environment_id}` | Gives the requester a grant at `read` (default), `write` or `manage`: on `environment_id`, else the environment they asked about, else every non-production environment. Emails them. Needs manage on the project; 402 when the plan doesn't allow another person; 404 when the request isn't open. |
+| POST | `/access-requests/:requestID/deny` | Auth | path `requestID` | Declines the request. They can't ask for that project again for a day. |
 
 ## Instance users (self-hosted)
 

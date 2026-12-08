@@ -11,6 +11,29 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-08",
+    title: "Ask for access from a cloned repo",
+    summary: "Clone a repo with a committed envi.toml, run `envi`, and it offers to ask the project's owners for access. They get an email and approve it in a click.",
+    changes: [
+      "Requests show on the Sharing page of the dashboard and the Mac app, for every project you manage. Pick read, write or manage, then Approve, or Decline.",
+      "The person who asked gets an email when they're approved.",
+      "Asking again while a request is open sends nothing new; after a decline, there's a day before they can ask again.",
+      "A command refused for lack of access now says to run `envi` in the project's folder to ask.",
+    ],
+  },
+  {
+    date: "2026-12-08",
+    title: "Just type envi",
+    summary: "Run `envi` on its own: it signs you in if needed, then shows the project, the environment and what to do next. No command needs `envi auth` first any more.",
+    changes: [
+      "`envi switch <name>` changes environment; `envi env` lists them, `envi env create <name>` and `envi env delete <name>` add and remove them. Commands take `--env <name>`. The old `origin` words still work.",
+      "`envi mod` opens the secrets in your own editor (`$EDITOR`, nano or vi). Save and close to push; a mistake reopens the editor with the problem at the top.",
+      "`envi run`, `envi pull` and plain `envi` warn about keys another environment has and this one doesn't.",
+      "A self-hosted instance prints its own install line, which installs envi pointed at that server. Installing from envisecrets.com points it back at Envi Cloud, and `envi auth` no longer asks which server.",
+      "Every error now ends with the command that fixes it.",
+    ],
+  },
+  {
     date: "2026-12-07",
     title: "Install Envi for Mac from the terminal",
     summary: "`curl -fsSL https://install.envisecrets.com/desktop.sh | sh` installs the Mac app and opens it, without macOS asking you to allow it first.",

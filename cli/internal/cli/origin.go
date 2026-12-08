@@ -48,9 +48,9 @@ func findOrigin(origins []origin, name string) (origin, error) {
 	}
 	sort.Strings(names)
 	if len(names) == 0 {
-		return origin{}, fmt.Errorf("no origin named %q; this project has none yet", name)
+		return origin{}, fmt.Errorf("no environment named %q; this project has none yet. Create it: envi env create %s", name, name)
 	}
-	return origin{}, fmt.Errorf("no origin named %q; this project has: %s", name, strings.Join(names, ", "))
+	return origin{}, fmt.Errorf("no environment named %q; this project has: %s", name, strings.Join(names, ", "))
 }
 
 // ListOrigins prints the project's origins, marking the current one.
@@ -104,7 +104,7 @@ func SwitchOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 			return err
 		}
 		if changed {
-			return fmt.Errorf("your .env has changes not pushed to %s; run envi push first, or envi origin switch %s --force to discard them", x.Environment.Name, name)
+			return fmt.Errorf("your .env has changes not pushed to %s; run envi push first, or envi switch %s --force to discard them", x.Environment.Name, name)
 		}
 	}
 
@@ -119,7 +119,7 @@ func SwitchOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 	}
 	ui.Success("Switched to %s — pulled %d secret%s", ui.Bold(target.Name), n, plural(n))
 	if target.Production {
-		ui.Warn("%s is a production origin.", target.Name)
+		ui.Warn("%s is a production environment.", target.Name)
 	}
 	return nil
 }
@@ -193,7 +193,7 @@ func PushToOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 	report(out, ui, "change", changed)
 	report(out, ui, "remove", removed)
 	if target.Production {
-		ui.Warn("%s is a production origin.", target.Name)
+		ui.Warn("%s is a production environment.", target.Name)
 	}
 	if !assumeYes && !force && !confirmWith(ui, in, fmt.Sprintf("Push to %s?", target.Name)) {
 		ui.Print("Cancelled.")
@@ -255,4 +255,36 @@ func report(out io.Writer, ui UI, verb string, keys []string) {
 		return
 	}
 	fmt.Fprintf(out, "  %s %d: %s\n", verb, len(keys), ui.Dim(strings.Join(keys, ", ")))
+}
+
+// DeleteEnv deletes one of the project's environments and its secrets, after asking. The environment this
+// folder uses can't be deleted from here: switch away first.
+func DeleteEnv(ctx context.Context, c Client, in io.Reader, out io.Writer, dir, name string, yes bool) error {
+	x, err := loadContext(dir)
+	if err != nil {
+		return err
+	}
+	envs, err := listOrigins(ctx, c, x.Project.ID)
+	if err != nil {
+		return err
+	}
+	target, err := findOrigin(envs, name)
+	if err != nil {
+		return err
+	}
+	if target.ID == x.Environment.ID {
+		return fmt.Errorf("this folder uses %s; switch to another environment first: envi switch <name>", target.Name)
+	}
+	ui := NewUI(out)
+	if target.Production {
+		ui.Warn("%s is a production environment.", target.Name)
+	}
+	if !yes && !confirmWith(ui, in, fmt.Sprintf("Delete %s and all its secrets?", target.Name)) {
+		return fmt.Errorf("not deleted; pass --yes to delete %s without asking", target.Name)
+	}
+	if err := c.Do(ctx, "DELETE", "/environments/"+target.ID, nil, nil); err != nil {
+		return err
+	}
+	ui.Success("Deleted %s", ui.Bold(target.Name))
+	return nil
 }

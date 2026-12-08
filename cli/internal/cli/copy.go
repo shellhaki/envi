@@ -75,7 +75,7 @@ func CopyPicked(
 // unknownKey names what is actually there.
 func unknownKey(key, label string, values map[string]string) error {
 	if len(values) == 0 {
-		return fmt.Errorf("%s has no secrets", label)
+		return fmt.Errorf("%s has no secrets yet. Add one: envi set KEY=value", label)
 	}
 	names := make([]string, 0, len(values))
 	for k := range values {

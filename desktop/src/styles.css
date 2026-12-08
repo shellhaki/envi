@@ -351,6 +351,9 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .inline-edit .input { flex: 1; }
 
 .table.people .thead, .table.people .trow { grid-template-columns: minmax(180px, 1.4fr) 1fr minmax(160px, 1.2fr) 40px; }
+.section-title { font-size: 14px; font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0 0 10px; }
+.table.people.requests { margin-bottom: 28px; }
+.table.people.requests .trow { grid-template-columns: minmax(180px, 1.4fr) 1fr 130px auto; }
 .person { display: flex; align-items: center; gap: 8px; }
 .perm { text-transform: capitalize; }
 .table.keys .thead, .table.keys .trow { grid-template-columns: 1.4fr .8fr 1fr 1fr 40px; }

@@ -807,6 +807,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .trow:hover { background: var(--surface-2); }
 .trow > code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px var(--font-mono), monospace; letter-spacing: 0; }
 .trow .val { color: var(--muted); }
+.request-actions .select { min-width: 110px; }
 .trow.prod { box-shadow: inset 2px 0 0 var(--danger); }
 .cell-actions { display: flex; justify-content: flex-end; gap: 2px; }
 .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--faint); cursor: pointer; transition: background .12s ease, color .12s ease; }

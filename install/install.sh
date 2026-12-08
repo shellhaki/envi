@@ -16,6 +16,12 @@ need() {
 need curl
 need tar
 
+# A self-hosted instance prints its own install line, which sets ENVI_API_URL so this envi talks to that
+# server. Without it the CLI is pointed back at Envi Cloud. It is unset here so the envi run below saves the
+# URL instead of reading it from this shell.
+api="${ENVI_API_URL:-}"
+unset ENVI_API_URL
+
 # This one URL installs either the CLI (the default) or a self-hosted Envi instance. Choose the instance with
 # `sh -s instance`, ENVI_INSTALL=instance, or by answering 2 below. CI, version numbers and no terminal mean the CLI.
 what="${ENVI_INSTALL:-}"
@@ -23,6 +29,7 @@ case "${1:-}" in
   instance) what=instance; shift ;;
   cli) what=cli; shift ;;
 esac
+[ -n "$api" ] && what="${what:-cli}"
 if [ -z "$what" ] && [ -z "${1:-}" ] && [ -z "${CI:-}" ] && [ -t 2 ] && [ -r /dev/tty ]; then
   printf '\nWhat would you like to install?\n  1) The envi CLI, on this machine\n  2) An Envi instance: your own server that your team signs in to\nChoose [1]: ' >&2
   read -r answer </dev/tty || answer=1
@@ -121,6 +128,16 @@ echo "envi: installed $tag to $install_dir/$BINARY"
 
 if command -v "$install_dir/$BINARY" >/dev/null 2>&1; then
   "$install_dir/$BINARY" version
+  if [ -n "$api" ]; then
+    # Saved even when the server doesn't answer from here yet (a VPN, say); the warning says so.
+    "$install_dir/$BINARY" set-url "$api" >/dev/null 2>&1 \
+      || { echo "envi: warning: no Envi API answered at $api yet; saved it anyway." >&2
+           "$install_dir/$BINARY" set-url "$api" --force >/dev/null || fail "$api is not an API URL like https://api.example.com"; }
+    echo "envi: this envi uses $api. Run envi to sign in."
+  else
+    "$install_dir/$BINARY" set-url --reset >/dev/null 2>&1 || true
+    echo "envi: this envi uses Envi Cloud. Run envi to sign in."
+  fi
 fi
 
 # An older envi earlier on PATH (an npm/bun install, say) keeps running

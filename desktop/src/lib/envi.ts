@@ -10,6 +10,7 @@ export type Snapshot = { values: Record<string, string>; revision: number };
 export type AuditEvent = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
 export type Status = { signed_in: boolean; me?: Me; api_url: string };
 export type DeviceCode = { user_code: string; verification_uri: string; verification_uri_complete: string; expires_in: number };
+export type AccessRequest = { id: string; project_id: string; project_name: string; environment_id: string; environment_name: string; email: string; created_at: string };
 export type Collaborator = { id: string; email: string; permission: string; environment_id?: string; status: "active" | "pending"; expires_at?: string };
 export type ApiKey = { id: string; name: string; permission: string; secret?: string; expires_at: string | null; last_used_at: string | null; created_at: string };
 export type ServiceToken = { ID: string; Value: string; Permission: string; ExpiresAt: string | null };
@@ -79,6 +80,9 @@ export const envi = {
 
   activity: (orgId: string) => list<AuditEvent>(`/orgs/${seg(orgId)}/audit-events`),
 
+  accessRequests: () => list<AccessRequest>("/access-requests"),
+  approveAccess: (id: string, permission: string) => call<void>("POST", `/access-requests/${seg(id)}/approve`, { permission }),
+  denyAccess: (id: string) => call<void>("POST", `/access-requests/${seg(id)}/deny`, {}),
   collaborators: (projectId: string) => list<Collaborator>(`/projects/${seg(projectId)}/collaborators`),
   invite: (projectId: string, email: string, environmentId: string, permission: string) =>
     call<void>("POST", `/projects/${seg(projectId)}/invitations`, { email, environment_id: environmentId, permission }),

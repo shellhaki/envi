@@ -45,17 +45,21 @@ func Write(d string, c Context) error {
 	}
 	return os.WriteFile(filepath.Join(d, Filename), b, 0644)
 }
+
+// ErrNotInitialized means the folder has no envi.toml.
+var ErrNotInitialized = errors.New("this folder isn't connected to an Envi project. Run: envi init")
+
 func Load(d string) (Context, error) {
 	b, e := os.ReadFile(filepath.Join(d, Filename))
 	if os.IsNotExist(e) {
-		return Context{}, errors.New("not initialized; run envi init")
+		return Context{}, ErrNotInitialized
 	}
 	if e != nil {
 		return Context{}, e
 	}
 	var c Context
 	if e = toml.Unmarshal(b, &c); e != nil {
-		return Context{}, errors.New("malformed envi.toml")
+		return Context{}, errors.New("envi.toml can't be read. Fix it, or delete it and run: envi init")
 	}
 	return c, c.Validate()
 }

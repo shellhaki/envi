@@ -34,7 +34,7 @@ func Share(ctx context.Context, c Client, dir, email, project, env, permission s
 
 func AcceptInvitation(ctx context.Context, c Client, token string) error {
 	if token == "" {
-		return errors.New("invitation token required")
+		return errors.New("give the invitation token from the email. Run: envi invite accept <token>")
 	}
 	return c.Do(ctx, "POST", "/invitations/accept", map[string]string{"token": token}, nil)
 }

@@ -32,9 +32,11 @@ func Run(ctx context.Context, c Client, dir, originName string, preserve bool, a
 	for _, key := range skipped {
 		ui.Warn("Skipped %q: a secret name cannot contain '=' or a null byte.", key)
 	}
-	// Say which origin is being used, on stderr and only for a person at a terminal.
+	// Say which environment is being used, and what it lacks, on stderr and only for a person at a terminal.
 	if ui.Style {
 		fmt.Fprintln(errOut, ui.Dim(fmt.Sprintf("%s · %d secret%s injected", source, injected, plural(injected))))
+		name, missing := missingFor(ctx, c, dir, originName)
+		warnMissing(ui, name, missing, originName == "")
 	}
 	return execute(argv, env)
 }
@@ -176,7 +178,8 @@ func exitStatus(state *os.ProcessState) int {
 func parseRunArgs(args []string) (origin string, preserve bool, argv []string, err error) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	o := fs.String("origin", "", "run against another origin instead of the linked one")
+	o := fs.String("env", "", "run against another environment instead of the linked one")
+	fs.StringVar(o, "origin", "", "same as --env")
 	p := fs.Bool("preserve-env", false, "keep the existing value when a name is already set")
 	if err = fs.Parse(args); err != nil {
 		return "", false, nil, err

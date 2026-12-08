@@ -50,6 +50,7 @@ app.get("/projects", signedIn, projects.listProjects);
 app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);
+app.get("/projects/:id/keys", signedIn, projects.listKeys);
 app.get("/projects/:id/live", signedIn, projects.live);
 app.patch("/environments/:id", signedIn, projects.updateEnvironment);
 app.delete("/environments/:id", signedIn, projects.deleteEnvironment);
@@ -79,6 +80,10 @@ app.get("/projects/:id/collaborators", signedIn, sharing.listCollaborators);
 app.post("/projects/:id/collaborators", signedIn, instance.grantAccess);
 app.delete("/projects/:id/invitations/:invitationID", signedIn, sharing.revokeInvitation);
 app.delete("/projects/:id/collaborators/:grantID", signedIn, sharing.removeCollaborator);
+app.post("/projects/:id/access-requests", signedIn, sharing.requestAccess);
+app.get("/access-requests", signedIn, sharing.listAccessRequests);
+app.post("/access-requests/:requestID/approve", signedIn, sharing.approveAccessRequest);
+app.post("/access-requests/:requestID/deny", signedIn, sharing.denyAccessRequest);
 
 // A self-hosted instance's users (the users file)
 app.get("/instance/users", signedIn, instance.instanceAdmin, instance.listUsers);

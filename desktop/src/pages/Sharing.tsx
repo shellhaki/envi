@@ -1,9 +1,9 @@
-// Who has access to the project, invitations still waiting, and inviting someone new.
-import { Clock, Eye, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
+// Who has access to the project, invitations still waiting, inviting someone new, and requests for access.
+import { Check, Clock, Eye, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp, useIntent } from "../app";
-import { Collaborator, envi, errorCode, errorText } from "../lib/envi";
+import { AccessRequest, Collaborator, envi, errorCode, errorText } from "../lib/envi";
 import { PERMISSIONS, shortDate } from "../lib/format";
 import { Empty, Field, Loading, PageHead, Select, Sheet, SheetButtons } from "../ui";
 import { NoProject } from "./Secrets";
@@ -13,6 +13,8 @@ const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Penc
 export function SharingPage() {
   const app = useApp();
   const [people, setPeople] = useState<Collaborator[] | null>(null);
+  // Open requests on every project you manage, not only this one.
+  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<Collaborator | null>(null);
   const projectId = app.project?.ID;
@@ -21,8 +23,10 @@ export function SharingPage() {
     if (!projectId) return;
     envi.collaborators(projectId).then(setPeople).catch((e) => { setPeople([]); app.fail(e); });
   }, [projectId, app.fail]);
-  useEffect(() => { setPeople(null); load(); }, [load]);
+  const loadRequests = useCallback(() => { envi.accessRequests().then(setRequests).catch(() => {}); }, []);
+  useEffect(() => { setPeople(null); load(); loadRequests(); }, [load, loadRequests]);
   useChanged(load);
+  useChanged(loadRequests);
   useIntent("invite", () => { if (!app.selfHosted) setInviting(true); });
 
   if (!app.project) return <NoProject />;
@@ -35,6 +39,12 @@ export function SharingPage() {
     <div className="page">
       <PageHead title="Sharing" sub={<>People with access to <strong>{app.project.Name}</strong>.</>} actions={action} />
       <div className="content">
+        {requests.length > 0 && <>
+          <h2 className="section-title">Asking for access</h2>
+          <div className="table people requests">
+            {requests.map((r) => <RequestRow key={r.id} request={r} done={(approved) => { loadRequests(); if (approved && r.project_id === projectId) load(); }} />)}
+          </div>
+        </>}
         {!people ? <Loading rows={4} /> : people.length === 0
           ? <Empty icon={<UserPlus />} title="Only you so far" text={app.selfHosted ? "People given this project on the Users page show up here." : "Invite someone by email. They get a link and show up here until they accept."} action={action ?? undefined} />
           : <div className="table people">
@@ -55,6 +65,35 @@ export function SharingPage() {
       </div>
       {inviting && <InviteSheet close={() => setInviting(false)} done={load} />}
       {removing && <RemoveSheet person={removing} close={() => setRemoving(null)} done={load} />}
+    </div>
+  );
+}
+
+// RequestRow is someone who ran envi in a folder with this project's envi.toml and asked to be let in.
+function RequestRow({ request: r, done }: { request: AccessRequest; done: (approved: boolean) => void }) {
+  const app = useApp();
+  const [permission, setPermission] = useState("read");
+  const [busy, setBusy] = useState(false);
+  const act = async (approve: boolean) => {
+    setBusy(true);
+    try {
+      if (approve) await envi.approveAccess(r.id, permission); else await envi.denyAccess(r.id);
+      app.notify(approve ? `${r.email} has ${permission} access to ${r.project_name}.` : `Declined ${r.email}.`);
+      done(approve);
+    } catch (e) {
+      app.fail((e as { status?: number }).status === 402 ? new Error("Your plan doesn't cover another person. Pick a plan in Billing, then approve again.") : e);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="trow">
+      <span className="person"><span className="avatar small">{r.email.slice(0, 2).toUpperCase()}</span>{r.email}</span>
+      <span className="muted">{r.project_name}{r.environment_name ? ` · ${r.environment_name}` : ""}</span>
+      <Select label="Access to give" value={permission} onChange={setPermission} options={PERMISSIONS} />
+      <div className="row-actions visible">
+        <button className="button primary small" disabled={busy} onClick={() => act(true)}><Check />Approve</button>
+        <button className="button secondary small" disabled={busy} onClick={() => act(false)}>Decline</button>
+      </div>
     </div>
   );
 }

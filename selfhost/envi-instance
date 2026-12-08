@@ -27,7 +27,8 @@ as_root() { [ "$(id -u)" -eq 0 ] || fail "run this as root: sudo envi-instance $
 urls() {
   say ""
   say "  ${B}Dashboard${N}  $(setting ENVI_WEB_URL)   ${D}sign in, manage projects and users${N}"
-  say "  ${B}API${N}        $(setting ENVI_PUBLIC_API_URL)   ${D}for the CLI: envi set-url $(setting ENVI_PUBLIC_API_URL)${N}"
+  say "  ${B}API${N}        $(setting ENVI_PUBLIC_API_URL)"
+  say "  ${B}CLI${N}        curl -fsSL https://install.envisecrets.com | ENVI_API_URL=$(setting ENVI_PUBLIC_API_URL) sh   ${D}installs envi pointed at this server${N}"
   say "  ${B}Docs${N}       $(setting ENVI_DOCS_URL)"
   if [ "$PROXY" = own ]; then
     say ""

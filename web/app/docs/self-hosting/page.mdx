@@ -51,7 +51,8 @@ curl -fsSL https://install.envisecrets.com | sh -s instance
   Dashboard   https://envi.example.com
               sign in, create projects, add people on the Users page
   API         https://api.envi.example.com
-              connect the CLI: envi set-url https://api.envi.example.com && envi auth
+  CLI         curl -fsSL https://install.envisecrets.com | ENVI_API_URL=https://api.envi.example.com sh
+              give this to your team: it installs envi pointed at this server
   Docs        https://docs.envi.example.com
 
   Admin       you@example.com

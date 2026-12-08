@@ -112,7 +112,7 @@ For an instance installed with no domain:
     - With your own proxy: `ENVI_PROXY=own`.
   </Step>
   <Step title="Restart">
-    `sudo envi-instance restart`, then `envi set-url https://api.envi.example.com` on each machine with the CLI.
+    `sudo envi-instance restart`, then reinstall the CLI on each machine with the new address: `curl -fsSL https://install.envisecrets.com | ENVI_API_URL=https://api.envi.example.com sh`.
   </Step>
 </Steps>
 
