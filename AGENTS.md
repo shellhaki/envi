@@ -2,6 +2,7 @@
 
 Read these before changing anything:
 * docs/GUIDELINES.md: how the repo fits together, how to run and test it, and the habits for code, commits and safety.
+* .agent/: how to think, write code, avoid past mistakes and hand work over. Start with .agent/README.md.
 * docs/DESIGN.md: colours, type, components, motion and writing for the website, dashboard and docs. Read it before any UI work, and update it when you change a design token or a shared component.
 
 # rules for makig changes to the api:
