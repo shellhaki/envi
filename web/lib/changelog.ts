@@ -11,6 +11,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-09",
+    title: "Fewer surprise sign-outs",
+    summary: "When two requests refreshed your session at the same moment, one of them lost and signed you out. Now both get through.",
+    changes: [
+      "The server accepts a refresh token used twice within 30 seconds, as long as the session the first use made is still signed in.",
+      "The CLI picks up a session the Mac app or another envi command just refreshed, instead of saying your session expired.",
+    ],
+  },
+  {
     date: "2026-12-08",
     title: "Ask for access from a cloned repo",
     summary: "Clone a repo with a committed envi.toml, run `envi`, and it offers to ask the project's owners for access. They get an email and approve it in a click.",

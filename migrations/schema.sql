@@ -140,7 +140,9 @@ CREATE TABLE sessions (
   -- caps what it may do.
   permission         text CHECK (permission IN ('read','write','manage')),
   -- The foreign key is added after api_tokens exists, below.
-  api_key_id         uuid
+  api_key_id         uuid,
+  -- The session a refresh rotated this one into; lets a concurrent second refresh through briefly.
+  replaced_by        uuid REFERENCES sessions(id) ON DELETE SET NULL
 );
 
 CREATE TABLE service_identities (

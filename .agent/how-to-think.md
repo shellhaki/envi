@@ -63,6 +63,19 @@ by hand. Then write one test per case, then the code.
 
 ## When to ask and when to act
 
+**"Fix X" means fix it, not only find it.** When the fix has parts, do the parts that are safe and clearly
+right, then ask only about the part with a real trade-off, with your pick and its cost in one line.
+
+Example from this repo: premature logouts came from two requests redeeming one refresh token at once. Two
+fixes: the CLI re-reading the shared session store (as the Mac app already did), and a short server-side
+grace window for reuse. The CLI fix is a plain bug fix: do it. The grace window trades a little stolen-token
+detection for fewer logouts: that part is the maintainer's call, so ask "I'd add a 30-second grace; a stolen
+token used inside it goes unnoticed. OK?" Don't stop at the diagnosis with two options and no pick.
+
+**Check your diagnosis matches the symptom.** A real bug you found isn't necessarily the one the
+maintainer hit. Say which client and which path you think they saw, and ask if it fits when you can't tell.
+
+
 Act when you have enough to act: a sensible default exists, the change is reversible, it's in the repo.
 Ask when the decision belongs to the maintainer: product direction, money, anything public or irreversible
 (deploying, pushing, deleting data, sending email, publishing a release). One clear question, with your

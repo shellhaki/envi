@@ -152,6 +152,40 @@ func TestExpiredRefreshTokenAsksForReauth(t *testing.T) {
 	}
 }
 
+// Another envi process or the Mac app rotated the token first: the server refuses the old one, and the
+// pair already in the store is used instead of signing the person out.
+func TestRefreshUsesAPairRotatedElsewhere(t *testing.T) {
+	t.Setenv("ENVI_TOKEN", "")
+	var seen []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.Path+" "+r.Header.Get("Authorization"))
+		switch {
+		case r.URL.Path == "/auth/refresh":
+			w.WriteHeader(401)
+			w.Write([]byte(`{"error":"invalid refresh token"}`))
+		case r.Header.Get("Authorization") == "Bearer theirs":
+			w.Write([]byte(`[{"ID":"p1"}]`))
+		default:
+			w.WriteHeader(401)
+		}
+	}))
+	defer s.Close()
+	store := &memoryStore{tokens: Tokens{Access: "stale", Refresh: "refresh"}}
+	c, err := authorize(Client{BaseURL: s.URL}, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// While this command ran, someone else rotated the pair and saved it.
+	store.tokens = Tokens{Access: "theirs", Refresh: "their-refresh"}
+	var out []struct{ ID string }
+	if err = c.Do(context.Background(), "GET", "/projects", nil, &out); err != nil {
+		t.Fatalf("err = %v (requests %v)", err, seen)
+	}
+	if len(out) != 1 {
+		t.Fatalf("out = %+v", out)
+	}
+}
+
 func TestLogoutRevokesAndClears(t *testing.T) {
 	var revoked string
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

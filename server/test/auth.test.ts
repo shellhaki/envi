@@ -71,8 +71,41 @@ describe("sessions", () => {
     const refreshed = await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } });
     expect(refreshed.status).toBe(200);
     expect(refreshed.json.refresh_token).not.toBe(user.refresh);
+    expect((await call(deps, "/me", { token: refreshed.json.access_token })).status).toBe(200);
+
+    // Past the grace window the old token is dead.
+    await deps.db.exec(`UPDATE sessions SET revoked_at = now() - interval '60 seconds' WHERE replaced_by IS NOT NULL`);
     expect((await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } })).status).toBe(401);
     expect((await call(deps, "/me", { token: refreshed.json.access_token })).status).toBe(200);
+  });
+
+  test("two refreshes of the same token at once both succeed", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const refresh = () => call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } });
+    const [a, b] = await Promise.all([refresh(), refresh()]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(a.json.refresh_token).not.toBe(b.json.refresh_token);
+    for (const r of [a, b]) {
+      expect((await call(deps, "/me", { token: r.json.access_token })).status).toBe(200);
+      expect((await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: r.json.refresh_token } })).status).toBe(200);
+    }
+  });
+
+  test("the grace window ends when the new session does", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const first = await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } });
+    // Signing out of the new session means the old token can't bring the person back in.
+    expect((await call(deps, "/auth/logout", { method: "POST", body: { refresh_token: first.json.refresh_token } })).status).toBe(204);
+    expect((await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } })).status).toBe(401);
+  });
+
+  test("a logged-out token gets no grace", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    await call(deps, "/auth/logout", { method: "POST", body: { refresh_token: user.refresh } });
+    expect((await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: user.refresh } })).status).toBe(401);
   });
 
   test("logout ends the session", async () => {

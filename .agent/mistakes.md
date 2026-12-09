@@ -54,6 +54,10 @@ Each of these happened. They are cheap to avoid once you know them.
   already used it. Grep the command's flag set first.
 - **A phase planned without checking it was needed.** See "Check the premise" in `how-to-think.md`.
 
+- **Stopping at the diagnosis.** Asked to fix premature logouts, an agent found the cause and both fixes,
+  then asked which to do without recommending one, and never did the risk-free half. See "Fix X means fix
+  it" in `how-to-think.md`.
+
 ## Tools
 
 - **GitHub API rate limits** made `install.sh` fail to find the latest release in a test run. Pass an

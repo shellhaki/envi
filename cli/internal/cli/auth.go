@@ -245,11 +245,27 @@ func authorize(c Client, store TokenStore) (Client, error) {
 	return c, nil
 }
 
-// refresh exchanges a refresh token for a new pair and persists it.
+// savedBySomeoneElse returns the stored access token when the store holds a newer pair than the one being spent.
+func savedBySomeoneElse(store TokenStore, used string) (string, bool) {
+	t, err := store.Load()
+	if err != nil || t.Access == "" || t.Refresh == "" || t.Refresh == used {
+		return "", false
+	}
+	return t.Access, true
+}
+
+// refresh exchanges a refresh token for a new pair and persists it. The Mac app and other envi processes
+// share the store, so a pair one of them already rotated to is used instead of failing.
 func refresh(c Client, store TokenStore, refreshToken string) (string, error) {
+	if access, ok := savedBySomeoneElse(store, refreshToken); ok {
+		return access, nil
+	}
 	var t sessionResponse
 	bare := Client{BaseURL: c.BaseURL, HTTP: c.HTTP}
 	if err := bare.Do(context.Background(), "POST", "/auth/refresh", map[string]string{"refresh_token": refreshToken}, &t); err != nil {
+		if access, ok := savedBySomeoneElse(store, refreshToken); ok {
+			return access, nil
+		}
 		return "", signInNeeded{"Your session expired"}
 	}
 	if t.Access == "" || t.Refresh == "" {
