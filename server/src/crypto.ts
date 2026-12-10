@@ -2,26 +2,35 @@
 
 const NONCE_BYTES = 12;
 
+// A Cipher encrypts values. The server key's cipher ignores `bound`; a data key's cipher binds each value
+// to where it belongs (environment and name), so a box copied to another row fails to open.
 export type Cipher = {
-  seal(plain: string): Promise<Buffer>;
-  open(sealed: Uint8Array): Promise<string>;
+  seal(plain: string, bound?: string): Promise<Buffer>;
+  open(sealed: Uint8Array, bound?: string): Promise<string>;
 };
 
 export async function makeCipher(key: string): Promise<Cipher> {
+  if (key === "") return retiredCipher;
   const raw = new TextEncoder().encode(key);
   if (raw.length !== 32) throw new Error("encryption key must be 32 bytes");
-  const aesKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return aesCipher(raw, false);
+}
+
+// aesCipher is AES-256-GCM with a 32-byte key. With binding on, `bound` is the additional data.
+export async function aesCipher(raw: Uint8Array, binding: boolean): Promise<Cipher> {
+  const aesKey = await crypto.subtle.importKey("raw", raw as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const extra = (bound = "") => (binding ? { additionalData: new TextEncoder().encode(bound) } : {});
   return {
-    async seal(plain) {
+    async seal(plain, bound) {
       const nonce = crypto.getRandomValues(new Uint8Array(NONCE_BYTES));
-      const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, new TextEncoder().encode(plain));
+      const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, ...extra(bound) }, aesKey, new TextEncoder().encode(plain));
       return Buffer.concat([nonce, new Uint8Array(sealed)]);
     },
-    async open(stored) {
+    async open(stored, bound) {
       const sealed = new Uint8Array(stored);
       if (sealed.length < NONCE_BYTES) throw new Error("invalid ciphertext");
       const plain = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: sealed.subarray(0, NONCE_BYTES) },
+        { name: "AES-GCM", iv: sealed.subarray(0, NONCE_BYTES), ...extra(bound) },
         aesKey,
         sealed.subarray(NONCE_BYTES),
       );
@@ -29,6 +38,12 @@ export async function makeCipher(key: string): Promise<Cipher> {
     },
   };
 }
+
+// After cutover (ENVI_MASTER_KEY=retired) there is no server key; anything still needing it fails loudly.
+const retiredCipher: Cipher = {
+  seal: () => Promise.reject(new Error("the server key is retired")),
+  open: () => Promise.reject(new Error("the server key is retired")),
+};
 
 // randomToken is 32 random bytes as 64 hex characters.
 export function randomToken(): string {

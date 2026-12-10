@@ -1,0 +1,226 @@
+// Moves Envi from the one server key to data keys protected by people's passwords.
+//
+//   bun scripts/reencrypt.ts --dry-run            everything inside one transaction, then rolled back
+//   bun scripts/reencrypt.ts --only <env id>      one environment (and its people and project), for a trial
+//   bun scripts/reencrypt.ts                      everyone and everything, then the set-password emails
+//   bun scripts/reencrypt.ts --verify             opens every moved value through escrow, writes nothing
+//   bun scripts/reencrypt.ts --cutover            deletes the escrow copies: from then on only people's
+//                                                 keys and service tokens open anything
+//
+// Needs DATABASE_URL and ENVI_ENCRYPTION_KEY (and RESEND_API_KEY, RESEND_FROM, ENVI_WEB_URL for the
+// emails). It prints counts and ids, never a value, a key, a password or a link.
+//
+// Step 0 gives every person without a key pair a random default password, their key pair wrapped by it,
+// and a set-password link carrying the password after the # (browsers never send that part to a server).
+// The default password exists only in this process's memory and in that email.
+// Step 1 moves each environment's values (every version) and each project's key-value store to a new data
+// key, sealed to every member and wrapped as escrow, checking each value before it commits.
+
+import { argon2idAsync } from "@noble/hashes/argon2.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import pg from "pg";
+import { loadConfig } from "../src/config";
+import { makeDb, useTypes, type Db, type Queryable } from "../src/db";
+import type { Deps } from "../src/deps";
+import { randomBytes } from "../src/envelope";
+import { setPasswordEmail } from "../src/emails/password";
+import type { Message } from "../src/mail";
+import { memoryRedis } from "../src/redis";
+import { createUserKeys, moveScope, phase, verifyScope, type Scope } from "../src/services/keys";
+import { createSetupToken, KDF_DEFAULTS, setupLink, storePassword, type Kdf } from "../src/services/passwords";
+import { endAllSessions } from "../src/services/sessions";
+import { makeDeps } from "../src/setup";
+
+export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; log?: (line: string) => void };
+
+const text = new TextEncoder();
+
+// derivePasswordKeys is the same derivation as the CLI's password.go and the web's lib/password.ts.
+export async function derivePasswordKeys(password: string, salt: Uint8Array, kdf: Kdf) {
+  const master = await argon2idAsync(text.encode(password.normalize("NFC")), salt, { m: kdf.memory, t: kdf.passes, p: kdf.parallelism, dkLen: 32 });
+  return {
+    authKey: hkdf(sha256, master, undefined, text.encode("envi/auth/v1"), 32),
+    kek: hkdf(sha256, master, undefined, text.encode("envi/kek/v1"), 32),
+  };
+}
+
+const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+
+export async function run(deps: Deps, options: Options = {}): Promise<{ ok: boolean; counts: Record<string, number> }> {
+  const log = options.log ?? console.log;
+  const { db } = deps;
+  const counts: Record<string, number> = {};
+  const add = (name: string, n = 1) => void (counts[name] = (counts[name] ?? 0) + n);
+
+  if (options.verify) {
+    for (const scope of await allScopes(db, "")) {
+      const checked = await verifyScope(deps, db, scope);
+      if (checked < 0) {
+        add(`${scope.kind}s without escrow, not checked`);
+        continue;
+      }
+      add(`${scope.kind} values checked`, checked);
+      add(`${scope.kind}s checked`);
+    }
+    log(`verify: ${summary(counts)}: ok`);
+    return { ok: true, counts };
+  }
+
+  if (options.cutover) return cutover(deps, log);
+
+  if (!deps.config.encryptionKey) throw new Error("ENVI_ENCRYPTION_KEY is required to move values");
+  if ((await phase(db)) === "keys") throw new Error("the move is finished (phase 'keys'); nothing to do");
+
+  // Dry run: one connection, one transaction, rolled back at the end. Otherwise a transaction per unit.
+  const emails: Message[] = [];
+  const work = async (q: Queryable | null) => {
+    const unit = <T>(fn: (tx: Queryable) => Promise<T>): Promise<T> => (q ? fn(q) : db.transaction(fn));
+    await (q ?? db).exec(`UPDATE encryption_state SET phase = 'escrow', changed_at = now() WHERE id = 1 AND phase = 'master'`);
+
+    // Step 0: people.
+    const people = await (q ?? db).query(
+      `SELECT u.id, u.email FROM users u
+        WHERE NOT EXISTS (SELECT 1 FROM user_keys k WHERE k.user_id = u.id)
+          AND ($1::uuid IS NULL OR u.id IN (${readersOf}))
+        ORDER BY u.created_at`,
+      [options.only || null],
+    );
+    for (const person of people) {
+      const password = b64(randomBytes(24));
+      const salt = randomBytes(16);
+      const kdf = KDF_DEFAULTS;
+      const keys = await derivePasswordKeys(password, salt, kdf);
+      const link = await unit(async (tx) => {
+        await createUserKeys(tx, person.id, keys.kek);
+        await storePassword(tx, person.id, { salt: b64(salt), kdf, authKey: b64(keys.authKey), kek: b64(keys.kek) }, true);
+        await endAllSessions(tx, person.id);
+        return setupLink(deps.config.webUrl, await createSetupToken(tx, person.id, false), password);
+      });
+      emails.push(setPasswordEmail(person.email, link, true));
+      add("people given a default password");
+    }
+    log(`step 0: ${counts["people given a default password"] ?? 0} people given a default password and a key pair`);
+
+    // Step 1: values.
+    for (const scope of await allScopes(q ?? db, options.only ?? "")) {
+      const moved = await unit((tx) => moveScope(deps, tx, scope));
+      if (!moved) {
+        add(`${scope.kind}s already moved`);
+        continue;
+      }
+      add(`${scope.kind}s moved`);
+      add(`${scope.kind} values moved`, moved.values);
+      add("envelopes sealed to people", moved.envelopes);
+      log(`${scope.kind} ${scope.id.slice(0, 8)}… ${moved.values} values, ${moved.envelopes} envelopes: ok`);
+    }
+
+    // Sessions that hold no key can't open anything after cutover; they end now, as announced.
+    add("sessions ended", await (q ?? db).exec(
+      `UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL AND user_key_by_access IS NULL
+          AND ($1::uuid IS NULL OR user_id IN (${readersOf}))`,
+      [options.only || null],
+    ));
+  };
+
+  if (options.dryRun) {
+    await db.withClient(async (client) => {
+      await client.exec("BEGIN");
+      try {
+        await work(client);
+      } finally {
+        await client.exec("ROLLBACK");
+      }
+    });
+    log(`dry run (rolled back): ${summary(counts)}`);
+    return { ok: true, counts };
+  }
+
+  await work(null);
+  // Emails only after every environment moved, so nobody gets a link to a half-moved account.
+  const failed = emails.length ? await deps.mailer.sendMany(emails) : 0;
+  add("emails sent", emails.length - failed);
+  if (failed) add("emails failed", failed);
+  log(`done: ${summary(counts)}`);
+  if (failed) log(`${failed} emails failed; those people can use "send a new link" on the sign-in page`);
+  return { ok: true, counts };
+}
+
+// The people who can read an environment ($1), as in the access rules.
+const readersOf = `
+  SELECT g.subject_user_id FROM access_grants g JOIN environments e ON e.project_id = g.project_id
+   WHERE e.id = $1 AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
+  UNION
+  SELECT m.user_id FROM environments e JOIN projects p ON p.id = e.project_id JOIN memberships m ON m.org_id = p.org_id
+   WHERE e.id = $1 AND (NOT e.is_production OR m.role IN ('owner', 'admin'))`;
+
+async function allScopes(db: Queryable, only: string): Promise<Scope[]> {
+  const envs = await db.query(`SELECT id, project_id FROM environments WHERE ($1::uuid IS NULL OR id = $1) ORDER BY created_at`, [only || null]);
+  const projects = only
+    ? envs.map((e) => e.project_id as string)
+    : (await db.query(`SELECT id FROM projects ORDER BY created_at`)).map((p) => p.id as string);
+  return [
+    ...envs.map((e) => ({ kind: "environment" as const, id: e.id as string })),
+    ...projects.map((id) => ({ kind: "project" as const, id })),
+  ];
+}
+
+async function cutover(deps: Deps, log: (line: string) => void) {
+  const { db } = deps;
+  const left = await db.one(
+    `SELECT (SELECT count(*) FROM environments e WHERE e.encryption = 'master' AND EXISTS (SELECT 1 FROM secrets s WHERE s.environment_id = e.id))
+          + (SELECT count(*) FROM projects p WHERE p.kv_encryption = 'master' AND EXISTS (SELECT 1 FROM kv_entries k WHERE k.project_id = p.id)) AS n`,
+  );
+  if (Number(left!.n) > 0) throw new Error(`${left!.n} environments or key-value stores still use the server key; run the move first`);
+  const unsealed = await db.query(
+    `SELECT t.id FROM api_tokens t JOIN service_identities si ON si.id = t.service_identity_id
+      WHERE t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
+        AND NOT EXISTS (SELECT 1 FROM key_envelopes k WHERE k.api_token_id = t.id)`,
+  );
+  const counts = await db.transaction(async (tx) => {
+    const escrow = await tx.exec(`DELETE FROM key_envelopes WHERE user_id IS NULL AND api_token_id IS NULL`);
+    await tx.exec(`UPDATE encryption_state SET phase = 'keys', changed_at = now() WHERE id = 1`);
+    const sessions = await tx.exec(`UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL AND user_key_by_access IS NULL`);
+    return { "escrow envelopes deleted": escrow, "sessions ended": sessions, "service tokens that never got a key": unsealed.length };
+  });
+  log(`cutover: ${summary(counts)}`);
+  for (const t of unsealed) log(`service token ${t.id} was never used since the move and can't open its environment; replace it`);
+  log("next: set ENVI_PRELOGIN_SECRET and ENVI_MASTER_KEY=retired on the API, then delete ENVI_ENCRYPTION_KEY everywhere");
+  return { ok: true, counts };
+}
+
+const summary = (counts: Record<string, number>) =>
+  Object.entries(counts).map(([name, n]) => `${n} ${name}`).join(", ") || "nothing to do";
+
+function parseArgs(argv: string[]): Options {
+  const options: Options = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--verify") options.verify = true;
+    else if (arg === "--cutover") options.cutover = true;
+    else if (arg === "--only") options.only = argv[++i] ?? "";
+    else throw new Error(`unknown argument ${arg}`);
+  }
+  if (options.only !== undefined && !/^[0-9a-f-]{36}$/i.test(options.only)) throw new Error("--only needs an environment id");
+  return options;
+}
+
+if (import.meta.main) {
+  const options = parseArgs(process.argv.slice(2));
+  const config = loadConfig(process.env);
+  if (!config.databaseUrl) throw new Error("DATABASE_URL is required");
+  useTypes(pg.types);
+  const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 2 });
+  const db: Db = makeDb(pool);
+  console.log(`database host: ${new URL(config.databaseUrl).hostname}`);
+  const deps = await makeDeps(config, db, memoryRedis(), (w) => void w.catch(() => {}));
+  try {
+    await run(deps, options);
+  } catch (err) {
+    console.error(`stopped: ${(err as Error).message}`);
+    process.exitCode = 1;
+  } finally {
+    await db.end();
+  }
+}

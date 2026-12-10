@@ -1,8 +1,9 @@
 import { Conflict, Forbidden, Invalid, NotFound, RateLimited } from "../errors";
-import { fail, forbidden, readBody, param, type Ctx } from "../http";
+import { fail, forbidden, readBody, param, whoOf, type Ctx } from "../http";
 import { Refusal } from "../services/billing";
 import * as accessRequests from "../services/accessRequests";
 import * as invitations from "../services/invitations";
+import { giveToken } from "../services/keys";
 import { createToken, revokeToken } from "../services/serviceTokens";
 
 // POST /projects/:id/environments/:env/service-tokens {name, permission, ttl_seconds}
@@ -10,9 +11,15 @@ export async function createServiceToken(c: Ctx) {
   const body = await readBody(c, { name: "string", permission: "string", ttl_seconds: "number" });
   if (!body?.name) return fail(c, 400, "invalid_request", "name required");
   try {
-    const token = await createToken(
-      c.env.deps.db, c.get("userId"), param(c, "id"), param(c, "env"), body.name, body.permission || "read", body.ttl_seconds,
+    const deps = c.env.deps;
+    const { TokenID, ...token } = await createToken(
+      deps.db, c.get("userId"), param(c, "id"), param(c, "env"), body.name, body.permission || "read", body.ttl_seconds,
     );
+    // The token gets its own envelopes now, from the creator's access; if that fails it gets them the
+    // first time it is used, while escrow lasts.
+    for (const scope of [{ kind: "environment" as const, id: param(c, "env") }, { kind: "project" as const, id: param(c, "id") }]) {
+      await giveToken(deps, whoOf(c), scope, TokenID, token.Value).catch(() => {});
+    }
     return c.json(token, 201);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);

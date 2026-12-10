@@ -6,6 +6,8 @@ import * as admin from "./services/admin";
 import { projectOfEnvironment } from "./services/projects";
 import { userForAccessToken } from "./services/sessions";
 import { authenticateToken } from "./services/serviceTokens";
+import { deriveKey } from "./envelope";
+import { PURPOSE } from "./services/keys";
 
 type Middleware = MiddlewareHandler<AppEnv>;
 
@@ -20,6 +22,7 @@ export const signedIn: Middleware = async (c, next) => {
     if (reason) return c.json({ code: "insufficient_permission", error: reason }, 403);
     c.set("userId", user.userId);
     c.set("userPermission", user.permission);
+    c.set("userKey", user.userKey);
     return next();
   }
 
@@ -30,6 +33,8 @@ export const signedIn: Middleware = async (c, next) => {
     c.set("serviceId", service.serviceId);
     c.set("serviceEnv", service.envId);
     c.set("servicePermission", service.permission);
+    c.set("tokenId", service.tokenId);
+    c.set("tokenKey", deriveKey(token, PURPOSE.token));
     return next();
   }
   return c.json({ code: "unauthenticated", error: "authentication required" }, 401);

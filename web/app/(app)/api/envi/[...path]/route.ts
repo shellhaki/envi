@@ -59,6 +59,13 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     store.set(sessionCookie, createSession(rotated.access, rotated.refresh, rotated.expiresIn), sessionOptions);
     response = await send(rotated.access);
   }
+  // Setting a first password (or changing one) starts a session that holds the person's key. Its tokens go
+  // into the cookie, never to the page.
+  if (path === "/me/password" && response.ok && response.status !== 204) {
+    const { access_token, refresh_token, expires_in, ...rest } = await response.json().catch(() => ({}));
+    if (access_token && refresh_token) store.set(sessionCookie, createSession(access_token, refresh_token, expires_in), sessionOptions);
+    return Response.json(rest, { status: response.status });
+  }
   return new Response(response.body, { status: response.status, headers: { "Content-Type": response.headers.get("content-type") || "application/json" } });
 }
 export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle; export const DELETE = handle;

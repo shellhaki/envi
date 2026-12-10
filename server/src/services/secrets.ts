@@ -3,16 +3,28 @@
 
 import type { Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
+import type { Deps } from "../deps";
 import { Conflict, NotFound } from "../errors";
 import { allow } from "./access";
+import { markOf, ScopeMoved, secretBound, withCipher, type ScopeCipher, type Who } from "./keys";
+
+const envScope = (envId: string) => ({ kind: "environment" as const, id: envId });
+
+// checkMark stops work done with a cipher for a key the environment no longer uses.
+function checkMark(cipher: ScopeCipher, row: Record<string, any> | undefined) {
+  if (row && markOf(row as { encryption: string; key_version: number }) !== cipher.mark) throw new ScopeMoved();
+}
 
 export type Snapshot = { values: Record<string, string>; revision: number };
 
 // snapshot returns all values and the revision, read together, and records one audit event.
-export async function snapshot(db: Db, cipher: Cipher, userId: string, envId: string): Promise<Snapshot> {
+export async function snapshot(deps: Deps, who: Who, envId: string): Promise<Snapshot> {
+  const { db } = deps;
+  const userId = who.userId;
   await allow(db, userId, envId, "read");
-  return db.transaction(async (tx) => {
-    const env = await tx.one(`SELECT revision FROM environments WHERE id = $1 FOR SHARE`, [envId]);
+  return withCipher(deps, who, envScope(envId), false, (cipher) => db.transaction(async (tx) => {
+    const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]);
+    checkMark(cipher, env);
     const values = await readValues(tx, cipher, envId);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
@@ -22,12 +34,16 @@ export async function snapshot(db: Db, cipher: Cipher, userId: string, envId: st
       [userId, envId, Object.keys(values).length],
     );
     return { values, revision: Number(env!.revision) };
-  });
+  }));
 }
 
 // readForService is a read by a service token, which is already bound to this environment.
-export async function readForService(db: Db, cipher: Cipher, serviceId: string, envId: string): Promise<Record<string, string>> {
-  const values = await readValues(db, cipher, envId);
+export async function readForService(deps: Deps, who: Who, serviceId: string, envId: string): Promise<Record<string, string>> {
+  const { db } = deps;
+  const values = await withCipher(deps, who, envScope(envId), false, (cipher) => db.transaction(async (tx) => {
+    checkMark(cipher, await tx.one(`SELECT encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]));
+    return readValues(tx, cipher, envId);
+  }));
   await db
     .exec(
       `INSERT INTO audit_events (org_id, action, target_type, target_id, metadata)
@@ -71,33 +87,40 @@ export function checkSecretMap(values: Record<string, string>): string | null {
 }
 
 // putMany sets several secrets in one transaction, moving the revision forward once.
-// An empty userId means a service token, which was checked by the route.
-export async function putMany(db: Db, cipher: Cipher, userId: string, envId: string, values: Record<string, string>): Promise<void> {
+// An empty who.userId means a service token, which was checked by the route.
+export async function putMany(deps: Deps, who: Who, envId: string, values: Record<string, string>): Promise<void> {
+  const { db } = deps;
+  const userId = who.userId;
   if (userId) await allow(db, userId, envId, "write");
-  await db.transaction(async (tx) => {
-    await tx.exec(`UPDATE environments SET revision = revision + 1 WHERE id = $1`, [envId]);
+  await withCipher(deps, who, envScope(envId), true, (cipher) => db.transaction(async (tx) => {
+    checkMark(cipher, await tx.one(
+      `UPDATE environments SET revision = revision + 1 WHERE id = $1 RETURNING encryption, key_version`, [envId],
+    ));
     for (const key of Object.keys(values).sort()) {
       await writeVersion(tx, cipher, userId, envId, key, values[key]);
     }
-  });
+  }));
 }
 
 // putAll writes many secrets at once, only if the revision is still `expected`. Otherwise Conflict.
 export async function putAll(
-  db: Db, cipher: Cipher, userId: string, envId: string, values: Record<string, string>, expected: number,
+  deps: Deps, who: Who, envId: string, values: Record<string, string>, expected: number,
 ): Promise<number> {
+  const { db } = deps;
+  const userId = who.userId;
   if (userId) await allow(db, userId, envId, "write");
-  return db.transaction(async (tx) => {
+  return withCipher(deps, who, envScope(envId), true, (cipher) => db.transaction(async (tx) => {
     const row = await tx.one(
-      `UPDATE environments SET revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING revision`,
+      `UPDATE environments SET revision = revision + 1 WHERE id = $1 AND revision = $2 RETURNING revision, encryption, key_version`,
       [envId, expected],
     );
     if (!row) throw new Conflict("stale secret revision");
+    checkMark(cipher, row);
     for (const key of Object.keys(values).sort()) {
       await writeVersion(tx, cipher, userId, envId, key, values[key]);
     }
     return Number(row.revision);
-  });
+  }));
 }
 
 // remove marks one secret deleted and moves the revision forward. Its versions are kept.
@@ -125,7 +148,7 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
 
 // writeVersion encrypts a value, stores it as the secret's next version, and records an audit event.
 async function writeVersion(tx: Queryable, cipher: Cipher, userId: string, envId: string, key: string, value: string) {
-  const sealed = await cipher.seal(value);
+  const sealed = await cipher.seal(value, secretBound(envId, key));
   const secret = await tx.one(
     `INSERT INTO secrets (environment_id, key_name) VALUES ($1, $2)
          ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL
@@ -158,6 +181,6 @@ async function readValues(db: Queryable, cipher: Cipher, envId: string): Promise
     [envId],
   );
   const values: Record<string, string> = {};
-  for (const row of rows) values[row.key_name] = await cipher.open(row.ciphertext);
+  for (const row of rows) values[row.key_name] = await cipher.open(row.ciphertext, secretBound(envId, row.key_name));
   return values;
 }

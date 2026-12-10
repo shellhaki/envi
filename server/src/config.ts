@@ -17,6 +17,11 @@ export type Config = {
   mode: Mode;
   // usersFile turns on password sign-in with the users kept in this file (a self-hosted instance).
   usersFile: string;
+  // masterKeyRetired (ENVI_MASTER_KEY=retired): after cutover every value is under a data key, and the
+  // server runs without ENVI_ENCRYPTION_KEY.
+  masterKeyRetired: boolean;
+  // preloginSecret makes the stable made-up salts for unknown emails. Falls back to the encryption key.
+  preloginSecret: string;
   currency: "NGN" | "USD";
   bachs: { secretKey: string; webhookSecret: string; teamProductId: string; returnUrl: string };
 };
@@ -53,6 +58,8 @@ export function loadConfig(env: Env): Config {
     admins: setting(env, "ENVI_ADMINS").split(",").map(normaliseEmail).filter(Boolean),
     mode,
     usersFile: setting(env, "ENVI_USERS_FILE"),
+    masterKeyRetired: setting(env, "ENVI_MASTER_KEY").toLowerCase() === "retired",
+    preloginSecret: setting(env, "ENVI_PRELOGIN_SECRET"),
     currency,
     bachs: {
       secretKey: setting(env, "BACHS_SECRET_KEY"),
@@ -71,7 +78,15 @@ export function readConfig(env: Env): Config {
     throw new Error("REDIS_URL (or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) is required");
   }
   if (!c.usersFile && (!c.resendApiKey || !c.resendFrom)) throw new Error("RESEND_API_KEY and RESEND_FROM are required");
-  if (new TextEncoder().encode(c.encryptionKey).length !== 32) {
+  if (c.masterKeyRetired) {
+    if (c.preloginSecret.length < 32) throw new Error("ENVI_MASTER_KEY=retired needs ENVI_PRELOGIN_SECRET (at least 32 characters)");
+    // Ignored rather than refused, so the key can be deleted after this is set, with no moment the API
+    // can't start.
+    if (c.encryptionKey) {
+      console.warn("WARNING: ENVI_MASTER_KEY=retired, so ENVI_ENCRYPTION_KEY is ignored; delete it");
+      c.encryptionKey = "";
+    }
+  } else if (new TextEncoder().encode(c.encryptionKey).length !== 32) {
     throw new Error("ENVI_ENCRYPTION_KEY must be exactly 32 bytes");
   }
   if (isDeployed(c) && isLocalUrl(c.webUrl)) {

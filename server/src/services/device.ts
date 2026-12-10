@@ -3,7 +3,14 @@
 
 import { hashToken, randomBelow, randomToken } from "../crypto";
 import type { Db } from "../db";
+import { deriveKey, open, publicKeyOf, seal } from "../envelope";
+import { PURPOSE } from "./keys";
 import { startSession, type Tokens } from "./sessions";
+
+// The device code also makes a key pair. Approving seals the approver's private key to its public half,
+// so only the CLI holding the device code can hand it to its new session.
+const deviceKey = (deviceCode: string) => deriveKey(deviceCode, PURPOSE.device);
+const deviceBound = (userId: string) => `device|${userId}`;
 
 export const DEVICE_CODE_SECONDS = 10 * 60;
 export const DEVICE_POLL_SECONDS = 5;
@@ -27,9 +34,9 @@ export async function startDeviceLogin(db: Db) {
     const code = newUserCode();
     try {
       await db.exec(
-        `INSERT INTO device_authorizations (device_code_hash, user_code, expires_at)
-         VALUES ($1, $2, now() + make_interval(secs => $3))`,
-        [deviceHash, code, DEVICE_CODE_SECONDS],
+        `INSERT INTO device_authorizations (device_code_hash, user_code, expires_at, device_public_key)
+         VALUES ($1, $2, now() + make_interval(secs => $3), $4)`,
+        [deviceHash, code, DEVICE_CODE_SECONDS, Buffer.from(publicKeyOf(deviceKey(deviceCode)))],
       );
       return { deviceCode, userCode: `${code.slice(0, 4)}-${code.slice(4)}` };
     } catch (err) {
@@ -39,11 +46,18 @@ export async function startDeviceLogin(db: Db) {
   throw lastError;
 }
 
-export async function approveDeviceLogin(db: Db, userCode: string, userId: string): Promise<boolean> {
+export async function approveDeviceLogin(db: Db, userCode: string, userId: string, userKey: Uint8Array | null = null): Promise<boolean> {
+  const code = normalizeUserCode(userCode);
+  const row = await db.one(
+    `SELECT device_public_key FROM device_authorizations WHERE user_code = $1 AND status = 'pending' AND expires_at > now()`, [code],
+  );
+  if (!row) return false;
+  const sealed = userKey && row.device_public_key
+    ? Buffer.from(await seal(new Uint8Array(row.device_public_key), userKey, deviceBound(userId))) : null;
   const changed = await db.exec(
-    `UPDATE device_authorizations SET status = 'approved', user_id = $2, approved_at = now()
+    `UPDATE device_authorizations SET status = 'approved', user_id = $2, approved_at = now(), user_key_sealed = $3
       WHERE user_code = $1 AND status = 'pending' AND expires_at > now()`,
-    [normalizeUserCode(userCode), userId],
+    [code, userId, sealed],
   );
   return changed > 0;
 }
@@ -60,9 +74,9 @@ export async function denyDeviceLogin(db: Db, userCode: string): Promise<boolean
 // finishDeviceLogin returns tokens once approved, and marks the code used so it signs in only once.
 export async function finishDeviceLogin(db: Db, deviceCode: string): Promise<Tokens> {
   const hash = await hashToken(deviceCode);
-  const userId = await db.transaction(async (tx) => {
+  const redeemed = await db.transaction(async (tx) => {
     const row = await tx.one(
-      `SELECT id, status, user_id, expires_at < now() AS expired
+      `SELECT id, status, user_id, user_key_sealed, expires_at < now() AS expired
          FROM device_authorizations WHERE device_code_hash = $1 FOR UPDATE`,
       [hash],
     );
@@ -71,10 +85,11 @@ export async function finishDeviceLogin(db: Db, deviceCode: string): Promise<Tok
     if (row.status === "pending" || (row.status === "approved" && !row.user_id)) throw new DevicePending("authorization_pending");
     if (row.status === "denied") throw new DevicePending("access_denied");
     if (row.status !== "approved") throw new DevicePending("expired_token"); // already redeemed
-    await tx.exec(`UPDATE device_authorizations SET status = 'redeemed' WHERE id = $1`, [row.id]);
-    return row.user_id as string;
+    await tx.exec(`UPDATE device_authorizations SET status = 'redeemed', user_key_sealed = NULL WHERE id = $1`, [row.id]);
+    return { id: row.user_id as string, sealed: row.user_key_sealed as Uint8Array | null };
   });
-  return startSession(db, userId);
+  const userKey = redeemed.sealed ? await open(deviceKey(deviceCode), redeemed.sealed, deviceBound(redeemed.id)).catch(() => null) : null;
+  return startSession(db, redeemed.id, { userKey });
 }
 
 function newUserCode(): string {

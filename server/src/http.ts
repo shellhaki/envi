@@ -4,6 +4,16 @@ import type { AppEnv } from "./deps";
 
 export type Ctx = Context<AppEnv>;
 
+// whoOf is who a request comes from, with the keys it carries, for opening data keys.
+export function whoOf(c: Ctx) {
+  return {
+    userId: c.get("serviceId") ? "" : (c.get("userId") ?? ""),
+    userKey: c.get("userKey") ?? null,
+    tokenId: c.get("tokenId") ?? "",
+    tokenKey: c.get("tokenKey") ?? null,
+  };
+}
+
 type FieldType = "string" | "number" | "boolean" | "number?" | "strings";
 type Schema = Record<string, FieldType>;
 type Value<T extends FieldType> = T extends "string" ? string

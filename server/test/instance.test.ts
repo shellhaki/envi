@@ -51,7 +51,7 @@ describe("password sign-in", () => {
 
   test("the instance says how it signs in, and email codes are off", async () => {
     const { deps } = await instance();
-    expect((await call(deps, "/instance")).json).toEqual({ mode: "self-hosted", sign_in: "password", billing: false });
+    expect((await call(deps, "/instance")).json).toEqual({ mode: "self-hosted", sign_in: "password", passwords: false, billing: false });
     expect((await call(deps, "/auth/request-otp", { method: "POST", body: { email: "a@b.co" } })).json.code).toBe("password_sign_in");
     const emailDeps = await testDeps();
     expect((await call(emailDeps, "/instance")).json.sign_in).toBe("email");

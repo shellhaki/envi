@@ -29,7 +29,7 @@ The CLI and the web dashboard are two clients of one API — neither is a specia
 
 <AccordionGroup>
   <Accordion title="Encrypted at rest">
-    Every secret is sealed with AES-256-GCM before it touches Postgres. Nothing is ever stored in plaintext, including in the version history kept for every change.
+    Every secret is sealed with AES-256-GCM before it touches Postgres, with a key for its environment that only your password (or a service token) unlocks. Nothing is ever stored in plaintext, including in the version history kept for every change.
   </Accordion>
   <Accordion title="Scoped access">
     Grant a collaborator `read`, `write`, or `manage` on a project or a single environment. Production doesn't get touched by accident.

@@ -11,6 +11,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-10",
+    title: "Passwords, two-step sign-in and a key for every environment",
+    summary: "Your secrets are now protected by keys that only your password unlocks, instead of one server key for everyone. Read why in the blog post: envisecrets.com/blog/one-key-was-too-few.",
+    changes: [
+      "Sign in with your password, then a code we email you, then (once you turn it on) a code from any authenticator app. Your password never leaves your device: the browser, the CLI and the Mac app run Argon2id over it.",
+      "Each environment and each project's key-value store has its own data key, sealed to each person with access and wrapped for each service token.",
+      "You get a recovery key when you set your password, and ten recovery codes when you turn on two-step sign-in. Forgot your password? Reset it from the sign-in page.",
+      "Settings has your password, two-step sign-in, \"remember devices for 30 days\" (off by default) and a new recovery key.",
+      "Everyone gets a set-password email once, and is signed out once. Update the CLI with `envi update now`; it asks for your password and the authenticator code when needed, and can remember the computer.",
+      "Service tokens keep working: each picks up its key the first time it's used. Run each one at least once before the switch-over, or make a new one.",
+    ],
+  },
+  {
     date: "2026-12-09",
     title: "Fewer surprise sign-outs",
     summary: "When two requests refreshed your session at the same moment, one of them lost and signed you out. Now both get through.",

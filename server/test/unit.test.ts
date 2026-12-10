@@ -165,6 +165,14 @@ describe("config", () => {
     expect(() => readConfig({ ...complete, ENVI_ENCRYPTION_KEY: "short" })).toThrow("exactly 32 bytes");
   });
 
+  test("after cutover the server runs without the server key", () => {
+    const retired = { ...complete, ENVI_MASTER_KEY: "retired", ENVI_PRELOGIN_SECRET: "p".repeat(32) };
+    expect(() => readConfig({ ...retired, ENVI_PRELOGIN_SECRET: "short" })).toThrow("ENVI_PRELOGIN_SECRET");
+    expect(readConfig({ ...retired, ENVI_ENCRYPTION_KEY: "" }).encryptionKey).toBe("");
+    // A key left behind is ignored, so it can be deleted after ENVI_MASTER_KEY is set.
+    expect(readConfig(retired).encryptionKey).toBe("");
+  });
+
   test("a deployed server needs a public web URL", () => {
     expect(() => readConfig({ ...complete, ENVIRONMENT: "production" })).toThrow("ENVI_WEB_URL");
     expect(() => readConfig({ ...complete, ENVIRONMENT: "production", ENVI_WEB_URL: "http://127.0.0.1:3000" })).toThrow("ENVI_WEB_URL");

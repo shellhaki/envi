@@ -1,9 +1,11 @@
 import { clientIp, fail, isEmail, readBody, throttled, tooMany, type Ctx } from "../http";
-import { RateLimited } from "../errors";
+import { Forbidden, Invalid, RateLimited } from "../errors";
 import { authenticateKey } from "../services/apiKeys";
 import { approveDeviceLogin, denyDeviceLogin, DevicePending, DEVICE_CODE_SECONDS, DEVICE_POLL_SECONDS, finishDeviceLogin, startDeviceLogin } from "../services/device";
 import { checkLoginCode, sendLoginCode } from "../services/login";
+import * as passwords from "../services/passwords";
 import { endSession, refreshSession, startSession, tokensReply } from "../services/sessions";
+import { totpEnabled, trustDevice } from "../services/twoFactor";
 
 const usesPassword = (c: Ctx) => fail(c, 404, "password_sign_in", "this instance signs in with a password: POST /auth/password");
 
@@ -34,7 +36,206 @@ export async function verifyLoginCode(c: Ctx) {
     if (err instanceof RateLimited) return fail(c, 429, "rate_limited", "too many attempts; request a new code");
     return fail(c, 401, "invalid_code", "invalid or expired OTP");
   }
+  // Checked after the code, so this answer can't be used to learn who has a password without their inbox.
+  if (await passwords.hasPassword(c.env.deps, body.email)) {
+    return fail(c, 409, "password_required", "this account signs in with its password, then the emailed code");
+  }
   return c.json(tokensReply(await startSession(c.env.deps.db, userId)));
+}
+
+const passwordsOff = (c: Ctx) => fail(c, 404, "not_found", "this instance signs in with a password: POST /auth/password");
+
+// The fields a device sends for a new password: salt and Argon2id settings it used, and the two keys.
+const NEW_PASSWORD = { salt: "string", kdf_memory: "number", kdf_passes: "number", kdf_parallelism: "number", auth_key: "string", kek: "string" } as const;
+type NewPasswordBody = { salt: string; kdf_memory: number; kdf_passes: number; kdf_parallelism: number; auth_key: string; kek: string };
+
+function newPassword(body: NewPasswordBody): passwords.NewPassword {
+  return {
+    salt: body.salt,
+    kdf: { memory: body.kdf_memory, passes: body.kdf_passes, parallelism: body.kdf_parallelism },
+    authKey: body.auth_key,
+    kek: body.kek,
+  };
+}
+
+// passwordFailure turns the errors of the password steps into replies. Anything else is rethrown.
+function passwordFailure(c: Ctx, err: unknown) {
+  if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+  if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
+  if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
+  if (err instanceof Forbidden) return fail(c, 403, "forbidden", err.message);
+  throw err;
+}
+
+// signedInReply starts a session holding the user's key and, when they asked for it and their settings
+// allow it, remembers this device.
+async function signedInReply(c: Ctx, userId: string, userKey: Uint8Array | null, extra: Record<string, unknown> = {}) {
+  const deps = c.env.deps;
+  const tokens = tokensReply(await startSession(deps.db, userId, { userKey }));
+  return c.json({ ...tokens, two_factor: await totpEnabled(deps.db, userId), ...extra });
+}
+
+// POST /auth/prelogin {email}: the salt and Argon2id settings for this email's password.
+export async function prelogin(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `prelogin:${clientIp(c)}`, 120, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string" });
+  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
+  return c.json(await passwords.prelogin(c.env.deps, body.email));
+}
+
+// POST /auth/sign-in {email, auth_key}: checks the password's auth key, then emails a code.
+export async function signIn(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signin:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string", auth_key: "string" });
+  if (!body || !isEmail(body.email) || !body.auth_key) return fail(c, 400, "invalid_request", "email and auth_key required");
+  try {
+    const challenge = await passwords.startSignIn(c.env.deps, body.email, body.auth_key);
+    return c.json({ challenge, next: "email_code" });
+  } catch (err) {
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+    if (err instanceof Invalid || err instanceof Forbidden) return fail(c, 401, "invalid_credentials", "wrong email or password");
+    console.error(`password sign-in failed: ${(err as Error).message}`);
+    return fail(c, 500, "delivery_failed", "unable to send the email code");
+  }
+}
+
+// POST /auth/sign-in/verify {challenge, code, kek, device_token}: the emailed code. Answers with tokens,
+// or {next: "totp"} when the authenticator code comes next.
+export async function verifySignIn(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signin-verify:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", kek: "string", device_token: "string" });
+  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
+  let step;
+  try {
+    step = await passwords.verifyEmailCode(c.env.deps, body.challenge, body.code, body.kek, body.device_token);
+  } catch (err) {
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", "too many attempts; sign in again");
+    if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
+    if (err instanceof Invalid || err instanceof Forbidden) return fail(c, 401, "invalid_credentials", "wrong email or password");
+    return fail(c, 401, "invalid_code", "invalid or expired code");
+  }
+  if (step.next === "totp") return c.json({ challenge: body.challenge, next: "totp" });
+  return signedInReply(c, step.userId, step.userKey);
+}
+
+// POST /auth/sign-in/totp {challenge, code, kek, remember_device}: the authenticator code, or a recovery
+// code. With remember_device, and the person's setting on, the reply carries a device_token.
+export async function verifySignInTotp(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signin-totp:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", kek: "string", remember_device: "boolean" });
+  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
+  const deps = c.env.deps;
+  let step;
+  try {
+    step = await passwords.verifyTotpCode(deps, body.challenge, body.code, body.kek);
+  } catch (err) {
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+    if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
+    if (err instanceof Forbidden) return fail(c, 401, "invalid_code", err.message);
+    return passwordFailure(c, err);
+  }
+  const remember = body.remember_device && !step.usedRecoveryCode
+    && Boolean((await deps.db.one(`SELECT remember_devices FROM users WHERE id = $1`, [step.userId]))?.remember_devices);
+  const extra: Record<string, unknown> = { used_recovery_code: step.usedRecoveryCode };
+  if (remember) extra.device_token = await trustDevice(deps.db, step.userId);
+  return signedInReply(c, step.userId, step.userKey, extra);
+}
+
+// POST /me/password {salt, kdf_*, auth_key, kek, current_auth_key, current_kek} on Envi Cloud: sets a first
+// password (making the key pair and a recovery key) or changes it. Answers with new tokens whose session
+// holds the key, and the recovery key when one was made.
+export async function setAccountPassword(c: Ctx) {
+  const body = await readBody(c, { ...NEW_PASSWORD, current_auth_key: "string", current_kek: "string" });
+  if (!body) return fail(c, 400, "invalid_request", "salt, kdf settings, auth_key and kek required");
+  try {
+    const result = await passwords.setPassword(c.env.deps, c.get("userId"), newPassword(body), {
+      authKey: body.current_auth_key, kek: body.current_kek,
+    });
+    return signedInReply(c, c.get("userId"), result.userKey, result.recoveryKey ? { recovery_key: result.recoveryKey } : {});
+  } catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "wrong_password", "the current password is wrong");
+    return passwordFailure(c, err);
+  }
+}
+
+// POST /auth/password-setup/start {token}: whose set-password link this is, and the default password's salt.
+export async function startPasswordSetup(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `setup:${clientIp(c)}`, 60, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { token: "string" });
+  if (!body?.token) return fail(c, 400, "invalid_request", "token required");
+  try {
+    return c.json(await passwords.setupInfo(c.env.deps, body.token));
+  } catch (err) {
+    return passwordFailure(c, err);
+  }
+}
+
+// POST /auth/password-setup {token, current_kek, salt, kdf_*, auth_key, kek}: sets the password from a link.
+export async function completePasswordSetup(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `setup:${clientIp(c)}`, 60, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { ...NEW_PASSWORD, token: "string", current_kek: "string" });
+  if (!body?.token) return fail(c, 400, "invalid_request", "token, salt, kdf settings, auth_key and kek required");
+  try {
+    const recoveryKey = await passwords.completeSetup(c.env.deps, body.token, body.current_kek, newPassword(body));
+    return c.json({ recovery_key: recoveryKey });
+  } catch (err) {
+    return passwordFailure(c, err);
+  }
+}
+
+// POST /auth/password-setup/new-link {email}: emails a new link to someone still on the default password.
+export async function newPasswordLink(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `newlink:${clientIp(c)}`, 20, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string" });
+  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
+  try {
+    await passwords.sendNewLink(c.env.deps, body.email);
+  } catch (err) {
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+    console.error(`password link failed: ${(err as Error).message}`);
+    return fail(c, 500, "delivery_failed", "unable to send the link");
+  }
+  return c.body(null, 202);
+}
+
+// POST /auth/recover/start {email}: emails a code to reset a forgotten password.
+export async function startRecovery(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `recover:${clientIp(c)}`, 20, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string" });
+  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
+  try {
+    await passwords.startRecovery(c.env.deps, body.email);
+  } catch (err) {
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", "too many codes asked for; wait an hour");
+    console.error(`recovery code failed: ${(err as Error).message}`);
+    return fail(c, 500, "delivery_failed", "unable to send the code");
+  }
+  return c.body(null, 202);
+}
+
+// POST /auth/recover {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}
+export async function recover(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `recover:${clientIp(c)}`, 20, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { ...NEW_PASSWORD, email: "string", code: "string", recovery_key: "string", two_factor_code: "string" });
+  if (!body || !isEmail(body.email) || !body.code) return fail(c, 400, "invalid_request", "email, code and the new password's keys required");
+  try {
+    const recoveryKey = await passwords.recoverAccount(c.env.deps, {
+      email: body.email, code: body.code, recoveryKey: body.recovery_key, twoFactorCode: body.two_factor_code, next: newPassword(body),
+    });
+    return c.json({ recovery_key: recoveryKey });
+  } catch (err) {
+    if (err instanceof RateLimited || err instanceof passwords.Expired || err instanceof Invalid || err instanceof Forbidden) return passwordFailure(c, err);
+    return fail(c, 401, "invalid_code", "invalid or expired code");
+  }
 }
 
 // POST /auth/refresh {refresh_token}
@@ -69,7 +270,7 @@ export async function exchangeApiKey(c: Ctx) {
   if (!body?.key) return fail(c, 400, "invalid_request", "key required");
   const key = await authenticateKey(c.env.deps.db, body.key);
   if (!key) return fail(c, 401, "invalid_key", "invalid or expired api key");
-  return c.json(tokensReply(await startSession(c.env.deps.db, key.userId, key.permission, key.keyId)));
+  return c.json(tokensReply(await startSession(c.env.deps.db, key.userId, { permission: key.permission, apiKeyId: key.keyId, userKey: key.userKey })));
 }
 
 // POST /auth/device/code, called by the CLI to start a browser login.
@@ -123,7 +324,7 @@ export async function approveDevice(c: Ctx) {
   const userId = c.get("userId");
   // User codes are short, so each account gets a handful of tries, not a search.
   if (userId && (await throttled(c, `device-approve:${userId}`, 10, 10 * 60))) return tooMany(c);
-  if (!userId || !(await approveDeviceLogin(c.env.deps.db, body.user_code, userId))) {
+  if (!userId || !(await approveDeviceLogin(c.env.deps.db, body.user_code, userId, c.get("userKey") ?? null))) {
     return fail(c, 400, "invalid_grant", "that code is invalid or expired");
   }
   return c.body(null, 204);

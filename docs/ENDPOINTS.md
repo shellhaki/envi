@@ -27,7 +27,7 @@ Source: `server/src/app.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | GET | `/health` | none | none | Liveness check. Returns `{"status":"ok"}`. |
-| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", billing}`. The dashboard and CLI read it. |
+| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", passwords, billing}`. `passwords` is true when Envi Cloud accounts sign in with a password and an emailed code. The dashboard and CLI read it. |
 
 ## Sign-in (email code)
 
@@ -36,9 +36,31 @@ Source: `auth.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/auth/request-otp` | none | body `{email}` | Emails a 6 digit login code. Rate limited. 404 `password_sign_in` on a self-hosted instance with a users file. |
-| POST | `/auth/verify-otp` | none | body `{email, code}` | Checks the code, creates the account on first sign-in (and sends the welcome email), returns access and refresh tokens. 401 `invalid_code` when wrong; 429 after 10 wrong guesses. 404 on a password instance. |
+| POST | `/auth/verify-otp` | none | body `{email, code}` | Checks the code, creates the account on first sign-in (and sends the welcome email), returns access and refresh tokens. 401 `invalid_code` when wrong; 429 after 10 wrong guesses. 404 on a password instance. 409 `password_required` (after a right code) for an account with an Envi Cloud password, which signs in through `/auth/sign-in`. |
 | POST | `/auth/refresh` | none | body `{refresh_token}` | Swaps a refresh token for a new pair, in one transaction. Refresh tokens are single use, except that a second use within 30 seconds gets its own pair while the session the first use made is still signed in (two requests refreshing at once). Later reuse is a 401 and is logged. Rate limited per client IP. |
 | POST | `/auth/logout` | none | body `{refresh_token}` | Revokes the refresh token. 401 when it is unknown or already revoked. Rate limited per client IP. |
+
+## Sign-in (password, Envi Cloud)
+
+Every Envi Cloud account and every self-hosted instance without a users file (a users-file instance answers
+404). The device runs Argon2id over the password and sends two keys derived from it: the auth key (to sign
+in; the server keeps only its SHA-256) and the KEK (which unwraps the person's private key for the new
+session; never stored). The password never reaches the server. Signing in is three steps: password, the
+emailed code (always), then the authenticator code once two-step sign-in is on.
+
+Source: `auth.ts`
+
+| Method | Path | Middleware | Input | What it does |
+|---|---|---|---|---|
+| POST | `/auth/prelogin` | none | body `{email}` | Returns `{salt, kdf: {memory, passes, parallelism}}` for the email's password. An email without one gets a steady made-up salt, so the answer doesn't reveal who has an account. 120 an hour per IP. |
+| POST | `/auth/sign-in` | none | body `{email, auth_key}` | Checks the auth key (32 bytes, base64url) and emails a login code. Returns `{challenge, next: "email_code"}`; 401 "wrong email or password" for any mismatch, with no email sent. 10 tries per 15 minutes per email, 60 per IP. |
+| POST | `/auth/sign-in/verify` | none | body `{challenge, code, kek, device_token}` | The emailed code. Checks the KEK opens the account's key first (401 otherwise, code not spent). With two-step sign-in on and no remembered `device_token`, returns `{challenge, next: "totp"}`; otherwise tokens (whose session holds the key) and `two_factor`. A challenge lasts 10 minutes. |
+| POST | `/auth/sign-in/totp` | none | body `{challenge, code, kek, remember_device}` | The authenticator code (one used before is refused), or a recovery code, which signs in once and turns two-step sign-in off (`used_recovery_code: true`). Returns tokens; with `remember_device` and the person's setting on, also `device_token` (30 days). 10 wrong codes per 15 minutes per account. |
+| POST | `/auth/password-setup/start` | none | body `{token}` | For the set-password page: the link's `{email, fresh, salt, kdf}`. `fresh` means the link carries no default password. 401 `expired` when used or past 7 days. |
+| POST | `/auth/password-setup` | none | body `{token, current_kek, salt, kdf_memory, kdf_passes, kdf_parallelism, auth_key, kek}` | Sets the password from a link. `current_kek` (from the default password in the link) re-wraps the existing key pair; a fresh link makes a new one. Returns `{recovery_key}` once, uses up the link and ends every session. 403 for a wrong `current_kek`. |
+| POST | `/auth/password-setup/new-link` | none | body `{email}` | Emails a fresh set-password link to someone still on the default password. Always 202, so it doesn't reveal accounts. 3 an hour per email. |
+| POST | `/auth/recover/start` | none | body `{email}` | Emails a code to reset a forgotten password (to accounts with a password of their own; silent otherwise). Always 202. |
+| POST | `/auth/recover` | none | body `{email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}` | Sets a new password with the emailed code. With the recovery key the key pair (and all access) survives; without it a new key pair is made and teammates re-share access. With two-step sign-in on, `two_factor_code` is an authenticator code (needs the recovery key) or a recovery code. Returns a new `{recovery_key}`, ends every session. |
 
 ## Sign-in (password, self-hosted)
 
@@ -47,7 +69,7 @@ Source: `instance.ts`. Only when `ENVI_USERS_FILE` is set; otherwise these answe
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/auth/password` | none | body `{email, password}` | Checks the password against the users file and returns access and refresh tokens. 401 `invalid_credentials` when wrong; 429 after 10 tries in 15 minutes. |
-| POST | `/me/password` | Auth | body `{current_password, new_password}` | Changes your own password, written to the users file as a hash. Needs the current one; at least 10 characters. |
+| POST | `/me/password` | Auth | users file: body `{current_password, new_password}`; otherwise: body `{salt, kdf_memory, kdf_passes, kdf_parallelism, auth_key, kek, current_auth_key, current_kek}` | Users file: changes your own password, written to the users file as a hash; needs the current one, at least 10 characters. Otherwise: sets your password's salt, Argon2id settings (at least 64 MiB, 3 passes) and auth key hash. A first password makes your key pair and returns `recovery_key` once; a change needs `current_auth_key` and `current_kek` and re-wraps the key pair. Returns new tokens whose session holds the key. |
 
 ## CLI sign-in (device flow)
 
@@ -57,7 +79,7 @@ Source: `auth.ts`
 |---|---|---|---|---|
 | POST | `/auth/device/code` | none | none | Starts a CLI login. Returns a device code, a user code and the URL to approve it in the browser. 429 after 30 an hour from one IP. |
 | POST | `/auth/device/token` | none | body `{device_code}` | The CLI polls this. Returns pending, denied, expired, or the tokens once approved. Rate limited per client IP. |
-| POST | `/auth/device/approve` | Auth | body `{user_code}` | The signed-in browser approves a waiting CLI. 429 after 10 tries in 10 minutes per account. |
+| POST | `/auth/device/approve` | Auth | body `{user_code}` | The signed-in browser approves a waiting CLI, sealing the person's key (when the session holds it) to a key only the CLI's device code derives. 429 after 10 tries in 10 minutes per account. |
 | POST | `/auth/device/deny` | Auth | body `{user_code}` | The signed-in browser rejects a waiting CLI. |
 
 ## API keys
@@ -66,7 +88,7 @@ Source: `auth.ts` (exchange) and `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| POST | `/auth/api-key` | none | body `{key}` | Exchanges a personal API key for a session (access and refresh tokens), capped at the key's permission. |
+| POST | `/auth/api-key` | none | body `{key}` | Exchanges a personal API key for a session (access and refresh tokens), capped at the key's permission. A key made from a session holding the person's key carries a copy wrapped by itself, so its sessions open values too. |
 | POST | `/me/api-keys` | Auth | body `{name, permission, ttl_seconds}` | Creates an API key. The raw key is shown once. |
 | GET | `/me/api-keys` | Auth | none | Lists your API keys (no raw values). |
 | DELETE | `/me/api-keys/:id` | Auth | path `id` | Revokes an API key. |
@@ -77,7 +99,12 @@ Source: `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise) and `Onboarded` (whether the welcome screen is done). Needs a user session; a service token has no user. |
+| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise), `Onboarded` (whether the welcome screen is done), `PasswordSet`, `DefaultPassword` (still on the re-encryption script's random password), `TwoFactor`, `RememberDevices`, and `KeyInSession` (whether this session holds the person's key, which values under data keys need). Needs a user session; a service token has no user. |
+| POST | `/me/recovery-key` | Auth | none | Makes a new recovery key and returns `{recovery_key}` once; the old one stops working. 409 `password_session_required` from a session without the key. |
+| POST | `/me/totp/start` | Auth | none | A new authenticator secret, `{secret, uri}` (`otpauth://` for a QR code), kept pending and sealed to your public key. 409 `password_session_required` without a password. |
+| POST | `/me/totp/confirm` | Auth | body `{code}` | Turns two-step sign-in on when the code matches the pending secret, and returns `{recovery_codes}` (ten, shown once). Needs a session holding the key. |
+| POST | `/me/totp/disable` | Auth | body `{code}` | Turns two-step sign-in off after a current code; deletes recovery codes and remembered devices. |
+| PUT | `/me/security` | Auth | body `{remember_devices}` | Whether a device that passed every step may skip the authenticator code for 30 days. Off by default; turning it off forgets every remembered device. |
 | POST | `/me/onboarded` | Auth | none | Marks the welcome screen done. Idempotent. |
 
 ## Projects and environments
@@ -108,6 +135,13 @@ Source: `secrets.ts`
 | PUT | `/environments/:id/secrets/snapshot` | Auth | path `id`, body `{values, expected_revision}` | Writes every given key in one write; keys left out are kept. Returns 409 `stale_revision` if someone else wrote first. This is what `envi push` uses. |
 | DELETE | `/environments/:id/secrets/:key` | Auth | path `id`, `key` | Deletes one secret and moves the environment's revision forward. |
 
+Values are encrypted with the environment's data key once the move to data keys has started (and the
+environment has been moved, or was empty at its first write); before that, with the server key. A caller
+holding no key that opens the environment's data key gets 403 `key_required`: a session from an email-code
+sign-in after cutover, a teammate not yet given the key (it is sealed to them the next time a teammate with
+access opens the environment), or a service token from before the move that was never used before cutover.
+The key-value store (`/kv`) works the same way with one data key per project.
+
 A service token only reaches its own environment (`service_env`). A read-only service token or key cannot use the PUT and DELETE routes; a write service token can use all of them. One write takes at most 1000 keys, names of 1 to 256 characters without `=`, newlines or null bytes, and values up to 64 KiB (400 `invalid_request` otherwise); `PUT /environments/:id/secrets` writes them in one transaction. Every read and write is recorded in the audit log.
 
 ## Lookup by name
@@ -127,7 +161,7 @@ Source: `sharing.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| POST | `/projects/:id/environments/:env/service-tokens` | Auth | path `id`, `env`, body `{name, permission, ttl_seconds}` | Creates a token bound to one environment, for CI and servers. The raw token is shown once. |
+| POST | `/projects/:id/environments/:env/service-tokens` | Auth | path `id`, `env`, body `{name, permission, ttl_seconds}` | Creates a token bound to one environment, for CI and servers. The raw token is shown once. The environment's (and project's key-value) data key is wrapped for it by a key derived from the token. |
 | DELETE | `/service-tokens` | Auth | header `X-Service-Token` | Revokes the token passed in the header. 404 if it is not yours. |
 
 ## Invitations and collaborators

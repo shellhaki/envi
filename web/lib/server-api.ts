@@ -11,10 +11,10 @@ export async function account() {
   const session = readSession((await cookies()).get(sessionCookie)?.value);
   if (!session) return null;
   const response = await upstream("/me", { headers: { Authorization: `Bearer ${session.access}` } });
-  return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; Role: "" | "admin" | "contributor" }> : null;
+  return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; KeyInSession: boolean; Role: "" | "admin" | "contributor" }> : null;
 }
 
-export type Instance = { mode: string; sign_in: "email" | "password"; billing: boolean };
+export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean };
 
 // instance says how the API signs people in. A self-hosted instance signs in with a password and has no billing.
 export async function instance(): Promise<Instance> {

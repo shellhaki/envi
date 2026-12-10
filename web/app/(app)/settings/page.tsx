@@ -4,7 +4,10 @@ import ApiKeys from "@/components/api-keys";
 import Brand from "@/components/brand";
 import LogoutButton from "@/components/logout-button";
 import ThemeToggle from "@/components/theme-toggle";
+import AccountPassword from "@/components/account-password";
 import ChangePassword from "@/components/change-password";
+import { NewRecoveryKey, RememberDevices } from "@/components/security-options";
+import TwoStep from "@/components/two-step";
 import { account, instance } from "@/lib/server-api";
 
 export default async function SettingsPage() {
@@ -46,7 +49,29 @@ export default async function SettingsPage() {
               <span><strong>Password</strong><small>At least 10 characters. Forgot it? Your admin can give you a new one.</small></span>
               <ChangePassword />
             </div>}
-            <p>Dashboard sessions use rotating refresh tokens in secure, HTTP-only cookies. Secret values remain encrypted in Postgres.</p>
+            {!password && server.passwords && <>
+              <div className="setting-block">
+                <span><strong>Password</strong><small>{user.PasswordSet
+                  ? "Your password unlocks the keys that protect your secrets. Envi never sees it. At least 10 characters."
+                  : "Set a password: it unlocks the keys that protect your secrets, and you sign in with it and a code we email you. At least 10 characters."}</small></span>
+                <AccountPassword email={user.Email} isSet={user.PasswordSet && !user.DefaultPassword} />
+              </div>
+              {user.PasswordSet && <div className="setting-block" id="two-step">
+                <span><strong>Two-step sign-in</strong><small>{user.TwoFactor
+                  ? "On: after your password and the emailed code, Envi asks for a code from your authenticator app."
+                  : "Off. Turn it on so a stolen password and a stolen inbox together still aren't enough."}</small></span>
+                <TwoStep enabled={user.TwoFactor} keyInSession={user.KeyInSession} />
+              </div>}
+              {user.TwoFactor && <div className="setting-row">
+                <span><strong>Remember devices for 30 days</strong><small>A browser or terminal that passed every step skips the authenticator code (never the emailed one). Turning this off forgets them all.</small></span>
+                <RememberDevices on={user.RememberDevices} />
+              </div>}
+              {user.PasswordSet && <div className="setting-block">
+                <span><strong>Recovery key</strong><small>The only way back to your secrets if you forget your password. Lost it? Make a new one.</small></span>
+                <NewRecoveryKey keyInSession={user.KeyInSession} />
+              </div>}
+            </>}
+            <p>Dashboard sessions use rotating refresh tokens in secure, HTTP-only cookies. Secret values are encrypted with a key for each environment, which only your password (through your session) or a service token can open.</p>
             <div className="setting-row">
               <span><strong>Sign out this device</strong><small>Revokes the current refresh token.</small></span>
               <LogoutButton />

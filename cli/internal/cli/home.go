@@ -55,7 +55,7 @@ func Home(ctx context.Context, c Client, in io.Reader, dir string, out io.Writer
 
 	values, _, err := fetchSnapshot(ctx, c, x.Environment.ID)
 	var api *APIError
-	if errors.As(err, &api) && (api.Status == 403 || api.Status == 404) {
+	if errors.As(err, &api) && (api.Status == 403 || api.Status == 404) && api.Code != "key_required" {
 		return askForAccess(ctx, c, ui, in, x)
 	}
 	if err != nil {

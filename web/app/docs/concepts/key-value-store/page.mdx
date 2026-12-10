@@ -26,7 +26,7 @@ The test is simple: **if your code writes it, it's a key-value entry. If you dep
 
 ## Both are encrypted
 
-Key-value entries are sealed with the same AES-256-GCM cipher as secrets, with the same key, before they reach Postgres. The split is about lifecycle, not sensitivity — a stolen database backup gives up neither.
+Key-value entries are sealed with the same AES-256-GCM cipher as secrets before they reach Postgres, with a data key of their own for each project, opened the same way. The split is about lifecycle, not sensitivity — a stolen database backup gives up neither.
 
 That said, secrets carry protections the key-value store does not: version history, per-environment access grants, and the production rule described in [Access & Permissions](/concepts/access-and-permissions). Credentials belong in secrets.
 

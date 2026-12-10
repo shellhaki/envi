@@ -1,0 +1,27 @@
+import { cookies } from "next/headers";
+import { upstream } from "@/lib/server-api";
+import { createSession, sessionCookie, sessionOptions } from "@/lib/web-session";
+
+// A remembered device's token (30 days, only when the person allows it in Settings), kept where page
+// scripts can't read it.
+export const deviceCookie = "envi_device";
+const deviceOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/api/auth", maxAge: 30 * 24 * 60 * 60 };
+
+// forward sends a checked body to the API and passes its reply on.
+export async function forward(path: string, body: string) {
+  const response = await upstream(path, { method: "POST", body });
+  return new Response(await response.text(), { status: response.status, headers: { "Content-Type": "application/json" } });
+}
+
+// signInStep sends a sign-in step to the API. Tokens in the reply go into the session cookie (and a device
+// token into its own cookie); the page gets everything else.
+export async function signInStep(path: string, body: string) {
+  const response = await upstream(path, { method: "POST", body });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) return Response.json(reply, { status: response.status });
+  const { access_token, refresh_token, expires_in, device_token, ...rest } = reply;
+  const store = await cookies();
+  if (access_token && refresh_token) store.set(sessionCookie, createSession(access_token, refresh_token, expires_in), sessionOptions);
+  if (device_token) store.set(deviceCookie, device_token, deviceOptions);
+  return Response.json({ ...rest, signed_in: Boolean(access_token) });
+}

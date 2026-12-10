@@ -1,14 +1,21 @@
 ## Encryption at rest
 
-Every secret value is sealed with **AES-256-GCM** before it's written to Postgres — a single encryption key, held only by the API process, never by the database. The database sees ciphertext; it has no way to recover the plaintext on its own.
+Every secret value is sealed with **AES-256-GCM** before it's written to Postgres, with a key that belongs to its environment (its **data key**). Each value is bound to its environment and name, so a sealed value copied onto another row fails to open.
+
+The data key itself is never stored as it is. It is kept only in **envelopes**:
+
+- **One per person with access**, sealed to that person's public key (X25519). Their private key is stored only wrapped by a key derived from their password.
+- **One per service token**, wrapped by a key derived from the token itself.
 
 <Diagram
   nodes={[
-    { from: "plaintext value", label: "seal", to: "ciphertext" },
-    { from: "ciphertext", label: "stored", to: "Postgres" },
-    { from: "Postgres", label: "open", to: "plaintext, in memory only" },
+    { from: "your password", label: "Argon2id, on your device", to: "your key" },
+    { from: "your key", label: "opens", to: "the environment's data key" },
+    { from: "the data key", label: "opens", to: "the values, in memory only" },
   ]}
 />
+
+Your password never leaves your device: the CLI, the dashboard and the Mac app run Argon2id over it and send two keys derived from the result, one to prove it's you and one to unlock your key for the session. A session carries your key wrapped by keys derived from its own tokens, so the database only ever holds copies it can't open.
 
 Decryption happens only in memory, on demand, for a request that has already passed the access-grant check for that environment. A secret is never decrypted "just in case" — only when a specific, authorized read actually needs it.
 
@@ -34,8 +41,18 @@ One read of an environment is one event, recording how many secrets it covered, 
   Injection is not a sandbox. A child process's environment is readable by the same user on the same machine — through `/proc/<pid>/environ` on Linux, or `ps eww` — and anything the process itself does with a value, such as logging it or sending it onward, is outside Envi's reach. What injection buys is that the secrets exist for the life of one process and are never written to disk.
 </Warning>
 
-## What the key protects against
+## What the keys protect against
 
-AES-256-GCM at rest protects against a very specific threat: **someone with read access to the database, but not the encryption key, cannot recover secret values.** That covers a leaked database backup, a misconfigured read replica, or a compromised database credential that doesn't also expose the API's environment.
+**A copy of the database, alone or together with everything in the API's configuration, can't recover secret values.** That covers a leaked backup, a misconfigured read replica, a compromised database credential, and a leaked server key: there is no single key that opens everything any more.
 
-It does not protect against a compromised API process itself, or against someone who already has legitimate `read` access to the environment through Envi. For that, see [Access & Permissions](/concepts/access-and-permissions).
+During the move (see [the announcement](https://envisecrets.com/blog/one-key-was-too-few)), each data key also has an escrow copy under the old server key, so people who haven't set their password yet keep working. Those copies are deleted at the switch-over, and the server key is removed; from then on the sentence above holds in full.
+
+It does not protect against a compromised API process while it runs: the server sees a person's key while it handles their request. So this is not end-to-end (zero-knowledge) encryption, and we don't call it that. It also doesn't protect against someone who already has legitimate `read` access to the environment through Envi. For that, see [Access & Permissions](/concepts/access-and-permissions).
+
+## If you forget your password
+
+When you set your password you get a **recovery key**: print it or keep it in a password manager. With it you can reset a forgotten password and keep everything. Without it, you get a new key after a reset; teammates share each project with you again the next time they open it, but secrets that only you could open are lost. Two-step sign-in has its own ten single-use **recovery codes**, for a lost phone.
+
+## Self-hosted instances
+
+A self-hosted instance starts on one server key (`ENVI_ENCRYPTION_KEY`), as Envi Cloud did until December 2026. To move it to data keys, run `bun scripts/reencrypt.ts` in `server/` (see `--dry-run`, `--only`, `--verify` and `--cutover` at the top of the script).

@@ -7,7 +7,33 @@ CREATE TABLE users (
   email      text NOT NULL UNIQUE,
   name       text,
   onboarded_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- Envi Cloud passwords. The device runs Argon2id (kdf_* settings, password_salt) and sends an auth key;
+  -- only its SHA-256 is kept. The password itself never reaches the server.
+  password_salt   bytea,
+  auth_key_hash   bytea,
+  kdf_memory      integer,
+  kdf_passes      integer,
+  kdf_parallelism integer,
+  password_set_at timestamptz,
+  -- Set by the re-encryption script: the password is a random one sent in a set-password link.
+  password_is_default boolean NOT NULL DEFAULT false,
+  -- The TOTP secret, sealed to the user's public key; pending until the first code confirms it.
+  totp_sealed         bytea,
+  totp_pending_sealed bytea,
+  totp_enabled_at     timestamptz,
+  -- Whether a device that passed every sign-in step may skip the authenticator code for 30 days.
+  remember_devices    boolean NOT NULL DEFAULT false
+);
+
+-- Each person's X25519 key pair. The private half is stored only wrapped: by the key derived from their
+-- password (the KEK, which the server never stores) and by their recovery key.
+CREATE TABLE user_keys (
+  user_id             uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  public_key          bytea NOT NULL,
+  private_by_password bytea NOT NULL,
+  private_by_recovery bytea,
+  created_at          timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE organizations (
@@ -34,6 +60,9 @@ CREATE TABLE projects (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id     uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   name       text NOT NULL,
+  -- How the key-value store is encrypted, as environments.encryption.
+  kv_encryption  text NOT NULL DEFAULT 'master' CHECK (kv_encryption IN ('master', 'dek')),
+  kv_key_version integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, name)
 );
@@ -44,6 +73,9 @@ CREATE TABLE environments (
   name          text NOT NULL,
   is_production boolean NOT NULL DEFAULT false,
   revision      bigint NOT NULL DEFAULT 0,
+  -- 'master': values encrypted with the server key (before the move); 'dek': with this environment's data key.
+  encryption    text NOT NULL DEFAULT 'master' CHECK (encryption IN ('master', 'dek')),
+  key_version   integer NOT NULL DEFAULT 0,
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (project_id, name)
 );
@@ -142,7 +174,11 @@ CREATE TABLE sessions (
   -- The foreign key is added after api_tokens exists, below.
   api_key_id         uuid,
   -- The session a refresh rotated this one into; lets a concurrent second refresh through briefly.
-  replaced_by        uuid REFERENCES sessions(id) ON DELETE SET NULL
+  replaced_by        uuid REFERENCES sessions(id) ON DELETE SET NULL,
+  -- The user's private key, wrapped by keys derived from the access and the refresh token. Only the
+  -- holder of a token can unwrap it; NULL for a session that never had it (an email-code sign-in).
+  user_key_by_access  bytea,
+  user_key_by_refresh bytea
 );
 
 CREATE TABLE service_identities (
@@ -167,6 +203,8 @@ CREATE TABLE api_tokens (
   revoked_at          timestamptz,
   last_used_at        timestamptz,
   created_at          timestamptz NOT NULL DEFAULT now(),
+  -- For an API key: the user's private key wrapped by a key derived from the API key itself.
+  user_key_wrapped    bytea,
   CHECK ((user_id IS NULL) <> (service_identity_id IS NULL))
 );
 ALTER TABLE sessions ADD CONSTRAINT sessions_api_key_id_fkey
@@ -180,8 +218,78 @@ CREATE TABLE device_authorizations (
   status           text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','denied','redeemed')),
   expires_at       timestamptz NOT NULL,
   approved_at      timestamptz,
-  created_at       timestamptz NOT NULL DEFAULT now()
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  -- A public key derived from the device code; the approving session seals the user's key to it.
+  device_public_key bytea,
+  user_key_sealed   bytea
 );
+
+-- Keys ------------------------------------------------------------------------
+
+-- Envelopes for data keys: one environment's (or one project's key-value store's) key, at one version,
+-- for one recipient. user_id: sealed to that person's public key. api_token_id: wrapped by a key derived
+-- from that service token. Neither: escrow, wrapped with the server key until cutover.
+CREATE TABLE key_envelopes (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  environment_id uuid REFERENCES environments(id) ON DELETE CASCADE,
+  project_id     uuid REFERENCES projects(id) ON DELETE CASCADE,
+  key_version    integer NOT NULL,
+  user_id        uuid REFERENCES users(id) ON DELETE CASCADE,
+  api_token_id   uuid REFERENCES api_tokens(id) ON DELETE CASCADE,
+  sealed         bytea NOT NULL,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  CHECK ((environment_id IS NULL) <> (project_id IS NULL)),
+  CHECK (user_id IS NULL OR api_token_id IS NULL)
+);
+CREATE UNIQUE INDEX key_envelopes_recipient_idx ON key_envelopes (
+  coalesce(environment_id, project_id), key_version,
+  coalesce(user_id, api_token_id, '00000000-0000-0000-0000-000000000000'::uuid)
+);
+CREATE INDEX key_envelopes_user_idx ON key_envelopes(user_id) WHERE user_id IS NOT NULL;
+
+-- Where the move to data keys is: 'master' (not started), 'escrow' (data keys, with escrow copies),
+-- 'keys' (after cutover: no escrow).
+CREATE TABLE encryption_state (
+  id         integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  phase      text NOT NULL DEFAULT 'master' CHECK (phase IN ('master', 'escrow', 'keys')),
+  changed_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO encryption_state (id, phase) VALUES (1, 'master');
+
+-- Two-step sign-in ---------------------------------------------------------------
+
+-- Single-use codes for when the authenticator is lost. Only hashes are kept.
+CREATE TABLE recovery_codes (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash  bytea NOT NULL UNIQUE,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX recovery_codes_user_idx ON recovery_codes(user_id);
+
+-- Devices that may skip the authenticator code for 30 days, when the person has turned that on.
+CREATE TABLE trusted_devices (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash bytea NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX trusted_devices_user_idx ON trusted_devices(user_id);
+
+-- Set-password links. fresh_keys: the link carries no default password, so setting a password makes a
+-- new key pair (team members then re-share access).
+CREATE TABLE password_setup_tokens (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash bytea NOT NULL UNIQUE,
+  fresh_keys boolean NOT NULL DEFAULT false,
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX password_setup_tokens_user_idx ON password_setup_tokens(user_id);
 
 -- Audit -----------------------------------------------------------------------
 

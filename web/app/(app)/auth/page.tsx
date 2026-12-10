@@ -4,6 +4,7 @@ import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
 import { account, firstName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
+import AccountPasswordForm from "./account-password-form";
 import AuthForm from "./auth-form";
 import CopyCommand from "./copy-command";
 import OAuthButtons from "./oauth-buttons";
@@ -31,6 +32,14 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
       <p>Use the email and password your admin gave you.</p>
       <PasswordForm next={safeNext} />
       <small>Forgot your password? Ask your admin for a new one.</small>
+    </>;
+  } else if (server.passwords) {
+    body = <>
+      <h1>Sign in to Envi</h1>
+      <AccountPasswordForm next={safeNext} />
+      <div className="auth-divider"><span>or</span></div>
+      <OAuthButtons />
+      <small>Your password never leaves this device. After it, we email you a code to make sure it&apos;s you.</small>
     </>;
   } else {
     body = <>

@@ -20,6 +20,13 @@ func (e *APIError) Error() string {
 	if e.Status == 403 && (e.Code == "" || e.Code == "forbidden") {
 		return "you don't have access to this. In a project's folder, run envi to ask its owners for access"
 	}
+	if e.Code == "key_required" {
+		// The values exist but this session holds no key that opens them (see the server's KeyMissing).
+		if strings.HasPrefix(e.Message, "sign in with your password") {
+			return e.Message + ". Run: envi auth"
+		}
+		return e.Message
+	}
 	if e.Code == "" {
 		return e.Message
 	}

@@ -29,6 +29,15 @@ app.post("/auth/refresh", auth.refresh);
 app.post("/auth/logout", auth.logout);
 app.post("/auth/api-key", auth.exchangeApiKey);
 app.post("/auth/password", instance.signIn);
+app.post("/auth/prelogin", auth.prelogin);
+app.post("/auth/sign-in", auth.signIn);
+app.post("/auth/sign-in/verify", auth.verifySignIn);
+app.post("/auth/sign-in/totp", auth.verifySignInTotp);
+app.post("/auth/password-setup/start", auth.startPasswordSetup);
+app.post("/auth/password-setup", auth.completePasswordSetup);
+app.post("/auth/password-setup/new-link", auth.newPasswordLink);
+app.post("/auth/recover/start", auth.startRecovery);
+app.post("/auth/recover", auth.recover);
 
 // CLI sign-in through the browser
 app.post("/auth/device/code", auth.startDevice);
@@ -42,7 +51,12 @@ app.post("/me/api-keys", signedIn, account.createApiKey);
 app.get("/me/api-keys", signedIn, account.listApiKeys);
 app.delete("/me/api-keys/:id", signedIn, account.revokeApiKey);
 app.post("/me/onboarded", signedIn, account.completeOnboarding);
-app.post("/me/password", signedIn, instance.changePassword);
+app.post("/me/password", signedIn, (c) => (c.env.deps.users ? instance.changePassword(c) : auth.setAccountPassword(c)));
+app.post("/me/recovery-key", signedIn, account.replaceRecoveryKey);
+app.post("/me/totp/start", signedIn, account.startTotp);
+app.post("/me/totp/confirm", signedIn, account.confirmTotp);
+app.post("/me/totp/disable", signedIn, account.disableTotp);
+app.put("/me/security", signedIn, account.updateSecurity);
 
 // Projects and environments
 app.post("/projects", signedIn, projects.createProject);

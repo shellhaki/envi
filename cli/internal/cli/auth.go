@@ -3,13 +3,17 @@ package cli
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"shellhaki/envi/internal/cli/session"
 	"strings"
 	"time"
+
+	"golang.org/x/term"
 )
 
 type Tokens struct {
@@ -67,6 +71,20 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 	if email == "" {
 		return errors.New("give your email. Run: envi auth --email you@example.com")
 	}
+	// A server with passwords answers prelogin; one without (or a self-hosted instance) says 404.
+	var pre struct {
+		Salt string      `json:"salt"`
+		KDF  kdfSettings `json:"kdf"`
+	}
+	if c.Do(ctx, "POST", "/auth/prelogin", map[string]string{"email": email}, &pre) == nil {
+		password, e := readHidden(in, r, out, "Password (press Enter if you haven't set one; forgot it? reset it on the website): ")
+		if e != nil {
+			return e
+		}
+		if password != "" {
+			return passwordSignIn(ctx, c, store, r, out, email, password, pre.Salt, pre.KDF)
+		}
+	}
 	if e := c.Do(ctx, "POST", "/auth/request-otp", map[string]string{"email": email}, nil); e != nil {
 		return e
 	}
@@ -81,6 +99,10 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 	}
 	var t sessionResponse
 	if e = c.Do(ctx, "POST", "/auth/verify-otp", map[string]string{"email": email, "code": code}, &t); e != nil {
+		var api *APIError
+		if errors.As(e, &api) && api.Code == "password_required" {
+			return fmt.Errorf("this account has a password. Run envi auth --email %s and enter it", email)
+		}
 		return e
 	}
 	if t.Access == "" || t.Refresh == "" {
@@ -275,4 +297,118 @@ func refresh(c Client, store TokenStore, refreshToken string) (string, error) {
 		return "", fmt.Errorf("store credentials: %w", err)
 	}
 	return t.Access, nil
+}
+
+// signInStep is a reply from the password sign-in steps: tokens, or the next step to take.
+type signInStep struct {
+	sessionResponse
+	Next             string `json:"next"`
+	DeviceToken      string `json:"device_token"`
+	UsedRecoveryCode bool   `json:"used_recovery_code"`
+}
+
+// A remembered device skips the authenticator code for 30 days, when the person allows it in Settings.
+// Its token lives next to the session, readable only by this user.
+func deviceTokenPath() string {
+	dir, err := ConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "device_token")
+}
+
+func readDeviceToken() string {
+	path := deviceTokenPath()
+	if path == "" {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func saveDeviceToken(token string) {
+	path := deviceTokenPath()
+	if path == "" {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	_ = os.WriteFile(path, []byte(token+"\n"), 0o600)
+}
+
+// passwordSignIn derives the auth key and KEK on this device, then finishes with the emailed code and,
+// when two-step sign-in is on, the authenticator code. The KEK lets the server open this person's key
+// for the new session; the password itself never leaves the device.
+func passwordSignIn(ctx context.Context, c Client, store TokenStore, r *bufio.Reader, out io.Writer, email, password, salt string, kdf kdfSettings) error {
+	saltBytes, err := base64.RawURLEncoding.DecodeString(salt)
+	if err != nil {
+		return errors.New("the server sent a salt envi can't read; refusing")
+	}
+	fmt.Fprintln(out, "Checking your password...")
+	keys, err := derivePasswordKeys(password, saltBytes, kdf)
+	if err != nil {
+		return err
+	}
+	var started struct{ Challenge string }
+	if err := c.Do(ctx, "POST", "/auth/sign-in", map[string]string{"email": email, "auth_key": b64(keys.AuthKey)}, &started); err != nil {
+		var api *APIError
+		if errors.As(err, &api) && api.Status == 401 {
+			return fmt.Errorf("wrong email or password. Run envi auth --email %s to try again", email)
+		}
+		return err
+	}
+	fmt.Fprintf(out, "We emailed a code to %s.\nCode: ", email)
+	code, err := r.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	var t signInStep
+	verify := map[string]string{"challenge": started.Challenge, "code": strings.TrimSpace(code), "kek": b64(keys.KEK), "device_token": readDeviceToken()}
+	if err := c.Do(ctx, "POST", "/auth/sign-in/verify", verify, &t); err != nil {
+		return fmt.Errorf("that code didn't work. Run envi auth --email %s to start again", email)
+	}
+	if t.Next == "totp" {
+		fmt.Fprint(out, "Code from your authenticator app (or a recovery code): ")
+		code, err := r.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		// remember_device is honoured only when the person turned remembered devices on in Settings.
+		body := map[string]any{"challenge": started.Challenge, "code": strings.TrimSpace(code), "kek": b64(keys.KEK), "remember_device": true}
+		t = signInStep{}
+		if err := c.Do(ctx, "POST", "/auth/sign-in/totp", body, &t); err != nil {
+			return fmt.Errorf("that authenticator code didn't work. Run envi auth --email %s to start again", email)
+		}
+		if t.DeviceToken != "" {
+			saveDeviceToken(t.DeviceToken)
+		}
+		if t.UsedRecoveryCode {
+			fmt.Fprintln(out, "That used a recovery code, so two-step sign-in is off. Set it up again in Settings on the website.")
+		}
+	}
+	if t.Access == "" || t.Refresh == "" {
+		return errors.New("invalid authentication response")
+	}
+	if err := store.Save(t.tokens()); err != nil {
+		return fmt.Errorf("store credentials: %w", err)
+	}
+	fmt.Fprintln(out, "Authenticated")
+	return nil
+}
+
+// readHidden asks for a line without echoing it at a terminal; piped input is read as a plain line.
+func readHidden(in io.Reader, r *bufio.Reader, out io.Writer, prompt string) (string, error) {
+	fmt.Fprint(out, prompt)
+	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		b, err := term.ReadPassword(int(f.Fd()))
+		fmt.Fprintln(out)
+		return string(b), err
+	}
+	line, err := r.ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
 }

@@ -33,7 +33,12 @@ export type AppEnv = {
   Variables: {
     userId: string;
     userPermission: string;
+    // The person's private key, when their session carries it (signed in with a password or an API key).
+    userKey: Uint8Array | null;
     serviceId: string;
+    // A service token's row and the key derived from the token itself, which opens its envelopes.
+    tokenId: string;
+    tokenKey: Uint8Array | null;
     serviceEnv: string;
     servicePermission: string;
     operatorRole: string;

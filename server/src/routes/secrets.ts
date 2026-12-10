@@ -1,28 +1,30 @@
 // Every secrets route works for a signed-in person or for a service token.
 // A service token may only touch its own environment, and a read token may not write.
 
-import { Conflict, Forbidden, Invalid } from "../errors";
-import { fail, forbidden, readBody, readStringMap, param, type Ctx } from "../http";
+import { Conflict, Forbidden, Invalid, KeyMissing } from "../errors";
+import { fail, forbidden, readBody, readStringMap, param, whoOf, type Ctx } from "../http";
 import * as kv from "../services/kv";
 import * as projects from "../services/projects";
 import * as secrets from "../services/secrets";
 
 const isServiceToken = (c: Ctx) => Boolean(c.get("serviceId"));
+const keyMissing = (c: Ctx, err: KeyMissing) => fail(c, 403, "key_required", err.message);
 const tokenMayRead = (c: Ctx) => c.get("serviceEnv") === param(c, "id");
 const tokenMayWrite = (c: Ctx) => tokenMayRead(c) && c.get("servicePermission") !== "read";
 
 // GET /environments/:id/secrets
 export async function getSecrets(c: Ctx) {
-  const { db, cipher } = c.env.deps;
+  const { db } = c.env.deps;
   const envId = param(c, "id");
   try {
     if (isServiceToken(c)) {
       if (!tokenMayRead(c)) return forbidden(c);
-      return c.json(await secrets.readForService(db, cipher, c.get("serviceId"), envId));
+      return c.json(await secrets.readForService(c.env.deps, whoOf(c), c.get("serviceId"), envId));
     }
-    return c.json((await secrets.snapshot(db, cipher, c.get("userId"), envId)).values);
+    return c.json((await secrets.snapshot(c.env.deps, whoOf(c), envId)).values);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "secrets unavailable");
   }
 }
@@ -31,12 +33,12 @@ const revisionTag = (revision: number) => `"rev-${revision}"`;
 
 // GET /environments/:id/secrets/snapshot returns every value plus the environment's revision.
 export async function getSnapshot(c: Ctx) {
-  const { db, cipher } = c.env.deps;
+  const { db } = c.env.deps;
   const envId = param(c, "id");
   try {
     if (isServiceToken(c)) {
       if (!tokenMayRead(c)) return forbidden(c);
-      const values = await secrets.readForService(db, cipher, c.get("serviceId"), envId);
+      const values = await secrets.readForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
       return c.json({ values, revision: await secrets.revision(db, envId) });
     }
     // A client that already holds this revision sends its ETag back and gets a 304: no values, no audit event.
@@ -44,12 +46,13 @@ export async function getSnapshot(c: Ctx) {
     if (held && held === revisionTag(await secrets.readableRevision(db, c.get("userId"), envId))) {
       return c.body(null, 304, { ETag: held, "Cache-Control": "no-store" });
     }
-    const snap = await secrets.snapshot(db, cipher, c.get("userId"), envId);
+    const snap = await secrets.snapshot(c.env.deps, whoOf(c), envId);
     c.header("ETag", revisionTag(snap.revision));
     c.header("Cache-Control", "no-store");
     return c.json(snap);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "secrets unavailable");
   }
 }
@@ -61,11 +64,12 @@ export async function putSecrets(c: Ctx) {
   const problem = secrets.checkSecretMap(values);
   if (problem) return fail(c, 400, "invalid_request", problem);
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
-  const { db, cipher } = c.env.deps;
+  const { db } = c.env.deps;
   try {
-    await secrets.putMany(db, cipher, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), values);
+    await secrets.putMany(c.env.deps, whoOf(c), param(c, "id"), values);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "secret write failed");
   }
   return c.body(null, 204);
@@ -79,14 +83,14 @@ export async function putSnapshot(c: Ctx) {
   const problem = secrets.checkSecretMap(body.values);
   if (problem) return fail(c, 400, "invalid_request", problem);
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
-  const { db, cipher } = c.env.deps;
+  const { db } = c.env.deps;
   try {
-    const userId = isServiceToken(c) ? "" : c.get("userId");
-    const revision = await secrets.putAll(db, cipher, userId, param(c, "id"), body.values, body.expected_revision);
+    const revision = await secrets.putAll(c.env.deps, whoOf(c), param(c, "id"), body.values, body.expected_revision);
     return c.json({ revision });
   } catch (err) {
     if (err instanceof Conflict) return fail(c, 409, "stale_revision", "remote secrets changed; run envi diff or envi pull");
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "secret write failed");
   }
 }
@@ -98,6 +102,7 @@ export async function deleteSecret(c: Ctx) {
     await secrets.remove(c.env.deps.db, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), param(c, "key"));
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 404, "not_found", "secret not found");
   }
   return c.body(null, 204);
@@ -106,7 +111,7 @@ export async function deleteSecret(c: Ctx) {
 // GET /values?project=&environment= reads an environment by name instead of by ID.
 // A service token always gets its own environment, and is refused if the names say otherwise.
 export async function getValues(c: Ctx) {
-  const { db, cipher } = c.env.deps;
+  const { db } = c.env.deps;
   const wantProject = c.req.query("project") ?? "";
   const wantEnvironment = c.req.query("environment") ?? "";
 
@@ -122,9 +127,10 @@ export async function getValues(c: Ctx) {
       return fail(c, 403, "forbidden", `this token reads ${names.projectName}/${names.envName} and nothing else`);
     }
     try {
-      const values = await secrets.readForService(db, cipher, c.get("serviceId"), envId);
+      const values = await secrets.readForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
       return c.json(valuesReply(names.projectName, names.envName, values, await secrets.revision(db, envId)));
-    } catch {
+    } catch (err) {
+      if (err instanceof KeyMissing) return keyMissing(c, err);
       return fail(c, 500, "internal", "secrets unavailable");
     }
   }
@@ -141,13 +147,15 @@ export async function getValues(c: Ctx) {
     env = await projects.findEnvironmentByName(db, userId, project.ID, wantEnvironment);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 404, "environment_not_found", (err as Error).message);
   }
   try {
-    const snapshot = await secrets.snapshot(db, cipher, userId, env.ID);
+    const snapshot = await secrets.snapshot(c.env.deps, whoOf(c), env.ID);
     return c.json(valuesReply(project.Name, env.Name, snapshot.values, snapshot.revision));
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "secrets unavailable");
   }
 }
@@ -192,8 +200,9 @@ export async function listKv(c: Ctx) {
   const target = await kvTarget(c, c.req.query("project") ?? "");
   if (target instanceof Response) return target;
   try {
-    return c.json({ project: target.projectName, values: await kv.allEntries(c.env.deps.db, c.env.deps.cipher, target.projectId) });
-  } catch {
+    return c.json({ project: target.projectName, values: await kv.allEntries(c.env.deps, whoOf(c), target.projectId) });
+  } catch (err) {
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     return fail(c, 500, "internal", "values unavailable");
   }
 }
@@ -206,9 +215,10 @@ export async function setKv(c: Ctx) {
   if (target instanceof Response) return target;
   if (!target.canWrite) return fail(c, 403, "forbidden", "this credential may only read");
   try {
-    await kv.setEntry(c.env.deps.db, c.env.deps.cipher, target.projectId, body.key, body.value);
+    await kv.setEntry(c.env.deps, whoOf(c), target.projectId, body.key, body.value);
   } catch (err) {
     if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     throw err;
   }
   return c.json({ project: target.projectName, key: body.key });

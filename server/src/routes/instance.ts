@@ -17,7 +17,8 @@ function failure(c: Ctx, err: unknown) {
 // GET /instance tells the dashboard and CLI how this server signs people in.
 export function about(c: Ctx) {
   const { config, users, bachs } = c.env.deps;
-  return c.json({ mode: config.mode, sign_in: users ? "password" : "email", billing: bachs !== null });
+  // passwords: accounts sign in with a password and an emailed code (every instance without a users file).
+  return c.json({ mode: config.mode, sign_in: users ? "password" : "email", passwords: !users, billing: bachs !== null });
 }
 
 // POST /auth/password {email, password}

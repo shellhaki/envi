@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
     "@upstash/redis": "^1.41.0",
     "hono": "^4.13.18",
     "pg": "^8.23.1"
