@@ -3,7 +3,7 @@ import { accessExpired, readSession, sessionCookie } from "@/lib/web-session";
 import { CLOUD_URL, DOCS_URL } from "@/lib/site";
 
 const SITE_HOSTS = ["envisecrets.com", "www.envisecrets.com"];
-const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/settings", "/admin", "/api", "/set-password", "/recover"];
+const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/settings", "/admin", "/api", "/set-password", "/recover", "/secure-account"];
 
 // Server Components cannot write cookies, so a page render can never rotate an
 // expired session itself — it would just bounce the visitor to /auth while a

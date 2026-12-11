@@ -8,8 +8,8 @@
    "type": "rectangle",
    "x": -140,
    "y": -260,
-   "width": 9986.2,
-   "height": 3391.0,
+   "width": 9902.2,
+   "height": 3408.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffffff",
@@ -38,7 +38,7 @@
    "x": 1740.0,
    "y": -40,
    "width": 0.0,
-   "height": 3071.0,
+   "height": 3088.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -65,7 +65,7 @@
     ],
     [
      0.0,
-     3071.0
+     3088.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -81,7 +81,7 @@
    "x": 3189.6,
    "y": -40,
    "width": 0.0,
-   "height": 3071.0,
+   "height": 3088.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -108,7 +108,7 @@
     ],
     [
      0.0,
-     3071.0
+     3088.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -124,7 +124,7 @@
    "x": 6548.200000000001,
    "y": -40,
    "width": 0.0,
-   "height": 3071.0,
+   "height": 3088.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -151,7 +151,7 @@
     ],
     [
      0.0,
-     3071.0
+     3088.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -1151,8 +1151,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n84 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n84 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n83 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n83 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3169,8 +3169,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 84 · api.envisecrets.com",
-   "originalText": "API endpoints · 84 · api.envisecrets.com",
+   "text": "API endpoints · 83 · api.envisecrets.com",
+   "originalText": "API endpoints · 83 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -4960,8 +4960,8 @@
    "type": "rectangle",
    "x": 8860.2,
    "y": 200,
-   "width": 846.0,
-   "height": 426.75,
+   "width": 762.0,
+   "height": 391.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffec99",
@@ -5067,8 +5067,8 @@
    "type": "text",
    "x": 8884.2,
    "y": 287.75,
-   "width": 798.0,
-   "height": 315.0,
+   "width": 714.0,
+   "height": 280.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5090,8 +5090,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /auth/prelogin                 [none]\n      ↳ body {email}\nPOST  /auth/sign-in                  [none]\n      ↳ body {email, auth_key}\nPOST  /auth/sign-in/verify           [none]\n      ↳ body {challenge, code, kek, device_token}\nPOST  /auth/sign-in/totp             [none]\n      ↳ body {challenge, code, kek, remember_device}\nPOST  /auth/password-setup/start     [none]\n      ↳ body {token}\nPOST  /auth/password-setup           [none]\n      ↳ body {token, current_kek, salt, kdf_memory, kdf_passes, kdf_parallelism, auth_key, kek}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
-   "originalText": "POST  /auth/prelogin                 [none]\n      ↳ body {email}\nPOST  /auth/sign-in                  [none]\n      ↳ body {email, auth_key}\nPOST  /auth/sign-in/verify           [none]\n      ↳ body {challenge, code, kek, device_token}\nPOST  /auth/sign-in/totp             [none]\n      ↳ body {challenge, code, kek, remember_device}\nPOST  /auth/password-setup/start     [none]\n      ↳ body {token}\nPOST  /auth/password-setup           [none]\n      ↳ body {token, current_kek, salt, kdf_memory, kdf_passes, kdf_parallelism, auth_key, kek}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "text": "POST  /auth/prelogin                 [none]\n      ↳ body {email}\nPOST  /auth/sign-in                  [none]\n      ↳ body {email, auth_key}\nPOST  /auth/sign-in/verify           [none]\n      ↳ body {challenge, code, kek, device_token}\nPOST  /auth/sign-in/totp             [none]\n      ↳ body {challenge, code, kek, remember_device}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "originalText": "POST  /auth/prelogin                 [none]\n      ↳ body {email}\nPOST  /auth/sign-in                  [none]\n      ↳ body {email, auth_key}\nPOST  /auth/sign-in/verify           [none]\n      ↳ body {challenge, code, kek, device_token}\nPOST  /auth/sign-in/totp             [none]\n      ↳ body {challenge, code, kek, remember_device}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5104,8 +5104,8 @@
    "id": "rec125",
    "type": "rectangle",
    "x": 8860.2,
-   "y": 666.75,
-   "width": 846.0,
+   "y": 631.75,
+   "width": 762.0,
    "height": 286.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5116,7 +5116,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card21926"
+    "card21891"
    ],
    "frameId": null,
    "roundness": {
@@ -5135,7 +5135,7 @@
    "id": "tex126",
    "type": "text",
    "x": 8884.2,
-   "y": 690.75,
+   "y": 655.75,
    "width": 84.7,
    "height": 27.5,
    "angle": 0,
@@ -5147,7 +5147,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21926"
+    "card21891"
    ],
    "frameId": null,
    "roundness": null,
@@ -5173,7 +5173,7 @@
    "id": "tex127",
    "type": "text",
    "x": 8884.2,
-   "y": 724.25,
+   "y": 689.25,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5185,7 +5185,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21926"
+    "card21891"
    ],
    "frameId": null,
    "roundness": null,
@@ -5211,7 +5211,7 @@
    "id": "tex128",
    "type": "text",
    "x": 8884.2,
-   "y": 754.5,
+   "y": 719.5,
    "width": 260.4,
    "height": 175.0,
    "angle": 0,
@@ -5223,7 +5223,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21926"
+    "card21891"
    ],
    "frameId": null,
    "roundness": null,
@@ -5249,8 +5249,8 @@
    "id": "rec129",
    "type": "rectangle",
    "x": 8860.2,
-   "y": 993.5,
-   "width": 846.0,
+   "y": 958.5,
+   "width": 762.0,
    "height": 251.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5261,7 +5261,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22253"
+    "card22218"
    ],
    "frameId": null,
    "roundness": {
@@ -5280,7 +5280,7 @@
    "id": "tex130",
    "type": "text",
    "x": 8884.2,
-   "y": 1017.5,
+   "y": 982.5,
    "width": 169.4,
    "height": 27.5,
    "angle": 0,
@@ -5292,7 +5292,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22253"
+    "card22218"
    ],
    "frameId": null,
    "roundness": null,
@@ -5318,7 +5318,7 @@
    "id": "tex131",
    "type": "text",
    "x": 8884.2,
-   "y": 1051.0,
+   "y": 1016.0,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5330,7 +5330,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22253"
+    "card22218"
    ],
    "frameId": null,
    "roundness": null,
@@ -5356,7 +5356,7 @@
    "id": "tex132",
    "type": "text",
    "x": 8884.2,
-   "y": 1081.25,
+   "y": 1046.25,
    "width": 302.4,
    "height": 140.0,
    "angle": 0,
@@ -5368,7 +5368,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22253"
+    "card22218"
    ],
    "frameId": null,
    "roundness": null,
@@ -5394,8 +5394,8 @@
    "id": "rec133",
    "type": "rectangle",
    "x": 8860.2,
-   "y": 1285.25,
-   "width": 846.0,
+   "y": 1250.25,
+   "width": 762.0,
    "height": 234.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5406,7 +5406,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22545"
+    "card22510"
    ],
    "frameId": null,
    "roundness": {
@@ -5425,7 +5425,7 @@
    "id": "tex134",
    "type": "text",
    "x": 8884.2,
-   "y": 1309.25,
+   "y": 1274.25,
    "width": 181.50000000000003,
    "height": 27.5,
    "angle": 0,
@@ -5437,7 +5437,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22545"
+    "card22510"
    ],
    "frameId": null,
    "roundness": null,
@@ -5463,7 +5463,7 @@
    "id": "tex135",
    "type": "text",
    "x": 8884.2,
-   "y": 1342.75,
+   "y": 1307.75,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5475,7 +5475,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22545"
+    "card22510"
    ],
    "frameId": null,
    "roundness": null,
@@ -5501,7 +5501,7 @@
    "id": "tex136",
    "type": "text",
    "x": 8884.2,
-   "y": 1373.0,
+   "y": 1338.0,
    "width": 478.79999999999995,
    "height": 122.5,
    "angle": 0,
@@ -5513,7 +5513,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22545"
+    "card22510"
    ],
    "frameId": null,
    "roundness": null,
@@ -5539,8 +5539,8 @@
    "id": "rec137",
    "type": "rectangle",
    "x": 8860.2,
-   "y": 1559.5,
-   "width": 846.0,
+   "y": 1524.5,
+   "width": 762.0,
    "height": 146.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5551,7 +5551,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22819"
+    "card22784"
    ],
    "frameId": null,
    "roundness": {
@@ -5570,7 +5570,7 @@
    "id": "tex138",
    "type": "text",
    "x": 8884.2,
-   "y": 1583.5,
+   "y": 1548.5,
    "width": 108.9,
    "height": 27.5,
    "angle": 0,
@@ -5582,7 +5582,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22819"
+    "card22784"
    ],
    "frameId": null,
    "roundness": null,
@@ -5608,7 +5608,7 @@
    "id": "tex139",
    "type": "text",
    "x": 8884.2,
-   "y": 1617.0,
+   "y": 1582.0,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5620,7 +5620,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22819"
+    "card22784"
    ],
    "frameId": null,
    "roundness": null,
@@ -5646,7 +5646,7 @@
    "id": "tex140",
    "type": "text",
    "x": 8884.2,
-   "y": 1647.25,
+   "y": 1612.25,
    "width": 294.0,
    "height": 35.0,
    "angle": 0,
@@ -5658,7 +5658,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22819"
+    "card22784"
    ],
    "frameId": null,
    "roundness": null,
@@ -10012,7 +10012,7 @@
    "x": 6006.4,
    "y": 2804.5,
    "width": 342.8,
-   "height": 186.5,
+   "height": 204.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffffff",
@@ -10116,8 +10116,8 @@
    "type": "text",
    "x": 6022.4,
    "y": 2856.5,
-   "width": 226.79999999999998,
-   "height": 122.5,
+   "width": 268.8,
+   "height": 140.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -10139,8 +10139,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "PK id          uuid\nFK user_id     uuid\nUQ token_hash  bytea\n   fresh_keys  bool\n   expires_at  timestamptz\n   used_at     timestamptz?\n   created_at  timestamptz",
-   "originalText": "PK id          uuid\nFK user_id     uuid\nUQ token_hash  bytea\n   fresh_keys  bool\n   expires_at  timestamptz\n   used_at     timestamptz?\n   created_at  timestamptz",
+   "text": "PK id               uuid\nFK user_id          uuid\nUQ token_hash       bytea\n   fresh_keys       bool\n   password_sealed  bytea?\n   expires_at       timestamptz\n   used_at          timestamptz?\n   created_at       timestamptz",
+   "originalText": "PK id               uuid\nFK user_id          uuid\nUQ token_hash       bytea\n   fresh_keys       bool\n   password_sealed  bytea?\n   expires_at       timestamptz\n   used_at          timestamptz?\n   created_at       timestamptz",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -12221,9 +12221,9 @@
    "id": "arr293",
    "type": "arrow",
    "x": 6004.4,
-   "y": 2917.75,
+   "y": 2926.5,
    "width": 1770.0000000000002,
-   "height": 2729.75,
+   "height": 2738.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -12254,19 +12254,19 @@
     ],
     [
      -58.0,
-     -2729.75
+     -2738.5
     ],
     [
      -1584.0000000000002,
-     -2729.75
+     -2738.5
     ],
     [
      -1584.0000000000002,
-     -2177.9038461538457
+     -2186.6538461538457
     ],
     [
      -1770.0000000000002,
-     -2177.9038461538457
+     -2186.6538461538457
     ]
    ],
    "startArrowhead": "crowfoot_many",

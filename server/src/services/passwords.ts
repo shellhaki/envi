@@ -2,12 +2,16 @@
 // key, emails a code, asks for the authenticator code when two-step sign-in is on, and unwraps the user's
 // private key with the KEK for the new session.
 
+import { argon2idAsync } from "@noble/hashes/argon2.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { equalHex, hashToken, hmacSha256Hex, randomToken, sha256Hex } from "../crypto";
 import type { Queryable } from "../db";
 import type { Deps } from "../deps";
 import { setPasswordEmail } from "../emails/password";
+import { deriveKey, publicKeyOf, randomBytes, unwrap, wrap } from "../envelope";
 import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
-import { createUserKeys, hasUserKeys, newRecoveryKey, openUserKey, openWithRecoveryKey, rewrapUserKey } from "./keys";
+import { createUserKeys, newRecoveryKey, openUserKey, openWithRecoveryKey, rewrapUserKey, userPublicKey } from "./keys";
 import { checkLoginCode, sendLoginCode } from "./login";
 import { endAllSessions } from "./sessions";
 import { checkTotp, deviceTrusted, looksLikeRecoveryCode, totpEnabled, useRecoveryCode } from "./twoFactor";
@@ -45,6 +49,27 @@ export async function prelogin(deps: Deps, rawEmail: string): Promise<Prelogin> 
   return { salt: Buffer.from(fake.slice(0, 32), "hex").toString("base64url"), kdf: { ...KDF_DEFAULTS } };
 }
 
+const text = new TextEncoder();
+const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+
+// derivePasswordKeys is the same derivation as the CLI's password.go and the web's lib/password.ts. The
+// server runs it only for default passwords it makes itself; people's own passwords are derived on their device.
+export async function derivePasswordKeys(password: string, salt: Uint8Array, kdf: Kdf) {
+  const master = await argon2idAsync(text.encode(password.normalize("NFC")), salt, { m: kdf.memory, t: kdf.passes, p: kdf.parallelism, dkLen: 32 });
+  return {
+    authKey: hkdf(sha256, master, undefined, text.encode("envi/auth/v1"), 32),
+    kek: hkdf(sha256, master, undefined, text.encode("envi/kek/v1"), 32),
+  };
+}
+
+// newDefaultPassword makes a random 32-character password and its keys, ready for storePassword.
+export async function newDefaultPassword(): Promise<{ password: string; next: NewPassword }> {
+  const password = b64(randomBytes(24));
+  const salt = randomBytes(16);
+  const keys = await derivePasswordKeys(password, salt, KDF_DEFAULTS);
+  return { password, next: { salt: b64(salt), kdf: { ...KDF_DEFAULTS }, authKey: b64(keys.authKey), kek: b64(keys.kek) } };
+}
+
 // storePassword writes a password's salt, settings and auth key hash. isDefault: the re-encryption script's
 // random password, which only a set-password link carries.
 export async function storePassword(db: Queryable, userId: string, next: NewPassword, isDefault = false) {
@@ -59,17 +84,23 @@ export async function storePassword(db: Queryable, userId: string, next: NewPass
 }
 
 // setPassword sets a first password (making the person's key pair) or changes one (re-wrapping it, which
-// needs the current auth key and KEK). Returns the private key, and the recovery key when one was made.
+// needs the current auth key and KEK). Someone still on a default password changes it with the key their
+// session holds instead: they just signed in with it. Returns the private key, and the recovery key when
+// one was made (a first password, or leaving the default one).
 export async function setPassword(
-  deps: Deps, userId: string, next: NewPassword, current: { authKey: string; kek: string },
+  deps: Deps, userId: string, next: NewPassword, current: { authKey: string; kek: string }, sessionKey: Uint8Array | null = null,
 ): Promise<{ userKey: Uint8Array; recoveryKey: string }> {
   const kek = decode(next.kek, 32, "kek");
   return deps.db.transaction(async (tx) => {
-    const user = await tx.one(`SELECT auth_key_hash FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    const user = await tx.one(`SELECT auth_key_hash, password_is_default FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!user) throw new NotFound("account not found");
     let userKey: Uint8Array | null = null;
     let recoveryKey = "";
-    if (user.auth_key_hash) {
+    if (user.auth_key_hash && user.password_is_default && sessionKey) {
+      const publicKey = await userPublicKey(tx, userId);
+      if (!publicKey || !equalHex(b64(publicKey), b64(publicKeyOf(sessionKey)))) throw new Forbidden("sign in again");
+      userKey = sessionKey;
+    } else if (user.auth_key_hash) {
       if (!current.authKey || !equalHex(Buffer.from(user.auth_key_hash).toString("hex"), await authKeyHash(current.authKey))) {
         throw new Forbidden("the current password is wrong");
       }
@@ -77,10 +108,12 @@ export async function setPassword(
     }
     if (userKey) {
       await rewrapUserKey(tx, userId, userKey, kek);
+      if (user.password_is_default) recoveryKey = await newRecoveryKey(tx, userId, userKey);
     } else {
       ({ privateKey: userKey, recoveryKey } = await createUserKeys(tx, userId, kek));
     }
     await storePassword(tx, userId, next);
+    await tx.exec(`UPDATE password_setup_tokens SET used_at = now(), password_sealed = NULL WHERE user_id = $1 AND used_at IS NULL`, [userId]);
     return { userKey, recoveryKey };
   });
 }
@@ -158,75 +191,79 @@ export async function hasPassword(deps: Deps, rawEmail: string): Promise<boolean
 }
 
 // --- set-password links ---------------------------------------------------------------
+// A link shows its default password once. The re-encryption script stores that password wrapped by a key
+// derived from the link's token, which only the email holds. A link someone asks for later carries no
+// password: opening it makes a new default password and a new key pair.
 
-// createSetupToken makes a single-use set-password link token. fresh: no default password travels with
-// it, so using it makes a new key pair.
-export async function createSetupToken(db: Queryable, userId: string, fresh: boolean): Promise<string> {
+const LINK_PURPOSE = "envi/setup-link/v1";
+const linkBound = (userId: string) => `setup-link|${userId}`;
+
+// createSetupToken makes a single-use link token, carrying the default password when one is given.
+export async function createSetupToken(db: Queryable, userId: string, defaultPassword = ""): Promise<string> {
   const token = randomToken();
+  const sealed = defaultPassword ? Buffer.from(await wrap(deriveKey(token, LINK_PURPOSE), text.encode(defaultPassword), linkBound(userId))) : null;
   await db.exec(
-    `INSERT INTO password_setup_tokens (user_id, token_hash, fresh_keys, expires_at)
-     VALUES ($1, $2, $3, now() + make_interval(days => $4))`,
-    [userId, await hashToken(token), fresh, SETUP_LINK_DAYS],
+    `INSERT INTO password_setup_tokens (user_id, token_hash, fresh_keys, password_sealed, expires_at)
+     VALUES ($1, $2, $3, $4, now() + make_interval(days => $5))`,
+    [userId, await hashToken(token), !defaultPassword, sealed, SETUP_LINK_DAYS],
   );
   return token;
 }
 
-export const setupLink = (webUrl: string, token: string, defaultPassword = "") =>
-  `${webUrl.replace(/\/+$/, "")}/set-password#${token}${defaultPassword ? "." + defaultPassword : ""}`;
+export const setupLink = (webUrl: string, token: string) => `${webUrl.replace(/\/+$/, "")}/set-password#${token}`;
 
-async function setupRow(db: Queryable, token: string, lock = false) {
-  const row = await db.one(
-    `SELECT t.id, t.user_id, t.fresh_keys, u.email, u.password_salt, u.kdf_memory, u.kdf_passes, u.kdf_parallelism
-       FROM password_setup_tokens t JOIN users u ON u.id = t.user_id
-      WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > now()${lock ? " FOR UPDATE OF t" : ""}`,
-    [await hashToken(token)],
+const ALREADY_SET = "you have already chosen your own password; sign in with it, or reset it if you forgot it";
+
+// revealSetup opens a link: it returns the email and the default password, once, and spends the link (and
+// every other open link for that person). A link without a password makes one, with a new key pair, and
+// ends every session.
+export async function revealSetup(deps: Deps, token: string): Promise<{ email: string; password: string }> {
+  const hash = await hashToken(token);
+  const gone = () => new Expired("this link was used or has expired; ask for a new one on the sign-in page");
+  const peek = await deps.db.one(
+    `SELECT password_sealed IS NULL AS fresh FROM password_setup_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
+    [hash],
   );
-  if (!row) throw new Expired("this link was used or has expired; ask for a new one");
-  return row;
-}
-
-// setupInfo tells the set-password page whose link it is and how to derive the default password's keys.
-export async function setupInfo(deps: Deps, token: string) {
-  const row = await setupRow(deps.db, token);
-  return {
-    email: row.email as string,
-    fresh: Boolean(row.fresh_keys) || !row.password_salt,
-    salt: row.password_salt ? Buffer.from(row.password_salt).toString("base64url") : "",
-    kdf: { memory: row.kdf_memory ?? KDF_DEFAULTS.memory, passes: row.kdf_passes ?? KDF_DEFAULTS.passes, parallelism: row.kdf_parallelism ?? KDF_DEFAULTS.parallelism },
-  };
-}
-
-// completeSetup sets the password from a link. With the default password's KEK the existing key pair is
-// re-wrapped; a fresh link makes a new one. Every session ends. Returns the new recovery key.
-export async function completeSetup(deps: Deps, token: string, currentKek: string, next: NewPassword): Promise<string> {
-  const kek = decode(next.kek, 32, "kek");
+  if (!peek) throw gone();
+  // Argon2id takes a few seconds, so a new default password is made before the transaction, not inside it.
+  const fresh = peek.fresh ? await newDefaultPassword() : null;
   return deps.db.transaction(async (tx) => {
-    const row = await setupRow(tx, token, true);
+    const row = await tx.one(
+      `SELECT t.user_id, t.password_sealed, u.email, u.auth_key_hash IS NOT NULL AND NOT u.password_is_default AS own
+         FROM password_setup_tokens t JOIN users u ON u.id = t.user_id
+        WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > now() FOR UPDATE OF t, u`,
+      [hash],
+    );
+    if (!row) throw gone();
     const userId = row.user_id as string;
-    let recoveryKey: string;
-    const userKey = row.fresh_keys || !currentKek ? null : await openUserKey(tx, userId, decode(currentKek, 32, "current_kek"));
-    if (userKey) {
-      await rewrapUserKey(tx, userId, userKey, kek);
-      recoveryKey = await newRecoveryKey(tx, userId, userKey);
+    if (row.own) throw new Expired(ALREADY_SET);
+    let password: string;
+    if (row.password_sealed) {
+      password = new TextDecoder().decode(await unwrap(deriveKey(token, LINK_PURPOSE), new Uint8Array(row.password_sealed), linkBound(userId)));
     } else {
-      if (!row.fresh_keys && (await hasUserKeys(tx, userId))) throw new Forbidden("this link needs the part after # that came in the email");
-      ({ recoveryKey } = await createUserKeys(tx, userId, kek));
+      if (!fresh) throw gone();
+      password = fresh.password;
+      await createUserKeys(tx, userId, decode(fresh.next.kek, 32, "kek"));
+      await storePassword(tx, userId, fresh.next, true);
+      await endAllSessions(tx, userId);
     }
-    await storePassword(tx, userId, next);
-    await tx.exec(`UPDATE password_setup_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [userId]);
-    await endAllSessions(tx, userId);
-    return recoveryKey;
+    await tx.exec(`UPDATE password_setup_tokens SET used_at = now(), password_sealed = NULL WHERE user_id = $1 AND used_at IS NULL`, [userId]);
+    return { email: row.email as string, password };
   });
 }
 
-// sendNewLink emails a fresh set-password link to someone who still has the default password (their first
-// link was lost). It says nothing about whether the email has an account.
+// sendNewLink emails a link to someone without a password of their own: still on the default one (their
+// first link was lost or used), or with none yet. Nothing changes until the link is opened. It says nothing
+// about whether the email has an account.
 export async function sendNewLink(deps: Deps, rawEmail: string): Promise<void> {
   const email = normalise(rawEmail);
   if ((await deps.redis.incr(`pw:newlink:${email}`, 60 * 60)) > 3) throw new RateLimited("too many links asked for; wait an hour");
-  const user = await deps.db.one(`SELECT id, email FROM users WHERE lower(email) = $1 AND password_is_default`, [email]);
+  const user = await deps.db.one(
+    `SELECT id, email FROM users WHERE lower(email) = $1 AND (auth_key_hash IS NULL OR password_is_default)`,
+    [email],
+  );
   if (!user) return;
-  const token = await createSetupToken(deps.db, user.id, true);
+  const token = await createSetupToken(deps.db, user.id);
   await deps.mailer.send(setPasswordEmail(user.email, setupLink(deps.config.webUrl, token), false));
 }
 

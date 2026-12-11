@@ -10,8 +10,10 @@ import CopyCommand from "./copy-command";
 import OAuthButtons from "./oauth-buttons";
 import PasswordForm from "./password-form";
 
-export default async function AuthPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const rawNext = (await searchParams).next;
+export default async function AuthPage({ searchParams }: { searchParams: Promise<{ next?: string | string[]; email?: string | string[] }> }) {
+  const params = await searchParams;
+  const rawNext = params.next;
+  const email = (Array.isArray(params.email) ? params.email[0] : params.email) ?? "";
   const next = (Array.isArray(rawNext) ? rawNext[0] : rawNext) ?? "";
   // Only allow same-site relative paths; reject "//host" protocol-relative URLs.
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : undefined;
@@ -36,7 +38,7 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   } else if (server.passwords) {
     body = <>
       <h1>Sign in to Envi</h1>
-      <AccountPasswordForm next={safeNext} />
+      <AccountPasswordForm next={safeNext} initialEmail={email} />
       <div className="auth-divider"><span>or</span></div>
       <OAuthButtons />
       <small>Your password never leaves this device. After it, we email you a code to make sure it&apos;s you.</small>

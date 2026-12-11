@@ -154,7 +154,7 @@ export async function setAccountPassword(c: Ctx) {
   try {
     const result = await passwords.setPassword(c.env.deps, c.get("userId"), newPassword(body), {
       authKey: body.current_auth_key, kek: body.current_kek,
-    });
+    }, c.get("userKey") ?? null);
     return signedInReply(c, c.get("userId"), result.userKey, result.recoveryKey ? { recovery_key: result.recoveryKey } : {});
   } catch (err) {
     if (err instanceof Forbidden) return fail(c, 403, "wrong_password", "the current password is wrong");
@@ -162,34 +162,22 @@ export async function setAccountPassword(c: Ctx) {
   }
 }
 
-// POST /auth/password-setup/start {token}: whose set-password link this is, and the default password's salt.
-export async function startPasswordSetup(c: Ctx) {
+// POST /auth/password-setup {token}: opens a set-password link: the email and the default password, once.
+export async function openPasswordLink(c: Ctx) {
   if (c.env.deps.users) return passwordsOff(c);
   if (await throttled(c, `setup:${clientIp(c)}`, 60, 60 * 60)) return tooMany(c);
   const body = await readBody(c, { token: "string" });
-  if (!body?.token) return fail(c, 400, "invalid_request", "token required");
+  if (!body || !/^[0-9a-f]{64}$/.test(body.token)) return fail(c, 400, "invalid_request", "token required");
   try {
-    return c.json(await passwords.setupInfo(c.env.deps, body.token));
+    const opened = await passwords.revealSetup(c.env.deps, body.token);
+    c.header("Cache-Control", "no-store");
+    return c.json(opened);
   } catch (err) {
     return passwordFailure(c, err);
   }
 }
 
-// POST /auth/password-setup {token, current_kek, salt, kdf_*, auth_key, kek}: sets the password from a link.
-export async function completePasswordSetup(c: Ctx) {
-  if (c.env.deps.users) return passwordsOff(c);
-  if (await throttled(c, `setup:${clientIp(c)}`, 60, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { ...NEW_PASSWORD, token: "string", current_kek: "string" });
-  if (!body?.token) return fail(c, 400, "invalid_request", "token, salt, kdf settings, auth_key and kek required");
-  try {
-    const recoveryKey = await passwords.completeSetup(c.env.deps, body.token, body.current_kek, newPassword(body));
-    return c.json({ recovery_key: recoveryKey });
-  } catch (err) {
-    return passwordFailure(c, err);
-  }
-}
-
-// POST /auth/password-setup/new-link {email}: emails a new link to someone still on the default password.
+// POST /auth/password-setup/new-link {email}: emails a link to someone without a password of their own.
 export async function newPasswordLink(c: Ctx) {
   if (c.env.deps.users) return passwordsOff(c);
   if (await throttled(c, `newlink:${clientIp(c)}`, 20, 60 * 60)) return tooMany(c);

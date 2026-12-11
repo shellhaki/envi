@@ -11,41 +11,27 @@
 // emails). It prints counts and ids, never a value, a key, a password or a link.
 //
 // Step 0 gives every person without a key pair a random default password, their key pair wrapped by it,
-// and a set-password link carrying the password after the # (browsers never send that part to a server).
-// The default password exists only in this process's memory and in that email.
+// and a set-password link. The link's page shows the password once: it is stored wrapped by a key from the
+// link's token, which only the email holds, and cleared when the link is opened.
 // Step 1 moves each environment's values (every version) and each project's key-value store to a new data
 // key, sealed to every member and wrapped as escrow, checking each value before it commits.
 
-import { argon2idAsync } from "@noble/hashes/argon2.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha256 } from "@noble/hashes/sha2.js";
 import pg from "pg";
 import { loadConfig } from "../src/config";
 import { makeDb, useTypes, type Db, type Queryable } from "../src/db";
 import type { Deps } from "../src/deps";
-import { randomBytes } from "../src/envelope";
 import { setPasswordEmail } from "../src/emails/password";
 import type { Message } from "../src/mail";
 import { memoryRedis } from "../src/redis";
 import { createUserKeys, moveScope, phase, verifyScope, type Scope } from "../src/services/keys";
-import { createSetupToken, KDF_DEFAULTS, setupLink, storePassword, type Kdf } from "../src/services/passwords";
+import { createSetupToken, newDefaultPassword, setupLink, storePassword } from "../src/services/passwords";
 import { endAllSessions } from "../src/services/sessions";
 import { makeDeps } from "../src/setup";
 
 export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; log?: (line: string) => void };
 
-const text = new TextEncoder();
-
-// derivePasswordKeys is the same derivation as the CLI's password.go and the web's lib/password.ts.
-export async function derivePasswordKeys(password: string, salt: Uint8Array, kdf: Kdf) {
-  const master = await argon2idAsync(text.encode(password.normalize("NFC")), salt, { m: kdf.memory, t: kdf.passes, p: kdf.parallelism, dkLen: 32 });
-  return {
-    authKey: hkdf(sha256, master, undefined, text.encode("envi/auth/v1"), 32),
-    kek: hkdf(sha256, master, undefined, text.encode("envi/kek/v1"), 32),
-  };
-}
-
-const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+// Same derivation as the CLI and the web; kept exported for the tests.
+export { derivePasswordKeys } from "../src/services/passwords";
 
 export async function run(deps: Deps, options: Options = {}): Promise<{ ok: boolean; counts: Record<string, number> }> {
   const log = options.log ?? console.log;
@@ -87,15 +73,12 @@ export async function run(deps: Deps, options: Options = {}): Promise<{ ok: bool
       [options.only || null],
     );
     for (const person of people) {
-      const password = b64(randomBytes(24));
-      const salt = randomBytes(16);
-      const kdf = KDF_DEFAULTS;
-      const keys = await derivePasswordKeys(password, salt, kdf);
+      const { password, next } = await newDefaultPassword();
       const link = await unit(async (tx) => {
-        await createUserKeys(tx, person.id, keys.kek);
-        await storePassword(tx, person.id, { salt: b64(salt), kdf, authKey: b64(keys.authKey), kek: b64(keys.kek) }, true);
+        await createUserKeys(tx, person.id, Buffer.from(next.kek, "base64url"));
+        await storePassword(tx, person.id, next, true);
         await endAllSessions(tx, person.id);
-        return setupLink(deps.config.webUrl, await createSetupToken(tx, person.id, false), password);
+        return setupLink(deps.config.webUrl, await createSetupToken(tx, person.id, password));
       });
       emails.push(setPasswordEmail(person.email, link, true));
       add("people given a default password");

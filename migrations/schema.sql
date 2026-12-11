@@ -278,13 +278,15 @@ CREATE TABLE trusted_devices (
 );
 CREATE INDEX trusted_devices_user_idx ON trusted_devices(user_id);
 
--- Set-password links. fresh_keys: the link carries no default password, so setting a password makes a
--- new key pair (team members then re-share access).
+-- Set-password links. Each shows a default password once. password_sealed: that password, wrapped by a key
+-- from the link's token. fresh_keys: the link carries none, so opening it makes a new default password and
+-- a new key pair (team members then re-share access).
 CREATE TABLE password_setup_tokens (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash bytea NOT NULL UNIQUE,
   fresh_keys boolean NOT NULL DEFAULT false,
+  password_sealed bytea,
   expires_at timestamptz NOT NULL,
   used_at    timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()

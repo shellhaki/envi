@@ -7,10 +7,11 @@ import { createSession, sessionCookie, sessionOptions } from "@/lib/web-session"
 export const deviceCookie = "envi_device";
 const deviceOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/api/auth", maxAge: 30 * 24 * 60 * 60 };
 
-// forward sends a checked body to the API and passes its reply on.
+// forward sends a checked body to the API and passes its reply on. Never cached: some replies carry a
+// default password.
 export async function forward(path: string, body: string) {
   const response = await upstream(path, { method: "POST", body });
-  return new Response(await response.text(), { status: response.status, headers: { "Content-Type": "application/json" } });
+  return new Response(await response.text(), { status: response.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
 
 // signInStep sends a sign-in step to the API. Tokens in the reply go into the session cookie (and a device

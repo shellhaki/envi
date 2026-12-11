@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createSetupToken, storePassword } from "../src/services/passwords";
+import { createSetupToken, derivePasswordKeys, newDefaultPassword, storePassword } from "../src/services/passwords";
 import { createUserKeys } from "../src/services/keys";
 import { fromBase32 } from "../src/services/keys";
 import { hotp } from "../src/services/twoFactor";
@@ -249,53 +249,88 @@ describe("two-step sign-in", () => {
 });
 
 describe("set-password links", () => {
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+
   // As the re-encryption script leaves someone: a default password, a key pair under it, a link.
   async function defaultPasswordUser(deps: TestDeps) {
     const user = await newUser(deps);
-    const kek = key();
-    const s = salt();
-    await createUserKeys(deps.db, user.userId, Buffer.from(kek, "base64url"));
-    await storePassword(deps.db, user.userId, { salt: s, kdf: { memory: 65536, passes: 3, parallelism: 1 }, authKey: key(), kek }, true);
-    const token = await createSetupToken(deps.db, user.userId, false);
-    return { ...user, kek, salt: s, setupToken: token };
+    const { password, next } = await newDefaultPassword();
+    await createUserKeys(deps.db, user.userId, Buffer.from(next.kek, "base64url"));
+    await storePassword(deps.db, user.userId, next, true);
+    const setupToken = await createSetupToken(deps.db, user.userId, password);
+    return { ...user, password, setupToken };
   }
 
-  test("the link re-wraps the key pair with the chosen password and ends every session", async () => {
+  // keysOf derives a password's keys the way a device does, from the salt the server hands out.
+  async function keysOf(deps: TestDeps, email: string, password: string) {
+    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email } });
+    const keys = await derivePasswordKeys(password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
+    return { authKey: b64(keys.authKey), kek: b64(keys.kek) };
+  }
+
+  const ownPassword = () => ({ salt: salt(), ...kdf, auth_key: key(), kek: key(), current_auth_key: "", current_kek: "" });
+
+  test("the link shows the default password once; signed in with it, the person chooses their own", async () => {
     const deps = await testDeps();
     const u = await defaultPasswordUser(deps);
-    expect((await call(deps, "/me", { token: u.token })).json.DefaultPassword).toBe(true);
-    const info = await call(deps, "/auth/password-setup/start", { method: "POST", body: { token: u.setupToken } });
-    expect(info.json).toEqual({ email: u.email, fresh: false, salt: u.salt, kdf: { memory: 65536, passes: 3, parallelism: 1 } });
+    const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } });
+    expect(opened.status).toBe(200);
+    expect(opened.json).toEqual({ email: u.email, password: u.password });
+    expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } })).status).toBe(401);
 
-    const authKey = key(), kek = key();
-    const body = { token: u.setupToken, current_kek: u.kek, salt: salt(), ...kdf, auth_key: authKey, kek };
-    expect((await call(deps, "/auth/password-setup", { method: "POST", body: { ...body, current_kek: key() } })).status).toBe(403);
-    const done = await call(deps, "/auth/password-setup", { method: "POST", body });
-    expect(done.status).toBe(200);
-    expect(done.json.recovery_key).toBeString();
-    expect((await call(deps, "/me", { token: u.token })).status).toBe(401);
-    // Used once.
-    expect((await call(deps, "/auth/password-setup", { method: "POST", body })).status).toBe(401);
-    const signedIn = await signIn(deps, u.email, authKey, kek);
-    expect((await call(deps, "/me", { token: signedIn.json.access_token })).json).toMatchObject({ DefaultPassword: false, KeyInSession: true });
+    const old = await keysOf(deps, u.email, u.password);
+    const session = await signIn(deps, u.email, old.authKey, old.kek);
+    expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: true });
+    // The session's key stands in for the current password, which the person just typed.
+    const own = ownPassword();
+    const set = await call(deps, "/me/password", { method: "POST", token: session.json.access_token, body: own });
+    expect(set.status).toBe(200);
+    expect(set.json.recovery_key).toBeString();
+    expect((await call(deps, "/me", { token: set.json.access_token })).json).toMatchObject({ DefaultPassword: false, KeyInSession: true });
+    expect((await signIn(deps, u.email, old.authKey, old.kek)).status).toBe(401);
+    expect((await signIn(deps, u.email, own.auth_key, own.kek)).status).toBe(200);
+    // From now on, changing it needs the current password again.
+    expect((await call(deps, "/me/password", { method: "POST", token: set.json.access_token, body: ownPassword() })).status).toBe(403);
   });
 
-  test("a new link goes only to someone still on the default password, and makes a fresh key pair", async () => {
+  test("a link opened after the person chose their own password shows nothing", async () => {
+    const deps = await testDeps();
+    const u = await defaultPasswordUser(deps);
+    const spare = await createSetupToken(deps.db, u.userId, u.password);
+    const old = await keysOf(deps, u.email, u.password);
+    const session = await signIn(deps, u.email, old.authKey, old.kek);
+    expect((await call(deps, "/me/password", { method: "POST", token: session.json.access_token, body: ownPassword() })).status).toBe(200);
+    for (const token of [u.setupToken, spare]) {
+      expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token } })).status).toBe(401);
+    }
+  });
+
+  test("a new link goes only to someone without their own password, and opening it makes a default password", async () => {
     const deps = await testDeps();
     const u = await defaultPasswordUser(deps);
     const p = await passwordUser(deps);
+    const plain = await newUser(deps);
     const before = deps.mailer.sent.length;
     expect((await call(deps, "/auth/password-setup/new-link", { method: "POST", body: { email: p.email } })).status).toBe(202);
     expect((await call(deps, "/auth/password-setup/new-link", { method: "POST", body: { email: "nobody@example.com" } })).status).toBe(202);
     expect(deps.mailer.sent.length).toBe(before);
 
-    expect((await call(deps, "/auth/password-setup/new-link", { method: "POST", body: { email: u.email } })).status).toBe(202);
-    const mail = deps.mailer.sent.at(-1)!;
-    expect(mail.to).toBe(u.email);
-    const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
-    expect((await call(deps, "/auth/password-setup/start", { method: "POST", body: { token } })).json.fresh).toBe(true);
-    const done = await call(deps, "/auth/password-setup", { method: "POST", body: { token, current_kek: "", salt: salt(), ...kdf, auth_key: key(), kek: key() } });
-    expect(done.status).toBe(200);
+    for (const person of [u, plain]) {
+      expect((await call(deps, "/auth/password-setup/new-link", { method: "POST", body: { email: person.email } })).status).toBe(202);
+      const mail = deps.mailer.sent.at(-1)!;
+      expect(mail.to).toBe(person.email);
+      // Asking changes nothing: the old password still works until the link is opened.
+      const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
+      const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
+      expect(opened.status).toBe(200);
+      expect(opened.json.password).toHaveLength(32);
+      expect((await call(deps, "/me", { token: person.token })).status).toBe(401);
+      const keys = await keysOf(deps, person.email, opened.json.password);
+      const session = await signIn(deps, person.email, keys.authKey, keys.kek);
+      expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: true });
+    }
+    // The first link died with the new one's opening.
+    expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } })).status).toBe(401);
   });
 });
 

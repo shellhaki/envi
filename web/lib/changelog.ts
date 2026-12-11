@@ -11,6 +11,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-11",
+    title: "A simpler first sign-in",
+    summary: "The sign-in form asks for your email and password together. Your password email now shows a temporary password once; you sign in with it, then choose your own and turn on two-step sign-in.",
+    changes: [
+      "Email and password are on one form, followed by the emailed code and, when it's on, the authenticator code.",
+      "The link in \"Your Envi password\" shows a temporary password once, then stops working. Lost it? Choose \"email me one\" on the sign-in page.",
+      "Before the dashboard, Envi asks you to replace a temporary password with your own and to turn on two-step sign-in.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "Passwords, two-step sign-in and a key for every environment",
     summary: "Your secrets are now protected by keys that only your password unlocks, instead of one server key for everyone. Read why in the blog post: envisecrets.com/blog/one-key-was-too-few.",

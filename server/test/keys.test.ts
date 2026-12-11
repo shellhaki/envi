@@ -185,7 +185,7 @@ describe("the re-encryption script", () => {
     const dry = await run(deps, { only: env.ID, dryRun: true, log: (l) => lines.push(l) });
     expect(dry.counts["environment values moved"]).toBe(3);
     expect(await encryptionOf(deps, env.ID)).toBe("master");
-    expect(deps.mailer.sent.filter((m) => m.subject === "Set your Envi password")).toHaveLength(0);
+    expect(deps.mailer.sent.filter((m) => m.subject === "Your Envi password")).toHaveLength(0);
 
     const real = await run(deps, { only: env.ID, log: (l) => lines.push(l) });
     expect(real.counts).toMatchObject({ "people given a default password": 2, "environment values moved": 3, "project values moved": 1, "emails sent": 2 });
@@ -194,16 +194,20 @@ describe("the re-encryption script", () => {
     expect(lines.join("\n")).not.toMatch(/first|second|set-password|#/);
     // The owner's old session ended; the link sets a password and signs in with the key.
     expect((await get(deps, owner.token, env.ID)).status).toBe(401);
-    const mail = deps.mailer.sent.findLast((m) => m.to === owner.email && m.subject === "Set your Envi password")!;
-    const [, token, defaultPassword] = mail.text.match(/set-password#([0-9a-f]{64})\.([A-Za-z0-9_-]{32})/)!;
-    const info = await call(deps, "/auth/password-setup/start", { method: "POST", body: { token } });
-    const old = await derivePasswordKeys(defaultPassword, Buffer.from(info.json.salt, "base64url"), info.json.kdf);
+    const mail = deps.mailer.sent.findLast((m) => m.to === owner.email && m.subject === "Your Envi password")!;
+    const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
+    const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
+    expect(opened.json.email).toBe(owner.email);
+    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email: owner.email } });
+    const old = await derivePasswordKeys(opened.json.password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
+    const first = await signIn(deps, owner.email, Buffer.from(old.authKey).toString("base64url"), Buffer.from(old.kek).toString("base64url"));
+    expect(first.status).toBe(200);
     const authKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
     const kek = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
     const salt = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
-    const set = await call(deps, "/auth/password-setup", {
-      method: "POST",
-      body: { token, current_kek: Buffer.from(old.kek).toString("base64url"), salt, kdf_memory: 65536, kdf_passes: 3, kdf_parallelism: 1, auth_key: authKey, kek },
+    const set = await call(deps, "/me/password", {
+      method: "POST", token: first.json.access_token,
+      body: { salt, kdf_memory: 65536, kdf_passes: 3, kdf_parallelism: 1, auth_key: authKey, kek, current_auth_key: "", current_kek: "" },
     });
     expect(set.status).toBe(200);
     await cutoverFor(deps, env.ID);

@@ -18,13 +18,13 @@ ${paragraphs.map((p) => `<p style="margin:0 0 16px;color:#475467;font-size:14px;
 export function setPasswordEmail(to: string, link: string, moved: boolean): Message {
   const intro = moved
     ? "Envi now protects your secrets with keys that only your password unlocks. A copy of our database, or the server key we used before, no longer decrypts them."
-    : "You asked for a new link to set your Envi password.";
-  const next = "Choose a password, then set up two-step sign-in with any authenticator app. You'll get a recovery key to keep somewhere safe: it is the only way back in if you forget your password.";
-  const text = `${intro}\n\n${next}\n\nSet your password: ${link}\n\nEnvi never asks for your password by email. The link works once and expires in 7 days.`;
+    : "You asked for a link to get your Envi password.";
+  const next = "Open the link to see your temporary password. It is shown once. Sign in with it, then choose your own password and set up two-step sign-in with any authenticator app.";
+  const text = `${intro}\n\n${next}\n\nSee your password: ${link}\n\nEnvi never asks for your password by email. The link works once and expires in 7 days.`;
   return {
     to,
-    subject: moved ? "Set your Envi password" : "Your new Envi password link",
+    subject: moved ? "Your Envi password" : "Your new Envi password link",
     text,
-    html: card("Set your password", [escapeHtml(intro), escapeHtml(next)], { href: link, label: "Set your password" }),
+    html: card("Your Envi password", [escapeHtml(intro), escapeHtml(next)], { href: link, label: "See your password" }),
   };
 }
