@@ -53,12 +53,13 @@ export async function startTotp(c: Ctx) {
   }
 }
 
-// POST /me/totp/confirm {code}: turns two-step sign-in on and returns ten recovery codes, once.
+// POST /me/totp/confirm {code}: turns two-step sign-in on.
 export async function confirmTotp(c: Ctx) {
   const body = await readBody(c, { code: "string" });
   if (!body?.code) return fail(c, 400, "invalid_request", "code required");
   try {
-    return c.json({ recovery_codes: await twoFactor.confirmTotp(c.env.deps, c.get("userId"), c.get("userKey") ?? null, body.code) });
+    await twoFactor.confirmTotp(c.env.deps, c.get("userId"), c.get("userKey") ?? null, body.code);
+    return c.json({ two_factor: true });
   } catch (err) {
     return keyFailure(c, err);
   }

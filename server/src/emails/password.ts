@@ -1,17 +1,6 @@
 import type { Message } from "../mail";
 import { escapeHtml } from "./html";
-
-function card(title: string, paragraphs: string[], button: { href: string; label: string }): string {
-  return `<!doctype html>
-<html><body style="margin:0;padding:32px 16px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0c111d;">
-<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e7ec;border-radius:12px;padding:32px;">
-<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#667085;">Envi</p>
-<h1 style="margin:0 0 16px;font-size:20px;">${title}</h1>
-${paragraphs.map((p) => `<p style="margin:0 0 16px;color:#475467;font-size:14px;line-height:1.6;">${p}</p>`).join("\n")}
-<a href="${escapeHtml(button.href)}" style="display:inline-block;margin-top:8px;background:#0c111d;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:8px;">${button.label}</a>
-<p style="margin:24px 0 0;color:#98a2b3;font-size:12px;line-height:1.5;">Envi never asks for your password by email. The link works once and expires in 7 days.</p>
-</div></body></html>`;
-}
+import { fallbackLink, layout } from "./layout";
 
 // setPasswordEmail carries a set-password link. `moved` is the one sent when Envi switched to keys
 // protected by passwords; otherwise it is a new link someone asked for.
@@ -25,6 +14,14 @@ export function setPasswordEmail(to: string, link: string, moved: boolean): Mess
     to,
     subject: moved ? "Your Envi password" : "Your new Envi password link",
     text,
-    html: card("Your Envi password", [escapeHtml(intro), escapeHtml(next)], { href: link, label: "See your password" }),
+    html: layout({
+      preheader: "Your temporary password is one click away. The link works once.",
+      title: moved ? "Your secrets now have their own keys" : "Your password link",
+      highlight: moved ? "keys" : "password",
+      body: [escapeHtml(intro), escapeHtml(next)],
+      button: { href: link, label: "See your password" },
+      after: ["The link works once and expires in 7 days. Envi never asks for your password by email.", fallbackLink(link)],
+      footer: moved ? "Sent once to everyone with an Envi account, for the move to password-protected keys." : "You asked for this link on the Envi sign-in page.",
+    }),
   };
 }

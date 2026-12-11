@@ -61,7 +61,7 @@ export const POSTS: Post[] = [
           { list: [
             "Look for an email titled \"Your Envi password\". Its link shows a temporary password once, works once and expires in 7 days. If you can't find it, type your email on the sign-in page and choose \"email me one\".",
             "Sign in with your email and the temporary password. Envi then asks you to choose your own password: save the recovery key it shows somewhere safe, such as a password manager or a printout. It is the only way back to your secrets if you forget your password; we can't reset it for you.",
-            "Then turn on two-step sign-in with any authenticator app (Google Authenticator, 1Password, Aegis, Authy and others), and save its ten recovery codes. Envi asks for both before the dashboard.",
+            "Then turn on two-step sign-in with any authenticator app (Google Authenticator, 1Password, Aegis, Authy and others), then save your recovery key. Envi asks for both before the dashboard.",
             "Update the CLI with `envi update now`, then sign in again with `envi`.",
             "CI and servers: service tokens keep working. A token picks up its new key the first time it's used, so make sure each one runs at least once before the switch-over, or create a new one.",
           ] },

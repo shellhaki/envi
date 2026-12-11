@@ -4,6 +4,7 @@
 //   bun scripts/reencrypt.ts --only <env id>      one environment (and its people and project), for a trial
 //   bun scripts/reencrypt.ts                      everyone and everything, then the set-password emails
 //   bun scripts/reencrypt.ts --verify             opens every moved value through escrow, writes nothing
+//   bun scripts/reencrypt.ts --resend             a new link to everyone still on a default password
 //   bun scripts/reencrypt.ts --cutover            deletes the escrow copies: from then on only people's
 //                                                 keys and service tokens open anything
 //
@@ -28,7 +29,7 @@ import { createSetupToken, newDefaultPassword, setupLink, storePassword } from "
 import { endAllSessions } from "../src/services/sessions";
 import { makeDeps } from "../src/setup";
 
-export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; log?: (line: string) => void };
+export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; resend?: boolean; log?: (line: string) => void };
 
 // Same derivation as the CLI and the web; kept exported for the tests.
 export { derivePasswordKeys } from "../src/services/passwords";
@@ -54,6 +55,7 @@ export async function run(deps: Deps, options: Options = {}): Promise<{ ok: bool
   }
 
   if (options.cutover) return cutover(deps, log);
+  if (options.resend) return resend(deps, log);
 
   if (!deps.config.encryptionKey) throw new Error("ENVI_ENCRYPTION_KEY is required to move values");
   if ((await phase(db)) === "keys") throw new Error("the move is finished (phase 'keys'); nothing to do");
@@ -148,6 +150,24 @@ async function allScopes(db: Queryable, only: string): Promise<Scope[]> {
   ];
 }
 
+// resend emails a new link to everyone still on a default password (their first email was lost). The link
+// carries no password: opening it makes a new one and a new key pair. Before cutover that loses nothing,
+// because escrow gives the new key pair its access back.
+async function resend(deps: Deps, log: (line: string) => void) {
+  if ((await phase(deps.db)) === "keys") throw new Error("after cutover a new key pair would lose access; people use \"email me one\" instead");
+  const people = await deps.db.query(`SELECT id, email FROM users WHERE password_is_default ORDER BY created_at`);
+  const emails: Message[] = [];
+  for (const person of people) {
+    const token = await createSetupToken(deps.db, person.id);
+    emails.push(setPasswordEmail(person.email, setupLink(deps.config.webUrl, token), true));
+  }
+  const failed = emails.length ? await deps.mailer.sendMany(emails) : 0;
+  const counts: Record<string, number> = { "people on a default password": people.length, "emails sent": emails.length - failed };
+  if (failed) counts["emails failed"] = failed;
+  log(`resend: ${summary(counts)}`);
+  return { ok: !failed || failed < emails.length, counts };
+}
+
 async function cutover(deps: Deps, log: (line: string) => void) {
   const { db } = deps;
   const left = await db.one(
@@ -182,6 +202,7 @@ function parseArgs(argv: string[]): Options {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--verify") options.verify = true;
     else if (arg === "--cutover") options.cutover = true;
+    else if (arg === "--resend") options.resend = true;
     else if (arg === "--only") options.only = argv[++i] ?? "";
     else throw new Error(`unknown argument ${arg}`);
   }

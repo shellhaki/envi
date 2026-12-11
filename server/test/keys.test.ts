@@ -222,6 +222,27 @@ describe("the re-encryption script", () => {
     expect(again.counts["environments already moved"]).toBe(1);
   });
 
+  test("--resend gives a lost first email a new link, and the new key pair still opens the values", async () => {
+    const deps = await testDeps();
+    const owner = await newUser(deps);
+    const { env } = await newProject(deps, owner);
+    await put(deps, owner.token, env.ID, { A: "1" });
+    await setPhase(deps, "master");
+    await run(deps, { only: env.ID, log: () => {} });
+    const resent = await run(deps, { resend: true, log: () => {} });
+    expect(resent.counts["emails sent"]).toBeGreaterThanOrEqual(1);
+    const mail = deps.mailer.sent.findLast((m) => m.to === owner.email)!;
+    const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
+    const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
+    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email: owner.email } });
+    const keys = await derivePasswordKeys(opened.json.password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
+    const session = await signIn(deps, owner.email, Buffer.from(keys.authKey).toString("base64url"), Buffer.from(keys.kek).toString("base64url"));
+    expect((await get(deps, session.json.access_token, env.ID)).json).toEqual({ A: "1" });
+    await setPhase(deps, "keys");
+    await expect(run(deps, { resend: true, log: () => {} })).rejects.toThrow("after cutover");
+    await setPhase(deps, "escrow");
+  });
+
   test("cutover refuses while values still use the server key", async () => {
     const deps = await testDeps();
     const owner = await newUser(deps);

@@ -15,6 +15,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "A simpler first sign-in",
     summary: "The sign-in form asks for your email and password together. Your password email now shows a temporary password once; you sign in with it, then choose your own and turn on two-step sign-in.",
     changes: [
+      "First sign-in is one guided screen: choose your password, set up your authenticator app, save your recovery key, done. Steps you've already done are skipped.",
+      "One recovery key instead of two kinds of code: it resets a forgotten password and gets you past a lost phone. The ten two-step recovery codes are gone.",
+      "Settings is reorganised into cards, with changes opening in a side panel.",
       "Email and password are on one form, followed by the emailed code and, when it's on, the authenticator code.",
       "The link in \"Your Envi password\" shows a temporary password once, then stops working. Lost it? Choose \"email me one\" on the sign-in page.",
       "Before the dashboard, Envi asks you to replace a temporary password with your own and to turn on two-step sign-in.",

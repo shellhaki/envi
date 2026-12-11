@@ -74,7 +74,7 @@ export default function AccountPasswordForm({ next, initialEmail = "" }: { next?
       <label>Password<input autoFocus={Boolean(initialEmail)} required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
     </>,
     code: <label>Code from your email<input autoFocus required type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" /></label>,
-    totp: <label>Code from your authenticator app<input autoFocus required type="text" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456, or a recovery code" /></label>,
+    totp: <label>Code from your authenticator app<input autoFocus required type="text" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456, or your recovery key" /></label>,
   };
   const label = { password: "Sign in", code: "Verify and continue", totp: "Verify and continue" }[step];
 

@@ -67,8 +67,16 @@ export function resendMailer(apiKey: string, from: string): Mailer {
         try {
           await post("/emails/batch", chunk.map(toResend));
         } catch (err) {
-          console.error(`batch send failed: ${(err as Error).message}`);
-          failed += chunk.length;
+          // Resend refuses a whole batch for one bad address, so each message is tried on its own.
+          console.error(`batch send failed, sending one by one: ${(err as Error).message}`);
+          for (const m of chunk) {
+            try {
+              await post("/emails", toResend(m));
+            } catch {
+              failed++;
+            }
+            await sleep(600); // Resend allows a few requests a second
+          }
         }
       }
       return failed;

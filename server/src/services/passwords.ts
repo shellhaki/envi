@@ -14,7 +14,7 @@ import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import { createUserKeys, newRecoveryKey, openUserKey, openWithRecoveryKey, rewrapUserKey, userPublicKey } from "./keys";
 import { checkLoginCode, sendLoginCode } from "./login";
 import { endAllSessions } from "./sessions";
-import { checkTotp, deviceTrusted, looksLikeRecoveryCode, totpEnabled, useRecoveryCode } from "./twoFactor";
+import { checkTotp, deviceTrusted, looksLikeRecoveryCode, looksLikeRecoveryKey, totpEnabled, useRecoveryCode, useRecoveryKey } from "./twoFactor";
 
 // The weakest Argon2id settings a client may use, and the most it may be asked to spend.
 export const KDF_DEFAULTS = { memory: 65536, passes: 3, parallelism: 1 };
@@ -170,16 +170,20 @@ export async function verifyEmailCode(deps: Deps, challenge: string, code: strin
   return { userId: state.userId, userKey, next: "" };
 }
 
-// verifyTotpCode is the third step: an authenticator code, or a recovery code (which turns two-step
-// sign-in off so it can be set up again).
+// verifyTotpCode is the third step: an authenticator code, or the recovery key for a lost phone (which
+// turns two-step sign-in off so it can be set up again).
 export async function verifyTotpCode(deps: Deps, challenge: string, code: string, kek: string): Promise<StepResult & { usedRecoveryCode: boolean }> {
   const [key, state] = await readChallenge(deps, challenge);
   if (state.stage !== "totp") throw new Expired("enter the emailed code first");
   const userKey = await openUserKey(deps.db, state.userId, decode(kek, 32, "kek"));
   if (!userKey) throw new Forbidden("this account has no key");
-  const usedRecoveryCode = looksLikeRecoveryCode(code);
-  if (usedRecoveryCode) await useRecoveryCode(deps, state.userId, code);
-  else await checkTotp(deps, state.userId, userKey, code);
+  let usedRecoveryCode = true;
+  if (looksLikeRecoveryKey(code)) await useRecoveryKey(deps, state.userId, code);
+  else if (looksLikeRecoveryCode(code)) await useRecoveryCode(deps, state.userId, code);
+  else {
+    await checkTotp(deps, state.userId, userKey, code);
+    usedRecoveryCode = false;
+  }
   await deps.redis.del(key);
   return { userId: state.userId, userKey, next: "", usedRecoveryCode };
 }
@@ -278,8 +282,8 @@ export async function startRecovery(deps: Deps, rawEmail: string): Promise<void>
 
 export type Recovery = { email: string; code: string; recoveryKey: string; twoFactorCode: string; next: NewPassword };
 
-// recoverAccount sets a new password after a forgotten one: the emailed code, plus the authenticator (or a
-// recovery code) when two-step sign-in is on. With the recovery key, the key pair and all access survive;
+// recoverAccount sets a new password after a forgotten one: the emailed code, plus the recovery key when
+// two-step sign-in is on. With the recovery key, the key pair and all access survive;
 // without it, a new key pair is made and teammates re-share access. Every session ends.
 export async function recoverAccount(deps: Deps, input: Recovery): Promise<string> {
   const email = normalise(input.email);
@@ -289,11 +293,10 @@ export async function recoverAccount(deps: Deps, input: Recovery): Promise<strin
   const kek = decode(input.next.kek, 32, "kek");
   const userKey = input.recoveryKey ? await openWithRecoveryKey(deps.db, userId, input.recoveryKey) : null;
   await checkLoginCode(deps, email, input.code);
-  if (await totpEnabled(deps.db, userId)) {
-    if (!input.twoFactorCode) throw new Forbidden("enter a code from your authenticator, or a recovery code");
-    if (looksLikeRecoveryCode(input.twoFactorCode)) await useRecoveryCode(deps, userId, input.twoFactorCode);
-    else if (userKey) await checkTotp(deps, userId, userKey, input.twoFactorCode);
-    else throw new Forbidden("without your recovery key, use one of your two-step recovery codes");
+  // With two-step sign-in on, the recovery key stands in for the authenticator: it proves more than a code.
+  if (!userKey && (await totpEnabled(deps.db, userId))) {
+    if (input.twoFactorCode && looksLikeRecoveryCode(input.twoFactorCode)) await useRecoveryCode(deps, userId, input.twoFactorCode);
+    else throw new Forbidden("two-step sign-in is on, so resetting your password needs your recovery key");
   }
   return deps.db.transaction(async (tx) => {
     let recoveryKey: string;

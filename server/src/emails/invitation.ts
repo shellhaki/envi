@@ -1,6 +1,7 @@
 import type { Message } from "../mail";
 import type { Invitation } from "../services/invitations";
 import { escapeHtml } from "./html";
+import { fallbackLink, layout } from "./layout";
 
 export function invitationEmail(invitation: Invitation, projectName: string, webUrl: string): Message {
   const link = webUrl.replace(/\/+$/, "") + "/invite/" + invitation.Token;
@@ -9,7 +10,6 @@ export function invitationEmail(invitation: Invitation, projectName: string, web
   // The project name is whatever the inviter typed, so it is escaped in the HTML and kept to one line
   // in the subject.
   const name = escapeHtml(projectName);
-  const safeLink = escapeHtml(link);
   const safePermission = escapeHtml(permission);
   const subjectName = projectName.replace(/[\r\n]+/g, " ").trim();
 
@@ -19,16 +19,19 @@ export function invitationEmail(invitation: Invitation, projectName: string, web
     `If you don't have an Envi account yet, this link will let you create one with ${permission} access already waiting.\n\n` +
     `This invitation expires on ${expiry}.`;
 
-  const html = `<!doctype html>
-<html><body style="margin:0;padding:32px 16px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0c111d;">
-<div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e4e7ec;border-radius:12px;padding:32px;">
-<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#667085;">Envi</p>
-<h1 style="margin:0 0 16px;font-size:20px;">You&rsquo;re invited to ${name}</h1>
-<p style="margin:0 0 24px;color:#475467;font-size:14px;line-height:1.6;">You&rsquo;ve been invited to collaborate on <strong>${name}</strong> with <strong>${safePermission}</strong> access.</p>
-<a href="${safeLink}" style="display:inline-block;background:#0c111d;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:8px;">Accept invitation</a>
-<p style="margin:24px 0 0;color:#667085;font-size:13px;line-height:1.6;">Don&rsquo;t have an Envi account yet? This link creates one for you, with access already waiting.</p>
-<p style="margin:16px 0 0;color:#98a2b3;font-size:12px;line-height:1.6;">This invitation expires on ${expiry}. If the button doesn&rsquo;t work, copy this link:<br><span style="word-break:break-all;">${safeLink}</span></p>
-</div></body></html>`;
+  const html = layout({
+    preheader: `Join ${subjectName} on Envi, with ${permission} access.`,
+    title: `You're invited to ${subjectName}`,
+    highlight: "invited",
+    body: [
+      `You&rsquo;ve been invited to collaborate on <strong style="color:#000;">${name}</strong> with <strong style="color:#000;">${safePermission}</strong> access.`,
+      "No Envi account yet? The link makes one for you, with your access already waiting.",
+    ],
+    button: { href: link, label: "Accept invitation" },
+    after: [`This invitation expires on ${expiry}.`, fallbackLink(link)],
+    footer: "Someone on Envi invited this email address to a project.",
+    webUrl,
+  });
 
   return { to: invitation.Email, subject: `You're invited to ${subjectName} on Envi`, text, html };
 }

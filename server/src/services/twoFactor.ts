@@ -1,4 +1,4 @@
-// Two-step sign-in: TOTP authenticator codes, single-use recovery codes and remembered devices.
+// Two-step sign-in: TOTP authenticator codes, the recovery key as the way past a lost phone, and remembered devices.
 //
 // The TOTP secret is sealed to the person's public key, so checking a code needs their private key:
 // at sign-in it comes from the password (the KEK); in Settings, from the session.
@@ -8,10 +8,9 @@ import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
 import { open, randomBytes, seal } from "../envelope";
 import { Forbidden, Invalid, KeyMissing, RateLimited } from "../errors";
-import { base32, fromBase32, userPublicKey } from "./keys";
+import { base32, fromBase32, openWithRecoveryKey, userPublicKey } from "./keys";
 
 const STEP_SECONDS = 30;
-const RECOVERY_CODES = 10;
 export const TRUSTED_DEVICE_DAYS = 30;
 const GUESSES_PER_15_MINUTES = 10;
 
@@ -62,9 +61,9 @@ export async function startTotp(deps: Deps, userId: string) {
   return { secret: base32(secret), uri: otpauthUri(user!.email, secret) };
 }
 
-// confirmTotp turns two-step sign-in on once a code from the new secret checks out, and returns the
-// recovery codes (shown once).
-export async function confirmTotp(deps: Deps, userId: string, userKey: Uint8Array | null, code: string): Promise<string[]> {
+// confirmTotp turns two-step sign-in on once a code from the new secret checks out. There are no separate
+// recovery codes: the recovery key, which also resets a forgotten password, gets past a lost phone.
+export async function confirmTotp(deps: Deps, userId: string, userKey: Uint8Array | null, code: string): Promise<void> {
   if (!userKey) throw new KeyMissing("sign in with your password to set up two-step sign-in");
   const row = await deps.db.one(`SELECT totp_pending_sealed FROM users WHERE id = $1`, [userId]);
   if (!row?.totp_pending_sealed) throw new Invalid("start two-step setup first");
@@ -76,7 +75,7 @@ export async function confirmTotp(deps: Deps, userId: string, userKey: Uint8Arra
   await deps.db.exec(
     `UPDATE users SET totp_sealed = totp_pending_sealed, totp_pending_sealed = NULL, totp_enabled_at = now() WHERE id = $1`, [userId],
   );
-  return newRecoveryCodes(deps.db, userId);
+  await deps.db.exec(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
 }
 
 // disableTotp turns two-step sign-in off, after a current code.
@@ -111,19 +110,6 @@ export async function checkTotp(deps: Deps, userId: string, userKey: Uint8Array,
   await deps.redis.del(`totp:try:${userId}`);
 }
 
-// Recovery codes: ten groups like "k3n7q-x2mfa", only their hashes kept.
-async function newRecoveryCodes(db: Queryable, userId: string): Promise<string[]> {
-  await db.exec(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
-  const codes: string[] = [];
-  for (let i = 0; i < RECOVERY_CODES; i++) {
-    const raw = base32(randomBytes(7)).slice(0, 10).toLowerCase();
-    const code = `${raw.slice(0, 5)}-${raw.slice(5)}`;
-    await db.exec(`INSERT INTO recovery_codes (user_id, code_hash) VALUES ($1, $2)`, [userId, await recoveryHash(code)]);
-    codes.push(code);
-  }
-  return codes;
-}
-
 const recoveryHash = (code: string) => hashToken(code.toLowerCase().replace(/[^a-z2-7]/g, ""));
 
 export function looksLikeRecoveryCode(code: string): boolean {
@@ -131,7 +117,21 @@ export function looksLikeRecoveryCode(code: string): boolean {
   return clean.length === 10 && /[a-z]/.test(clean) && fromBase32(clean) !== null;
 }
 
-// useRecoveryCode spends a recovery code, which turns two-step sign-in off so it can be set up again.
+// looksLikeRecoveryKey: 32 bytes in base32 (52 characters, typed in groups of four).
+export function looksLikeRecoveryKey(code: string): boolean {
+  return code.toUpperCase().replace(/[^A-Z2-7]/g, "").length >= 50;
+}
+
+// useRecoveryKey gets past a lost phone: the recovery key opens the person's private key, which proves it,
+// and two-step sign-in turns off so it can be set up again. Returns the private key.
+export async function useRecoveryKey(deps: Deps, userId: string, recoveryKey: string): Promise<Uint8Array> {
+  await guessAllowed(deps, userId);
+  const userKey = await openWithRecoveryKey(deps.db, userId, recoveryKey);
+  await turnOff(deps.db, userId);
+  return userKey;
+}
+
+// useRecoveryCode spends one of the recovery codes made before the recovery key took their place, which turns two-step sign-in off so it can be set up again.
 export async function useRecoveryCode(deps: Deps, userId: string, code: string): Promise<void> {
   await guessAllowed(deps, userId);
   const used = await deps.db.exec(

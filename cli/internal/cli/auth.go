@@ -370,7 +370,7 @@ func passwordSignIn(ctx context.Context, c Client, store TokenStore, r *bufio.Re
 		return fmt.Errorf("that code didn't work. Run envi auth --email %s to start again", email)
 	}
 	if t.Next == "totp" {
-		fmt.Fprint(out, "Code from your authenticator app (or a recovery code): ")
+		fmt.Fprint(out, "Code from your authenticator app (or your recovery key): ")
 		code, err := r.ReadString('\n')
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
@@ -385,7 +385,7 @@ func passwordSignIn(ctx context.Context, c Client, store TokenStore, r *bufio.Re
 			saveDeviceToken(t.DeviceToken)
 		}
 		if t.UsedRecoveryCode {
-			fmt.Fprintln(out, "That used a recovery code, so two-step sign-in is off. Set it up again in Settings on the website.")
+			fmt.Fprintln(out, "That used your recovery key, so two-step sign-in is off. Set it up again in Settings on the website.")
 		}
 	}
 	if t.Access == "" || t.Refresh == "" {

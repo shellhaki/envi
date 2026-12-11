@@ -258,7 +258,7 @@ export default async function Home() {
               <li><Check />Nothing to run or update</li>
               <li><Check />Free for one person</li>
               <li><Check />Pay as you go, or Team, when you add people</li>
-              <li><Check />Sign in with an email code</li>
+              <li><Check />Sign in with your password and an email code</li>
             </ul>
             <a className="button secondary large" href={`${CLOUD_URL}/auth`}><ChevronRight />Start on Envi Cloud</a>
           </div>

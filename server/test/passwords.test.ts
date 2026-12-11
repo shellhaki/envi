@@ -46,7 +46,8 @@ async function totpFor(deps: TestDeps, token: string) {
   };
   const confirmed = await call(deps, "/me/totp/confirm", { method: "POST", token, body: { code: await next() } });
   expect(confirmed.status).toBe(200);
-  return { next, recoveryCodes: confirmed.json.recovery_codes as string[] };
+  expect(confirmed.json).toEqual({ two_factor: true });
+  return { next };
 }
 
 describe("account passwords", () => {
@@ -185,9 +186,7 @@ describe("two-step sign-in", () => {
   test("once on, sign-in asks for the authenticator code after the email code", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
-    const { next, recoveryCodes } = await totpFor(deps, p.token);
-    expect(recoveryCodes).toHaveLength(10);
-    expect(recoveryCodes[0]).toMatch(/^[a-z2-7]{5}-[a-z2-7]{5}$/);
+    const { next } = await totpFor(deps, p.token);
     expect((await call(deps, "/me", { token: p.token })).json.TwoFactor).toBe(true);
 
     const half = await signIn(deps, p.email, p.authKey, p.kek);
@@ -205,12 +204,15 @@ describe("two-step sign-in", () => {
     expect((await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: again.json.challenge, code, kek: p.kek } })).status).toBe(401);
   });
 
-  test("a recovery code signs in once and turns two-step sign-in off", async () => {
+  test("the recovery key gets past a lost phone and turns two-step sign-in off", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
-    const { recoveryCodes } = await totpFor(deps, p.token);
+    await totpFor(deps, p.token);
+    const wrong = await signIn(deps, p.email, p.authKey, p.kek);
+    const fake = "ABCD-".repeat(13).slice(0, -1);
+    expect((await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: wrong.json.challenge, code: fake, kek: p.kek } })).status).toBe(401);
     const half = await signIn(deps, p.email, p.authKey, p.kek);
-    const done = await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: half.json.challenge, code: recoveryCodes[3].toUpperCase(), kek: p.kek } });
+    const done = await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: half.json.challenge, code: p.recoveryKey.toLowerCase(), kek: p.kek } });
     expect(done.status).toBe(200);
     expect(done.json.used_recovery_code).toBe(true);
     expect((await call(deps, "/me", { token: done.json.access_token })).json.TwoFactor).toBe(false);
@@ -362,14 +364,14 @@ describe("forgotten passwords", () => {
     expect(r.status).toBe(200);
   });
 
-  test("with two-step sign-in on, a code from the authenticator or a recovery code is needed", async () => {
+  test("with two-step sign-in on, resetting needs the recovery key", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
-    const { next, recoveryCodes } = await totpFor(deps, p.token);
-    expect((await reset(deps, p.email, { recovery_key: p.recoveryKey })).r.status).toBe(403);
+    const { next } = await totpFor(deps, p.token);
+    expect((await reset(deps, p.email, {})).r.status).toBe(403);
     expect((await reset(deps, p.email, { two_factor_code: await next() })).r.status).toBe(403);
-    expect((await reset(deps, p.email, { recovery_key: p.recoveryKey, two_factor_code: await next() })).r.status).toBe(200);
-    expect((await reset(deps, p.email, { two_factor_code: recoveryCodes[0] })).r.status).toBe(200);
+    const { r } = await reset(deps, p.email, { recovery_key: p.recoveryKey });
+    expect(r.status).toBe(200);
   });
 
   test("someone without a password gets no code", async () => {

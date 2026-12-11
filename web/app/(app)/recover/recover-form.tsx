@@ -9,7 +9,7 @@ import { MIN_PASSWORD_LENGTH, newPassword, postJson } from "@/lib/password";
 export default function RecoverForm() {
   const [step, setStep] = useState<"email" | "reset">("email");
   const [email, setEmail] = useState(""); const [code, setCode] = useState("");
-  const [recoveryKey, setRecoveryKey] = useState(""); const [twoFactor, setTwoFactor] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState("");
   const [password, setPassword] = useState(""); const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [newKey, setNewKey] = useState(""); const [finished, setFinished] = useState(false);
@@ -27,7 +27,7 @@ export default function RecoverForm() {
         setStep("reset");
       } else {
         const fields = await newPassword(password);
-        const reply = await postJson<{ recovery_key: string }>("/api/auth/recover", { email, code, recovery_key: recoveryKey, two_factor_code: twoFactor, ...fields });
+        const reply = await postJson<{ recovery_key: string }>("/api/auth/recover", { email, code, recovery_key: recoveryKey, two_factor_code: "", ...fields });
         setPassword(""); setRepeat(""); setNewKey(reply.recovery_key);
       }
     } catch (e) { setError((e as Error).message); }
@@ -45,7 +45,6 @@ export default function RecoverForm() {
       <label>Code from your email<input autoFocus required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} /></label>
       <label>Recovery key<input autoComplete="off" spellCheck={false} value={recoveryKey} onChange={(e) => setRecoveryKey(e.target.value)} placeholder="ABCD-EFGH-..." /></label>
       {!recoveryKey && <p className="form-note">Without your recovery key you get a new key: teammates share their projects with you again when they next open them, and secrets only you could open are lost.</p>}
-      <label>Authenticator or recovery code (if two-step sign-in is on)<input autoComplete="one-time-code" value={twoFactor} onChange={(e) => setTwoFactor(e.target.value)} /></label>
       <label>New password<input required minLength={MIN_PASSWORD_LENGTH} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <label>Repeat it<input required minLength={MIN_PASSWORD_LENGTH} type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} /></label>
     </>}
