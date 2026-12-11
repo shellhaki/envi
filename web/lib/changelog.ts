@@ -15,6 +15,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "A simpler first sign-in",
     summary: "The sign-in form asks for your email and password together. Your password email now shows a temporary password once; you sign in with it, then choose your own and turn on two-step sign-in.",
     changes: [
+      "The switch-over is on December 16, 2026: we delete the old server key and its escrow copies. Choose your own password and turn on two-step sign-in before then. After that date we can no longer restore access to an account still on its temporary password.",
       "First sign-in is one guided screen: choose your password, set up your authenticator app, save your recovery key, done. Steps you've already done are skipped.",
       "One recovery key instead of two kinds of code: it resets a forgotten password and gets you past a lost phone. The ten two-step recovery codes are gone.",
       "Settings is reorganised into cards, with changes opening in a side panel.",

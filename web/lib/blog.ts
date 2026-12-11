@@ -45,7 +45,7 @@ export const POSTS: Post[] = [
             "Sessions that carry your key, not our database. When you sign in, your key travels with your session, wrapped by keys derived from your own tokens. Our database holds only copies it cannot open. Signing out deletes them.",
             "Sign-in in steps. Your password, then a code we email you, every time, then a code from your authenticator app once you turn on two-step sign-in. A stolen password, or a stolen inbox, is no longer enough on its own.",
           ] },
-          "During the move, every data key also has an escrow copy under the old server key, so nobody is locked out before they've set a password. At the switch-over we delete every escrow copy and remove the old key from our servers. From then on there is no single key that opens everything, and a copy of our database, even together with everything in our server's configuration, decrypts nothing.",
+          "During the move, every data key also has an escrow copy under the old server key, so nobody is locked out before they've set a password. At the switch-over, on December 16, 2026, we delete every escrow copy and remove the old key from our servers. From then on there is no single key that opens everything, and a copy of our database, even together with everything in our server's configuration, decrypts nothing.",
         ],
       },
       {
@@ -58,12 +58,13 @@ export const POSTS: Post[] = [
       {
         heading: "What you need to do",
         blocks: [
+          "Do this before December 16, 2026, the switch-over. After that date we can no longer restore access to an account still on its temporary password.",
           { list: [
             "Look for an email titled \"Your Envi password\". Its link shows a temporary password once, works once and expires in 7 days. If you can't find it, type your email on the sign-in page and choose \"email me one\".",
             "Sign in with your email and the temporary password. Envi then asks you to choose your own password: save the recovery key it shows somewhere safe, such as a password manager or a printout. It is the only way back to your secrets if you forget your password; we can't reset it for you.",
             "Then turn on two-step sign-in with any authenticator app (Google Authenticator, 1Password, Aegis, Authy and others), then save your recovery key. Envi asks for both before the dashboard.",
             "Update the CLI with `envi update now`, then sign in again with `envi`.",
-            "CI and servers: service tokens keep working. A token picks up its new key the first time it's used, so make sure each one runs at least once before the switch-over, or create a new one.",
+            "CI and servers: service tokens keep working. A token picks up its new key the first time it's used, so make sure each one runs at least once before December 16, or create a new one.",
           ] },
           "Everyone was signed out once, when we moved the data. You can turn on \"remember devices\" in Settings so a browser or terminal that passed every step skips the authenticator code for 30 days. The emailed code is still asked for every time.",
         ],
