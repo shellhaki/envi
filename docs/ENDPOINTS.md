@@ -79,7 +79,7 @@ Source: `auth.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/auth/device/code` | none | none | Starts a CLI login. Returns a device code, a user code and the URL to approve it in the browser. 429 after 30 an hour from one IP. |
-| POST | `/auth/device/token` | none | body `{device_code}` | The CLI polls this. Returns pending, denied, expired, or the tokens once approved. Rate limited per client IP. |
+| POST | `/auth/device/token` | none | body `{device_code, client_crypto?}` | The CLI polls this. Returns pending, denied, expired, or the tokens once approved. With `client_crypto` it also returns `user_id` and the sealed private-key box `user_key_sealed`, and the new session carries no key: the CLI unwraps its own key. Rate limited per client IP. |
 | POST | `/auth/device/approve` | Auth | body `{user_code}` | The signed-in browser approves a waiting CLI, sealing the person's key (when the session holds it) to a key only the CLI's device code derives. 429 after 10 tries in 10 minutes per account. |
 | POST | `/auth/device/deny` | Auth | body `{user_code}` | The signed-in browser rejects a waiting CLI. |
 
@@ -114,8 +114,8 @@ Source: `projects.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| POST | `/projects` | Auth | body `{org_id, name}` | Creates a project with one default environment. On a self-hosted instance with a users file, only the admin may. |
-| GET | `/projects` | Auth | none | Projects you own or were invited to. |
+| POST | `/projects` | Auth | body `{org_id, name, description?}` | Creates a project with one default environment. The optional description defaults to empty. On a self-hosted instance with a users file, only the admin may. |
+| GET | `/projects` | Auth | none | Projects you own or were invited to, each with its description and environment count. |
 | DELETE | `/projects/:id` | Auth | path `id` | Deletes a project and everything in it. Owner only. |
 | POST | `/projects/:id/environments` | Auth | path `id`, body `{name, is_production}` | Adds an environment. |
 | GET | `/projects/:id/environments` | Auth | path `id` | Lists the environments you can see in the project. |
@@ -132,6 +132,7 @@ Source: `secrets.ts`
 |---|---|---|---|---|
 | GET | `/environments/:id/secrets` | Auth | path `id` | Lists secret keys and values for the environment. |
 | GET | `/environments/:id/secrets/snapshot` | Auth | path `id`, optional header `If-None-Match` | All values as `{KEY: value}` plus the current `revision`, with `ETag: "rev-<revision>"` and `Cache-Control: no-store`. A person who sends back the ETag of the current revision gets 304 with no body: no decryption and no audit event. This is what `envi run` and `envi pull` read, and what the desktop app checks in the background. |
+| GET | `/environments/:id/secrets/client-snapshot` | Auth | path `id` | Ciphertext values as base64 plus the caller's DEK envelope and the key version, for clients that decrypt locally. Person-only: service tokens are refused. Scopes still on the server key answer 409 `dek_required`; callers with no envelope answer 403 `key_required`. Reads are audited like server-side reads. |
 | PUT | `/environments/:id/secrets` | Auth | path `id`, body `{KEY: value, ...}` | Sets or updates the given keys. Others are left alone. |
 | PUT | `/environments/:id/secrets/snapshot` | Auth | path `id`, body `{values, expected_revision}` | Writes every given key in one write; keys left out are kept. Returns 409 `stale_revision` if someone else wrote first. This is what `envi push` uses. |
 | DELETE | `/environments/:id/secrets/:key` | Auth | path `id`, `key` | Deletes one secret and moves the environment's revision forward. |
