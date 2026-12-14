@@ -1,0 +1,30 @@
+{
+  "id": "F-005",
+  "title": "Parallel transfers spend the same balance twice",
+  "target": "http://127.0.0.1:8077",
+  "steps": [
+    {
+      "name": "alice starts with $50",
+      "method": "GET",
+      "path": "/me",
+      "headers": {"Authorization": "Bearer token-alice"},
+      "expect": {"status": 200, "contains": "5000"}
+    },
+    {
+      "name": "ten $10 transfers at once",
+      "method": "POST",
+      "path": "/transfer",
+      "headers": {"Authorization": "Bearer token-alice"},
+      "body": {"to": "bob", "amount_cents": 1000},
+      "repeat": {"count": 10},
+      "expect": {"status": 200}
+    },
+    {
+      "name": "alice ends overdrawn",
+      "method": "GET",
+      "path": "/me",
+      "headers": {"Authorization": "Bearer token-alice"},
+      "expect": {"status": 200, "contains": "-5000"}
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "F-001",
+  "title": "Any signed-in user can read anyone's note",
+  "target": "http://127.0.0.1:8077",
+  "steps": [
+    {
+      "name": "own note loads",
+      "method": "GET",
+      "path": "/notes/1",
+      "headers": {"Authorization": "Bearer token-alice"},
+      "expect": {"status": 200, "contains": "Alice's deploy checklist"}
+    },
+    {
+      "name": "bob's note loads for alice",
+      "method": "GET",
+      "path": "/notes/2",
+      "headers": {"Authorization": "Bearer token-alice"},
+      "expect": {"status": 200, "contains": "Bob's note"}
+    }
+  ]
+}

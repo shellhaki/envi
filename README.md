@@ -111,6 +111,7 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 | `envi delete KEY` | Delete secrets, after asking |
 | `envi run -- <command>` | Run a command with the secrets injected, without writing a `.env` |
 | `envi workers push` | Send the origin's secrets to a Cloudflare Worker through your own wrangler (also `status`, `delete`, `dev`, `deploy`) |
+| `envi sandbox replay` | Reset a Compose stack and replay security proofs against clean boots |
 | `envi mod` | Edit this origin's secrets in a terminal editor, nothing written to disk |
 | `envi clean` | Delete the local `.env` once the server already has it |
 | `envi copy` | Copy the whole origin to the clipboard as `.env` text |

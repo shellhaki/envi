@@ -1,0 +1,19 @@
+# Eval stack for Envi Sandbox proofs. Boots one API with a seeded database.
+services:
+  api:
+    build: .
+    ports:
+      - "8077:8077"
+    environment:
+      PORT: "8077"
+      # Canary secret the stack boots with. Proof F-004 checks it leaks.
+      DEMO_STRIPE_KEY: sk-live-demo-1
+    volumes:
+      - demo-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8077/healthz')\""]
+      interval: 1s
+      retries: 60
+
+volumes:
+  demo-data: {}

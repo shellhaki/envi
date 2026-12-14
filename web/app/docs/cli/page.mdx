@@ -313,6 +313,36 @@ envi workers deploy               # push, then wrangler deploy
 
 Flags: `--from` (the Envi environment), `--env` (the wrangler environment), `--name`, `-c`, `--only`, `--except`, `--prune`, `--dry-run` and `--yes`. A `[workers]` table in `envi.toml` maps each Envi environment to a wrangler environment.
 
+### `envi sandbox`
+
+Replays security proofs against a clean boot of a Docker Compose stack. Each proof is a JSON file describing requests and the buggy response they must get. Replay resets the stack, runs every proof, then resets and runs them all again, so a finding counts only when it reproduces on every boot:
+
+```bash
+envi sandbox replay --dir sandbox/demo
+```
+
+```
+Boot 1: resetting the stack...
+PASS F-001 Any signed-in user can read anyone's note
+PASS F-002 Admin user listing needs no sign-in at all
+PASS F-003 Search concatenates the query into SQL
+PASS F-004 Debug endpoint dumps the environment including the secret
+PASS F-005 Parallel transfers spend the same balance twice
+All 5 proofs reproduced on every boot.
+```
+
+Flags: `--dir` (the stack directory holding `compose.yml` and `proofs/`, default: this folder), `--target` (the booted stack's base URL, default: the proof's target) and `--once` (boot and run once). It exits 1 when a proof does not reproduce, and it never prints response bodies, so a secret a proof looks for never reaches the terminal. The demo stack in `sandbox/demo` holds five proofs — an IDOR, an open admin listing, a SQL injection, a secret in a debug dump and a transfer race — and is the eval set new checks are measured against.
+
+`envi sandbox boot` starts any stack on one internal Docker network with nothing published to the host. Secrets come from the linked Envi environment and travel as process values the generated file only references, never holds. A `envi-probe` container joins the same network for the commands agents will run later:
+
+```bash
+envi sandbox boot --dir ~/my-stack
+envi sandbox exec --dir ~/my-stack -- wget -qO- http://api:8077/healthz
+envi sandbox down --dir ~/my-stack
+```
+
+Boot refuses stacks that need host networking or privileged containers, since those cannot be isolated. The generated file and project name live in `.envi/` in the stack directory, which is ignored. `envi sandbox exec` returns the command's own exit status.
+
 ### `envi clean`
 
 Deletes the local `.env` once the server already holds exactly what it contains. Use it after a pull and push, when the file has done its job.

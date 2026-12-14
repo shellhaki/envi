@@ -176,6 +176,8 @@ func (a App) Run(args []string) int {
 		})
 	case "workers":
 		return a.workers(args[1:])
+	case "sandbox":
+		return a.sandbox(args[1:])
 	case "get", "set", "delete":
 		return a.secret(args[0], args[1:])
 	case "run":
@@ -611,6 +613,7 @@ Secrets                    --env <name> works on another environment, envi.toml 
   copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)
   clean      Delete .env once the server has everything in it
   workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)
+  sandbox    Isolate a stack and replay proofs (sandbox boot | replay | exec)
 
 Team and automation
   share      Invite someone to a project (share <email>)
