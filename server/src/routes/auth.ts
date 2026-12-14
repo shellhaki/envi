@@ -3,6 +3,7 @@ import { Forbidden, Invalid, RateLimited } from "../errors";
 import { authenticateKey } from "../services/apiKeys";
 import { approveDeviceLogin, denyDeviceLogin, DevicePending, DEVICE_CODE_SECONDS, DEVICE_POLL_SECONDS, finishDeviceLogin, startDeviceLogin } from "../services/device";
 import { checkLoginCode, sendLoginCode } from "../services/login";
+import * as oauth from "../services/oauth";
 import * as passwords from "../services/passwords";
 import { endSession, refreshSession, startSession, tokensReply } from "../services/sessions";
 import { totpEnabled, trustDevice } from "../services/twoFactor";
@@ -143,6 +144,36 @@ export async function verifySignInTotp(c: Ctx) {
   const extra: Record<string, unknown> = { used_recovery_code: step.usedRecoveryCode };
   if (remember) extra.device_token = await trustDevice(deps.db, step.userId);
   return signedInReply(c, step.userId, step.userKey, extra);
+}
+
+// GitHub sign-in is off on users-file instances (their admin owns the user list) and wherever the
+// client id or secret is unset.
+const githubOff = (c: Ctx) => fail(c, 404, "not_found", "GitHub sign-in is not turned on for this instance");
+
+// POST /auth/github/start {next?}: the GitHub page that starts sign-in. The state it carries is
+// single-use and remembers where to land.
+export async function startGitHub(c: Ctx) {
+  if (!oauth.githubEnabled(c.env.deps)) return githubOff(c);
+  if (await throttled(c, `github:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { next: "string" });
+  return c.json({ url: await oauth.startGitHub(c.env.deps, body?.next ?? "") });
+}
+
+// POST /auth/github/callback {code, state}: trades GitHub's one-time code for a session, creating the
+// account when the verified email is new. Password accounts keep their password.
+export async function finishGitHub(c: Ctx) {
+  if (!oauth.githubEnabled(c.env.deps)) return githubOff(c);
+  if (await throttled(c, `github-callback:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { code: "string", state: "string" });
+  if (!body?.code || !body?.state) return fail(c, 400, "invalid_request", "code and state required");
+  try {
+    const { reply, next } = await oauth.finishGitHub(c.env.deps, body.code, body.state);
+    return c.json({ ...reply, next });
+  } catch (err) {
+    if (err instanceof oauth.PasswordNeeded) return fail(c, 409, "password_required", "this account signs in with its password; use it instead of GitHub");
+    if (err instanceof Invalid) return fail(c, 401, "invalid_code", err.message);
+    throw err;
+  }
 }
 
 // POST /me/password {salt, kdf_*, auth_key, kek, current_auth_key, current_kek} on Envi Cloud: sets a first

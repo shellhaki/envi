@@ -33,6 +33,8 @@ app.post("/auth/prelogin", auth.prelogin);
 app.post("/auth/sign-in", auth.signIn);
 app.post("/auth/sign-in/verify", auth.verifySignIn);
 app.post("/auth/sign-in/totp", auth.verifySignInTotp);
+app.post("/auth/github/start", auth.startGitHub);
+app.post("/auth/github/callback", auth.finishGitHub);
 app.post("/auth/password-setup", auth.openPasswordLink);
 app.post("/auth/password-setup/new-link", auth.newPasswordLink);
 app.post("/auth/recover/start", auth.startRecovery);

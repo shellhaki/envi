@@ -14,7 +14,7 @@ export async function account() {
   return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; KeyInSession: boolean; Role: "" | "admin" | "contributor" }> : null;
 }
 
-export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean };
+export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean; oauth?: string[] };
 
 // instance says how the API signs people in. A self-hosted instance signs in with a password and has no billing.
 export async function instance(): Promise<Instance> {

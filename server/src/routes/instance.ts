@@ -5,6 +5,7 @@ import type { AppEnv } from "../deps";
 import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import { fail, forbidden, param, readBody, type Ctx } from "../http";
 import * as members from "../services/members";
+import { githubEnabled } from "../services/oauth";
 import { startSession, tokensReply } from "../services/sessions";
 
 function failure(c: Ctx, err: unknown) {
@@ -18,7 +19,7 @@ function failure(c: Ctx, err: unknown) {
 export function about(c: Ctx) {
   const { config, users, bachs } = c.env.deps;
   // passwords: accounts sign in with a password and an emailed code (every instance without a users file).
-  return c.json({ mode: config.mode, sign_in: users ? "password" : "email", passwords: !users, billing: bachs !== null });
+  return c.json({ mode: config.mode, sign_in: users ? "password" : "email", passwords: !users, billing: bachs !== null, oauth: githubEnabled(c.env.deps) ? ["github"] : [] });
 }
 
 // POST /auth/password {email, password}

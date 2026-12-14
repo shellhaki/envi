@@ -24,6 +24,8 @@ export type Config = {
   preloginSecret: string;
   currency: "NGN" | "USD";
   bachs: { secretKey: string; webhookSecret: string; teamProductId: string; returnUrl: string };
+  // github turns on "Continue with GitHub" when both are set. The callback is always webUrl + /auth/callback.
+  github: { clientId: string; secret: string };
 };
 
 type Env = Record<string, string | undefined>;
@@ -66,6 +68,10 @@ export function loadConfig(env: Env): Config {
       webhookSecret: setting(env, "BACHS_WEBHOOK_SECRET"),
       teamProductId: setting(env, "BACHS_TEAM_PRODUCT_ID"),
       returnUrl: setting(env, "BACHS_RETURN_URL"),
+    },
+    github: {
+      clientId: setting(env, "GITHUB_CLIENT_ID"),
+      secret: setting(env, "GITHUB_CLIENT_SECRET"),
     },
   };
 }

@@ -27,7 +27,7 @@ Source: `server/src/app.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | GET | `/health` | none | none | Liveness check. Returns `{"status":"ok"}`. |
-| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", passwords, billing}`. `passwords` is true when Envi Cloud accounts sign in with a password and an emailed code. The dashboard and CLI read it. |
+| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", passwords, billing, oauth}`. `passwords` is true when Envi Cloud accounts sign in with a password and an emailed code. `oauth` lists wired providers (`["github"]`), empty when off. The dashboard and CLI read it. |
 
 ## Sign-in (email code)
 
@@ -56,6 +56,8 @@ Source: `auth.ts`
 | POST | `/auth/sign-in` | none | body `{email, auth_key}` | Checks the auth key (32 bytes, base64url) and emails a login code. Returns `{challenge, next: "email_code"}`; 401 "wrong email or password" for any mismatch, with no email sent. 10 tries per 15 minutes per email, 60 per IP. |
 | POST | `/auth/sign-in/verify` | none | body `{challenge, code, kek, device_token}` | The emailed code. Checks the KEK opens the account's key first (401 otherwise, code not spent). With two-step sign-in on and no remembered `device_token`, returns `{challenge, next: "totp"}`; otherwise tokens (whose session holds the key) and `two_factor`. A challenge lasts 10 minutes. |
 | POST | `/auth/sign-in/totp` | none | body `{challenge, code, kek, remember_device}` | The authenticator code (one used before is refused), or the recovery key (for a lost phone; a recovery code from before still works), which turns two-step sign-in off (`used_recovery_code: true`). Returns tokens; with `remember_device` and the person's setting on, also `device_token` (30 days). 10 wrong codes per 15 minutes per account. |
+| POST | `/auth/github/start` | none | body `{next}` | Returns the one-time GitHub authorize page; its state remembers where to land and is single use (10 minutes). 404 when GitHub sign-in is off (no client id/secret, or a users-file instance). 60 per 15 minutes per IP. |
+| POST | `/auth/github/callback` | none | body `{code, state}` | Trades GitHub's code for tokens, creating the account on a new verified primary email. 401 on unknown or reused state or unverifiable email; 409 `password_required` for an account with an Envi password. 120 per 15 minutes per IP. |
 | POST | `/auth/password-setup` | none | body `{token}` | Opens a set-password link: returns `{email, password}`, the default password, once (`Cache-Control: no-store`). The script's links carry it wrapped by a key from the token; a link asked for later makes a new default password and key pair, and ends every session. Spends every open link for that person. 401 `expired` when used, past 7 days, or the person already chose their own password. 60 an hour per IP. |
 | POST | `/auth/password-setup/new-link` | none | body `{email}` | Emails a set-password link to someone without a password of their own (on the default one, or none yet). Nothing changes until the link is opened. Always 202, so it doesn't reveal accounts. 3 an hour per email. |
 | POST | `/auth/recover/start` | none | body `{email}` | Emails a code to reset a forgotten password (to accounts with a password of their own; silent otherwise). Always 202. |

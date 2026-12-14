@@ -2,38 +2,43 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import OAuthButtons, { GitHubMark, GoogleMark, OAUTH_PROVIDERS } from "./oauth-buttons";
 
-function markup() {
-  return renderToStaticMarkup(<OAuthButtons />);
+function markup(github: boolean, next = "") {
+  return renderToStaticMarkup(<OAuthButtons github={github} next={next} />);
 }
 
 describe("oauth providers", () => {
-  test("holds GitHub then Google", () => {
-    expect(OAUTH_PROVIDERS.map((p) => p.id)).toEqual(["github", "google"]);
+  test("only Google is still a placeholder", () => {
+    expect(OAUTH_PROVIDERS.map((p) => p.id)).toEqual(["google"]);
   });
 
-  test("uses the exact button label", () => {
-    expect(OAUTH_PROVIDERS.map((p) => p.label)).toEqual(["Continue with GitHub", "Continue with Google"]);
-  });
-
-  test("titles say sign-in is coming soon", () => {
-    expect(OAUTH_PROVIDERS.map((p) => p.title)).toEqual(["GitHub sign-in is coming soon", "Google sign-in is coming soon"]);
+  test("Google keeps its coming-soon title", () => {
+    expect(OAUTH_PROVIDERS.map((p) => p.title)).toEqual(["Google sign-in is coming soon"]);
   });
 });
 
 describe("oauth buttons markup", () => {
-  test("renders two disabled placeholder buttons with no navigation", () => {
-    const html = markup();
-    expect(html.match(/<button/g)?.length).toBe(2);
-    expect(html.match(/disabled=""/g)?.length).toBe(2);
+  test("GitHub links to the start route when it is on", () => {
+    const html = markup(true, "/dashboard");
+    expect(html).toContain('<a class="oauth-button" href="/api/auth/github/start?next=%2Fdashboard"');
+    expect(html).toContain('aria-label="Continue with GitHub"');
+  });
+
+  test("GitHub is a disabled placeholder when it is off", () => {
+    const html = markup(false);
     expect(html).not.toContain("<a");
-    expect(html).not.toContain("href");
+    expect(html).toContain('title="GitHub sign-in is coming soon"');
+  });
+
+  test("Google is always a disabled placeholder with no navigation", () => {
+    for (const html of [markup(true), markup(false)]) {
+      expect(html).toContain('title="Google sign-in is coming soon"');
+      expect(html).toContain('aria-label="Continue with Google"');
+    }
   });
 
   test("shows only icons, naming each provider for screen readers", () => {
-    expect(markup()).toContain('aria-label="Continue with GitHub"');
-    expect(markup()).toContain('aria-label="Continue with Google"');
-    expect(markup()).not.toContain(">Continue with");
-    expect(markup()).not.toContain("Soon<");
+    expect(markup(true)).toContain('aria-label="Continue with GitHub"');
+    expect(markup(true)).not.toContain(">Continue with");
   });
 
   test("keeps the marks decorative", () => {
@@ -42,6 +47,6 @@ describe("oauth buttons markup", () => {
   });
 
   test("wraps the buttons in an oauth stack", () => {
-    expect(markup()).toContain("oauth-stack");
+    expect(markup(true)).toContain("oauth-stack");
   });
 });

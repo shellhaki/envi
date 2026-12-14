@@ -1,11 +1,11 @@
-// Placeholder OAuth buttons for the sign-in page, one icon each. Neither provider is wired up
-// yet: each button is disabled, and its tooltip says sign-in is coming soon.
+// The GitHub button on the sign-in page. It links to our start route, which asks
+// the API for a one-time GitHub page and redirects there. Google has no route
+// yet, so it stays a disabled placeholder.
 export const OAUTH_PROVIDERS = [
-  { id: "github", label: "Continue with GitHub", title: "GitHub sign-in is coming soon" },
   { id: "google", label: "Continue with Google", title: "Google sign-in is coming soon" },
 ] as const;
 
-export type OAuthProviderId = (typeof OAUTH_PROVIDERS)[number]["id"];
+export type OAuthProviderId = "github" | (typeof OAUTH_PROVIDERS)[number]["id"];
 
 // The GitHub mark, for the sign-in button.
 export function GitHubMark() {
@@ -22,13 +22,21 @@ export function GoogleMark() {
   </svg>;
 }
 
-const MARKS: Record<OAuthProviderId, () => React.JSX.Element> = { github: GitHubMark, google: GoogleMark };
-
-export default function OAuthButtons() {
+export default function OAuthButtons({ github, next = "" }: { github: boolean; next?: string }) {
+  const start = `/api/auth/github/start${next ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
     <div className="oauth-stack">
+      {github ? (
+        <a key="github" className="oauth-button" href={start} aria-label="Continue with GitHub">
+          <GitHubMark />
+        </a>
+      ) : (
+        <button key="github" type="button" className="oauth-button" disabled title="GitHub sign-in is coming soon" aria-label="Continue with GitHub">
+          <GitHubMark />
+        </button>
+      )}
       {OAUTH_PROVIDERS.map(({ id, label, title }) => {
-        const Mark = MARKS[id];
+        const Mark = id === "google" ? GoogleMark : GitHubMark;
         return <button key={id} type="button" className="oauth-button" disabled title={title} aria-label={label}>
           <Mark />
         </button>;
