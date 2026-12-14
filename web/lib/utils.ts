@@ -39,6 +39,27 @@ export function parseDotenv(text: string): Record<string, string> {
 // file body, keys sorted so the same set always renders the same text. It
 // matches what `envi pull` writes, so a value copied from the dashboard and one
 // pulled by the CLI are byte-identical.
+// generateSecret fills a value field with a random string: letters, digits,
+// hyphen and underscore, so the result pastes anywhere without escaping.
+const SECRET_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+export function generateSecret(length = 32): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (b) => SECRET_ALPHABET[b % SECRET_ALPHABET.length]).join("");
+}
+
+// putSecrets merges pairs into one environment's snapshot, so callers can write
+// the same secrets to several environments in turn. Returns how many it wrote.
+export async function putSecrets(
+  api: <T>(path: string, init?: RequestInit) => Promise<T>,
+  envId: string,
+  incoming: Record<string, string>,
+): Promise<number> {
+  const snap = await api<{ values?: Record<string, string>; revision?: number }>(`/environments/${envId}/secrets/snapshot`);
+  const values = { ...(snap.values ?? {}), ...incoming };
+  await api(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision ?? 0 }) });
+  return Object.keys(incoming).length;
+}
+
 export function formatDotenv(values: Record<string, string>): string {
   return Object.keys(values).sort()
     .map((key) => `${key}=${quoteValue(values[key])}`)

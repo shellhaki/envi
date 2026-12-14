@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterKeys, formatDotenv, initials, parseDotenv, relativeTime } from "./utils";
+import { filterKeys, formatDotenv, generateSecret, initials, parseDotenv, putSecrets, relativeTime } from "./utils";
 
 describe("dashboard helpers", () => {
   test("filters and sorts secret keys", () => {
@@ -9,6 +9,30 @@ describe("dashboard helpers", () => {
   test("builds stable account initials", () => {
     expect(initials("dev@example.com")).toBe("DE");
     expect(initials()).toBe("EN");
+  });
+});
+
+describe("generateSecret", () => {
+  test("fills 32 url-safe characters by default", () => {
+    const s = generateSecret();
+    expect(s).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(generateSecret()).not.toBe(s);
+  });
+});
+
+describe("putSecrets", () => {
+  test("merges into the snapshot and reports the count", async () => {
+    const calls: { path: string; init?: RequestInit }[] = [];
+    const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
+      calls.push({ path, init });
+      if (init?.method === "PUT") return { revision: 2 } as T;
+      return { values: { OLD: "1" }, revision: 1 } as T;
+    };
+    expect(await putSecrets(api, "e1", { A: "1", B: "2" })).toBe(2);
+    expect(calls[0].path).toBe("/environments/e1/secrets/snapshot");
+    const body = JSON.parse((calls[1].init as RequestInit).body as string);
+    expect(body.values).toEqual({ OLD: "1", A: "1", B: "2" });
+    expect(body.expected_revision).toBe(1);
   });
 });
 

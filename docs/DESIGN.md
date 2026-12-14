@@ -98,6 +98,7 @@ separately), so a token change goes in both files.
 | Forms in a dialog | `.dialog` with `label > input` (labels sit above fields, 12px, `--text-2`) |
 | Feedback | `components/toast.tsx`; errors stay longer than notices |
 | Loading | `components/loader.tsx`, `.spinner` inside buttons, skeletons for stat numbers |
+| Command palette | `.palette` centred near the top, above sheets. One input over grouped rows; arrow keys move, Enter runs, Esc closes. |
 
 ### Dialogs
 

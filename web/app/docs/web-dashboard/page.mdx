@@ -22,7 +22,7 @@ The full key/value table for the selected environment. Values are masked by defa
 
 ### Adding secrets
 
-**Add secret** opens a panel for adding as many secrets as you like and saving them together. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Save** writes the whole list in one go, including a pair still sitting in the fields.
+**Add secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** fills an unguessable value. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
 
 ### Row actions
 

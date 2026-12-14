@@ -11,6 +11,38 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-12",
+    title: "A faster dashboard: palette, loader, smarter secrets",
+    summary: "Getting around and adding secrets takes fewer steps: a Cmd+K command palette, an Envi-mark loading animation, one-key sidebar toggle, and an Add secrets panel with environment chips, paste-to-queue and Generate.",
+    changes: [
+      "New command palette on Cmd+K (Ctrl+K): go to pages, switch project or environment, add a secret, or copy a key name, all filtered as you type.",
+      "The loading spinner is now the Envi mark: the bar draws once, then the ember dots keep time. Reduced-motion settings show it still.",
+      "Press B to collapse the sidebar to its icon rail and back, anywhere outside a text field.",
+      "Add secrets writes to every environment whose chip is on, queues pasted KEY=value lines at once, fills unguessable values with Generate, and imports .env files without leaving the panel.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    title: "Sign in with GitHub",
+    summary: "The sign-in page has a working \"Continue with GitHub\" button. It signs you in through your GitHub account, creating your Envi account on your verified email the first time.",
+    changes: [
+      "New \"Continue with GitHub\" button on the sign-in page, shown where the placeholder was. Google stays a placeholder.",
+      "GitHub sign-in follows the email rules: new verified emails get an account; accounts with a password keep signing in with it.",
+      "Self-hosted instances can turn it on with GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET; users-file instances keep their admin-owned list.",
+    ],
+  },
+  {
+    date: "2026-12-12",
+    title: "Envi Sandbox begins: proofs that replay, stacks that boot isolated",
+    summary: "The first slices of Envi Sandbox: a demo stack with five planted bugs, `envi sandbox replay` to prove each bug on clean boots, and `envi sandbox boot` to run any stack on an isolated network.",
+    changes: [
+      "New command `envi sandbox replay`: boots the Compose stack clean, replays every proof, resets and replays again. A proof counts only when it passes on every boot; the command exits 1 otherwise.",
+      "New commands `envi sandbox boot`, `down` and `exec`: boot any stack on one internal network with nothing published, secrets injected from the linked Envi environment, plus a probe container for the commands agents will run. Boot refuses host networking and privileged containers.",
+      "Demo eval stack in sandbox/demo: one API with an IDOR, an unauthenticated admin listing, a SQL injection, a secret-leaking debug endpoint and a transfer race, each with a hand-written proof.",
+      "Proof format in sandbox/PROOF_FORMAT.md: JSON steps with status, contains and not_contains expectations, plus parallel repeat for races. Replay never prints response bodies.",
+    ],
+  },
+  {
     date: "2026-12-11",
     title: "A simpler first sign-in",
     summary: "The sign-in form asks for your email and password together. Your password email now shows a temporary password once; you sign in with it, then choose your own and turn on two-step sign-in.",

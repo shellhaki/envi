@@ -1,13 +1,15 @@
 "use client";
 import { Activity, ArrowRight, Check, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, FolderPlus, KeyRound, Layers, Pencil, Plus, RefreshCw, Search, Shield, Trash2, UploadCloud, UserPlus } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ClipboardEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Greeting from "@/components/greeting";
+import Palette from "./palette";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
 import { leave } from "@/lib/sheet";
-import { filterKeys, formatDotenv, parseDotenv, relativeTime } from "@/lib/utils";
+import { shouldOpenPalette } from "@/lib/shortcuts";
+import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
 
 type Project = { ID: string; OrgID: string; Name: string };
 type Env = { ID: string; Name: string; Production: boolean };
@@ -91,6 +93,16 @@ export default function Workspace({ name, instance = false, admin = false }: { n
   const [copiedAll, setCopiedAll] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [modal, setModal] = useState<"project" | "secret" | "share" | "import" | "environment">();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const router = useRouter();
+  // Cmd/Ctrl+K opens the palette from anywhere readable; typing stays typing.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (shouldOpenPalette(e)) setPaletteOpen(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // The secret being edited, held separately from `modal` because it carries the
   // row's current value: the dialog is the same one, opened over existing data.
   const [editing, setEditing] = useState<{ key: string; value: string }>();
@@ -278,6 +290,26 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     setSnap({ values, revision: x.revision });
     setNotice(`${verb} ${count} secret${count > 1 ? "s" : ""} in ${project?.Name ?? "project"}.`);
   }
+  // saveToEnvs writes the same secrets to every selected environment, one
+  // snapshot at a time. It names where it stopped when one fails halfway, so
+  // a partial save never reads as a full one.
+  async function saveToEnvs(incoming: Record<string, string>, envIds: string[]) {
+    const count = Object.keys(incoming).length;
+    if (!count) throw new Error("Add at least one secret.");
+    const saved: string[] = [];
+    for (const id of envIds) {
+      const name = envs.find((e) => e.ID === id)?.Name ?? "an environment";
+      try {
+        await putSecrets(api, id, incoming);
+        saved.push(name);
+      } catch (e) {
+        const done = saved.length ? `Saved to ${saved.join(", ")}; ` : "";
+        throw new Error(`${done}${name} failed: ${(e as Error).message}`);
+      }
+    }
+    if (env?.ID && envIds.includes(env.ID)) void loadSecrets();
+    setNotice(`Saved ${count} secret${count > 1 ? "s" : ""} to ${saved.join(", ")}.`);
+  }
   async function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
@@ -316,6 +348,18 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     } catch {
       setError("Your browser blocked the clipboard. Copy the values one at a time instead.");
     }
+  }
+  // copyKey puts a key name (not its value) on the clipboard, for pasting
+  // into code or the terminal. Values copy from their own row instead.
+  async function copyKey(k: string) {
+    try {
+      await navigator.clipboard.writeText(k);
+    } catch {
+      setError("Your browser blocked the clipboard. Copy the key by hand.");
+      return;
+    }
+    setCopied(k);
+    setTimeout(() => setCopied((c) => (c === k ? "" : c)), 1200);
   }
   async function removeKey(k: string) {
     if (!env || !confirm(`Delete ${k}?`)) return;
@@ -501,8 +545,33 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     {deletingEnv && <ConfirmDelete title={`Delete ${deletingEnv.Name}`} name={deletingEnv.Name}
       warning="Every secret in this environment, and its history, goes with it. Other environments in the project are untouched."
       close={leave(() => setDeletingEnv(undefined))} onDelete={() => deleteEnvironment(deletingEnv)} />}
+    <Palette
+      open={paletteOpen}
+      onClose={() => setPaletteOpen(false)}
+      source={{
+        pages: [
+          { label: "Overview", path: "/dashboard", keywords: "page home workspace" },
+          { label: "Secrets", path: "/dashboard/secrets", keywords: "page keys values env" },
+          { label: "Projects", path: "/dashboard/projects", keywords: "page list" },
+          { label: "Sharing", path: "/dashboard/sharing", keywords: "page collaborators access invite" },
+          { label: "Activity", path: "/dashboard/activity", keywords: "page audit log events" },
+        ],
+        projects: projects.map((p) => ({ id: p.ID, name: p.Name })),
+        envs: envs.map((e) => ({ id: e.ID, name: e.Name })),
+        projectId: project?.ID,
+        envId: env?.ID,
+        keys: Object.keys(snap.values),
+        onGo: (path) => router.push(path),
+        onProject: (id) => setProject(projects.find((p) => p.ID === id)),
+        onEnv: (id) => setEnv(envs.find((e) => e.ID === id)),
+        onCreateSecret: () => setModal("secret"),
+        onImport: () => setModal("import"),
+        onCopyKey: copyKey,
+      }}
+    />
     {modal === "import" && <ImportDialog projectName={project?.Name || ""} close={leave(() => setModal(undefined))} onImport={importValues} />}
-    {modal === "secret" && <AddSecretsDialog existing={snap.values} close={leave(() => setModal(undefined))} onSave={async (v) => { await importValues(v, "Saved"); leave(() => setModal(undefined))(); }} />}
+    {modal === "secret" && <AddSecretsDialog existing={snap.values} envs={envs.map((e) => ({ id: e.ID, name: e.Name }))} envId={env?.ID}
+      close={leave(() => setModal(undefined))} onSave={async (v, ids) => { await saveToEnvs(v, ids); leave(() => setModal(undefined))(); }} />}
     {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d) => submit(modal, d)} />}
     {editing && <Dialog type="secret" editing={editing} close={leave(() => setEditing(undefined))} submit={(d) => submit("secret", d)} />}
   </main>;
@@ -614,23 +683,73 @@ function Field({ name, label, type = "text", placeholder, defaultValue, readOnly
   return <label>{label}<input required name={name} type={type} placeholder={placeholder} defaultValue={defaultValue} readOnly={readOnly} /></label>;
 }
 
-// AddSecretsDialog queues any number of key/value pairs and writes them in one save.
-function AddSecretsDialog({ existing, close, onSave }: { existing: Record<string, string>; close: () => void; onSave: (v: Record<string, string>) => Promise<void> }) {
+// AddSecretsDialog queues any number of key/value pairs and writes them in one
+// save, to every selected environment. Pasting KEY=value lines queues them at
+// once; Generate fills an unguessable value.
+function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
+  existing: Record<string, string>;
+  envs: { id: string; name: string }[];
+  envId?: string;
+  close: () => void;
+  onSave: (v: Record<string, string>, envIds: string[]) => Promise<void>;
+}) {
   const [pending, setPending] = useState<Record<string, string>>({});
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [mode, setMode] = useState<"add" | "import">("add");
+  const [fileText, setFileText] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const keyInput = useRef<HTMLInputElement>(null);
   const count = Object.keys(pending).length;
   const typed = key.trim();
+  // Nothing picked yet means the current environment: the chips start there.
+  const target = selected ?? (envId ? [envId] : []);
+  const targetNames = target.map((id) => envs.find((e) => e.id === id)?.name ?? "an environment").join(", ");
 
+  function toggleEnv(id: string) {
+    setSelected((prev) => {
+      const base = prev ?? (envId ? [envId] : []);
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+    });
+  }
   function add() {
     if (!typed) { setError("Enter a key first."); keyInput.current?.focus(); return; }
     setPending((prev) => ({ ...prev, [typed]: value }));
     setKey(""); setValue(""); setError("");
     keyInput.current?.focus();
   }
+  // Pasting KEY=value lines queues them instead of dumping text in the field.
+  // Values can hold newlines and "=" themselves, so only the key field parses.
+  function onKeyPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text");
+    if (!text.includes("=") && !text.includes("\n")) return;
+    const found = parseDotenv(text);
+    const entries = Object.entries(found);
+    if (!entries.length) return;
+    e.preventDefault();
+    if (entries.length === 1) {
+      const [[k, v]] = entries;
+      setKey(k); setValue(v); setError("");
+    } else {
+      setPending((prev) => ({ ...prev, ...found }));
+      setKey(""); setValue(""); setError("");
+    }
+    keyInput.current?.focus();
+  }
+  function queueFile() {
+    const found = parseDotenv(fileText);
+    const n = Object.keys(found).length;
+    if (!n) { setError("No valid KEY=VALUE lines found."); return; }
+    setPending((prev) => ({ ...prev, ...found }));
+    setFileText(""); setFileName(""); setError("");
+    setMode("add");
+    keyInput.current?.focus();
+  }
+  async function readDroppedFile(file?: File | null) { if (!file) return; setFileName(file.name); setFileText(await file.text()); }
   function remove(k: string) { setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
   function edit(k: string) { setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
   function tryClose() {
@@ -642,20 +761,54 @@ function AddSecretsDialog({ existing, close, onSave }: { existing: Record<string
     // A pair still in the fields counts too, so nothing typed is lost by skipping Add.
     const values = typed ? { ...pending, [typed]: value } : pending;
     if (!Object.keys(values).length) { setError("Add at least one secret."); return; }
+    if (!target.length) { setError("Select at least one environment."); return; }
     setBusy(true); setError("");
-    try { await onSave(values); } catch (x) { setBusy(false); setError((x as Error).message); }
+    try { await onSave(values, target); } catch (x) { setBusy(false); setError((x as Error).message); }
   }
   const total = count + (typed && !(typed in pending) ? 1 : 0);
 
   return <div className="dialog-backdrop" onMouseDown={tryClose}>
     <form className="dialog" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); add(); }}>
       <header><h2>Add secrets</h2><button type="button" onClick={tryClose}>×</button></header>
-      <p className="dialog-sub">Add as many as you like, then save them together. Enter in the key field adds the pair.</p>
-      <label>Key<input ref={keyInput} autoFocus autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="API_KEY" /></label>
-      <label>Value<textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="secret value"
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
-      {typed && typed in existing && <p className="dialog-sub">{typed} already exists; saving replaces its value.</p>}
-      <button type="submit" className="button secondary"><Plus />Add</button>
+      <p className="dialog-sub">Add as many as you like, then save them together{targetNames ? ` to ${targetNames}` : ""}. Paste KEY=value lines to queue them at once.</p>
+      {envs.length > 1 && <div className="field">
+        <span>Environments</span>
+        <div className="env-chips">
+          {envs.map((e) => <button key={e.id} type="button" className={"badge" + (target.includes(e.id) ? " selected" : "")}
+            aria-pressed={target.includes(e.id)} title={target.includes(e.id) ? `Saving to ${e.name}` : `Also save to ${e.name}`} onClick={() => toggleEnv(e.id)}>{e.name}</button>)}
+        </div>
+      </div>}
+      {mode === "import" ? <>
+        <label className={"dropzone" + (dragging ? " dragging" : "")}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); void readDroppedFile(e.dataTransfer.files?.[0]); }}>
+          <UploadCloud />
+          <strong>{fileName || "Drop a .env file or click to choose"}</strong>
+          <small>KEY=VALUE lines · comments and quotes supported</small>
+          <input type="file" accept=".env,text/plain" hidden onChange={(e) => void readDroppedFile(e.target.files?.[0])} />
+        </label>
+        <label>Or paste contents<textarea value={fileText} onChange={(e) => setFileText(e.target.value)} placeholder={"API_KEY=sk_live_...\nDATABASE_URL=postgres://..."} /></label>
+        {error && <p className="form-error">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button ghost" onClick={() => { setMode("add"); setError(""); }}>Back</button>
+          <button type="button" className="button secondary" onClick={queueFile}><Plus />Queue</button>
+        </div>
+      </> : <>
+        <label>Key<input ref={keyInput} autoFocus autoComplete="off" spellCheck={false} value={key}
+          onChange={(e) => setKey(e.target.value)} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
+        <div className="field">
+          <span className="field-label">Value<button type="button" className="field-action" title="Fill a random 32-character value" onClick={() => setValue(generateSecret())}>Generate</button></span>
+          <textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="secret value"
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} />
+        </div>
+        {typed && typed in pending && <p className="dialog-sub">Already queued; saving updates it.</p>}
+        {typed && !(typed in pending) && typed in existing && <p className="dialog-sub">{typed} already exists; saving replaces its value.</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button ghost" onClick={() => setMode("import")}><UploadCloud />Import .env</button>
+          <button type="submit" className="button secondary"><Plus />Add</button>
+        </div>
+      </>}
       {count > 0 && <ul className="pending-secrets">
         {Object.entries(pending).map(([k, v]) => <li key={k}>
           <button type="button" className="pending-key" title="Edit" onClick={() => edit(k)}>{k}</button>
@@ -664,7 +817,7 @@ function AddSecretsDialog({ existing, close, onSave }: { existing: Record<string
           <button type="button" className="icon-btn danger" title={`Remove ${k}`} onClick={() => remove(k)}><Trash2 /></button>
         </li>)}
       </ul>}
-      {error && <p className="form-error">{error}</p>}
+      {mode === "add" && error && <p className="form-error">{error}</p>}
       <button type="button" className="button primary" disabled={busy || !total} onClick={() => void save()}>
         {busy && <span className="spinner" />}{busy ? "Saving..." : total ? `Save ${total} secret${total > 1 ? "s" : ""}` : "Save"}
       </button>
