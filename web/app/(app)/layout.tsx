@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
 // One sans for everything. Headings differentiate by weight and tight
@@ -8,11 +8,6 @@ import "./globals.css";
 // separates a precision tool from a friendly-startup template.
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const mono = JetBrains_Mono({
-  variable: "--font-mono",
   subsets: ["latin"],
 });
 
@@ -28,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${inter.variable} ${mono.variable} h-full antialiased`}
+      className={`${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col"><Script id="theme" strategy="beforeInteractive">{`try{document.documentElement.dataset.theme=localStorage.getItem('envi_theme')||((matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light');document.documentElement.dataset.sidebar=localStorage.getItem('envi_sidebar')||'expanded'}catch(e){}`}</Script>{children}</body>
     </html>

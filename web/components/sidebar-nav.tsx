@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, CreditCard, Folder, KeyRound, LayoutDashboard, UserCog, Users } from "lucide-react";
+import { Activity, CreditCard, Folder, KeyRound, LayoutDashboard, ScrollText, UserCog, Users } from "lucide-react";
 
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
+  { href: "/dashboard/sharing", label: "Access", icon: Users },
+  { href: "/dashboard/activity", label: "Audit log", icon: ScrollText },
   { href: "/dashboard/projects", label: "Projects", icon: Folder },
-  { href: "/dashboard/sharing", label: "Sharing", icon: Users },
-  { href: "/dashboard/activity", label: "Activity", icon: Activity },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 

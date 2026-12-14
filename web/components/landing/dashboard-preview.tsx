@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Activity, ChevronDown, Clipboard, CreditCard, Download, Eye, EyeOff, Folder, KeyRound, LayoutDashboard, Pencil, Plus, Search, Users } from "lucide-react";
+import { ChevronDown, Clipboard, CreditCard, Download, Eye, EyeOff, Folder, KeyRound, LayoutDashboard, Pencil, Plus, ScrollText, Search, Users } from "lucide-react";
 
 // A still of the Envi Cloud dashboard, built from markup rather than a screenshot so it stays sharp,
 // follows the theme, and changes when the dashboard does. It is decoration: inert and hidden from
@@ -7,7 +7,7 @@ import { Activity, ChevronDown, Clipboard, CreditCard, Download, Eye, EyeOff, Fo
 
 const NAV = [
   [{ label: "Overview", icon: LayoutDashboard }, { label: "Secrets", icon: KeyRound, active: true }, { label: "Projects", icon: Folder }],
-  [{ label: "Sharing", icon: Users }, { label: "Activity", icon: Activity }],
+  [{ label: "Access", icon: Users }, { label: "Audit log", icon: ScrollText }],
   [{ label: "Billing", icon: CreditCard }],
 ];
 

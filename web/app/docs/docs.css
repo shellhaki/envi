@@ -200,7 +200,7 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 .doc-body code {
   padding: 2px 5px; border: 1px solid var(--line); border-radius: var(--r-sm);
   background: var(--surface-2); color: var(--text);
-  font-family: var(--font-mono), monospace; font-size: 12.5px; letter-spacing: 0;
+  font-family: var(--font-inter), system-ui, sans-serif; font-size: 12.5px; letter-spacing: 0;
 }
 .doc-body pre {
   margin: 0 0 18px; padding: 15px 16px; overflow-x: auto;
@@ -287,6 +287,52 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .doc-pager-link small { font-size: 11px; font-weight: 500; color: var(--faint); }
 .doc-pager-link.next { margin-left: auto; text-align: right; }
 
+/* ---- Linear-style furniture: search, collapsible groups, breadcrumb,
+   scroll-following TOC, and copy buttons on code blocks. Brand stays Envi:
+   square corners, ember square labels, Inter. */
+.doc-crumb { margin: 0 0 6px; font-family: var(--font-inter), system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.doc-crumb::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
+
+.docs-search { position: relative; display: flex; align-items: center; margin-bottom: 4px; }
+.docs-search > svg { position: absolute; left: 10px; width: 14px; color: var(--faint); pointer-events: none; }
+.docs-search input {
+  width: 100%; height: 34px; padding: 0 44px 0 32px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
+  color: var(--text); font-size: 13px;
+}
+.docs-search input::placeholder { color: var(--faint); }
+.docs-search input:focus { outline: none; border-color: var(--line-strong); background: var(--surface); }
+.docs-search kbd, .docs-search-clear {
+  position: absolute; right: 6px; display: grid; place-items: center;
+  min-width: 26px; height: 22px; padding: 0 5px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface);
+  color: var(--faint); font-family: var(--font-inter), system-ui, sans-serif; font-size: 10px;
+}
+.docs-search-clear { cursor: pointer; }
+.docs-search-clear:hover { color: var(--text); border-color: var(--line-strong); }
+.docs-search-clear svg { width: 12px; }
+.docs-search-empty { margin: 4px 0 0; padding: 0 10px; font-size: 13px; color: var(--faint); }
+
+.docs-nav-toggle {
+  width: 100%; padding: 0; display: flex; align-items: center; justify-content: space-between;
+  border: 0; background: none; cursor: pointer; border-radius: var(--r-sm);
+}
+.docs-nav-toggle .docs-nav-label { padding-bottom: 8px; }
+.docs-nav-toggle > svg { width: 14px; flex: none; margin: 0 10px 8px 0; color: var(--faint); transition: transform .15s ease; }
+.docs-nav-toggle > svg.shut { transform: rotate(-90deg); }
+.docs-nav-toggle:hover > svg { color: var(--text); }
+
+.docs-toc a.active { color: var(--text); font-weight: 550; }
+
+.doc-body pre.has-copy { position: relative; padding-right: 76px; }
+.doc-copy-btn {
+  position: absolute; top: 8px; right: 8px; padding: 4px 10px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface);
+  color: var(--muted); font-size: 11px; font-weight: 500; cursor: pointer;
+  transition: color .12s ease, border-color .12s ease;
+}
+.doc-copy-btn:hover { color: var(--text); border-color: var(--faint); }
+
 /* ============================================================================
    Responsive
    ========================================================================== */
@@ -330,7 +376,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .button, .icon-button, .docs-badge, .doc-card, .doc-card-icon, .doc-pager-link { border-radius: 0; }
 .button.accent { border: 0; background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: #000; }
 .button.accent:hover { background: linear-gradient(90deg, #f04d12, #f58d2b 60%, #ffb466); }
-.docs-nav-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono), monospace; font-weight: 500; letter-spacing: .08em; }
+.docs-nav-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 500; letter-spacing: .08em; }
 .docs-nav-label::before { content: ""; width: 6px; height: 6px; flex: none; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
 .doc-header h1 { font-weight: 500; letter-spacing: -.035em; color: var(--text); }
 .doc-body h2 { font-weight: 500; letter-spacing: -.02em; }

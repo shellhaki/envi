@@ -11,6 +11,45 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-14",
+    title: "Edit secrets inline, like Infisical",
+    summary: "Secret rows edit in place with Save and Undo, a quick-add row takes new secrets without a dialog, and the sidebar reads Secrets, Access, Audit log.",
+    changes: [
+      "Clicking Edit turns the value into a field in the row: Save or Cmd/Ctrl+Enter writes a new version, Undo or Escape drops the draft.",
+      "A pinned row under the table adds secrets inline; pasting several KEY=value lines opens the import panel prefilled.",
+      "Sidebar renamed Sharing to Access and Activity to Audit log; the command palette shows shortcut hints.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "Richer project cards, creation from Overview",
+    summary: "Project cards show each project's description and environment count, and a New project button on Overview means you never visit the Projects page just to create one.",
+    changes: [
+      "Project cards show the description and how many environments the project holds.",
+      "New projects take an optional description, shown on the card.",
+      "Overview has a New project button next to the greeting.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "No more monospace",
+    summary: "The dashboard, site, and docs now use Inter everywhere: keys, values, commands, and code are set in the same typeface as the rest of the interface.",
+    changes: [
+      "Secret keys, values, commands, IDs, and code blocks now render in Inter instead of JetBrains Mono.",
+      "Section labels, kickers, and docs group labels are Inter caps.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "Projects open into their secrets",
+    summary: "The dashboard is project-first now: pick a project and you land on its secrets, with sharing and activity scoped to the same project. No more choosing a project on one page to see its secrets on another.",
+    changes: [
+      "Clicking a project opens it straight onto its Secrets page; the sidebar runs Overview, Secrets, Sharing, Activity, then Projects.",
+      "The top bar shows the project you're in with a Switch link back to the list, instead of a project picker on every page.",
+      "Switching projects from the Cmd+K palette enters the new project the same way.",
+    ],
+  },
+  {
     date: "2026-12-12",
     title: "A faster dashboard: palette, loader, smarter secrets",
     summary: "Getting around and adding secrets takes fewer steps: a Cmd+K command palette, an Envi-mark loading animation, one-key sidebar toggle, and an Add secrets panel with environment chips, paste-to-queue and Generate.",

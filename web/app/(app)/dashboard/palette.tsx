@@ -130,6 +130,7 @@ export default function Palette({ open, onClose, source }: { open: boolean; onCl
           aria-activedescendant={activeId}
           aria-label="Command palette"
         />
+        <div className="palette-footer" aria-hidden="true"><span><kbd>↑↓</kbd> move</span><span><kbd>↵</kbd> select</span><span><kbd>esc</kbd> close</span></div>
         <div className="palette-list" role="listbox" id="palette-list" ref={list} aria-label="Matches">
           {rows.length === 0 && <div className="palette-empty">No matches. Try a page, project, environment or secret name.</div>}
           {groups.map((group) => (

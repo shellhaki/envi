@@ -10,7 +10,7 @@ A workspace-level summary: how many projects you have, how many secrets are in t
 
 ## Choosing a project and environment
 
-A bar across the top of every page picks the project you're working in and, beside it, which of its environments you're looking at. Everything below — secrets, activity, the revision badge — follows that pair.
+Everything in the dashboard lives inside one project. The Projects page lists them all; picking one opens it straight onto its secrets. From then on a bar across the top shows which project you're in — with a Switch link back to the list — and, beside it, which of its environments you're looking at. Everything below — secrets, sharing, activity, the revision badge — follows that pair.
 
 Production environments carry a `PRODUCTION` badge next to the picker, so you know before you edit anything that you're in the one that matters.
 
@@ -26,7 +26,9 @@ The full key/value table for the selected environment. Values are masked by defa
 
 ### Row actions
 
-Each row carries four actions: reveal, copy, edit, and delete. **Copy** puts that one value on the clipboard with no `KEY=` in front of it, ready for a field that wants only the value, and it works whether or not the row is revealed — `envi copy <key>` is the same thing from the terminal. **Edit** opens the value in a dialog with the key shown but locked, because changing a key is not an edit — it would leave the old secret in place and add a second one under the new name. To rename a key, add the new one and delete the old.
+Each row carries four actions: reveal, copy, edit, and delete. **Copy** puts that one value on the clipboard with no `KEY=` in front of it, ready for a field that wants only the value, and it works whether or not the row is revealed — `envi copy <key>` is the same thing from the terminal. **Edit** turns the value into a field right in the row: **Save** (or Cmd/Ctrl+Enter) writes it, **Undo** (or Escape) drops the draft, and copying mid-edit copies the draft. The key itself stays locked, because changing a key is not an edit — it would leave the old secret in place and add a second one under the new name. To rename a key, add the new one and delete the old.
+
+A blank row pinned under the table adds secrets without a dialog: type a key and value and press Enter, or paste `KEY=value` lines into the key field — one pair fills the row, several open the import panel with them prefilled.
 
 Saving an edit writes a new version rather than overwriting: the previous value stays in the history, and the revision badge advances the same way `envi push` would.
 
@@ -50,13 +52,15 @@ The revision badge (`REV n`) in the toolbar matches what `envi diff` and `envi p
 
 ## Projects
 
-A grid of every project you have access to. Selecting one here changes which project's secrets and activity you're viewing everywhere else in the dashboard. Each card also carries a delete button, which removes the project along with all of its environments and their secrets.
+A grid of every project you have access to. Each card shows the project's description and how many environments it holds. Selecting one opens it — you land on its secrets, with sharing and activity scoped to the same project. Each card also carries a delete button, which removes the project along with all of its environments and their secrets.
 
-## Sharing
+Create a project from the **New project** button on Overview or on this page. A short description is optional — it says what the project is for, right on its card.
+
+## Access
 
 Invite a collaborator to the selected project by email, choosing `read`, `write`, or `manage`. See [Invitations](/invitations) for what the recipient experiences, including if they don't have an account yet.
 
-## Activity
+## Audit log
 
 A live feed of reads, writes, and deletes across your organization — the same data `envi activity` prints, in the dashboard. Each entry shows who (or which service token) touched what, and when.
 

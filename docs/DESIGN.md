@@ -12,7 +12,7 @@ value). The interface follows it:
 - Black and white do almost all of the work.
 - Ember orange is the one colour. It marks the single most important action or state on a screen.
 - Grays are true neutrals, with no blue tint.
-- Type is tight Inter. Code and keys are JetBrains Mono.
+- Type is tight Inter, for prose, code and keys alike.
 - Dark mode is true black (`#000`), not dark gray.
 
 The look aims to feel like a precise tool: calm, dense where it needs to be, and with nothing on screen
@@ -60,8 +60,7 @@ on them uses fixed dark colours (see `.auth-aside .cli-box` in `globals.css`), n
 
 ## Type
 
-- **Inter** (`--font-inter`) for everything, 14px body, `letter-spacing: var(--tracking-body)` (-0.006em).
-- **JetBrains Mono** (`--font-mono`) for secret keys, values, commands, IDs and code.
+- **Inter** (`--font-inter`) for everything, 14px body, `letter-spacing: var(--tracking-body)` (-0.006em), including secret keys, values, commands, IDs and code.
 - Headings are weight 600 with tight tracking: `--tracking-tight` (-0.019em) for h2/h3 and dialog titles,
   `--tracking-tighter` (-0.032em) for page titles (26px) and large numbers.
 - Eyebrows and table heads: 11px, weight 600, uppercase, `letter-spacing: .1em`, colour `--faint` or
@@ -100,6 +99,13 @@ separately), so a token change goes in both files.
 | Loading | `components/loader.tsx`, `.spinner` inside buttons, skeletons for stat numbers |
 | Command palette | `.palette` centred near the top, above sheets. One input over grouped rows; arrow keys move, Enter runs, Esc closes. |
 
+### Docs site
+
+The sidebar opens with a filter box (Cmd/Ctrl+K focuses it from anywhere) and collapsible
+groups. An Inter group label sits above each page title. The right rail highlights the section
+being read. Code blocks carry a copy button. Sidebar, tokens, and square corners stay Envi;
+only the furniture is Linear-style.
+
 ### Dialogs
 
 Dialogs open as a sheet from the right edge (`.dialog-backdrop` > `.dialog`): full height, 480px wide,
@@ -132,7 +138,7 @@ does not use it.
 - Headings are weight 500 with -0.035em tracking. Each heading marks one word with `<mark className="hl">`:
   the ember gradient as a block behind black text. One mark per heading, never more.
 - Buttons, cards, panels and pills are square (no radius). Main buttons start with a `ChevronRight` icon.
-- Labels (`.kicker`) are 11px code-font caps after a small ember square.
+- Labels (`.kicker`) are 11px Inter caps after a small ember square.
 - Product shots are real dashboard markup on an ember gradient panel with a little grain.
 - One inverted band (the security facts), with stepped pixel squares leading into it.
 

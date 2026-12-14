@@ -1,5 +1,5 @@
 "use client";
-import { Activity, ArrowRight, Check, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, FolderPlus, KeyRound, Layers, Pencil, Plus, RefreshCw, Search, Shield, Trash2, UploadCloud, UserPlus } from "lucide-react";
+import { Activity, ArrowRight, Check, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, FolderPlus, KeyRound, Layers, Pencil, Plus, RefreshCw, Search, Shield, Trash2, Undo2, UploadCloud, UserPlus } from "lucide-react";
 import { ClipboardEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import { leave } from "@/lib/sheet";
 import { shouldOpenPalette } from "@/lib/shortcuts";
 import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
 
-type Project = { ID: string; OrgID: string; Name: string };
+type Project = { ID: string; OrgID: string; Name: string; Description: string; Environments: number };
 type Env = { ID: string; Name: string; Production: boolean };
 type Snap = { values: Record<string, string>; revision: number };
 type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
@@ -45,13 +45,13 @@ async function api<T>(path: string, init: RequestInit = {}) {
   return b as T;
 }
 
-const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Sharing", activity: "Activity" };
+const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log" };
 const SUBTITLES: Record<Page, string> = {
   overview: "Your workspace at a glance.",
-  secrets: "Encrypted values for the selected environment.",
-  projects: "Your projects.",
-  sharing: "Grant collaborators scoped access.",
-  activity: "Recent reads and changes across your org.",
+  secrets: "Encrypted values in this project, for the selected environment.",
+  projects: "Pick a project to open its secrets.",
+  sharing: "Who can open this project.",
+  activity: "Every read and change, in one feed.",
 };
 function actionLabel(a: string) {
   const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret" };
@@ -103,9 +103,14 @@ export default function Workspace({ name, instance = false, admin = false }: { n
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  // The secret being edited, held separately from `modal` because it carries the
-  // row's current value: the dialog is the same one, opened over existing data.
-  const [editing, setEditing] = useState<{ key: string; value: string }>();
+  // Inline editing: the row being changed and its draft. Saving writes a new
+  // version; Undo (or Escape) drops the draft. Cmd/Ctrl+Enter saves.
+  const [inlineKey, setInlineKey] = useState<string>();
+  const [draft, setDraft] = useState("");
+  const [quickKey, setQuickKey] = useState("");
+  const [quickValue, setQuickValue] = useState("");
+  const [quickError, setQuickError] = useState("");
+  const [importPrefill, setImportPrefill] = useState("");
   const [deletingEnv, setDeletingEnv] = useState<Env>();
   const [deleting, setDeleting] = useState<Project>();
   // Only projects in the viewer's own org offer delete; the server enforces
@@ -253,7 +258,7 @@ export default function Workspace({ name, instance = false, admin = false }: { n
   async function submit(type: string, data: Record<string, string>) {
     if (type === "project") {
       const me = await api<{ OrganizationID: string }>("/me");
-      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: me.OrganizationID, name: data.name }) });
+      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: me.OrganizationID, name: data.name, description: data.description ?? "" }) });
       await loadProjects();
       if (created?.ID) setProject(created);
       setNotice(`Created project ${data.name}.`);
@@ -276,7 +281,7 @@ export default function Workspace({ name, instance = false, admin = false }: { n
       setNotice(`Invitation sent to ${data.email}. They can accept it even without an existing account.`);
       loadCollaborators();
     }
-    leave(() => { setModal(undefined); setEditing(undefined); })();
+    leave(() => { setModal(undefined); })();
   }
 
   // importValues merges parsed KEY=VALUE pairs into the current project.
@@ -319,11 +324,57 @@ export default function Workspace({ name, instance = false, admin = false }: { n
   }
 
   function toggleReveal(k: string) { setReveal((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; }); }
+  // Bulk reveal is a one-shot setter, not a mode: afterwards every row still toggles on its own.
+  function toggleAll() { setReveal((prev) => (prev.size === keys.length && keys.length > 0 ? new Set() : new Set(keys))); }
+
+  function startInline(k: string) { setInlineKey(k); setDraft(snap.values[k] ?? ""); }
+  function cancelInline() { setInlineKey(undefined); }
+  // saveInline writes one row's draft as a new version, like the edit dialog did.
+  async function saveInline(k: string) {
+    if (!env || draft === (snap.values[k] ?? "")) { setInlineKey(undefined); return; }
+    try {
+      const values = { ...snap.values, [k]: draft };
+      const x = await api<{ revision: number }>(`/environments/${env.ID}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
+      setSnap({ values, revision: x.revision });
+      setNotice(`Updated ${k}.`);
+    } catch (e) { setError((e as Error).message); return; }
+    setInlineKey(undefined);
+  }
+  // quickAdd saves the quick-add row; pasting several .env lines opens the
+  // import panel with them prefilled instead.
+  async function quickAdd() {
+    const key = quickKey.trim();
+    if (!key) { setQuickError("Enter a key first."); return; }
+    if (!env) { setQuickError("Select a project first."); return; }
+    setQuickError("");
+    try {
+      const values = { ...snap.values, [key]: quickValue };
+      const x = await api<{ revision: number }>(`/environments/${env.ID}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
+      setSnap({ values, revision: x.revision });
+      setNotice(`Added ${key}.`);
+      setQuickKey(""); setQuickValue("");
+    } catch (e) { setQuickError((e as Error).message); }
+  }
+  function quickPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text");
+    if (!text.includes("=") && !text.includes("\n")) return;
+    const entries = Object.entries(parseDotenv(text));
+    if (!entries.length) return;
+    e.preventDefault();
+    if (entries.length === 1) {
+      const [[k, v]] = entries;
+      setQuickKey(k); setQuickValue(v); setQuickError("");
+    } else {
+      setImportPrefill(text);
+      setModal("import");
+    }
+  }
   // The value alone, with no KEY= in front: a single secret is copied to be
   // pasted into a field that wants only the value.
   async function copy(k: string) {
     try {
-      await navigator.clipboard.writeText(snap.values[k]);
+      // A row being edited copies its draft; the draft is what will be saved.
+      await navigator.clipboard.writeText(inlineKey === k ? draft : snap.values[k]);
     } catch {
       // Without this the click does nothing at all and the icon never flips,
       // which reads as a broken button rather than a blocked clipboard.
@@ -377,24 +428,21 @@ export default function Workspace({ name, instance = false, admin = false }: { n
   if (ownRoute) return null;
   return <main className="product-page">
     {page === "overview"
-      ? <div className="page-title overview-title"><Greeting name={name} /></div>
+      ? <div className="page-title overview-title"><Greeting name={name} />{canCreate && <button className="button primary" onClick={() => setModal("project")}><Plus />New project</button>}</div>
       : <div className="page-title">
         <div><span className="eyebrow">Workspace</span><h1>{TITLES[page]}</h1><p>{SUBTITLES[page]}</p></div>
         {titleAction}
       </div>}
 
     {showContext && <div className="context-bar">
-      {/* a plain div, not a <label>: clicking a label forwards the click to
-          the control inside it, which would immediately re-toggle the menu */}
+      {/* The project is entered from the Projects page, not picked here: every
+          page below lives inside the selected project, the way secrets belong
+          to a project rather than floating beside it. */}
       <div className="field field-grow">
         <span>Project</span>
-        <Select
-          ariaLabel="Project"
-          placeholder={loadingProjects ? "Loading…" : projects.length ? "Select a project" : "No projects yet"}
-          value={project?.ID || ""}
-          options={projects.map((p) => ({ value: p.ID, label: p.Name }))}
-          onChange={(id) => setProject(projects.find((p) => p.ID === id))}
-        />
+        {project
+          ? <div className="project-current"><strong>{project.Name}</strong>{project.Description && <span className="project-desc">{project.Description}</span>}<Link className="button ghost" href="/dashboard/projects">Switch</Link></div>
+          : <Link className="button secondary" href="/dashboard/projects">{loadingProjects ? "Loading…" : "Choose a project"}</Link>}
       </div>
       <div className="field field-grow">
         <span>Environment{env?.Production && <span className="badge prod">Production</span>}</span>
@@ -461,6 +509,7 @@ export default function Workspace({ name, instance = false, admin = false }: { n
         <div className="panel-search"><Search /><input placeholder="Filter keys" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         <div className="panel-tools">
           <span className="badge">rev {snap.revision}</span>
+          {keys.length > 0 && <button className="button ghost" onClick={toggleAll}>{reveal.size === keys.length ? <EyeOff /> : <Eye />}{reveal.size === keys.length ? "Hide all" : "Show all"}</button>}
           <button className="button ghost" onClick={() => loadSecrets()}><RefreshCw />Refresh</button>
           {/* Disabled while loading as well as when empty: `snap` still holds
               the environment you just switched away from until the new one
@@ -477,16 +526,36 @@ export default function Workspace({ name, instance = false, admin = false }: { n
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
       {contextLoading || loadingSecrets ? <Skeleton rows={6} label="Loading secrets" /> : keys.length ? <div className="data-table">
         <div className="thead"><span>Key</span><span>Value</span><span /></div>
-        {keys.map((k) => <div className="trow" key={k}>
+        {keys.map((k) => <div className={"trow" + (inlineKey === k ? " editing" : "")} key={k}>
           <code>{k}</code>
-          <code className="val">{reveal.has(k) ? snap.values[k] : "•".repeat(12)}</code>
+          {inlineKey === k ? <div className="inline-edit">
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus spellCheck={false} autoComplete="off"
+              aria-label={`Value for ${k}`} placeholder="secret value"
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void saveInline(k); }
+                else if (e.key === "Escape") cancelInline();
+              }} />
+            <button className="icon-btn" title="Save (Cmd+Enter)" disabled={draft === (snap.values[k] ?? "")} onClick={() => void saveInline(k)}><Check /></button>
+            <button className="icon-btn" title="Discard (Esc)" onClick={cancelInline}><Undo2 /></button>
+          </div> : <code className="val">{reveal.has(k) ? snap.values[k] : "•".repeat(12)}</code>}
           <div className="cell-actions">
             <button className="icon-btn" title={reveal.has(k) ? "Hide" : "Reveal"} onClick={() => toggleReveal(k)}>{reveal.has(k) ? <EyeOff /> : <Eye />}</button>
             <button className="icon-btn" title="Copy" onClick={() => copy(k)}>{copied === k ? <Check /> : <Clipboard />}</button>
-            <button className="icon-btn" title="Edit" aria-label={`Edit ${k}`} onClick={() => setEditing({ key: k, value: snap.values[k] })}><Pencil /></button>
+            {inlineKey !== k && <button className="icon-btn" title="Edit" aria-label={`Edit ${k}`} onClick={() => startInline(k)}><Pencil /></button>}
             <button className="icon-btn danger" title="Delete" onClick={() => removeKey(k)}><Trash2 /></button>
           </div>
         </div>)}
+        {project && env && <div className="trow quick-add">
+          <input value={quickKey} onChange={(e) => { setQuickKey(e.target.value); setQuickError(""); }} onPaste={quickPaste}
+            placeholder="New key, or paste .env lines" spellCheck={false} autoComplete="off" aria-label="New secret key" />
+          <input value={quickValue} onChange={(e) => setQuickValue(e.target.value)}
+            placeholder="Value" spellCheck={false} autoComplete="off" aria-label="New secret value"
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void quickAdd(); } }} />
+          <div className="cell-actions">
+            <button className="button secondary" disabled={!quickKey.trim() && !quickValue} onClick={() => void quickAdd()}><Plus />Add</button>
+          </div>
+        </div>}
+        {quickError && <p className="form-error quick-error">{quickError}</p>}
       </div> : <Empty icon={<KeyRound />} title={project ? "No secrets yet" : "No project selected"}
         text={project ? "Add a secret, or drag a .env file anywhere on this panel to import it." : "Choose a project above to view its secrets."} />}
     </section>}
@@ -497,9 +566,13 @@ export default function Workspace({ name, instance = false, admin = false }: { n
         return <div key={p.ID} className={"project-card item" + (p.ID === project?.ID ? " active" : "") + (deletable ? " deletable" : "")}>
           {/* Siblings, not nested: a button inside a button is invalid, and
               it folds the delete label into the card's accessible name. */}
-          <button type="button" className="project-select" aria-pressed={p.ID === project?.ID} onClick={() => setProject(p)}>
+          {/* Entering the card opens the project: selection lands on Secrets,
+              so the list is a door rather than a second place to manage. */}
+          <button type="button" className="project-select" aria-pressed={p.ID === project?.ID} onClick={() => { setProject(p); router.push("/dashboard/secrets"); }}>
             <div className="proj-top"><div className="proj-icon"><Folder /></div>{p.ID === project?.ID && <span className="badge selected">Selected</span>}</div>
-            <strong>{p.Name}</strong><small>{p.ID.slice(0, 8)}</small>
+            <strong>{p.Name}</strong>
+            {p.Description ? <span className="proj-desc">{p.Description}</span> : <small>No description yet</small>}
+            <small>{p.Environments} environment{p.Environments === 1 ? "" : "s"}</small>
           </button>
           {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
         </div>;
@@ -553,8 +626,8 @@ export default function Workspace({ name, instance = false, admin = false }: { n
           { label: "Overview", path: "/dashboard", keywords: "page home workspace" },
           { label: "Secrets", path: "/dashboard/secrets", keywords: "page keys values env" },
           { label: "Projects", path: "/dashboard/projects", keywords: "page list" },
-          { label: "Sharing", path: "/dashboard/sharing", keywords: "page collaborators access invite" },
-          { label: "Activity", path: "/dashboard/activity", keywords: "page audit log events" },
+          { label: "Access", path: "/dashboard/sharing", keywords: "page collaborators members grants invite" },
+          { label: "Audit log", path: "/dashboard/activity", keywords: "page audit log events" },
         ],
         projects: projects.map((p) => ({ id: p.ID, name: p.Name })),
         envs: envs.map((e) => ({ id: e.ID, name: e.Name })),
@@ -562,18 +635,19 @@ export default function Workspace({ name, instance = false, admin = false }: { n
         envId: env?.ID,
         keys: Object.keys(snap.values),
         onGo: (path) => router.push(path),
-        onProject: (id) => setProject(projects.find((p) => p.ID === id)),
+        // Switching project from the palette enters it, landing on its secrets.
+        onProject: (id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } },
         onEnv: (id) => setEnv(envs.find((e) => e.ID === id)),
         onCreateSecret: () => setModal("secret"),
         onImport: () => setModal("import"),
         onCopyKey: copyKey,
       }}
     />
-    {modal === "import" && <ImportDialog projectName={project?.Name || ""} close={leave(() => setModal(undefined))} onImport={importValues} />}
+    {modal === "import" && <ImportDialog projectName={project?.Name || ""} initial={importPrefill}
+      close={leave(() => { setImportPrefill(""); setModal(undefined); })} onImport={importValues} />}
     {modal === "secret" && <AddSecretsDialog existing={snap.values} envs={envs.map((e) => ({ id: e.ID, name: e.Name }))} envId={env?.ID}
       close={leave(() => setModal(undefined))} onSave={async (v, ids) => { await saveToEnvs(v, ids); leave(() => setModal(undefined))(); }} />}
     {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d) => submit(modal, d)} />}
-    {editing && <Dialog type="secret" editing={editing} close={leave(() => setEditing(undefined))} submit={(d) => submit("secret", d)} />}
   </main>;
 }
 
@@ -629,17 +703,16 @@ function Timeline({ events }: { events: Event[] }) {
 
 const DIALOG_META: Record<string, { title: string; sub?: string }> = {
   project: { title: "New project" },
-  secret: { title: "Add secret" },
   share: { title: "Invite collaborator", sub: "They'll get an email with a link to accept." },
   environment: { title: "New environment", sub: "A separate set of secrets in this project." },
 };
-function Dialog({ type, close, submit, editing }: { type: "project" | "secret" | "share" | "environment"; close: () => void; submit: (d: Record<string, string>) => Promise<void>; editing?: { key: string; value: string } }) {
+function Dialog({ type, close, submit }: { type: "project" | "share" | "environment"; close: () => void; submit: (d: Record<string, string>) => Promise<void> }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Controlled so the glass Select can mirror it into a hidden input, which
   // is what keeps this form readable through FormData.
   const [permission, setPermission] = useState("read");
-  const meta = editing ? { title: "Edit secret", sub: "Saving writes a new version; the old value stays in the history." } : DIALOG_META[type];
+  const meta = DIALOG_META[type];
   return <div className="dialog-backdrop" onMouseDown={close}>
     <form className="dialog" onMouseDown={(e) => e.stopPropagation()} onSubmit={async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault(); setBusy(true); setError("");
@@ -648,8 +721,7 @@ function Dialog({ type, close, submit, editing }: { type: "project" | "secret" |
     }}>
       <header><h2>{meta.title}</h2><button type="button" onClick={close}>×</button></header>
       {meta.sub && <p className="dialog-sub">{meta.sub}</p>}
-      {type === "project" && <Field name="name" label="Project name" placeholder="acme-api" />}
-      {type === "secret" && <><Field name="key" label="Key" placeholder="API_KEY" defaultValue={editing?.key} readOnly={!!editing} /><label>Value<textarea name="value" placeholder="secret value" defaultValue={editing?.value} autoFocus={!!editing} /></label></>}
+      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label></>}
       {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
       {type === "share" && <><Field name="email" label="Email" type="email" placeholder="teammate@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read — view and pull" }, { value: "write", label: "Write — push and change" }, { value: "manage", label: "Manage — invite and manage access" }]} /></div></>}
       {error && <p className="form-error">{error}</p>}
@@ -825,8 +897,8 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   </div>;
 }
 
-function ImportDialog({ projectName, close, onImport }: { projectName: string; close: () => void; onImport: (v: Record<string, string>) => Promise<void> }) {
-  const [text, setText] = useState("");
+function ImportDialog({ projectName, close, onImport, initial = "" }: { projectName: string; close: () => void; onImport: (v: Record<string, string>) => Promise<void>; initial?: string }) {
+  const [text, setText] = useState(initial);
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
