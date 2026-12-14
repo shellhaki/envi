@@ -6,6 +6,7 @@ import * as account from "./routes/account";
 import * as admin from "./routes/admin";
 import * as auth from "./routes/auth";
 import * as instance from "./routes/instance";
+import * as keyRoutes from "./routes/keys";
 import * as billing from "./routes/billing";
 import * as projects from "./routes/projects";
 import * as secrets from "./routes/secrets";
@@ -76,6 +77,9 @@ app.get("/environments/:id/secrets/snapshot", signedIn, secrets.getSnapshot);
 app.get("/environments/:id/secrets/client-snapshot", signedIn, secrets.getClientSnapshot);
 app.put("/environments/:id/secrets", signedIn, secrets.putSecrets);
 app.put("/environments/:id/secrets/snapshot", signedIn, secrets.putSnapshot);
+app.put("/environments/:id/secrets/client-snapshot", signedIn, secrets.putClientSnapshot);
+app.get("/environments/:id/key-recipients", signedIn, keyRoutes.keyRecipients);
+app.post("/environments/:id/key-envelopes", signedIn, keyRoutes.keyEnvelopes);
 app.delete("/environments/:id/secrets/:key", signedIn, secrets.deleteSecret);
 app.get("/values", signedIn, secrets.getValues);
 

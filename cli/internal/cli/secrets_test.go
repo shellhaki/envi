@@ -157,11 +157,15 @@ func TestFetchSnapshotDecryptsLocally(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/environments/e/secrets/client-snapshot" {
+		switch r.URL.Path {
+		case "/environments/e/secrets/client-snapshot":
+			fmt.Fprintf(w, `{"format":1,"key_version":1,"values":{"K":%q},"revision":7,"envelope":%q}`,
+				base64.StdEncoding.EncodeToString(vbox), base64.StdEncoding.EncodeToString(env))
+		case "/environments/e/key-recipients":
+			w.Write([]byte(`{"version":1,"missing":[]}`))
+		default:
 			t.Error("unexpected path " + r.URL.Path)
 		}
-		fmt.Fprintf(w, `{"format":1,"key_version":1,"values":{"K":%q},"revision":7,"envelope":%q}`,
-			base64.StdEncoding.EncodeToString(vbox), base64.StdEncoding.EncodeToString(env))
 	}))
 	defer s.Close()
 	values, rev, err := fetchSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e")
@@ -198,6 +202,190 @@ func TestFetchSnapshotWrongKeyFails(t *testing.T) {
 	defer s.Close()
 	if _, _, err := fetchSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e"); err == nil {
 		t.Fatal("wrong key accepted")
+	}
+}
+
+// sealedStore is a fake server that keeps only boxes, never plaintext, the way the new endpoint does.
+// pub is the client's public key, so the fake seals envelopes the client can open.
+type sealedStore struct {
+	t          *testing.T
+	pub        []byte
+	dek        []byte
+	revision   int64
+	boxes      map[string]string
+	gets       int
+	puts       int
+	tamperGet  int
+	recipients []map[string]string
+	posted     []map[string]string
+	storedVers int
+}
+
+func (s *sealedStore) serve(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.URL.Path == "/environments/e/secrets/client-snapshot" && r.Method == "GET":
+		s.gets++
+		values := map[string]string{}
+		for k, v := range s.boxes {
+			values[k] = v
+		}
+		if s.tamperGet > 0 && s.gets == s.tamperGet {
+			for k := range values {
+				values[k] = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x1}, 28))
+			}
+		}
+		env, err := sealedBox(s.pub, s.dek, []byte("envelope|environment|e|1"))
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		fmt.Fprintf(w, `{"format":1,"key_version":1,"values":%s,"revision":%d,"envelope":%q}`,
+			mustJSON(s.t, values), s.revision, base64.StdEncoding.EncodeToString(env))
+	case r.URL.Path == "/environments/e/secrets/client-snapshot" && r.Method == "PUT":
+		var in struct {
+			Values   map[string]string `json:"values"`
+			Expected int64             `json:"expected_revision"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			s.t.Fatal(err)
+		}
+		for _, v := range in.Values {
+			if raw, err := base64.StdEncoding.DecodeString(v); err != nil || len(raw) < 28 {
+				w.WriteHeader(400)
+				w.Write([]byte(`{"code":"invalid_request","error":"bad box"}`))
+				return
+			}
+		}
+		if in.Expected != s.revision {
+			w.WriteHeader(409)
+			w.Write([]byte(`{"code":"stale_revision","error":"stale"}`))
+			return
+		}
+		for k, v := range in.Values {
+			s.boxes[k] = v
+		}
+		s.puts++
+		s.revision++
+		fmt.Fprintf(w, `{"revision":%d}`, s.revision)
+	case r.URL.Path == "/environments/e/key-recipients":
+		fmt.Fprintf(w, `{"version":1,"missing":%s}`, mustJSON(s.t, s.recipients))
+	case r.URL.Path == "/environments/e/key-envelopes":
+		var in struct {
+			Version   int                 `json:"version"`
+			Envelopes []map[string]string `json:"envelopes"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			s.t.Fatal(err)
+		}
+		s.storedVers = in.Version
+		s.posted = append(s.posted, in.Envelopes...)
+		w.Write([]byte(`{"stored":1,"skipped":0}`))
+	default:
+		s.t.Error("unexpected " + r.Method + " " + r.URL.Path)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func testSealedPair(t *testing.T) (priv, pub, dek []byte) {
+	t.Helper()
+	priv = bytes.Repeat([]byte{0x5}, 32)
+	dek = bytes.Repeat([]byte{0x6}, 32)
+	var err error
+	if pub, err = publicKeyOf(priv); err != nil {
+		t.Fatal(err)
+	}
+	return priv, pub, dek
+}
+
+func TestPutSealedSnapshotRoundTrip(t *testing.T) {
+	priv, pub, dek := testSealedPair(t)
+	st := &sealedStore{t: t, pub: pub, dek: dek, revision: 1, boxes: map[string]string{}}
+	// The coverage sync after the read finds nobody missing, so no envelope posts happen.
+	st.recipients = []map[string]string{}
+	s := httptest.NewServer(http.HandlerFunc(st.serve))
+	defer s.Close()
+	rev, err := putSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e", map[string]string{"K": "v"}, 1)
+	if err != nil || rev != 2 {
+		t.Fatal(rev, err)
+	}
+	// The fake stored only the box: nothing on its side ever saw "v", and the client verified by reading back.
+	if len(st.boxes) != 1 {
+		t.Fatalf("stored %d keys", len(st.boxes))
+	}
+}
+
+func TestPutSealedSnapshotChunksBigWrites(t *testing.T) {
+	priv, pub, dek := testSealedPair(t)
+	st := &sealedStore{t: t, pub: pub, dek: dek, revision: 1, boxes: map[string]string{}}
+	st.recipients = []map[string]string{}
+	s := httptest.NewServer(http.HandlerFunc(st.serve))
+	defer s.Close()
+	values := map[string]string{}
+	for i := 0; i < sealedChunkSize+10; i++ {
+		values[fmt.Sprintf("K%04d", i)] = "v"
+	}
+	rev, err := putSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e", values, 1)
+	if err != nil || rev != 3 {
+		t.Fatal(rev, err)
+	}
+	if st.puts != 2 {
+		t.Fatalf("upload took %d requests, want 2", st.puts)
+	}
+	if len(st.boxes) != len(values) {
+		t.Fatalf("stored %d keys, want %d", len(st.boxes), len(values))
+	}
+}
+
+func TestPutSealedSnapshotStale(t *testing.T) {
+	priv, pub, dek := testSealedPair(t)
+	st := &sealedStore{t: t, pub: pub, dek: dek, revision: 5, boxes: map[string]string{}}
+	s := httptest.NewServer(http.HandlerFunc(st.serve))
+	defer s.Close()
+	if _, err := putSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e", map[string]string{"K": "v"}, 1); err == nil {
+		t.Fatal("stale write accepted")
+	}
+}
+
+func TestPutSealedSnapshotDetectsTampering(t *testing.T) {
+	priv, pub, dek := testSealedPair(t)
+	st := &sealedStore{t: t, pub: pub, dek: dek, revision: 1, boxes: map[string]string{}, tamperGet: 2}
+	s := httptest.NewServer(http.HandlerFunc(st.serve))
+	defer s.Close()
+	// The pre-write read is GET 1; the verify read is GET 2, which serves a corrupted box. The write
+	// lands, but verification must fail.
+	if _, err := putSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e", map[string]string{"K": "v"}, 1); err == nil {
+		t.Fatal("tampered write verified")
+	}
+}
+
+func TestSyncKeyCoverageUploads(t *testing.T) {
+	priv, pub, dek := testSealedPair(t)
+	matePriv := bytes.Repeat([]byte{0x7}, 32)
+	matePub, err := publicKeyOf(matePriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &sealedStore{t: t, pub: pub, dek: dek, revision: 1, boxes: map[string]string{}, recipients: []map[string]string{
+		{"user_id": "mate", "public_key": base64.StdEncoding.EncodeToString(matePub)},
+	}}
+	s := httptest.NewServer(http.HandlerFunc(st.serve))
+	defer s.Close()
+	if err := syncKeyCoverage(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e", dek, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.posted) != 1 || st.posted[0]["user_id"] != "mate" || st.storedVers != 1 {
+		t.Fatalf("posted %+v", st.posted)
+	}
+	opened, err := sealedOpen(matePriv, mustB64(t, st.posted[0]["sealed"]), []byte("envelope|environment|e|1"))
+	if err != nil || !bytes.Equal(opened, dek) {
+		t.Fatal(opened, err)
 	}
 }
 

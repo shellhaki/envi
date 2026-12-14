@@ -73,6 +73,26 @@ export async function getClientSnapshot(c: Ctx) {
   }
 }
 
+// PUT /environments/:id/secrets/client-snapshot {values: {KEY: base64box}, expected_revision} stores
+// client-sealed boxes, answering 409 when someone else wrote first. Write-keyed service tokens may use
+// it, like the server-side write; the sealed boxes need whoever holds the data key, not the server.
+export async function putClientSnapshot(c: Ctx) {
+  const body = await readBody(c, { values: "strings", expected_revision: "number" });
+  if (!body?.values) return fail(c, 400, "invalid_request", "secret snapshot required");
+  const problem = secrets.checkSealedMap(body.values);
+  if (problem) return fail(c, 400, "invalid_request", problem);
+  if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
+  try {
+    const revision = await secrets.putClientSnapshot(c.env.deps, whoOf(c), param(c, "id"), body.values, body.expected_revision);
+    return c.json({ revision });
+  } catch (err) {
+    if (err instanceof Conflict) return fail(c, 409, "stale_revision", "remote secrets changed; run envi diff or envi pull");
+    if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof DekRequired) return fail(c, 409, "dek_required", err.message);
+    return fail(c, 500, "internal", "secret write failed");
+  }
+}
+
 // PUT /environments/:id/secrets {KEY: value, ...} sets the given keys and leaves the rest.
 export async function putSecrets(c: Ctx) {
   const values = await readStringMap(c);

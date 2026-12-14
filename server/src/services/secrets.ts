@@ -46,11 +46,11 @@ export type ClientSnapshot = { format: 1; keyVersion: number; values: Record<str
 export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promise<ClientSnapshot> {
   const { db } = deps;
   await allow(db, who.userId, envId, "read");
-  const env = await db.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1`, [envId]);
-  if (!env) throw new NotFound("environment not found");
-  if (env.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
-  const version = Number(env.key_version);
   return db.transaction(async (tx) => {
+    const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1`, [envId]);
+    if (!env) throw new NotFound("environment not found");
+    if (env.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
+    const version = Number(env.key_version);
     const envelope = await tx.one(
       `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND key_version = $2 AND user_id = $3`,
       [envId, version, who.userId || null],
@@ -63,7 +63,8 @@ export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promi
         WHERE s.environment_id = $1 AND s.deleted_at IS NULL`,
       [envId],
     );
-    const values: Record<string, string> = {};
+    // Null-prototype map: a secret literally named "__proto__" must come back as data, not vanish into the prototype.
+    const values: Record<string, string> = Object.create(null);
     for (const row of rows) values[row.key_name as string] = Buffer.from(row.ciphertext as Uint8Array).toString("base64");
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
@@ -119,6 +120,25 @@ export const MAX_KEYS_PER_WRITE = 1000;
 export const MAX_KEY_LENGTH = 256;
 export const MAX_VALUE_BYTES = 64 * 1024;
 
+// checkSealedMap says what is wrong with client-sealed boxes about to be stored, or returns null. Names
+// follow the same rules as ever; boxes must be valid base64 in value-box shape (nonce plus ciphertext
+// plus tag, at most a full secret plus overhead). The server cannot check the name-and-environment
+// binding inside — only the client that sealed them can, by reading back.
+export function checkSealedMap(boxes: Record<string, string>): string | null {
+  const keys = Object.keys(boxes);
+  if (keys.length > MAX_KEYS_PER_WRITE) return `at most ${MAX_KEYS_PER_WRITE} secrets per write`;
+  for (const key of keys) {
+    if (!key || key.length > MAX_KEY_LENGTH) return `secret names must be 1 to ${MAX_KEY_LENGTH} characters`;
+    if (/[=\0\r\n]/.test(key)) return `secret name ${JSON.stringify(key.slice(0, 40))} contains "=", a newline or a null byte`;
+    const text = boxes[key].replace(/\s/g, "");
+    const raw = Buffer.from(text, "base64");
+    if (raw.toString("base64") !== text) return `the box for ${key} is not valid base64`;
+    if (raw.length < 12 + 16) return `the box for ${key} is too short to hold a value`;
+    if (raw.length > MAX_VALUE_BYTES + 12 + 16) return `the box for ${key} is over ${MAX_VALUE_BYTES / 1024} KiB`;
+  }
+  return null;
+}
+
 // checkSecretMap says what is wrong with a map of secrets about to be written, or returns null.
 export function checkSecretMap(values: Record<string, string>): string | null {
   const keys = Object.keys(values);
@@ -166,6 +186,55 @@ export async function putAll(
     }
     return Number(row.revision);
   }));
+}
+
+// putClientSnapshot stores client-sealed boxes as an environment's next versions, moving the revision
+// forward once. It authenticates nothing about the contents: the boxes arrive already sealed, and the
+// client proves them by reading back. Names, sizes, shape and the revision race are checked here.
+export async function putClientSnapshot(
+  deps: Deps, who: Who, envId: string, boxes: Record<string, string>, expected: number,
+): Promise<number> {
+  const { db } = deps;
+  const userId = who.userId;
+  if (userId) await allow(db, userId, envId, "write");
+  return db.transaction(async (tx) => {
+    const row = await tx.one(
+      `UPDATE environments SET revision = revision + 1 WHERE id = $1 AND revision = $2
+       RETURNING revision, encryption, key_version`,
+      [envId, expected],
+    );
+    if (!row) throw new Conflict("remote secrets changed; run envi diff or envi pull");
+    if (row.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
+    for (const key of Object.keys(boxes).sort()) {
+      await writeSealedVersion(tx, who.userId, envId, key, Buffer.from(boxes[key].replace(/\s/g, ""), "base64"));
+    }
+    return Number(row.revision);
+  });
+}
+
+// writeSealedVersion stores one client-sealed box as a secret's next version, with the same rows and
+// audit events as a server-sealed write. The box is bytes the client made; nothing here opens it.
+async function writeSealedVersion(tx: Queryable, userId: string, envId: string, key: string, sealed: Buffer) {
+  const secret = await tx.one(
+    `INSERT INTO secrets (environment_id, key_name) VALUES ($1, $2)
+         ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL
+     RETURNING id`,
+    [envId, key],
+  );
+  const version = await tx.one(
+    `INSERT INTO secret_versions (secret_id, ciphertext, nonce, version_number, created_by)
+     VALUES ($1, $2, $3, (SELECT COALESCE(MAX(version_number), 0) + 1 FROM secret_versions WHERE secret_id = $1), $4)
+     RETURNING id`,
+    [secret!.id, sealed, Buffer.alloc(0), userId || null],
+  );
+  await tx.exec(`UPDATE secrets SET current_version_id = $2 WHERE id = $1`, [secret!.id, version!.id]);
+  await tx.exec(
+    `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
+     SELECT p.org_id, $1, 'secret.write', 'secret', $2, jsonb_build_object('local', true)
+       FROM environments e JOIN projects p ON p.id = e.project_id
+      WHERE e.id = $3`,
+    [userId || null, secret!.id, envId],
+  );
 }
 
 // remove marks one secret deleted and moves the revision forward. Its versions are kept.
@@ -225,7 +294,8 @@ async function readValues(db: Queryable, cipher: Cipher, envId: string): Promise
       WHERE s.environment_id = $1 AND s.deleted_at IS NULL`,
     [envId],
   );
-  const values: Record<string, string> = {};
+  // Null-prototype map, same as above: "__proto__" is a legal secret name and must survive the trip.
+  const values: Record<string, string> = Object.create(null);
   for (const row of rows) values[row.key_name] = await cipher.open(row.ciphertext, secretBound(envId, row.key_name));
   return values;
 }

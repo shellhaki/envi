@@ -9,7 +9,7 @@ import { aesCipher, type Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
 import { concat, deriveKey, newKeyPair, open, publicKeyOf, randomBytes, seal, unwrap, wrap } from "../envelope";
-import { Forbidden, KeyMissing, NotFound } from "../errors";
+import { Conflict, DekRequired, Forbidden, KeyMissing, NotFound } from "../errors";
 
 // The purposes keys are derived for. Changing one makes every key derived for it unreadable.
 export const PURPOSE = {
@@ -232,11 +232,15 @@ async function startDataKey(deps: Deps, who: Who, scope: Scope): Promise<Uint8Ar
 type Recipient = { userId?: string; tokenId?: string; escrow?: true };
 
 async function putEnvelope(db: Queryable, scope: Scope, version: number, to: Recipient, box: Uint8Array): Promise<number> {
-  return db.exec(
+  // Returns 1 when the envelope landed, 0 when one was already there. First writer wins on purpose:
+  // an existing envelope (even a broken one) is never silently replaced, so a squat is visible as a
+  // skip instead of corrupting someone's access.
+  const row = await db.one(
     `INSERT INTO key_envelopes (${column(scope)}, key_version, user_id, api_token_id, sealed) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING RETURNING 1 AS inserted`,
     [scope.id, version, to.userId ?? null, to.tokenId ?? null, Buffer.from(box)],
-  ).then(() => 1);
+  );
+  return row ? 1 : 0;
 }
 
 const masterBytes = (deps: Deps) => new TextEncoder().encode(deps.config.encryptionKey);
@@ -280,6 +284,63 @@ export async function openDataKey(deps: Deps, who: Who, scope: Scope, version: n
   if (who.tokenId) throw new KeyMissing("this token was made before its environment's key and can't open it; make a new token");
   if (!who.userKey) throw new KeyMissing("sign in with your password to open these values");
   throw new KeyMissing("you haven't been given this key yet; it's shared the next time a teammate with access opens it");
+}
+
+// missingEnvelopes lists readers of a scope who have a key pair but no envelope for the current version,
+// so a client holding the data key can seal them one. Scopes still on the server key throw DekRequired.
+export async function missingEnvelopes(
+  db: Queryable, scope: Scope,
+): Promise<{ version: number; missing: { userId: string; publicKey: Uint8Array }[] }> {
+  const state = await scopeState(db, scope);
+  if (state.encryption !== "dek") throw new DekRequired("this scope hasn't moved to data keys yet");
+  const readers = await db.query(readersSql(scope), [scope.id]);
+  const have = new Set(
+    (
+      await db.query(
+        `SELECT user_id FROM key_envelopes WHERE ${column(scope)} = $1 AND key_version = $2 AND user_id IS NOT NULL`,
+        [scope.id, state.version],
+      )
+    ).map((r) => r.user_id as string),
+  );
+  return {
+    version: state.version,
+    missing: readers
+      .filter((r) => !have.has(r.user_id as string))
+      .map((r) => ({ userId: r.user_id as string, publicKey: new Uint8Array(r.public_key) })),
+  };
+}
+
+// storeEnvelopes stores client-sealed DEK envelopes for readers of a scope. Boxes for people without
+// access are skipped, and the count says so. These boxes are sealed to other users' keys, so nothing here
+// opens them: a broken one surfaces only when its owner tries it. The audit event records who uploaded what.
+export async function storeEnvelopes(
+  db: Db, userId: string, scope: Scope, version: number, boxes: { userId: string; sealed: Uint8Array }[],
+): Promise<{ stored: number; skipped: number }> {
+  const state = await scopeState(db, scope);
+  if (state.encryption !== "dek") throw new DekRequired("this scope hasn't moved to data keys yet");
+  if (version !== state.version) throw new Conflict("the key moved; read again and retry");
+  const readers = new Set((await db.query(readersSql(scope), [scope.id])).map((r) => r.user_id as string));
+  // Revoked users are not pruned here: their envelopes linger, but every read is still allow-gated,
+  // so a leftover envelope alone opens nothing. Rotation (not built yet) is what finally retires keys.
+  let stored = 0, skipped = 0;
+  for (const box of boxes) {
+    if (!readers.has(box.userId)) {
+      skipped++;
+      continue;
+    }
+    if (await putEnvelope(db, scope, version, { userId: box.userId }, Buffer.from(box.sealed))) stored++;
+    else skipped++;
+  }
+  await db.exec(
+    `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
+     ${scope.kind === "environment"
+      ? `SELECT p.org_id, $1, 'key.share', 'environment', $2, jsonb_build_object('envelopes', $3::int, 'skipped', $4::int)
+           FROM environments e JOIN projects p ON p.id = e.project_id WHERE e.id = $2`
+      : `SELECT p.org_id, $1, 'key.share', 'project', $2, jsonb_build_object('envelopes', $3::int, 'skipped', $4::int)
+           FROM projects p WHERE p.id = $2`}`,
+    [userId || null, scope.id, stored, skipped],
+  );
+  return { stored, skipped };
 }
 
 // giveToken wraps a scope's data key for a new service token, from the creator's own access.

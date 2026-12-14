@@ -41,9 +41,12 @@ export const signedIn: Middleware = async (c, next) => {
 };
 
 // The routes a service token may call. Anything else, including any route added later, is refused.
+// Client-snapshot GET stays person-only in its handler; PUT admits write-keyed tokens like the
+// server-side snapshot write.
 const SERVICE_TOKEN_ROUTES = new Set([
   "/environments/:id/secrets",
   "/environments/:id/secrets/snapshot",
+  "/environments/:id/secrets/client-snapshot",
   "/environments/:id/secrets/:key",
   "/values",
   "/kv",

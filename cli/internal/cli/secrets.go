@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -93,9 +94,12 @@ func writeEnv(path string, values map[string]string) error {
 // holding the private key decrypts locally; anything else reads server-side as before.
 func fetchSnapshot(ctx context.Context, c Client, envID string) (map[string]string, int64, error) {
 	if len(c.UserKey) > 0 {
-		values, revision, err := fetchClientSnapshot(ctx, c, envID)
+		data, err := fetchClientData(ctx, c, envID)
 		if err == nil {
-			return values, revision, nil
+			// Best effort: publish envelopes for teammates who lack one. A failure here never fails
+			// the read; sharing retries on the next one, and successes are audited server-side.
+			_ = syncKeyCoverage(ctx, c, envID, data.dek, data.keyVersion)
+			return data.values, data.revision, nil
 		}
 		// Scopes still on the server key have no envelope for a local client; the server decrypts those.
 		var api *APIError
@@ -118,9 +122,17 @@ func fetchSnapshot(ctx context.Context, c Client, envID string) (map[string]stri
 	return snapshot.Values, snapshot.Revision, nil
 }
 
-// fetchClientSnapshot fetches ciphertext plus our DEK envelope and decrypts locally, so the values
-// never appear in server memory on our behalf.
-func fetchClientSnapshot(ctx context.Context, c Client, envID string) (map[string]string, int64, error) {
+// clientData is a locally decrypted read: values plus the key that opened them.
+type clientData struct {
+	values     map[string]string
+	revision   int64
+	dek        []byte
+	keyVersion int
+}
+
+// fetchClientData fetches ciphertext plus our DEK envelope and decrypts locally, so the values
+// never appear in server memory on our behalf. The data key is kept, for sealing writes and sharing.
+func fetchClientData(ctx context.Context, c Client, envID string) (clientData, error) {
 	var snap struct {
 		Format     int               `json:"format"`
 		KeyVersion int               `json:"key_version"`
@@ -129,32 +141,164 @@ func fetchClientSnapshot(ctx context.Context, c Client, envID string) (map[strin
 		Envelope   string            `json:"envelope"`
 	}
 	if e := c.Do(ctx, "GET", "/environments/"+envID+"/secrets/client-snapshot", nil, &snap); e != nil {
-		return nil, 0, e
+		return clientData{}, e
 	}
 	if snap.Format != 1 {
-		return nil, 0, fmt.Errorf("the server spoke snapshot format %d; update envi", snap.Format)
+		return clientData{}, fmt.Errorf("the server spoke snapshot format %d; update envi", snap.Format)
 	}
 	raw, err := base64.StdEncoding.DecodeString(snap.Envelope)
 	if err != nil {
-		return nil, 0, errors.New("the server sent a key envelope envi can't read; refusing")
+		return clientData{}, errors.New("the server sent a key envelope envi can't read; refusing")
 	}
 	dek, err := sealedOpen(c.UserKey, raw, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, snap.KeyVersion)))
 	if err != nil {
-		return nil, 0, errors.New("the stored key doesn't open this environment; run envi auth again")
+		return clientData{}, errors.New("the stored key doesn't open this environment; run envi auth again, or ask a teammate to share it with you")
 	}
 	values := make(map[string]string, len(snap.Values))
 	for k, v := range snap.Values {
 		box, err := base64.StdEncoding.DecodeString(v)
 		if err != nil {
-			return nil, 0, fmt.Errorf("the server sent a value envi can't read for %s; refusing", k)
+			return clientData{}, fmt.Errorf("the server sent a value envi can't read for %s; refusing", k)
 		}
 		plain, err := aesOpen(dek, box, []byte("secret|"+envID+"|"+k))
 		if err != nil {
-			return nil, 0, fmt.Errorf("the stored key doesn't open %s; run envi auth again", k)
+			return clientData{}, fmt.Errorf("the stored key doesn't open %s; run envi auth again, or ask who wrote it to re-share it", k)
 		}
 		values[k] = string(plain)
 	}
-	return values, snap.Revision, nil
+	return clientData{values: values, revision: snap.Revision, dek: dek, keyVersion: snap.KeyVersion}, nil
+}
+
+// putSnapshot writes a full secret map, sealing it locally when this client holds the private key.
+func putSnapshot(ctx context.Context, c Client, envID string, values map[string]string, expected int64) (int64, error) {
+	if len(c.UserKey) > 0 {
+		return putSealedSnapshot(ctx, c, envID, values, expected)
+	}
+	var result struct {
+		Revision int64 `json:"revision"`
+	}
+	if e := c.Do(ctx, "PUT", "/environments/"+envID+"/secrets/snapshot", map[string]any{"values": values, "expected_revision": expected}, &result); e != nil {
+		return 0, e
+	}
+	return result.Revision, nil
+}
+
+// putSealedSnapshot encrypts every value locally and uploads boxes, then reads back and proves each
+// written key opens to what was intended. The server checks names, sizes, shape and the revision race;
+// the binding of each box to its name is proven by this read-back, since the server cannot check it.
+// Big writes go up in chunks of sealedChunkSize, each chained on the last revision, so one request
+// never carries more than the server files at once.
+const sealedChunkSize = 500
+
+func putSealedSnapshot(ctx context.Context, c Client, envID string, values map[string]string, expected int64) (int64, error) {
+	data, err := fetchClientData(ctx, c, envID)
+	if err != nil {
+		return 0, err
+	}
+	names := make([]string, 0, len(values))
+	for k := range values {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	revision := expected
+	for start := 0; start < len(names); start += sealedChunkSize {
+		end := min(start+sealedChunkSize, len(names))
+		boxes := make(map[string]string, end-start)
+		for _, k := range names[start:end] {
+			box, err := aesSeal(data.dek, []byte(values[k]), []byte("secret|"+envID+"|"+k), rand.Reader)
+			if err != nil {
+				return 0, err
+			}
+			boxes[k] = base64.StdEncoding.EncodeToString(box)
+		}
+		var result struct {
+			Revision int64 `json:"revision"`
+		}
+		if e := c.Do(ctx, "PUT", "/environments/"+envID+"/secrets/client-snapshot", map[string]any{"values": boxes, "expected_revision": revision}, &result); e != nil {
+			return 0, e
+		}
+		revision = result.Revision
+	}
+	if err := verifySealedWrite(ctx, c, envID, values, revision); err != nil {
+		return 0, err
+	}
+	return revision, nil
+}
+
+// verifySealedWrite re-reads what was just written and opens every written key. A mismatch with no
+// newer revision means what landed is not what was sealed: corruption or tampering, and it fails loud.
+// A mismatch after someone else wrote means their write landed on top: also reported, as overwrite.
+func verifySealedWrite(ctx context.Context, c Client, envID string, want map[string]string, revision int64) error {
+	data, err := fetchClientData(ctx, c, envID)
+	if err != nil {
+		return fmt.Errorf("wrote %d secrets, but could not read them back: %w", len(want), err)
+	}
+	var corrupt, moved []string
+	for k, v := range want {
+		if got, ok := data.values[k]; !ok || got != v {
+			if data.revision != revision {
+				moved = append(moved, k)
+			} else {
+				corrupt = append(corrupt, k)
+			}
+		}
+	}
+	if len(corrupt) > 0 {
+		return fmt.Errorf("wrote %d secrets, but %s failed verification; run envi diff to inspect", len(want), shortList(corrupt))
+	}
+	if len(moved) > 0 {
+		return fmt.Errorf("saved %d secrets, but %s changed again before verification; run envi pull", len(want), shortList(moved))
+	}
+	return nil
+}
+
+// shortList names up to a few keys, then says how many more, so a big write failure stays readable.
+func shortList(names []string) string {
+	sort.Strings(names)
+	if len(names) <= 5 {
+		return strings.Join(names, ", ")
+	}
+	return strings.Join(names[:5], ", ") + fmt.Sprintf(", and %d more", len(names)-5)
+}
+
+// syncKeyCoverage seals the data key for teammates who lack an envelope and uploads the boxes. It runs
+// after a successful local read, so sharing follows the next member who opens the scope. Best effort:
+// a failure here never fails the read; the next read retries, and uploads are audited server-side.
+func syncKeyCoverage(ctx context.Context, c Client, envID string, dek []byte, version int) error {
+	var rec struct {
+		Version int `json:"version"`
+		Missing []struct {
+			UserID    string `json:"user_id"`
+			PublicKey string `json:"public_key"`
+		} `json:"missing"`
+	}
+	if err := c.Do(ctx, "GET", "/environments/"+envID+"/key-recipients", nil, &rec); err != nil {
+		return err
+	}
+	if rec.Version != version || len(rec.Missing) == 0 {
+		return nil
+	}
+	type envelope struct {
+		UserID string `json:"user_id"`
+		Sealed string `json:"sealed"`
+	}
+	boxes := make([]envelope, 0, len(rec.Missing))
+	for _, m := range rec.Missing {
+		pub, err := base64.StdEncoding.DecodeString(m.PublicKey)
+		if err != nil || len(pub) != 32 {
+			return fmt.Errorf("the server sent a public key envi can't use; refusing")
+		}
+		sealed, err := sealedBox(pub, dek, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, version)))
+		if err != nil {
+			return err
+		}
+		boxes = append(boxes, envelope{UserID: m.UserID, Sealed: base64.StdEncoding.EncodeToString(sealed)})
+	}
+	var result struct {
+		Stored  int `json:"stored"`
+		Skipped int `json:"skipped"`
+	}
+	return c.Do(ctx, "POST", "/environments/"+envID+"/key-envelopes", map[string]any{"version": version, "envelopes": boxes}, &result)
 }
 
 // Pull writes the environment's secrets to .env and returns how many.
@@ -191,13 +335,11 @@ func Push(ctx context.Context, c Client, dir, file string, force, clean bool) (i
 			return 0, e
 		}
 	}
-	var result struct {
-		Revision int64 `json:"revision"`
-	}
-	if e = c.Do(ctx, "PUT", "/environments/"+x.Environment.ID+"/secrets/snapshot", map[string]any{"values": values, "expected_revision": expected}, &result); e != nil {
+	revision, e := putSnapshot(ctx, c, x.Environment.ID, values, expected)
+	if e != nil {
 		return 0, withForceHint(e)
 	}
-	x.Environment.Revision = result.Revision
+	x.Environment.Revision = revision
 	if e = projectctx.Write(dir, x); e != nil {
 		return 0, e
 	}

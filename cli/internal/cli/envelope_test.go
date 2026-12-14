@@ -5,6 +5,7 @@ package cli
 
 import (
 	"bytes"
+	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
 	"testing"
@@ -66,6 +67,56 @@ func TestDeviceKeyGolden(t *testing.T) {
 	}
 	if !bytes.Equal(got, mustHex(t, goldenDkey)) {
 		t.Fatalf("derived %x, want %s", got, goldenDkey)
+	}
+}
+
+// TestSealedLayoutPinned rebuilds a sealed box from fixed keys and a fixed nonce and asserts its
+// exact bytes. The pinned box was opened with server/src/envelope.ts during review, so this also
+// locks Go-to-TypeScript interop: any change to the salt order, info string or layout breaks it.
+func TestSealedLayoutPinned(t *testing.T) {
+	recipientPriv := []byte{
+		0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+		0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10,
+		0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+		0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x20,
+	}
+	ephPriv := []byte{
+		0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7,
+		0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf,
+		0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7,
+		0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf,
+	}
+	nonce := []byte{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b}
+	plain, bound := []byte("envi interop vector"), []byte("envelope|environment|interop|1")
+
+	rp, err := ecdh.X25519().NewPrivateKey(recipientPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep, err := ecdh.X25519().NewPrivateKey(ephPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ephPub, recipPub := ep.PublicKey().Bytes(), rp.PublicKey().Bytes()
+	shared, err := ep.ECDH(rp.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := sealKey(shared, ephPub, recipPub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped, err := aesSeal(key, plain, bound, bytes.NewReader(nonce))
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := append(ephPub, wrapped...)
+	const pinned = "YFpyXSpK3+6xop4X7dYhwbdZPujNvESsbEq24vgF0jwAAQIDBAUGBwgJCgv0L0NpKCRoX1EWmsUuhTOSGdfJR5KfkS4BP+VVW8B81WwDtw=="
+	if got := base64.StdEncoding.EncodeToString(box); got != pinned {
+		t.Fatalf("layout changed:\n got %s\nwant %s", got, pinned)
+	}
+	if got, err := sealedOpen(recipientPriv, box, bound); err != nil || !bytes.Equal(got, plain) {
+		t.Fatalf("pinned box doesn't open: %v", err)
 	}
 }
 

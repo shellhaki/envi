@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-14",
+    title: "The CLI now decrypts on your device, not our server",
+    summary: "Reads and writes from the CLI open and seal secrets locally with your own key. The server files the sealed boxes without opening them, and your device seals the key for teammates who lack it.",
+    changes: [
+      "Pull, push, and run decrypt values on your machine; the sealed boxes are unreadable on the server.",
+      "Opening an environment shares its key with teammates automatically, sealed for each of them.",
+      "Local writes are audited like before, marked as local.",
+    ],
+  },
+  {
+    date: "2026-12-14",
     title: "Edit secrets inline, like Infisical",
     summary: "Secret rows edit in place with Save and Undo, a quick-add row takes new secrets without a dialog, and the sidebar reads Secrets, Access, Audit log.",
     changes: [

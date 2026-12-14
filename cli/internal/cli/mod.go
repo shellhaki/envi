@@ -172,16 +172,10 @@ func stripProblem(text string) string {
 	return text
 }
 
-// pushSnapshot writes the given keys, guarded by the revision they were read at.
+// pushSnapshot writes the given keys, guarded by the revision they were read at. A client holding the
+// private key seals them locally; anything else writes server-side as before.
 func pushSnapshot(ctx context.Context, c Client, envID string, values map[string]string, expected int64) (int64, error) {
-	var result struct {
-		Revision int64 `json:"revision"`
-	}
-	body := map[string]any{"values": values, "expected_revision": expected}
-	if err := c.Do(ctx, "PUT", "/environments/"+envID+"/secrets/snapshot", body, &result); err != nil {
-		return 0, err
-	}
-	return result.Revision, nil
+	return putSnapshot(ctx, c, envID, values, expected)
 }
 
 // editorCommand picks the editor: $VISUAL, then $EDITOR, then nano, then vi.

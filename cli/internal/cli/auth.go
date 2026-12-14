@@ -158,6 +158,7 @@ func AuthenticateDevice(ctx context.Context, c Client, store TokenStore, out io.
 		target = d.VerificationURI
 	}
 	fmt.Fprintf(out, "Your one-time code: %s\n", d.UserCode)
+	fmt.Fprintln(out, "Check the same code shows in your browser before approving. If it differs, deny it.")
 	if openBrowser {
 		fmt.Fprintf(out, "Opening %s in your browser to approve it.\n", d.VerificationURI)
 		if e := openURL(target); e != nil {

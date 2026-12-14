@@ -200,11 +200,7 @@ func PushToOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 		return nil
 	}
 
-	var result struct {
-		Revision int64 `json:"revision"`
-	}
-	body := map[string]any{"values": local, "expected_revision": revision}
-	if err = c.Do(ctx, "PUT", "/environments/"+target.ID+"/secrets/snapshot", body, &result); err != nil {
+	if _, err = putSnapshot(ctx, c, target.ID, local, revision); err != nil {
 		return withForceHint(err)
 	}
 	ui.Success("Pushed %d secret%s to %s", len(local), plural(len(local)), ui.Bold(target.Name))
