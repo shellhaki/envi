@@ -24,6 +24,7 @@ export const docsNav: DocGroup[] = [
     pages: [
       { slug: "/concepts/projects-and-environments", title: "Projects & Environments", description: "How secrets are organized." },
       { slug: "/concepts/secrets-and-encryption", title: "Secrets & Encryption", description: "How values are stored, versioned, and read." },
+      { slug: "/concepts/client-side-encryption", title: "Client-Side Encryption", description: "Where Envi itself can't read your secrets, and the honest limits." },
       { slug: "/concepts/access-and-permissions", title: "Access & Permissions", description: "Read, write, manage — and why production is different." },
       { slug: "/concepts/key-value-store", title: "Key-Value Store", description: "Project-wide values your application owns, beside your secrets." },
     ],
