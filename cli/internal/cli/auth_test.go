@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -13,12 +14,15 @@ import (
 
 type memoryStore struct {
 	tokens  Tokens
+	key     []byte
 	cleared bool
 }
 
-func (m *memoryStore) Save(v Tokens) error   { m.tokens = v; return nil }
-func (m *memoryStore) Load() (Tokens, error) { return m.tokens, nil }
-func (m *memoryStore) Clear() error          { m.tokens = Tokens{}; m.cleared = true; return nil }
+func (m *memoryStore) Save(v Tokens) error          { m.tokens = v; return nil }
+func (m *memoryStore) Load() (Tokens, error)        { return m.tokens, nil }
+func (m *memoryStore) Clear() error                 { m.tokens = Tokens{}; m.cleared = true; return nil }
+func (m *memoryStore) SaveUserKey(key []byte) error { m.key = key; return nil }
+func (m *memoryStore) LoadUserKey() ([]byte, error) { return m.key, nil }
 
 func TestAuthenticate(t *testing.T) {
 	var requested, verified bool
@@ -46,6 +50,47 @@ func TestAuthenticate(t *testing.T) {
 	// expires_in must be recorded, or the CLI cannot refresh ahead of expiry.
 	if store.tokens.AccessExpiry.IsZero() || time.Until(store.tokens.AccessExpiry) > 15*time.Minute {
 		t.Fatalf("access expiry = %v", store.tokens.AccessExpiry)
+	}
+}
+
+func TestAuthenticateDeviceCachesSealedKey(t *testing.T) {
+	priv := bytes.Repeat([]byte{0x9}, 32)
+	const deviceCode = "device-code-1"
+	dk, err := deviceKey(deviceCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := publicKeyOf(dk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := sealedBox(pub, priv, []byte("device|user-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawCrypto bool
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/device/code":
+			w.Write([]byte(`{"device_code":"` + deviceCode + `","user_code":"ABCD-EFGH","verification_uri":"http://x/","verification_uri_complete":"http://x/?c=","expires_in":600,"interval":1}`))
+		case "/auth/device/token":
+			var in map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			sawCrypto = in["client_crypto"] == true
+			w.Write([]byte(`{"access_token":"a","refresh_token":"r","expires_in":900,"user_id":"user-1","user_key_sealed":"` + base64.StdEncoding.EncodeToString(sealed) + `"}`))
+		}
+	}))
+	defer s.Close()
+	store := new(memoryStore)
+	var out bytes.Buffer
+	if e := AuthenticateDevice(context.Background(), Client{BaseURL: s.URL}, store, &out, false); e != nil {
+		t.Fatal(e)
+	}
+	if !sawCrypto {
+		t.Fatal("client_crypto not requested")
+	}
+	if !bytes.Equal(store.key, priv) {
+		t.Fatalf("cached key = %x", store.key)
 	}
 }
 

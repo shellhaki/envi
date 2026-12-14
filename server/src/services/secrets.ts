@@ -4,7 +4,7 @@
 import type { Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
-import { Conflict, NotFound } from "../errors";
+import { Conflict, DekRequired, KeyMissing, NotFound } from "../errors";
 import { allow } from "./access";
 import { markOf, ScopeMoved, secretBound, withCipher, type ScopeCipher, type Who } from "./keys";
 
@@ -35,6 +35,51 @@ export async function snapshot(deps: Deps, who: Who, envId: string): Promise<Sna
     );
     return { values, revision: Number(env!.revision) };
   }));
+}
+
+export type ClientSnapshot = { format: 1; keyVersion: number; values: Record<string, string>; revision: number; envelope: string };
+
+// clientSnapshot reads every value as ciphertext plus the caller's own DEK envelope, for a client that
+// decrypts locally. The server never opens the envelope; it only hands the caller the box sealed for them,
+// and records the read as usual. Scopes still on the server key have no envelopes (DekRequired); callers
+// with no envelope have KeyMissing, fixed by opening the environment once where the server still decrypts.
+export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promise<ClientSnapshot> {
+  const { db } = deps;
+  await allow(db, who.userId, envId, "read");
+  const env = await db.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1`, [envId]);
+  if (!env) throw new NotFound("environment not found");
+  if (env.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
+  const version = Number(env.key_version);
+  return db.transaction(async (tx) => {
+    const envelope = await tx.one(
+      `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND key_version = $2 AND user_id = $3`,
+      [envId, version, who.userId || null],
+    );
+    if (!envelope) throw new KeyMissing("no key envelope for you here yet; open this environment once in the dashboard, then try again");
+    const rows = await tx.query(
+      `SELECT s.key_name, v.ciphertext
+         FROM secrets s
+         JOIN secret_versions v ON v.id = s.current_version_id
+        WHERE s.environment_id = $1 AND s.deleted_at IS NULL`,
+      [envId],
+    );
+    const values: Record<string, string> = {};
+    for (const row of rows) values[row.key_name as string] = Buffer.from(row.ciphertext as Uint8Array).toString("base64");
+    await tx.exec(
+      `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
+       SELECT p.org_id, $1, 'secret.read', 'environment', $2, jsonb_build_object('secrets', $3::int)
+         FROM environments e JOIN projects p ON p.id = e.project_id
+        WHERE e.id = $2`,
+      [who.userId, envId, rows.length],
+    );
+    return {
+      format: 1 as const,
+      keyVersion: version,
+      values,
+      revision: Number(env.revision),
+      envelope: Buffer.from(envelope.sealed as Uint8Array).toString("base64"),
+    };
+  });
 }
 
 // readForService is a read by a service token, which is already bound to this environment.

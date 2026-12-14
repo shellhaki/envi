@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -138,6 +141,66 @@ func ctxDir(t *testing.T) string {
 
 // snapshotServer answers GET with the revision it holds and accepts a PUT only
 // when expected_revision matches it — the server's real compare-and-swap.
+func TestFetchSnapshotDecryptsLocally(t *testing.T) {
+	priv := bytes.Repeat([]byte{0x5}, 32)
+	pub, err := publicKeyOf(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dek := bytes.Repeat([]byte{0x6}, 32)
+	env, err := sealedBox(pub, dek, []byte("envelope|environment|e|1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	vbox, err := aesSeal(dek, []byte("v"), []byte("secret|e|K"), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/environments/e/secrets/client-snapshot" {
+			t.Error("unexpected path " + r.URL.Path)
+		}
+		fmt.Fprintf(w, `{"format":1,"key_version":1,"values":{"K":%q},"revision":7,"envelope":%q}`,
+			base64.StdEncoding.EncodeToString(vbox), base64.StdEncoding.EncodeToString(env))
+	}))
+	defer s.Close()
+	values, rev, err := fetchSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e")
+	if err != nil || rev != 7 || !reflect.DeepEqual(values, map[string]string{"K": "v"}) {
+		t.Fatal(values, rev, err)
+	}
+}
+
+func TestFetchSnapshotFallsBackOnMasterScopes(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/environments/e/secrets/client-snapshot" {
+			w.WriteHeader(409)
+			w.Write([]byte(`{"code":"dek_required","error":"not yet"}`))
+			return
+		}
+		w.Write([]byte(`{"values":{"K":"v"},"revision":3}`))
+	}))
+	defer s.Close()
+	values, rev, err := fetchSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: bytes.Repeat([]byte{0x5}, 32)}, "e")
+	if err != nil || rev != 3 || !reflect.DeepEqual(values, map[string]string{"K": "v"}) {
+		t.Fatal(values, rev, err)
+	}
+}
+
+func TestFetchSnapshotWrongKeyFails(t *testing.T) {
+	priv := bytes.Repeat([]byte{0x5}, 32)
+	other := bytes.Repeat([]byte{0x6}, 32)
+	pub, _ := publicKeyOf(other)
+	env, _ := sealedBox(pub, other, []byte("envelope|environment|e|1"))
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"format":1,"key_version":1,"values":{},"revision":1,"envelope":%q}`,
+			base64.StdEncoding.EncodeToString(env))
+	}))
+	defer s.Close()
+	if _, _, err := fetchSnapshot(context.Background(), Client{BaseURL: s.URL, UserKey: priv}, "e"); err == nil {
+		t.Fatal("wrong key accepted")
+	}
+}
+
 func snapshotServer(t *testing.T, revision int64, sent *map[string]any) *httptest.Server {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

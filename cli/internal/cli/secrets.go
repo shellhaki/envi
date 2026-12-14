@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -88,8 +89,22 @@ func writeEnv(path string, values map[string]string) error {
 	return nil
 }
 
-// fetchSnapshot reads an environment's current secrets and the revision they were read at.
+// fetchSnapshot reads an environment's current secrets and the revision they were read at. A client
+// holding the private key decrypts locally; anything else reads server-side as before.
 func fetchSnapshot(ctx context.Context, c Client, envID string) (map[string]string, int64, error) {
+	if len(c.UserKey) > 0 {
+		values, revision, err := fetchClientSnapshot(ctx, c, envID)
+		if err == nil {
+			return values, revision, nil
+		}
+		// Scopes still on the server key have no envelope for a local client; the server decrypts those.
+		var api *APIError
+		if errors.As(err, &api) && api.Code == "dek_required" {
+			// fall through to the server-side read
+		} else {
+			return nil, 0, err
+		}
+	}
 	var snapshot struct {
 		Values   map[string]string `json:"values"`
 		Revision int64             `json:"revision"`
@@ -101,6 +116,45 @@ func fetchSnapshot(ctx context.Context, c Client, envID string) (map[string]stri
 		snapshot.Values = map[string]string{}
 	}
 	return snapshot.Values, snapshot.Revision, nil
+}
+
+// fetchClientSnapshot fetches ciphertext plus our DEK envelope and decrypts locally, so the values
+// never appear in server memory on our behalf.
+func fetchClientSnapshot(ctx context.Context, c Client, envID string) (map[string]string, int64, error) {
+	var snap struct {
+		Format     int               `json:"format"`
+		KeyVersion int               `json:"key_version"`
+		Values     map[string]string `json:"values"`
+		Revision   int64             `json:"revision"`
+		Envelope   string            `json:"envelope"`
+	}
+	if e := c.Do(ctx, "GET", "/environments/"+envID+"/secrets/client-snapshot", nil, &snap); e != nil {
+		return nil, 0, e
+	}
+	if snap.Format != 1 {
+		return nil, 0, fmt.Errorf("the server spoke snapshot format %d; update envi", snap.Format)
+	}
+	raw, err := base64.StdEncoding.DecodeString(snap.Envelope)
+	if err != nil {
+		return nil, 0, errors.New("the server sent a key envelope envi can't read; refusing")
+	}
+	dek, err := sealedOpen(c.UserKey, raw, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, snap.KeyVersion)))
+	if err != nil {
+		return nil, 0, errors.New("the stored key doesn't open this environment; run envi auth again")
+	}
+	values := make(map[string]string, len(snap.Values))
+	for k, v := range snap.Values {
+		box, err := base64.StdEncoding.DecodeString(v)
+		if err != nil {
+			return nil, 0, fmt.Errorf("the server sent a value envi can't read for %s; refusing", k)
+		}
+		plain, err := aesOpen(dek, box, []byte("secret|"+envID+"|"+k))
+		if err != nil {
+			return nil, 0, fmt.Errorf("the stored key doesn't open %s; run envi auth again", k)
+		}
+		values[k] = string(plain)
+	}
+	return values, snap.Revision, nil
 }
 
 // Pull writes the environment's secrets to .env and returns how many.

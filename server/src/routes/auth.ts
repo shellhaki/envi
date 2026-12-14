@@ -320,14 +320,20 @@ const deviceMessages: Record<string, string> = {
   expired_token: "the code expired",
 };
 
-// POST /auth/device/token {device_code}, polled by the CLI until the browser approves.
+// POST /auth/device/token {device_code, client_crypto?}, polled by the CLI until the browser approves.
+// With client_crypto the reply also carries the sealed private-key box and the user id, and the new
+// session holds no key: the CLI opens the box itself.
 export async function finishDevice(c: Ctx) {
   // The CLI polls every few seconds for up to ten minutes; this is far above that.
   if (await throttled(c, `device-poll:${clientIp(c)}`, 1200, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { device_code: "string" });
+  const body = await readBody(c, { device_code: "string", client_crypto: "boolean" });
   if (!body?.device_code) return fail(c, 400, "invalid_request", "device_code required");
   try {
-    return c.json(tokensReply(await finishDeviceLogin(c.env.deps.db, body.device_code)));
+    const done = await finishDeviceLogin(c.env.deps.db, body.device_code, body.client_crypto);
+    return c.json({
+      ...tokensReply({ access: done.access, refresh: done.refresh }),
+      ...(done.userKeySealed ? { user_id: done.userId, user_key_sealed: done.userKeySealed } : {}),
+    });
   } catch (err) {
     if (err instanceof DevicePending) {
       return fail(c, 400, err.reason, deviceMessages[err.reason] ?? "device authorization not ready");

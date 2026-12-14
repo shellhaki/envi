@@ -72,7 +72,9 @@ export async function denyDeviceLogin(db: Db, userCode: string): Promise<boolean
 }
 
 // finishDeviceLogin returns tokens once approved, and marks the code used so it signs in only once.
-export async function finishDeviceLogin(db: Db, deviceCode: string): Promise<Tokens> {
+// With clientCrypto the sealed box goes back to the CLI unopened and the session carries no key: the CLI
+// unwraps its own key instead of the server doing it.
+export async function finishDeviceLogin(db: Db, deviceCode: string, clientCrypto = false): Promise<Tokens & { userId?: string; userKeySealed?: string }> {
   const hash = await hashToken(deviceCode);
   const redeemed = await db.transaction(async (tx) => {
     const row = await tx.one(
@@ -88,6 +90,12 @@ export async function finishDeviceLogin(db: Db, deviceCode: string): Promise<Tok
     await tx.exec(`UPDATE device_authorizations SET status = 'redeemed', user_key_sealed = NULL WHERE id = $1`, [row.id]);
     return { id: row.user_id as string, sealed: row.user_key_sealed as Uint8Array | null };
   });
+  if (clientCrypto) {
+    const tokens = await startSession(db, redeemed.id);
+    return redeemed.sealed
+      ? { ...tokens, userId: redeemed.id, userKeySealed: Buffer.from(redeemed.sealed).toString("base64") }
+      : tokens;
+  }
   const userKey = redeemed.sealed ? await open(deviceKey(deviceCode), redeemed.sealed, deviceBound(redeemed.id)).catch(() => null) : null;
   return startSession(db, redeemed.id, { userKey });
 }

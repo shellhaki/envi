@@ -38,6 +38,8 @@ type Client struct {
 	HTTP           *http.Client
 	// Refresh, when set, is called once after an unauthorized response to obtain a fresh access token.
 	Refresh func() (string, error)
+	// UserKey, when set, decrypts secrets locally instead of the server doing it.
+	UserKey []byte
 }
 
 func (c Client) Do(ctx context.Context, method, path string, in, out any) error {

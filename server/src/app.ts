@@ -73,6 +73,7 @@ app.delete("/environments/:id", signedIn, projects.deleteEnvironment);
 // Secrets
 app.get("/environments/:id/secrets", signedIn, secrets.getSecrets);
 app.get("/environments/:id/secrets/snapshot", signedIn, secrets.getSnapshot);
+app.get("/environments/:id/secrets/client-snapshot", signedIn, secrets.getClientSnapshot);
 app.put("/environments/:id/secrets", signedIn, secrets.putSecrets);
 app.put("/environments/:id/secrets/snapshot", signedIn, secrets.putSnapshot);
 app.delete("/environments/:id/secrets/:key", signedIn, secrets.deleteSecret);

@@ -1,7 +1,7 @@
 // Every secrets route works for a signed-in person or for a service token.
 // A service token may only touch its own environment, and a read token may not write.
 
-import { Conflict, Forbidden, Invalid, KeyMissing } from "../errors";
+import { Conflict, DekRequired, Forbidden, Invalid, KeyMissing } from "../errors";
 import { fail, forbidden, readBody, readStringMap, param, whoOf, type Ctx } from "../http";
 import * as kv from "../services/kv";
 import * as projects from "../services/projects";
@@ -53,6 +53,22 @@ export async function getSnapshot(c: Ctx) {
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);
+    return fail(c, 500, "internal", "secrets unavailable");
+  }
+}
+
+// GET /environments/:id/secrets/client-snapshot returns ciphertext plus the caller's DEK envelope, for a
+// client that decrypts locally. Person-only: service tokens keep the server-side read.
+export async function getClientSnapshot(c: Ctx) {
+  const { db } = c.env.deps;
+  if (isServiceToken(c)) return forbidden(c);
+  const envId = param(c, "id");
+  try {
+    return c.json(await secrets.clientSnapshot(c.env.deps, whoOf(c), envId));
+  } catch (err) {
+    if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
+    if (err instanceof DekRequired) return fail(c, 409, "dek_required", err.message);
     return fail(c, 500, "internal", "secrets unavailable");
   }
 }

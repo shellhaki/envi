@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -61,6 +62,31 @@ func TestStore(t *testing.T) {
 	// Clearing an already-cleared store is not an error.
 	if err = s.Clear(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestUserKey(t *testing.T) {
+	dir := t.TempDir()
+	s := Store{Path: filepath.Join(dir, "session.db")}
+	if _, err := s.LoadUserKey(); !errors.Is(err, ErrNoUserKey) {
+		t.Fatalf("missing key: %v", err)
+	}
+	key := bytes.Repeat([]byte{0x7}, 32)
+	if err := s.SaveUserKey(key); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadUserKey()
+	if err != nil || !bytes.Equal(got, key) {
+		t.Fatal(got, err)
+	}
+	if err := s.SaveUserKey([]byte("short")); err == nil {
+		t.Fatal("short key accepted")
+	}
+	if err := s.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LoadUserKey(); !errors.Is(err, ErrNoUserKey) {
+		t.Fatalf("cleared key: %v", err)
 	}
 }
 

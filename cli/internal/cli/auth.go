@@ -27,9 +27,19 @@ type TokenStore interface {
 }
 type sqliteStore struct{ store session.Store }
 
+// UserKeyStore caches the person's private key for local decryption. The sqlite store implements it;
+// a store that doesn't simply means reads stay server-side.
+type UserKeyStore interface {
+	SaveUserKey([]byte) error
+	LoadUserKey() ([]byte, error)
+}
+
 func (s sqliteStore) Save(t Tokens) error {
 	return s.store.Save(session.Session{Access: t.Access, Refresh: t.Refresh, AccessExpiry: t.AccessExpiry})
 }
+
+func (s sqliteStore) SaveUserKey(key []byte) error { return s.store.SaveUserKey(key) }
+func (s sqliteStore) LoadUserKey() ([]byte, error) { return s.store.LoadUserKey() }
 func (s sqliteStore) Load() (Tokens, error) {
 	v, err := s.store.Load()
 	return Tokens{Access: v.Access, Refresh: v.Refresh, AccessExpiry: v.AccessExpiry}, err
@@ -45,9 +55,19 @@ func defaultTokenStore() (TokenStore, error) {
 }
 
 type sessionResponse struct {
-	Access    string `json:"access_token"`
-	Refresh   string `json:"refresh_token"`
-	ExpiresIn int    `json:"expires_in"`
+	Access        string `json:"access_token"`
+	Refresh       string `json:"refresh_token"`
+	ExpiresIn     int    `json:"expires_in"`
+	UserID        string `json:"user_id"`
+	UserKeySealed string `json:"user_key_sealed"`
+}
+
+// deviceGrant is a finished device login: tokens, plus the sealed private-key box when the approver
+// held a key and the server spoke the new handoff.
+type deviceGrant struct {
+	Tokens
+	UserID        string
+	UserKeySealed []byte
 }
 
 func (r sessionResponse) tokens() Tokens {
@@ -156,39 +176,71 @@ func AuthenticateDevice(ctx context.Context, c Client, store TokenStore, out io.
 	if ttl <= 0 {
 		ttl = 10 * time.Minute
 	}
-	t, e := pollForToken(ctx, c, d.DeviceCode, interval, time.Now().Add(ttl), time.After)
+	g, e := pollForToken(ctx, c, d.DeviceCode, interval, time.Now().Add(ttl), time.After)
 	if e != nil {
 		return e
 	}
-	if e = store.Save(t); e != nil {
+	if e = store.Save(g.Tokens); e != nil {
 		return fmt.Errorf("store credentials: %w", e)
+	}
+	if len(g.UserKeySealed) > 0 {
+		key, err := openDeviceBox(d.DeviceCode, g.UserID, g.UserKeySealed)
+		if err != nil {
+			fmt.Fprintln(out, "Signed in, but the encryption key could not be unwrapped; reads stay server-side.")
+		} else if ks, ok := store.(UserKeyStore); ok {
+			if err := ks.SaveUserKey(key); err != nil {
+				fmt.Fprintln(out, "Signed in, but the encryption key could not be cached; reads stay server-side.")
+			}
+		} else {
+			fmt.Fprintln(out, "Signed in, but this credential store cannot cache the encryption key; reads stay server-side.")
+		}
 	}
 	fmt.Fprintln(out, "Authenticated")
 	return nil
 }
 
+// openDeviceBox unwraps the private key the browser sealed for this device grant, using the device
+// code only this CLI holds. The server never sees the code, so the box is opaque to it.
+func openDeviceBox(deviceCode, userID string, sealed []byte) ([]byte, error) {
+	key, err := deviceKey(deviceCode)
+	if err != nil {
+		return nil, err
+	}
+	return sealedOpen(key, sealed, []byte("device|"+userID))
+}
+
 // pollForToken waits for the browser to approve. wait is passed in so tests don't sleep.
-func pollForToken(ctx context.Context, c Client, deviceCode string, interval time.Duration, deadline time.Time, wait func(time.Duration) <-chan time.Time) (Tokens, error) {
+func pollForToken(ctx context.Context, c Client, deviceCode string, interval time.Duration, deadline time.Time, wait func(time.Duration) <-chan time.Time) (deviceGrant, error) {
 	for {
 		select {
 		case <-ctx.Done():
-			return Tokens{}, ctx.Err()
+			return deviceGrant{}, ctx.Err()
 		case <-wait(interval):
 		}
 		if time.Now().After(deadline) {
-			return Tokens{}, errors.New("the code expired; run envi auth again")
+			return deviceGrant{}, errors.New("the code expired; run envi auth again")
 		}
 		var t sessionResponse
-		e := c.Do(ctx, "POST", "/auth/device/token", map[string]string{"device_code": deviceCode}, &t)
+		// client_crypto asks for the sealed key box. Servers from before the handoff ignore unknown
+		// fields and answer the old shape, which decodes with an empty box.
+		e := c.Do(ctx, "POST", "/auth/device/token", map[string]any{"device_code": deviceCode, "client_crypto": true}, &t)
 		if e == nil {
 			if t.Access == "" || t.Refresh == "" {
-				return Tokens{}, errors.New("invalid authentication response")
+				return deviceGrant{}, errors.New("invalid authentication response")
 			}
-			return t.tokens(), nil
+			g := deviceGrant{Tokens: t.tokens(), UserID: t.UserID}
+			if t.UserKeySealed != "" {
+				sealed, err := base64.StdEncoding.DecodeString(t.UserKeySealed)
+				if err != nil {
+					return deviceGrant{}, errors.New("the server sent a key box envi can't read; refusing")
+				}
+				g.UserKeySealed = sealed
+			}
+			return g, nil
 		}
 		var api *APIError
 		if !errors.As(e, &api) {
-			return Tokens{}, e
+			return deviceGrant{}, e
 		}
 		switch api.Code {
 		case "authorization_pending":
@@ -196,11 +248,11 @@ func pollForToken(ctx context.Context, c Client, deviceCode string, interval tim
 		case "slow_down":
 			interval += 5 * time.Second
 		case "access_denied":
-			return Tokens{}, errors.New("sign-in denied in the browser. Run envi to try again")
+			return deviceGrant{}, errors.New("sign-in denied in the browser. Run envi to try again")
 		case "expired_token":
-			return Tokens{}, errors.New("the code expired; run envi auth again")
+			return deviceGrant{}, errors.New("the code expired; run envi auth again")
 		default:
-			return Tokens{}, e
+			return deviceGrant{}, e
 		}
 	}
 }
@@ -245,6 +297,15 @@ func authorize(c Client, store TokenStore) (Client, error) {
 			return c, signInNeeded{"You're not signed in"}
 		}
 		return c, err
+	}
+	// A cached private key turns on local decryption for this client. Its absence is normal —
+	// password sign-ins never receive the key — and leaves reads server-side.
+	if ks, ok := store.(UserKeyStore); ok {
+		if key, err := ks.LoadUserKey(); err == nil {
+			c.UserKey = key
+		} else if !errors.Is(err, session.ErrNoUserKey) {
+			return c, err
+		}
 	}
 	if t.Access == "" {
 		return c, signInNeeded{"You're not signed in"}
