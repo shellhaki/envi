@@ -4,35 +4,37 @@ import type { Db } from "../db";
 import { Forbidden, NotFound } from "../errors";
 
 // Field names match what the dashboard and CLI already read.
-export type Project = { ID: string; OrgID: string; Name: string };
+export type Project = { ID: string; OrgID: string; Name: string; Description: string; Environments: number };
 export type Environment = { ID: string; ProjectID: string; Name: string; Production: boolean };
 
 export const DEFAULT_ENVIRONMENT = "default";
 
-const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name"`;
+const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name", p.description AS "Description"`;
 const envColumns = `e.id AS "ID", e.project_id AS "ProjectID", e.name AS "Name", e.is_production AS "Production"`;
 
 // createProject makes a project and its default environment together.
-export async function createProject(db: Db, userId: string, orgId: string, name: string): Promise<Project> {
+export async function createProject(db: Db, userId: string, orgId: string, name: string, description = ""): Promise<Project> {
   if (!(await isOrgAdmin(db, userId, orgId))) throw new Forbidden();
   return db.transaction(async (tx) => {
     const project = await tx.one<Project>(
-      `INSERT INTO projects AS p (org_id, name) VALUES ($1, $2) RETURNING ${projectColumns}`,
-      [orgId, name],
+      `INSERT INTO projects AS p (org_id, name, description) VALUES ($1, $2, $3) RETURNING ${projectColumns}`,
+      [orgId, name, description],
     );
     await tx.exec(`INSERT INTO environments (project_id, name, is_production) VALUES ($1, $2, false)`, [project!.ID, DEFAULT_ENVIRONMENT]);
-    return project!;
+    return { ...project!, Environments: 1 };
   });
 }
 
 // listProjects returns the projects the user is a member of or has been invited to.
 export async function listProjects(db: Db, userId: string): Promise<Project[]> {
   return db.query<Project>(
-    `SELECT DISTINCT ${projectColumns}
+    `SELECT ${projectColumns}, COUNT(DISTINCT e.id) AS "Environments"
        FROM projects p
+       LEFT JOIN environments e ON e.project_id = p.id
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $1
        LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $1
       WHERE m.id IS NOT NULL OR g.id IS NOT NULL
+      GROUP BY p.id, p.org_id, p.name, p.description
       ORDER BY "Name"`,
     [userId],
   );

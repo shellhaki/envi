@@ -3,15 +3,15 @@ import { fail, readBody, param, type Ctx } from "../http";
 import { roleOf } from "../services/members";
 import * as projects from "../services/projects";
 
-// POST /projects {org_id, name}
+// POST /projects {org_id, name, description?}
 export async function createProject(c: Ctx) {
-  const body = await readBody(c, { org_id: "string", name: "string" });
+  const body = await readBody(c, { org_id: "string", name: "string", description: "string" });
   if (!body?.org_id || !body.name) return fail(c, 400, "invalid_request", "org_id and name required");
   if (c.env.deps.users && (await roleOf(c.env.deps, c.get("userId"))) !== "admin") {
     return fail(c, 403, "forbidden", "on this instance, only the admin creates projects");
   }
   try {
-    return c.json(await projects.createProject(c.env.deps.db, c.get("userId"), body.org_id, body.name), 201);
+    return c.json(await projects.createProject(c.env.deps.db, c.get("userId"), body.org_id, body.name, body.description), 201);
   } catch (err) {
     if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
     return fail(c, 409, "conflict", "project could not be created");

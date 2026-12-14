@@ -149,7 +149,7 @@ describe("contributors get only the projects they are given", () => {
     expect(grant.status).toBe(201);
     expect(grant.json).toMatchObject({ project_id: project.ID, project_name: project.Name, permission: "write", environment_id: "" });
 
-    expect((await call(deps, "/projects", { token: devToken })).json).toEqual([project]);
+    expect((await call(deps, "/projects", { token: devToken })).json).toEqual([{ ...project, Environments: 2 }]);
     expect((await call(deps, `/environments/${env.ID}/secrets`, { token: devToken })).json).toEqual({ K: "v" });
     expect((await call(deps, `/environments/${prod.ID}/secrets`, { token: devToken })).status).toBe(403);
 

@@ -60,6 +60,7 @@ CREATE TABLE projects (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id     uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   name       text NOT NULL,
+  description text NOT NULL DEFAULT '',
   -- How the key-value store is encrypted, as environments.encryption.
   kv_encryption  text NOT NULL DEFAULT 'master' CHECK (kv_encryption IN ('master', 'dek')),
   kv_key_version integer NOT NULL DEFAULT 0,

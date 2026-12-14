@@ -6,7 +6,7 @@ describe("projects and environments", () => {
     const deps = await testDeps();
     const user = await newUser(deps);
     const { project, env } = await newProject(deps, user, "shop");
-    expect(project).toEqual({ ID: expect.any(String), OrgID: user.orgId, Name: "shop" });
+    expect(project).toEqual({ ID: expect.any(String), OrgID: user.orgId, Name: "shop", Description: "", Environments: 1 });
     expect(env).toEqual({ ID: expect.any(String), ProjectID: project.ID, Name: "default", Production: false });
 
     const listed = await call(deps, "/projects", { token: user.token });
