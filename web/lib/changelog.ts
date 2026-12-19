@@ -12,7 +12,7 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-19",
-    version: "v1.10.0",
+    version: "v1.11.0",
     title: "Encrypt .env files you can safely commit",
     summary: "Local projects let Envi hold only the encryption key while your secrets stay in an encrypted file in your repo.",
     changes: [
