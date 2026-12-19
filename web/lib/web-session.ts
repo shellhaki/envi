@@ -2,7 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const sessionCookie = "envi_session";
 // ENVI_PLAIN_HTTP=1 is for a self-hosted instance served without HTTPS, where a Secure cookie would never be sent back.
-export const sessionOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/", priority: "high" as const, maxAge: 2592000 };
+// Lax, not Strict: returning from the Paystack hosted checkout is a cross-site
+// top-level GET, and a Strict cookie is never sent on it — the session looks
+// signed out and the dashboard bounces to /auth. Lax is sent on top-level
+// GET navigations while staying withheld on cross-site POSTs.
+export const sessionOptions = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/", priority: "high" as const, maxAge: 2592000 };
 // Refresh slightly ahead of expiry so a request in flight cannot land on a token
 // that expired in transit.
 const accessSkewSeconds = 30;

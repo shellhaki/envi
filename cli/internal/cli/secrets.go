@@ -84,6 +84,9 @@ func writeEnv(path string, values map[string]string) error {
 		return e
 	}
 	defer f.Close()
+	if e = f.Chmod(0o600); e != nil {
+		return e
+	}
 	if _, e = io.WriteString(f, renderEnv(values)); e != nil {
 		return e
 	}
@@ -301,6 +304,25 @@ func syncKeyCoverage(ctx context.Context, c Client, envID string, dek []byte, ve
 	return c.Do(ctx, "POST", "/environments/"+envID+"/key-envelopes", map[string]any{"version": version, "envelopes": boxes}, &result)
 }
 
+// refreshLocalRevision best-effort re-reads the linked environment's current revision into
+// envi.toml. A partially applied chunked write (or a contested one) otherwise leaves the cached
+// revision stale, trapping the next write in stale_revision errors.
+func refreshLocalRevision(ctx context.Context, c Client, dir, envID string) {
+	if dir == "" {
+		return
+	}
+	x, err := loadContext(dir)
+	if err != nil || x.Environment.ID != envID {
+		return
+	}
+	_, revision, err := fetchSnapshot(ctx, c, envID)
+	if err != nil {
+		return
+	}
+	x.Environment.Revision = revision
+	_ = projectctx.Write(dir, x)
+}
+
 // Pull writes the environment's secrets to .env and returns how many.
 func Pull(ctx context.Context, c Client, dir string) (int, error) {
 	x, e := loadContext(dir)
@@ -337,6 +359,7 @@ func Push(ctx context.Context, c Client, dir, file string, force, clean bool) (i
 	}
 	revision, e := putSnapshot(ctx, c, x.Environment.ID, values, expected)
 	if e != nil {
+		refreshLocalRevision(ctx, c, dir, x.Environment.ID)
 		return 0, withForceHint(e)
 	}
 	x.Environment.Revision = revision

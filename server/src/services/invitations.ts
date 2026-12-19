@@ -42,51 +42,59 @@ export async function createInvitation(
   if (!["read", "write", "manage"].includes(permission)) throw new Invalid("invalid permission");
   if (!(await canManage(db, projectId, userId, envId))) throw new Forbidden();
 
-  const sent = await db.one(
-    `SELECT count(*) AS n FROM invitations WHERE invited_by = $1 AND created_at > now() - interval '1 hour'`,
-    [userId],
-  );
-  if (sent!.n >= INVITATIONS_PER_HOUR) throw new RateLimited("too many invitations sent recently; try again later");
+  const invitation: Invitation = await db.transaction(async (tx) => {
+    // Lock the inviter, then the project, so concurrent creates serialize through the hourly-count
+    // and pending-duplicate checks and the insert: same-inviter hourly cap, and same project+address
+    // duplicates even from different inviters, can no longer both pass.
+    await tx.one(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    await tx.one(`SELECT 1 FROM projects WHERE id = $1 FOR UPDATE`, [projectId]);
 
-  const inviter = await db.one(`SELECT email FROM users WHERE id = $1`, [userId]);
-  if (inviter && inviter.email.toLowerCase() === email) throw new Invalid("you already have access — you can't invite yourself");
+    const sent = await tx.one(
+      `SELECT count(*) AS n FROM invitations WHERE invited_by = $1 AND created_at > now() - interval '1 hour'`,
+      [userId],
+    );
+    if (sent!.n >= INVITATIONS_PER_HOUR) throw new RateLimited("too many invitations sent recently; try again later");
 
-  const access = await db.one(
-    `SELECT EXISTS (
-       SELECT 1 FROM users u JOIN projects p ON p.id = $1
-        WHERE lower(u.email) = $2
-          AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = u.id)
-            OR EXISTS (SELECT 1 FROM access_grants g
-                        WHERE g.subject_user_id = u.id AND g.project_id = p.id
-                          AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3, '')::uuid)))
-     ) AS ok`,
-    [projectId, email, envId],
-  );
-  if (access!.ok) throw new Invalid("this person already has access to this project");
+    const inviter = await tx.one(`SELECT email FROM users WHERE id = $1`, [userId]);
+    if (inviter && inviter.email.toLowerCase() === email) throw new Invalid("you already have access — you can't invite yourself");
 
-  const pending = await db.one(
-    `SELECT EXISTS (
-       SELECT 1 FROM invitations
-        WHERE project_id = $1 AND email = $2 AND status = 'pending' AND expires_at > now()
-          AND environment_id IS NOT DISTINCT FROM NULLIF($3, '')::uuid
-     ) AS ok`,
-    [projectId, email, envId],
-  );
-  if (pending!.ok) throw new Invalid("there's already a pending invitation for this address");
+    const access = await tx.one(
+      `SELECT EXISTS (
+         SELECT 1 FROM users u JOIN projects p ON p.id = $1
+          WHERE lower(u.email) = $2
+            AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = u.id)
+              OR EXISTS (SELECT 1 FROM access_grants g
+                          WHERE g.subject_user_id = u.id AND g.project_id = p.id
+                            AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3, '')::uuid)))
+       ) AS ok`,
+      [projectId, email, envId],
+    );
+    if (access!.ok) throw new Invalid("this person already has access to this project");
 
-  if (deps.bachs) await billing.allowNewPerson(deps, await orgOf(db, projectId), email);
+    const pending = await tx.one(
+      `SELECT EXISTS (
+         SELECT 1 FROM invitations
+          WHERE project_id = $1 AND email = $2 AND status = 'pending' AND expires_at > now()
+            AND environment_id IS NOT DISTINCT FROM NULLIF($3, '')::uuid
+       ) AS ok`,
+      [projectId, email, envId],
+    );
+    if (pending!.ok) throw new Invalid("there's already a pending invitation for this address");
 
-  const token = randomToken();
-  const ttl = ttlSeconds > 0 ? ttlSeconds : DEFAULT_TTL_SECONDS;
-  const row = await db.one(
-    `INSERT INTO invitations (project_id, environment_id, email, permission, token_hash, invited_by, expires_at)
-     VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5, $6, now() + make_interval(secs => $7))
-     RETURNING id, expires_at`,
-    [projectId, envId, email, permission, await hashToken(token), userId, ttl],
-  );
-  const invitation: Invitation = {
-    ID: row!.id, Token: token, Email: email, ProjectID: projectId, EnvironmentID: envId, Permission: permission, ExpiresAt: row!.expires_at,
-  };
+    if (deps.paystack) await billing.allowNewPerson(deps, await orgOf(tx, projectId), email);
+
+    const token = randomToken();
+    const ttl = ttlSeconds > 0 ? ttlSeconds : DEFAULT_TTL_SECONDS;
+    const row = await tx.one(
+      `INSERT INTO invitations (project_id, environment_id, email, permission, token_hash, invited_by, expires_at)
+       VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5, $6, now() + make_interval(secs => $7))
+       RETURNING id, expires_at`,
+      [projectId, envId, email, permission, await hashToken(token), userId, ttl],
+    );
+    return {
+      ID: row!.id, Token: token, Email: email, ProjectID: projectId, EnvironmentID: envId, Permission: permission, ExpiresAt: row!.expires_at,
+    };
+  });
   await sendInvitationEmail(deps, invitation);
   return invitation;
 }
@@ -121,8 +129,11 @@ export async function acceptInvitation(deps: Deps, userId: string, token: string
 
     // Checked again here, or several invitations sent below the limit could all be accepted past it.
     let orgId = "";
-    if (deps.bachs) {
+    if (deps.paystack) {
       orgId = await orgOf(tx, invitation.project_id);
+      // Serialize accepts per org: holding the billing row lock until this transaction commits
+      // means a concurrent accept rechecks the seat count (via the pool) only after this one lands.
+      await tx.one(`SELECT 1 FROM billing_accounts WHERE org_id = $1 FOR UPDATE`, [orgId]);
       const user = await tx.one(`SELECT email FROM users WHERE id = $1`, [userId]);
       await billing.allowNewPerson(deps, orgId, user!.email);
     }
@@ -135,7 +146,7 @@ export async function acceptInvitation(deps: Deps, userId: string, token: string
     return orgId;
   });
 
-  if (deps.bachs) {
+  if (deps.paystack) {
     await billing.recordPerson(deps, org, userId).catch((err) => {
       console.error(`billing: recording ${userId} in ${org}: ${err.message}`); // the hourly sweep catches it anyway
     });
@@ -181,6 +192,9 @@ async function manageExec(deps: Deps, userId: string, projectId: string, stateme
 }
 
 // canManage: an org owner or admin, or anyone with a manage grant. A non-empty envId must belong to the project.
+// A manage grant scoped to one environment manages only that environment; project-wide operations
+// (envId "") require a grant with no environment, so an env-scoped manager cannot list, revoke or
+// remove collaborators project-wide, nor invite to another environment.
 export async function canManage(db: Queryable, projectId: string, userId: string, envId: string): Promise<boolean> {
   const row = await db
     .one(
@@ -188,7 +202,9 @@ export async function canManage(db: Queryable, projectId: string, userId: string
          SELECT 1 FROM projects p
           WHERE p.id = $1
             AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
-              OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'))
+              OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+                AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
+                AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
             AND (NULLIF($3::text, '') IS NULL
               OR EXISTS (SELECT 1 FROM environments e WHERE e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id))
        ) AS ok`,

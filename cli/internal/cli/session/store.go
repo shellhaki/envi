@@ -167,6 +167,29 @@ func (s Store) LoadUserKey() ([]byte, error) {
 	return key, nil
 }
 
+// ClearUserKey removes the cached private key, leaving the session itself. A missing store,
+// table or key is already cleared.
+func (s Store) ClearUserKey() error {
+	if _, err := os.Stat(s.Path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	db, err := sql.Open("sqlite", s.Path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if _, err = db.Exec(`DELETE FROM user_key WHERE id=1`); err != nil {
+		if strings.Contains(err.Error(), "no such table") {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
 func isDuplicateColumn(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "duplicate column name")
 }

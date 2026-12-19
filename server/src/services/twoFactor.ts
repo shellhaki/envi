@@ -9,6 +9,7 @@ import type { Deps } from "../deps";
 import { open, randomBytes, seal } from "../envelope";
 import { Forbidden, Invalid, KeyMissing, RateLimited } from "../errors";
 import { base32, fromBase32, openWithRecoveryKey, userPublicKey } from "./keys";
+import { claimOnce } from "./login";
 
 const STEP_SECONDS = 30;
 export const TRUSTED_DEVICE_DAYS = 30;
@@ -65,6 +66,12 @@ export async function startTotp(deps: Deps, userId: string) {
 // recovery codes: the recovery key, which also resets a forgotten password, gets past a lost phone.
 export async function confirmTotp(deps: Deps, userId: string, userKey: Uint8Array | null, code: string): Promise<void> {
   if (!userKey) throw new KeyMissing("sign in with your password to set up two-step sign-in");
+  await confirmPendingSecret(deps, userId, userKey, code);
+}
+
+// confirmPendingSecret checks a code against the pending secret and turns two-step sign-in on,
+// keeping a server-sealed copy for passwordless sign-in. Shared by Settings and sign-up.
+export async function confirmPendingSecret(deps: Deps, userId: string, userKey: Uint8Array, code: string): Promise<Uint8Array> {
   const row = await deps.db.one(`SELECT totp_pending_sealed FROM users WHERE id = $1`, [userId]);
   if (!row?.totp_pending_sealed) throw new Invalid("start two-step setup first");
   const secret = await open(userKey, row.totp_pending_sealed, totpBound(userId));
@@ -72,10 +79,72 @@ export async function confirmTotp(deps: Deps, userId: string, userKey: Uint8Arra
   const step = await matchingStep(secret, code, deps.now());
   if (step < 0) throw new Forbidden("that code doesn't match; check the time on your phone and try the next one");
   await deps.redis.set(`totp:last:${userId}`, String(step), 3 * STEP_SECONDS);
-  await deps.db.exec(
-    `UPDATE users SET totp_sealed = totp_pending_sealed, totp_pending_sealed = NULL, totp_enabled_at = now() WHERE id = $1`, [userId],
+  // Atomic promotion: only the caller that claims the pending secret may go on to clear recovery
+  // codes and seal the login copy; a concurrent confirm finds nothing pending and fails here.
+  const promoted = await deps.db.exec(
+    `UPDATE users SET totp_sealed = totp_pending_sealed, totp_pending_sealed = NULL, totp_enabled_at = now() WHERE id = $1 AND totp_pending_sealed IS NOT NULL`, [userId],
   );
+  if (promoted !== 1) throw new Invalid("start two-step setup first");
   await deps.db.exec(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
+  // A passwordless sign-in checks codes without the account key, so it uses a copy sealed to the
+  // server key. Without a server key (after cutover) this is skipped: sign-in then takes only the
+  // recovery key until two-step sign-in is set up again.
+  try {
+    await sealLoginSecret(deps, userId, secret);
+  } catch (err) {
+    console.warn(`totp server copy for user ${userId} not stored: ${(err as Error).message}`);
+  }
+  return secret;
+}
+
+// sealLoginSecret keeps the confirmed secret sealed to the server key, for passwordless sign-in.
+export async function sealLoginSecret(deps: Deps, userId: string, secret: Uint8Array): Promise<void> {
+  await deps.db.exec(`UPDATE users SET totp_login_sealed = $2 WHERE id = $1`, [
+    userId, await deps.cipher.seal(Buffer.from(secret).toString("base64url")),
+  ]);
+}
+
+// backfillLoginSecret seals a server copy of an authenticator enrolled before passwordless sign-in
+// existed, opening the userKey-sealed secret the person proved they hold (via their password KEK).
+// Returns true when a copy was sealed now; false when two-step sign-in is off, never enrolled, or a
+// copy already exists. Best-effort: callers log and carry on, as confirmPendingSecret does.
+export async function backfillLoginSecret(deps: Deps, userId: string, userKey: Uint8Array): Promise<boolean> {
+  const row = await deps.db.one(
+    `SELECT totp_enabled_at, totp_sealed, totp_login_sealed FROM users WHERE id = $1`, [userId],
+  );
+  if (!row?.totp_enabled_at || !row.totp_sealed || row.totp_login_sealed) return false;
+  const secret = await open(userKey, row.totp_sealed, totpBound(userId));
+  await sealLoginSecret(deps, userId, secret);
+  return true;
+}
+
+// openLoginSecret reads the server-sealed copy. null: never enrolled, or enrolled before passwordless
+// sign-in existed. Throws when the copy won't open (no server key).
+export async function openLoginSecret(deps: Deps, userId: string): Promise<Uint8Array | null> {
+  const row = await deps.db.one(`SELECT totp_login_sealed FROM users WHERE id = $1`, [userId]);
+  if (!row?.totp_login_sealed) return null;
+  return new Uint8Array(Buffer.from(await deps.cipher.open(new Uint8Array(row.totp_login_sealed)), "base64url"));
+}
+
+// checkLoginTotp checks the authenticator step of a passwordless sign-in: a current code, or the
+// recovery key (or an old recovery code) for a lost phone, which turns two-step sign-in off. Without
+// a server-sealed copy (enrolled before passwordless sign-in) only the recovery ways pass.
+export async function checkLoginTotp(deps: Deps, userId: string, code: string): Promise<{ userKey: Uint8Array | null; usedRecoveryCode: boolean }> {
+  if (looksLikeRecoveryKey(code)) return { userKey: await useRecoveryKey(deps, userId, code), usedRecoveryCode: true };
+  if (looksLikeRecoveryCode(code)) {
+    await useRecoveryCode(deps, userId, code);
+    return { userKey: null, usedRecoveryCode: true };
+  }
+  const secret = await openLoginSecret(deps, userId);
+  if (!secret) throw new Forbidden("this account's authenticator predates passwordless sign-in; enter the recovery key instead");
+  await guessAllowed(deps, userId);
+  const step = await matchingStep(secret, code, deps.now());
+  const last = Number((await deps.redis.get(`totp:last:${userId}`)) ?? -1);
+  if (step < 0 || step <= last) throw new Forbidden("that code doesn't match");
+  if (!(await claimOnce(deps.redis, `totp:take:${userId}:${step}`, 3 * STEP_SECONDS))) throw new Forbidden("that code doesn't match");
+  await deps.redis.set(`totp:last:${userId}`, String(step), 3 * STEP_SECONDS);
+  await deps.redis.del(`totp:try:${userId}`);
+  return { userKey: null, usedRecoveryCode: false };
 }
 
 // disableTotp turns two-step sign-in off, after a current code.
@@ -86,7 +155,7 @@ export async function disableTotp(deps: Deps, userId: string, userKey: Uint8Arra
 }
 
 async function turnOff(db: Queryable, userId: string) {
-  await db.exec(`UPDATE users SET totp_sealed = NULL, totp_pending_sealed = NULL, totp_enabled_at = NULL WHERE id = $1`, [userId]);
+  await db.exec(`UPDATE users SET totp_sealed = NULL, totp_pending_sealed = NULL, totp_enabled_at = NULL, totp_login_sealed = NULL WHERE id = $1`, [userId]);
   await db.exec(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
   await db.exec(`DELETE FROM trusted_devices WHERE user_id = $1`, [userId]);
 }
@@ -106,6 +175,7 @@ export async function checkTotp(deps: Deps, userId: string, userKey: Uint8Array,
   const step = await matchingStep(secret, code, deps.now());
   const last = Number((await deps.redis.get(`totp:last:${userId}`)) ?? -1);
   if (step < 0 || step <= last) throw new Forbidden("that code doesn't match");
+  if (!(await claimOnce(deps.redis, `totp:take:${userId}:${step}`, 3 * STEP_SECONDS))) throw new Forbidden("that code doesn't match");
   await deps.redis.set(`totp:last:${userId}`, String(step), 3 * STEP_SECONDS);
   await deps.redis.del(`totp:try:${userId}`);
 }
@@ -132,14 +202,14 @@ export async function useRecoveryKey(deps: Deps, userId: string, recoveryKey: st
 }
 
 // useRecoveryCode spends one of the recovery codes made before the recovery key took their place, which turns two-step sign-in off so it can be set up again.
-export async function useRecoveryCode(deps: Deps, userId: string, code: string): Promise<void> {
+export async function useRecoveryCode(deps: Deps, userId: string, code: string, db: Queryable = deps.db): Promise<void> {
   await guessAllowed(deps, userId);
-  const used = await deps.db.exec(
+  const used = await db.exec(
     `UPDATE recovery_codes SET used_at = now() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL`,
     [userId, await recoveryHash(code)],
   );
   if (used === 0) throw new Forbidden("that recovery code doesn't match or was used");
-  await turnOff(deps.db, userId);
+  await turnOff(db, userId);
 }
 
 // trustDevice remembers a device for 30 days and returns its token (kept by the device, hashed here).

@@ -32,6 +32,7 @@ type sqliteStore struct{ store session.Store }
 type UserKeyStore interface {
 	SaveUserKey([]byte) error
 	LoadUserKey() ([]byte, error)
+	ClearUserKey() error
 }
 
 func (s sqliteStore) Save(t Tokens) error {
@@ -40,6 +41,20 @@ func (s sqliteStore) Save(t Tokens) error {
 
 func (s sqliteStore) SaveUserKey(key []byte) error { return s.store.SaveUserKey(key) }
 func (s sqliteStore) LoadUserKey() ([]byte, error) { return s.store.LoadUserKey() }
+func (s sqliteStore) ClearUserKey() error          { return s.store.ClearUserKey() }
+
+// clearStaleUserKey drops a cached private key from a previous sign-in. Flows that install no
+// fresh key (email code, password, API key, device grant without a usable box) must not leave
+// the old account's key behind for authorize to load.
+func clearStaleUserKey(store TokenStore, out io.Writer) {
+	ks, ok := store.(UserKeyStore)
+	if !ok {
+		return
+	}
+	if err := ks.ClearUserKey(); err != nil && out != nil {
+		fmt.Fprintln(out, "Signed in, but the previous encryption key could not be cleared; if reads fail, run envi auth again.")
+	}
+}
 func (s sqliteStore) Load() (Tokens, error) {
 	v, err := s.store.Load()
 	return Tokens{Access: v.Access, Refresh: v.Refresh, AccessExpiry: v.AccessExpiry}, err
@@ -117,13 +132,35 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 	if code == "" {
 		return errors.New("enter the code from the email. Run envi auth --email again for a new one")
 	}
-	var t sessionResponse
-	if e = c.Do(ctx, "POST", "/auth/verify-otp", map[string]string{"email": email, "code": code}, &t); e != nil {
+	var t signInStep
+	otp := map[string]string{"email": email, "code": code}
+	if device := readDeviceToken(); device != "" {
+		otp["device_token"] = device
+	}
+	if e = c.Do(ctx, "POST", "/auth/verify-otp", otp, &t); e != nil {
 		var api *APIError
 		if errors.As(e, &api) && api.Code == "password_required" {
 			return fmt.Errorf("this account has a password. Run envi auth --email %s and enter it", email)
 		}
 		return e
+	}
+	if t.Next == "totp" {
+		fmt.Fprint(out, "Code from your authenticator app (or your recovery key): ")
+		totp, err := r.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		challenge := t.Challenge
+		t = signInStep{}
+		if err := c.Do(ctx, "POST", "/auth/verify-totp", map[string]any{"challenge": challenge, "code": strings.TrimSpace(totp), "remember_device": true}, &t); err != nil {
+			return fmt.Errorf("that authenticator code didn't work. Run envi auth --email %s to start again", email)
+		}
+		if t.DeviceToken != "" {
+			saveDeviceToken(t.DeviceToken)
+		}
+		if t.UsedRecoveryCode {
+			fmt.Fprintln(out, "That used your recovery key, so two-step sign-in is off. Set it up again in Settings on the website.")
+		}
 	}
 	if t.Access == "" || t.Refresh == "" {
 		return errors.New("invalid authentication response")
@@ -131,6 +168,7 @@ func Authenticate(ctx context.Context, c Client, store TokenStore, in io.Reader,
 	if e = store.Save(t.tokens()); e != nil {
 		return fmt.Errorf("store credentials: %w", e)
 	}
+	clearStaleUserKey(store, out)
 	fmt.Fprintln(out, "Authenticated")
 	return nil
 }
@@ -184,6 +222,7 @@ func AuthenticateDevice(ctx context.Context, c Client, store TokenStore, out io.
 	if e = store.Save(g.Tokens); e != nil {
 		return fmt.Errorf("store credentials: %w", e)
 	}
+	installed := false
 	if len(g.UserKeySealed) > 0 {
 		key, err := openDeviceBox(d.DeviceCode, g.UserID, g.UserKeySealed)
 		if err != nil {
@@ -191,10 +230,15 @@ func AuthenticateDevice(ctx context.Context, c Client, store TokenStore, out io.
 		} else if ks, ok := store.(UserKeyStore); ok {
 			if err := ks.SaveUserKey(key); err != nil {
 				fmt.Fprintln(out, "Signed in, but the encryption key could not be cached; reads stay server-side.")
+			} else {
+				installed = true
 			}
 		} else {
 			fmt.Fprintln(out, "Signed in, but this credential store cannot cache the encryption key; reads stay server-side.")
 		}
+	}
+	if !installed {
+		clearStaleUserKey(store, out)
 	}
 	fmt.Fprintln(out, "Authenticated")
 	return nil
@@ -361,9 +405,10 @@ func refresh(c Client, store TokenStore, refreshToken string) (string, error) {
 	return t.Access, nil
 }
 
-// signInStep is a reply from the password sign-in steps: tokens, or the next step to take.
+// signInStep is a reply from the sign-in steps: tokens, or the next step to take.
 type signInStep struct {
 	sessionResponse
+	Challenge        string `json:"challenge"`
 	Next             string `json:"next"`
 	DeviceToken      string `json:"device_token"`
 	UsedRecoveryCode bool   `json:"used_recovery_code"`
@@ -456,6 +501,7 @@ func passwordSignIn(ctx context.Context, c Client, store TokenStore, r *bufio.Re
 	if err := store.Save(t.tokens()); err != nil {
 		return fmt.Errorf("store credentials: %w", err)
 	}
+	clearStaleUserKey(store, out)
 	fmt.Fprintln(out, "Authenticated")
 	return nil
 }

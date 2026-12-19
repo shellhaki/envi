@@ -4,25 +4,79 @@ import type { Db } from "../db";
 import { Forbidden, NotFound } from "../errors";
 
 // Field names match what the dashboard and CLI already read.
-export type Project = { ID: string; OrgID: string; Name: string; Description: string; Environments: number };
+export type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind: string; Environments: number };
 export type Environment = { ID: string; ProjectID: string; Name: string; Production: boolean };
 
 export const DEFAULT_ENVIRONMENT = "default";
 
-const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name", p.description AS "Description"`;
+const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name", p.description AS "Description", p.kind AS "Kind"`;
 const envColumns = `e.id AS "ID", e.project_id AS "ProjectID", e.name AS "Name", e.is_production AS "Production"`;
 
-// createProject makes a project and its default environment together.
-export async function createProject(db: Db, userId: string, orgId: string, name: string, description = ""): Promise<Project> {
+export type ProjectKind = "cloud" | "local";
+
+// createProject makes a project and its default environment together. A
+// 'local' project carries only a sealed file-encryption key (see
+// sealFileKey); no secret values are ever stored for it server-side beyond
+// the usual environment rows, which stay empty unless someone uses them.
+export async function createProject(
+  db: Db, userId: string, orgId: string, name: string, description = "",
+  opts: { kind?: ProjectKind; fileKeySealed?: Buffer | null } = {},
+): Promise<Project> {
   if (!(await isOrgAdmin(db, userId, orgId))) throw new Forbidden();
+  const kind = opts.kind ?? "cloud";
   return db.transaction(async (tx) => {
     const project = await tx.one<Project>(
-      `INSERT INTO projects AS p (org_id, name, description) VALUES ($1, $2, $3) RETURNING ${projectColumns}`,
-      [orgId, name, description],
+      `INSERT INTO projects AS p (org_id, name, description, kind, file_key_sealed) VALUES ($1, $2, $3, $4, $5) RETURNING ${projectColumns}`,
+      [orgId, name, description, kind, opts.fileKeySealed ?? null],
     );
     await tx.exec(`INSERT INTO environments (project_id, name, is_production) VALUES ($1, $2, false)`, [project!.ID, DEFAULT_ENVIRONMENT]);
     return { ...project!, Environments: 1 };
   });
+}
+
+// --- Local-project file keys -------------------------------------------------
+// A 'local' project's file key is generated at creation, sealed with
+// AES-256-GCM under a storage key derived (SHA-256) from the deployment's
+// server secret material (pre-login secret after master-key cutover, else
+// the encryption key), and bound to this purpose. The plaintext key is
+// handed only to project viewers over the authenticated API, so the CLI can
+// encrypt/decrypt .env files locally. Trust note, stated plainly: unlike
+// Cloud secrets (client-sealed), a server operator with both the database
+// and the deployment secret could recover a local project's file key —
+// that is the accepted trade-off of "Envi stores the key, not the secrets".
+
+import { aesCipher } from "../crypto";
+
+const FILE_KEY_BOUND = "envi/file-key/v1";
+
+async function fileKeyCipher(material: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("envi/file-key-storage/v1\0" + material));
+  return aesCipher(new Uint8Array(digest), true);
+}
+
+// The cipher seals strings, so the raw key bytes travel as base64 text.
+export async function sealFileKey(material: string, plain: Uint8Array): Promise<Buffer> {
+  const cipher = await fileKeyCipher(material);
+  return cipher.seal(Buffer.from(plain).toString("base64"), FILE_KEY_BOUND);
+}
+
+export async function openFileKey(material: string, sealed: Uint8Array): Promise<Uint8Array> {
+  const cipher = await fileKeyCipher(material);
+  const text = await cipher.open(sealed, FILE_KEY_BOUND);
+  return Buffer.from(text, "base64");
+}
+
+// projectFileKey returns the project's kind and sealed file key. Only someone
+// who can view the project may read it; anything else is Forbidden.
+export async function projectFileKey(
+  db: Db, userId: string, projectId: string,
+): Promise<{ kind: string; sealed: Buffer | null }> {
+  if (!(await canView(db, userId, projectId))) throw new Forbidden();
+  const row = await db.one<{ kind: string; file_key_sealed: Buffer | null }>(
+    "SELECT kind, file_key_sealed FROM projects WHERE id = $1",
+    [projectId],
+  );
+  return { kind: row?.kind ?? "cloud", sealed: row?.file_key_sealed ?? null };
 }
 
 // listProjects returns the projects the user is a member of or has been invited to.
@@ -34,7 +88,7 @@ export async function listProjects(db: Db, userId: string): Promise<Project[]> {
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $1
        LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $1
       WHERE m.id IS NOT NULL OR g.id IS NOT NULL
-      GROUP BY p.id, p.org_id, p.name, p.description
+      GROUP BY p.id, p.org_id, p.name, p.description, p.kind
       ORDER BY "Name"`,
     [userId],
   );
@@ -51,7 +105,8 @@ export async function deleteProject(db: Db, userId: string, projectId: string): 
 }
 
 export async function createEnvironment(db: Db, userId: string, projectId: string, name: string, production: boolean): Promise<Environment> {
-  if (!(await canManage(db, userId, projectId))) throw new Forbidden();
+  // Creating an environment is project-wide: an env-scoped manage grant is not enough.
+  if (!(await canManage(db, userId, projectId, ""))) throw new Forbidden();
   const env = await db.one<Environment>(
     `INSERT INTO environments AS e (project_id, name, is_production) VALUES ($1, $2, $3) RETURNING ${envColumns}`,
     [projectId, name, production],
@@ -69,7 +124,7 @@ export async function listEnvironments(db: Db, userId: string, projectId: string
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
        LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
             AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
-      WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
+      WHERE p.id = $1 AND (g.id IS NOT NULL OR (m.id IS NOT NULL AND (NOT e.is_production OR m.role IN ('owner', 'admin'))))
       ORDER BY e.created_at, "Name"`,
     [projectId, userId],
   ).then((rows) => rows.map(({ created_at, ...env }) => env as Environment));
@@ -88,7 +143,7 @@ export async function listKeyNames(db: Db, userId: string, projectId: string): P
        LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
             AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
        LEFT JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
-      WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
+      WHERE p.id = $1 AND (g.id IS NOT NULL OR (m.id IS NOT NULL AND (NOT e.is_production OR m.role IN ('owner', 'admin'))))
       ORDER BY e.created_at, e.name, s.key_name`,
     [projectId, userId],
   );
@@ -187,15 +242,23 @@ export function canWrite(db: Db, userId: string, projectId: string) {
      ) AS ok`, [projectId, userId]);
 }
 
-// canManage: an org owner or admin, or anyone with a manage grant on the project.
-export function canManage(db: Db, userId: string, projectId: string) {
+// canManage: an org owner or admin, or anyone with a manage grant. Same semantics as
+// invitations.canManage: project-wide operations (envId "") require an org owner/admin or a
+// manage grant with no environment; a non-empty envId (which must belong to the project) also
+// allows a manage grant scoped to that environment. Default envId is project-wide so existing
+// callers that omit it get the strict behaviour.
+export function canManage(db: Db, userId: string, projectId: string, envId = "") {
   return exists(db,
     `SELECT EXISTS (
        SELECT 1 FROM projects p
-         LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin')
-         LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
-        WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
-     ) AS ok`, [projectId, userId]);
+         WHERE p.id = $1
+           AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
+             OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+                   AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
+                   AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
+           AND (NULLIF($3::text, '') IS NULL
+             OR EXISTS (SELECT 1 FROM environments e WHERE e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id))
+     ) AS ok`, [projectId, userId || null, envId || ""]);
 }
 
 function isOrgAdmin(db: Db, userId: string, orgId: string) {

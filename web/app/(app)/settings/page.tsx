@@ -7,6 +7,7 @@ import ChangePassword from "@/components/change-password";
 import LogoutButton from "@/components/logout-button";
 import SecuritySettings from "@/components/security/security-settings";
 import ThemeToggle from "@/components/theme-toggle";
+import { needsSecuring } from "@/lib/secure-account";
 import { account, instance } from "@/lib/server-api";
 
 // Settings: one card per area (account, security, API keys, appearance, this device). Rows say where
@@ -14,6 +15,8 @@ import { account, instance } from "@/lib/server-api";
 export default async function SettingsPage() {
   const [user, server] = await Promise.all([account(), instance()]);
   if (!user) redirect("/auth");
+  if (!user.Onboarded) redirect("/welcome");
+  if (needsSecuring(user, server)) redirect("/secure-account");
   const selfHosted = server.sign_in === "password";
   const sections = [["account", "Account"], ["security", "Security"], ["api-keys", "API keys"], ["appearance", "Appearance"], ["device", "This device"]];
   return (
@@ -47,11 +50,11 @@ export default async function SettingsPage() {
             <div className="settings-card-head"><h2>Security</h2><p>Each environment&apos;s values are sealed with its own key. Only your password, through your session, or a service token opens them.</p></div>
             {selfHosted
               ? <div className="settings-card-body"><p>At least 10 characters. Forgot it? Your admin can give you a new one.</p><ChangePassword /></div>
-              : <SecuritySettings email={user.Email} twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} />}
+              : <SecuritySettings twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} />}
           </section>
 
           <section id="api-keys" className="settings-card">
-            <div className="settings-card-head"><h2>API keys</h2><p>For scripts and tools that act as you. Service tokens for CI live on each project.</p></div>
+            <div className="settings-card-head"><h2>API keys</h2><p>For scripts and tools that act as you. Service tokens for CI and one-environment access live on each project.</p></div>
             <div className="settings-card-body"><ApiKeys /></div>
           </section>
 

@@ -1,0 +1,12 @@
+/* invite: owned by the invite agent. Use design tokens only. */
+.auth-form > .button.accent { width: 100%; }
+.auth-form > .button.ghost { width: auto; min-height: 40px; }
+.auth-box p { overflow-wrap: anywhere; }
+.auth-box > small.invite-expiry { color: var(--muted); }
+.invite-summary { max-width: 100%; }
+.invite-summary svg { flex: none; }
+.invite-checking-title { display: flex; align-items: center; gap: 12px; }
+.invite-skeleton { display: block; height: 14px; border-radius: var(--r-sm); background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%); background-size: 200% 100%; }
+.invite-skeleton-pill { width: min(180px, 100%); height: 26px; border-radius: 999px; margin-bottom: 18px; }
+.invite-skeleton-line { width: 100%; margin-bottom: 10px; }
+.invite-skeleton-short { width: 62%; }

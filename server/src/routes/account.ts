@@ -37,6 +37,20 @@ function keyFailure(c: Ctx, err: unknown) {
   throw err;
 }
 
+// GET /me/salt returns the salt and Argon2id settings for your own password, so this device can derive
+// its keys (to prove the current password when changing it). 404 without a password of your own.
+export async function mySalt(c: Ctx) {
+  const row = await c.env.deps.db.one(
+    `SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users WHERE id = $1 AND auth_key_hash IS NOT NULL`,
+    [c.get("userId")],
+  );
+  if (!row?.password_salt) return fail(c, 404, "not_found", "this account has no password");
+  return c.json({
+    salt: Buffer.from(row.password_salt).toString("base64url"),
+    kdf: { memory: row.kdf_memory, passes: row.kdf_passes, parallelism: row.kdf_parallelism },
+  });
+}
+
 // POST /me/recovery-key makes a new recovery key (the old one stops working) and returns it once.
 export async function replaceRecoveryKey(c: Ctx) {
   const userKey = c.get("userKey");

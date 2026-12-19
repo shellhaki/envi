@@ -1,0 +1,47 @@
+/* landing-chrome: owned by the landing-chrome agent. Use design tokens only. */
+
+/* Mobile primary nav: hidden at desktop widths, where the inline
+   .site-nav-desktop nav is shown instead. The desktop nav is display:none
+   at <=900px in globals.css, so the disclosure below replaces it rather
+   than dropping Blog/Docs/GitHub at narrow widths. */
+.site-nav-mobile { display: none; }
+
+@media (max-width: 900px) {
+  .site-header .site-nav-desktop { display: none; }
+
+  .site-nav-mobile { display: block; }
+  .site-nav-mobile button {
+    display: grid; place-items: center;
+    min-width: 40px; min-height: 40px; width: 40px; height: 40px;
+    border: 1px solid var(--line); border-radius: var(--r);
+    background: var(--surface); color: var(--text-2); cursor: pointer;
+    list-style: none; font: inherit; padding: 0;
+  }
+  .site-nav-mobile button:hover {
+    background: var(--surface-2); border-color: var(--line-strong); color: var(--text);
+  }
+  .site-nav-mobile button:focus-visible {
+    outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r-sm);
+  }
+  .site-nav-mobile svg { width: 18px; height: 18px; }
+
+  /* Closed panel is unmounted; when open, the panel anchors to
+     the sticky .site-header (its containing block) just below the bar. */
+  .site-header .site-nav-mobile[data-open="true"] nav {
+    position: absolute; top: calc(100% + 8px); inset-inline-end: 16px; z-index: 40;
+    display: flex; flex-direction: column; gap: 2px;
+    min-width: 200px; padding: 8px;
+    background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+    font-size: 13px; color: var(--muted);
+  }
+  .site-header .site-nav-mobile[data-open="true"] nav a {
+    display: flex; align-items: center; min-height: 40px; padding: 0 12px;
+    border-radius: var(--r);
+  }
+  .site-header .site-nav-mobile[data-open="true"] nav a:hover { background: var(--surface-2); color: var(--text); }
+
+  /* 40px mobile touch targets (the 36px .icon-button density stays >=901px). */
+  .theme-toggle { min-width: 40px; min-height: 40px; }
+  .cookie-consent .button { min-height: 40px; }
+}

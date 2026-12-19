@@ -1,0 +1,27 @@
+/* dashboard-users: owned by the dashboard-users agent. Use design tokens only. */
+
+/* Shown-once password must fit the dialog at narrow widths. */
+.password-reveal code { min-width: 0; overflow-wrap: anywhere; }
+.password-reveal > svg, .password-reveal button.icon-btn { flex: none; }
+
+/* GiveAccess environment load failure: message + retry together; the submit
+   button stays disabled until this project's list has actually loaded. */
+.env-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.env-load-error .form-error { flex: 1 1 220px; font-size: 13px; }
+.env-load-error .button { flex: none; }
+
+@media (max-width: 640px) {
+  /* Collapse rows to two columns; grants drop under the person. The generic
+     .trow collapse cannot win here: .users-table .trow (0-2-0, minmax 200px
+     minimums) outranks it, and the middle cell is .grant-list, not .val. */
+  .users-table .thead { display: none; }
+  .users-table .trow { grid-template-columns: minmax(0, 1fr) auto; }
+  .users-table .user-cell { min-width: 0; overflow-wrap: anywhere; }
+  .users-table .grant-list { grid-column: 1; grid-row: 2; min-width: 0; }
+  .users-table .cell-actions { grid-column: 2; grid-row: 1 / 3; }
+
+  /* Touch targets >= 40px on mobile. */
+  .users-table button.icon-btn { width: 40px; height: 40px; }
+  .grant-chip button { width: 40px; height: 40px; flex: none; }
+  .password-reveal button.icon-btn { width: 40px; height: 40px; }
+}

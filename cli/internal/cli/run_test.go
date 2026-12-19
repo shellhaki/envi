@@ -227,7 +227,7 @@ func TestParseRunArgs(t *testing.T) {
 		{[]string{}, "", false, []string{}},
 	}
 	for _, c := range cases {
-		origin, preserve, argv, err := parseRunArgs(c.args)
+		origin, preserve, _, argv, err := parseRunArgs(c.args)
 		if err != nil {
 			t.Errorf("run %v: %v", c.args, err)
 			continue
@@ -237,8 +237,11 @@ func TestParseRunArgs(t *testing.T) {
 				c.args, origin, preserve, argv, c.origin, c.preserve, c.argv)
 		}
 	}
-	if _, _, _, err := parseRunArgs([]string{"--nonsense", "--", "ls"}); err == nil {
+	if _, _, _, _, err := parseRunArgs([]string{"--nonsense", "--", "ls"}); err == nil {
 		t.Error("an unknown envi flag was accepted")
+	}
+	if _, _, file, argv, err := parseRunArgs([]string{"--file", ".env.enc", "--", "npm", "start"}); err != nil || file != ".env.enc" || len(argv) != 2 {
+		t.Errorf("--file parse: file=%q argv=%v err=%v", file, argv, err)
 	}
 }
 

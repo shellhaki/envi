@@ -1,0 +1,168 @@
+/* dashboard-shell: owned by the dashboard-shell agent. Use design tokens only. */
+
+/* Skip link: off-screen until keyboard focus, then pinned above the shell so
+   the first Tab reaches the content landmark instead of the whole nav. */
+.skip-link {
+  position: absolute; left: 16px; top: 12px; z-index: 80;
+  padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text);
+  font-size: 13px; font-weight: 500; box-shadow: var(--shadow-sm);
+  /* Slides on transform, not top: animating a layout property reflows what
+     sits behind it. Resting (-60px from top:12px = the old top:-48px) and
+     focused (top:12px) geometry are unchanged. */
+  transform: translateY(-60px);
+  transition: transform .15s ease;
+}
+.skip-link:focus { transform: translateY(0); }
+/* Programmatic focus landing from the skip link; the link itself carries the
+   focus-visible ring, and the reader is now at the content. */
+#main-content:focus { outline: none; }
+
+/* Topbar: the workspace label truncates instead of pushing the account and
+   theme controls off a narrow header, and the trailing controls keep their
+   own width. */
+.product-topbar { gap: 12px; }
+.topbar-workspace { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.product-topbar > *:last-child { flex: none; }
+
+/* Account controls for narrow widths: globals.css hides .sidebar-foot at
+   <=900px, which would otherwise take Settings and Sign out with it. The
+   avatar link and the icon-only sign-out live here instead (rendered always,
+   shown only where the foot is gone); both names come from aria-labels, not
+   titles. Touch targets stay >= 40px. */
+.topbar-account { display: none; }
+@media (max-width: 900px) {
+  .topbar-account { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
+  .topbar-account .user-chip {
+    min-height: 40px; padding: 4px; display: flex; align-items: center;
+    border-radius: var(--r-sm);
+  }
+  .topbar-account .user-chip:hover { background: var(--surface-2); }
+  .topbar-account button {
+    width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .topbar-account button:hover { background: var(--surface-2); color: var(--text); }
+  .topbar-account button svg { width: 16px; height: 16px; }
+  /* Icon-only here; the accessible name is the button's aria-label. */
+  .topbar-account .logout-label { display: none; }
+  /* Sign-out failure drops below the header instead of stretching the
+     fixed-height topbar. */
+  .topbar-account .logout-error {
+    position: absolute; right: 0; top: calc(100% + 10px); z-index: 30;
+    width: max-content; max-width: 240px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: var(--r-sm);
+    background: var(--surface); box-shadow: var(--shadow-sm);
+  }
+}
+
+/* Sign-out pending/error feedback (components/logout-button.tsx). */
+.sidebar-foot button:disabled, .topbar-account button:disabled { opacity: .55; cursor: wait; }
+.logout-error { font-size: 12px; line-height: 1.4; color: var(--danger); }
+.sidebar-foot .logout-error { padding: 2px 10px 6px; }
+
+/* Edge toggle at 40px: the token-minimum touch target. The globals rule
+   (inside its >=901px block, where the toggle exists) centred a 26px circle
+   on the divider; recentre the larger one the same way. */
+@media (min-width: 901px) {
+  .sidebar-edge-toggle { width: 40px; height: 40px; right: -20px; margin-top: -20px; }
+}
+
+/* Select options are now <div role="option" tabIndex={-1}> (focus stays on
+   the trigger, which carries aria-activedescendant); nothing to restyle
+   visually beyond keeping click targets from selecting text. The
+   transition:none below is the snappiness half of that rule. */
+
+/* ---- Snappiness overrides (geometry, colours and type unchanged) ---- */
+
+/* Collapsing the rail used to animate grid-template-columns for 180ms,
+   reflowing the whole page on every frame. The end geometry (240px <->
+   64px; labels already appear/disappear instantly per globals.css) is
+   unchanged — the toggle now lands on the same frame as the click. */
+@media (min-width: 901px) {
+  .product-shell { transition: none; }
+  /* The edge toggle's shadow snaps on hover instead of transitioning
+     box-shadow (a repaint per frame); background/colour/transform fades
+     on the 40px button are unchanged. */
+  .sidebar-edge-toggle { transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease; }
+}
+
+/* The sticky topbar's 12px backdrop blur is resampled on every scroll
+   frame. Dropping it keeps the --topbar tint and every dimension; content
+   scrolling beneath the 80%/72% tint reads marginally sharper (flagged
+   delta, at rest the tint over the page background is identical). */
+.product-topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Nav rows highlight instantly on hover/route change instead of fading
+   background+colour over 120ms, so the active row tracks the click. */
+.sidebar-nav a, .sidebar-foot a, .sidebar-foot button { transition: none; }
+
+/* Select: the open ring snaps on instead of transitioning box-shadow
+   (border/background transitions on the trigger are unchanged). The menu
+   drops its 22px backdrop blur — resampled whenever the open menu or the
+   page under it moves — for the same --glass tint, and its list scroll
+   no longer chains to the page behind. */
+.select-trigger { transition: border-color .15s ease, background .15s ease; }
+.select-menu {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  overscroll-behavior: contain;
+}
+/* No background/colour transition: the active row must land on the
+   keypress frame while arrowing, not trail it by 100ms of paint. */
+.select-option { user-select: none; transition: none; }
+
+/* Workspace navigation */
+.product-shell .product-topbar { height: 64px; background: var(--surface); }
+.product-shell .topbar-workspace { color: var(--text-2); font-size: 14px; }
+.product-topbar .command-trigger { gap: 9px; min-width: 224px; padding-inline: 11px 6px; color: var(--text-2); }
+.command-trigger kbd {
+  margin-left: auto; padding: 2px 7px; border: 1px solid var(--line);
+  border-radius: var(--r-sm); background: var(--surface-2); font: inherit; font-size: 12px;
+}
+.workspace-menu { display: none; }
+@media (min-width: 901px) {
+  .product-sidebar .brand-logo { width: 92px; height: auto; }
+  .product-sidebar .sidebar-head { padding-bottom: 12px; }
+  .product-shell .sidebar-nav { min-height: 0; overflow-y: auto; gap: 3px; }
+  .product-shell .sidebar-label {
+    text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500;
+    padding-block: 21px 6px;
+  }
+  .product-shell .sidebar-nav a { min-height: 39px; font-size: 14px; gap: 12px; color: var(--text-2); }
+  .product-shell .sidebar-nav a.active { background: var(--accent-weak); color: var(--text); font-weight: 600; }
+  .product-shell .sidebar-nav a.active::before { height: 20px; width: 3px; }
+  .product-shell .sidebar-nav svg { width: 17px; }
+}
+@media (max-width: 900px) {
+  .product-shell .product-sidebar { display: none; }
+  .product-shell .product-topbar { gap: 6px; padding-inline: 10px; height: 60px; }
+  .product-topbar .command-trigger { min-width: 44px; padding: 0; border-color: transparent; }
+  .product-topbar .command-trigger :is(span, kbd) { display: none; }
+  .product-topbar .command-trigger svg { width: 18px; }
+  .workspace-menu { display: block; }
+  .workspace-menu button, .product-topbar .button, .product-topbar .icon-button,
+  .product-topbar .user-chip, .product-topbar .topbar-account button {
+    min-width: 44px; min-height: 44px; display: grid; place-items: center;
+  }
+  .workspace-menu button { background: none; border: none; color: var(--text); cursor: pointer; }
+  .workspace-menu button svg { width: 20px; }
+  .workspace-menu nav {
+    position: absolute; left: 10px; top: calc(100% + 4px); width: min(304px, calc(100vw - 20px));
+    max-height: calc(100dvh - 78px); overflow-y: auto; padding: 8px;
+    border-radius: var(--r-lg); border: 1px solid var(--line-strong);
+    background: var(--surface); box-shadow: var(--shadow-lg);
+  }
+  .workspace-menu nav a { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--r); }
+  .workspace-menu nav svg { width: 17px; }
+  .workspace-menu nav .active { background: var(--accent-weak); font-weight: 600; }
+  .workspace-menu .sidebar-label { display: block; color: var(--text-2); font-size: 12px; text-transform: none; letter-spacing: 0; }
+}
+.product-topbar > .brand { display: none; }
+@media (max-width: 560px) {
+  .product-topbar .topbar-workspace { display: none; }
+  .product-topbar > .brand { display: flex; margin-right: auto; min-width: 0; }
+  .product-topbar .brand-logo { width: 74px; height: auto; }
+}
+@media (max-width: 360px) {
+  .product-shell .product-topbar { gap: 2px; padding-inline: 5px; }
+}

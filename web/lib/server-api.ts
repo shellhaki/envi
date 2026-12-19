@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { readSession, sessionCookie } from "@/lib/web-session";
 
@@ -17,9 +18,13 @@ export async function account() {
 export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean; oauth?: string[] };
 
 // instance says how the API signs people in. A self-hosted instance signs in with a password and has no billing.
-export async function instance(): Promise<Instance> {
-  const response = await upstream("/instance").catch(() => null);
+// cache() memoizes for one server request only (discarded afterwards, never shared
+// across requests or users): layouts and their pages both call instance(), so without
+// it every render pays two identical /instance round trips. This is public instance
+// config, not session/account data, so per-request memoization is safe here.
+export const instance = cache(async (): Promise<Instance> => {
+  const response = await upstream("/instance", { signal: AbortSignal.timeout(3000) }).catch(() => null);
   if (!response?.ok) return { mode: "hosted", sign_in: "email", billing: true };
   return response.json();
-}
+});
 export function firstName(email: string) { return email.split("@", 1)[0]; }

@@ -1,13 +1,15 @@
 "use client";
-import { useState } from "react";
-import { Check, Eye, EyeOff } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Check, Eye, EyeOff, X } from "lucide-react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
+
+const STRENGTH_KINDS = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/];
 
 // strength scores a password 0 to 4 from its length and the kinds of characters in it. A hint for the
 // person, not a rule: the only rule is the minimum length.
 export function strength(password: string): number {
   if (password.length < MIN_PASSWORD_LENGTH) return 0;
-  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(password)).length;
+  const kinds = STRENGTH_KINDS.filter((r) => r.test(password)).length;
   let score = 1;
   if (password.length >= 14) score++;
   if (password.length >= 20 || kinds >= 3) score++;
@@ -22,13 +24,20 @@ export default function PasswordFields({ value, repeat, onChange, onRepeat, auto
   value: string; repeat: string; onChange: (v: string) => void; onRepeat: (v: string) => void; autoFocus?: boolean;
 }) {
   const [shown, setShown] = useState(false);
-  const score = strength(value);
+  const [repeatBlurred, setRepeatBlurred] = useState(false);
+  const focusedField = useRef<HTMLInputElement | null>(null);
+  // Focus on mount without the browser scroll jump autoFocus causes.
+  const focusOnMount = useCallback((el: HTMLInputElement | null) => {
+    if (el && autoFocus && focusedField.current !== el) { focusedField.current = el; el.focus({ preventScroll: true }); }
+  }, [autoFocus]);
+  const score = useMemo(() => strength(value), [value]);
   const matches = repeat.length > 0 && repeat === value;
+  const mismatched = repeat.length > 0 && repeat !== value && (repeatBlurred || (value.length > 0 && repeat.length >= value.length));
   return <div className="password-fields">
     <label>New password
       <span className="input-with-button">
-        <input autoFocus={autoFocus} required minLength={MIN_PASSWORD_LENGTH} type={shown ? "text" : "password"} autoComplete="new-password" value={value} onChange={(e) => onChange(e.target.value)} />
-        <button type="button" className="input-button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)}>{shown ? <EyeOff /> : <Eye />}</button>
+        <input ref={focusOnMount} required minLength={MIN_PASSWORD_LENGTH} type={shown ? "text" : "password"} autoComplete="new-password" value={value} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" className="input-button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown((v) => !v)}>{shown ? <EyeOff /> : <Eye />}</button>
       </span>
     </label>
     <div className={`strength s${value ? score : "-empty"}`} aria-live="polite">
@@ -37,9 +46,11 @@ export default function PasswordFields({ value, repeat, onChange, onRepeat, auto
     </div>
     <label>Repeat it
       <span className="input-with-button">
-        <input required minLength={MIN_PASSWORD_LENGTH} type={shown ? "text" : "password"} autoComplete="new-password" value={repeat} onChange={(e) => onRepeat(e.target.value)} />
-        {matches && <span className="input-button ok" aria-label="Passwords match"><Check /></span>}
+        <input required minLength={MIN_PASSWORD_LENGTH} type={shown ? "text" : "password"} autoComplete="new-password" value={repeat} aria-invalid={mismatched ? true : undefined} aria-describedby="repeat-hint" onChange={(e) => onRepeat(e.target.value)} onBlur={() => setRepeatBlurred(true)} />
+        {matches && <span className="input-button ok" role="img" aria-label="Passwords match"><Check aria-hidden="true" /></span>}
+        {mismatched && <span className="input-button mismatch" role="img" aria-label="Passwords do not match yet"><X size={16} aria-hidden="true" /></span>}
       </span>
     </label>
+    <span id="repeat-hint" className={matches ? "repeat-hint ok" : "repeat-hint"} role="status">{matches ? "Passwords match" : mismatched ? "Passwords don't match yet" : ""}</span>
   </div>;
 }

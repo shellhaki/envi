@@ -1,0 +1,93 @@
+/* recover: owned by the recover agent. Use design tokens only. */
+
+/* One intro treatment for every step (step 1, step 2 and the finished state). */
+.auth-form > p,
+.auth-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Irreversible-loss warning: warning token, icon and fill, always visible.
+   Higher specificity than .auth-form > p above so its colour/size win. */
+.auth-form > p.recover-loss-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-left: 2px solid var(--warning);
+  border-radius: var(--r-sm);
+  background: var(--warning-weak);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.auth-form > p.recover-loss-note svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
+/* Destination address in the step-2 intro must wrap inside the 400px box. */
+.recover-email {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Escape from step 2 to correct a mistyped address; a real 40px target. */
+.recover-change-email {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 4px;
+}
+
+/* Reserved row so the CTA does not jump when an error appears/disappears. */
+.recover-error-row {
+  min-height: 38px;
+}
+.auth-form p.recover-error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: var(--r-sm);
+  background: var(--danger-weak);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.auth-form p.recover-error svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Primary escape route as a full-width 44px tap target (label stays quiet). */
+.recover-back {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+}
+
+/* Headings focused when the new key / finished state lands (descendant selector so they win over .auth-box h1). */
+.auth-box .recover-finished-title,
+.auth-box .recover-new-key-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+.auth-box .recover-finished-title:focus,
+.auth-box .recover-new-key-title:focus { outline: none; }

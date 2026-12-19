@@ -12,6 +12,10 @@ import { account } from "@/lib/server-api";
   the API's decision, and the page 404s on anything but a clean answer.
 */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  if (!(await account())) redirect("/auth");
+  // account() has no catch of its own: an upstream failure must read as
+  // signed-out (redirect to /auth), not 500 every /admin/* route. The catch
+  // wraps only the lookup — redirect() itself throws and must escape.
+  const signedIn = await account().catch(() => null);
+  if (!signedIn) redirect("/auth");
   return <div className="admin-shell">{children}</div>;
 }

@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
-import { instance } from "@/lib/server-api";
-
-// A self-hosted instance has no billing: everything on it is free.
-export default async function BillingLayout({ children }: { children: React.ReactNode }) {
-  if (!(await instance()).billing) redirect("/dashboard");
+/*
+  A self-hosted instance has no billing: everything on it is free. The page
+  itself explains that where billing would be — no silent redirect away.
+*/
+export default function BillingLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

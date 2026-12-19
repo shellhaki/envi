@@ -23,7 +23,7 @@ from Rust and shares the CLI's sign-in (`session.db` in the CLI's config folder)
 
 ## Two modes
 
-- **Hosted** (`ENVI_MODE=hosted`, Envi Cloud): people sign in with an email code; billing is on when a Bachs
+- **Hosted** (`ENVI_MODE=hosted`, Envi Cloud): people sign in with an email code; billing is on when a Paystack
   key is set. GitHub and Google sign-in are placeholders for now.
 - **Self-hosted** (the default): with `ENVI_USERS_FILE` set, people sign in with a password from that file
   and the admin manages them on the Users page. No email provider is needed.

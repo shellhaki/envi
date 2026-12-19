@@ -7,7 +7,7 @@ import { makeDb, useTypes, type Db } from "../src/db";
 import type { Deps } from "../src/deps";
 import type { Mailer, Message } from "../src/mail";
 import { memoryRedis } from "../src/redis";
-import type { Bachs } from "../src/services/bachs";
+import type { Paystack } from "../src/services/paystack";
 import { provision } from "../src/services/workspace";
 import { startSession } from "../src/services/sessions";
 
@@ -59,40 +59,26 @@ export class FakeMailer implements Mailer {
   }
 }
 
-export class FakeBachs implements Bachs {
+export class FakePaystack implements Paystack {
   live = false;
   calls: string[] = [];
   chargeStatus = "processing";
   failCharges = false;
-  async createCustomer(email: string) {
-    this.calls.push(`customer ${email}`);
-    return `cus_${email}`;
-  }
-  async saveCardCheckout(customerId: string) {
-    this.calls.push(`save-card ${customerId}`);
-    return { checkout_id: "chk_1", checkout_url: "https://pay.test/save-card" };
-  }
-  async subscriptionCheckout(customerId: string, productId: string) {
-    this.calls.push(`subscribe ${customerId} ${productId}`);
-    return { checkout_id: "chk_2", checkout_url: "https://pay.test/team" };
-  }
-  async cancelSubscription(subscriptionId: string) {
-    this.calls.push(`cancel ${subscriptionId}`);
-  }
-  async chargeSavedCard(customerId: string, minor: number, currency: string, _description: string, key: string) {
-    this.calls.push(`charge ${customerId} ${minor} ${currency} ${key}`);
+  async chargeAuthorization(email: string, _authorizationCode: string, minor: number, currency: string, reference: string) {
+    this.calls.push(`charge ${email} ${minor} ${currency} ${reference}`);
     if (this.failCharges) throw new Error("card declined");
-    return { id: `ch_${key}`, status: this.chargeStatus };
+    return { id: `ch_${reference}`, status: this.chargeStatus };
   }
-  async portalUrl(customerId: string) {
-    return `https://pay.test/portal/${customerId}`;
+  async initializeTransaction(input: { email: string; amountMinor: number; currency: string; reference: string }) {
+    this.calls.push(`checkout ${input.email} ${input.currency} ${input.amountMinor} ${input.reference}`);
+    return { checkout_id: input.reference, checkout_url: "https://pay.test/checkout" };
   }
 }
 
 // settle waits for work handed to deps.background, like the welcome email.
 export type TestDeps = Deps & { mailer: FakeMailer; settle: () => Promise<unknown> };
 
-export async function testDeps(overrides: Partial<Config> = {}, bachs: Bachs | null = null): Promise<TestDeps> {
+export async function testDeps(overrides: Partial<Config> = {}, paystack: Paystack | null = null): Promise<TestDeps> {
   const config = {
     ...loadConfig({ ENVI_WEB_URL: "https://envi.test", ENVI_ENCRYPTION_KEY: ENCRYPTION_KEY }),
     databaseUrl: TEST_DATABASE_URL,
@@ -105,7 +91,7 @@ export async function testDeps(overrides: Partial<Config> = {}, bachs: Bachs | n
     redis: memoryRedis(),
     cipher: await makeCipher(ENCRYPTION_KEY),
     mailer: new FakeMailer(),
-    bachs,
+    paystack,
     users: null,
     live: null,
     background: (work) => void background.push(work),

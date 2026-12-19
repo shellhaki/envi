@@ -1,10 +1,11 @@
 // Every value is stored encrypted. Each change adds a row to secret_versions and bumps the
 // environment's revision, which is how two people writing at once are detected.
 
+import { randomBytes } from "node:crypto";
 import type { Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
-import { Conflict, DekRequired, KeyMissing, NotFound } from "../errors";
+import { Conflict, DekRequired, Invalid, KeyMissing, NotFound } from "../errors";
 import { allow } from "./access";
 import { markOf, ScopeMoved, secretBound, withCipher, type ScopeCipher, type Who } from "./keys";
 
@@ -25,6 +26,7 @@ export async function snapshot(deps: Deps, who: Who, envId: string): Promise<Sna
   return withCipher(deps, who, envScope(envId), false, (cipher) => db.transaction(async (tx) => {
     const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]);
     checkMark(cipher, env);
+    await allow(tx, userId, envId, "read");
     const values = await readValues(tx, cipher, envId);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id, metadata)
@@ -47,8 +49,9 @@ export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promi
   const { db } = deps;
   await allow(db, who.userId, envId, "read");
   return db.transaction(async (tx) => {
-    const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1`, [envId]);
+    const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]);
     if (!env) throw new NotFound("environment not found");
+    await allow(tx, who.userId, envId, "read");
     if (env.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
     const version = Number(env.key_version);
     const envelope = await tx.one(
@@ -83,12 +86,16 @@ export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promi
   });
 }
 
-// readForService is a read by a service token, which is already bound to this environment.
-export async function readForService(deps: Deps, who: Who, serviceId: string, envId: string): Promise<Record<string, string>> {
+// snapshotForService reads values and revision in the same transaction for a service token,
+// which is already bound to this environment, so the pair can never disagree.
+export async function snapshotForService(deps: Deps, who: Who, serviceId: string, envId: string): Promise<Snapshot> {
   const { db } = deps;
-  const values = await withCipher(deps, who, envScope(envId), false, (cipher) => db.transaction(async (tx) => {
-    checkMark(cipher, await tx.one(`SELECT encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]));
-    return readValues(tx, cipher, envId);
+  const snap = await withCipher(deps, who, envScope(envId), false, (cipher) => db.transaction(async (tx) => {
+    const env = await tx.one(`SELECT revision, encryption, key_version FROM environments WHERE id = $1 FOR SHARE`, [envId]);
+    if (!env) throw new NotFound("environment not found");
+    checkMark(cipher, env);
+    const values = await readValues(tx, cipher, envId);
+    return { values, revision: Number(env.revision) };
   }));
   await db
     .exec(
@@ -99,7 +106,12 @@ export async function readForService(deps: Deps, who: Who, serviceId: string, en
       [serviceId, envId],
     )
     .catch(() => {});
-  return values;
+  return snap;
+}
+
+// readForService is a read by a service token, which is already bound to this environment.
+export async function readForService(deps: Deps, who: Who, serviceId: string, envId: string): Promise<Record<string, string>> {
+  return (await snapshotForService(deps, who, serviceId, envId)).values;
 }
 
 // readableRevision is the revision of an environment the user may read. Checking it costs no decryption
@@ -161,6 +173,7 @@ export async function putMany(deps: Deps, who: Who, envId: string, values: Recor
     checkMark(cipher, await tx.one(
       `UPDATE environments SET revision = revision + 1 WHERE id = $1 RETURNING encryption, key_version`, [envId],
     ));
+    if (userId) await allow(tx, userId, envId, "write");
     for (const key of Object.keys(values).sort()) {
       await writeVersion(tx, cipher, userId, envId, key, values[key]);
     }
@@ -181,6 +194,7 @@ export async function putAll(
     );
     if (!row) throw new Conflict("stale secret revision");
     checkMark(cipher, row);
+    if (userId) await allow(tx, userId, envId, "write");
     for (const key of Object.keys(values).sort()) {
       await writeVersion(tx, cipher, userId, envId, key, values[key]);
     }
@@ -205,6 +219,7 @@ export async function putClientSnapshot(
     );
     if (!row) throw new Conflict("remote secrets changed; run envi diff or envi pull");
     if (row.encryption !== "dek") throw new DekRequired("this environment hasn't moved to data keys yet");
+    if (userId) await allow(tx, userId, envId, "write");
     for (const key of Object.keys(boxes).sort()) {
       await writeSealedVersion(tx, who.userId, envId, key, Buffer.from(boxes[key].replace(/\s/g, ""), "base64"));
     }
@@ -237,11 +252,34 @@ async function writeSealedVersion(tx: Queryable, userId: string, envId: string, 
   );
 }
 
+// deleteAbsentSecrets soft-deletes every active secret not in `keep`, with a secret.delete audit
+// per secret. The caller has already bumped the revision once for the whole snapshot.
+async function deleteAbsentSecrets(tx: Queryable, userId: string, envId: string, keep: string[]) {
+  const absent = await tx.query(
+    `SELECT id FROM secrets WHERE environment_id = $1 AND deleted_at IS NULL AND NOT (key_name = ANY($2::text[])) ORDER BY key_name`,
+    [envId, keep],
+  );
+  for (const row of absent) {
+    await tx.exec(`UPDATE secrets SET deleted_at = now() WHERE id = $1`, [row.id]);
+    await tx.exec(
+      `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
+       SELECT p.org_id, $1, 'secret.delete', 'secret', $2
+         FROM environments e JOIN projects p ON p.id = e.project_id
+        WHERE e.id = $3`,
+      [userId || null, row.id, envId],
+    );
+  }
+}
+
 // remove marks one secret deleted and moves the revision forward. Its versions are kept.
 // An empty userId means a service token, which was checked by the route.
 export async function remove(db: Db, userId: string, envId: string, key: string): Promise<void> {
   if (userId) await allow(db, userId, envId, "write");
   await db.transaction(async (tx) => {
+    // Lock the environment row first, as putMany/putAll/rotateSecret do, so a concurrent put and
+    // delete on the same secret cannot deadlock. A NotFound below rolls the revision bump back.
+    await tx.exec(`UPDATE environments SET revision = revision + 1 WHERE id = $1`, [envId]);
+    if (userId) await allow(tx, userId, envId, "write");
     const secret = await tx.one(
       `UPDATE secrets SET deleted_at = now()
         WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL
@@ -249,7 +287,6 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
       [envId, key],
     );
     if (!secret) throw new NotFound("secret not found");
-    await tx.exec(`UPDATE environments SET revision = revision + 1 WHERE id = $1`, [envId]);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
        SELECT p.org_id, $1, 'secret.delete', 'secret', $2
@@ -283,6 +320,121 @@ async function writeVersion(tx: Queryable, cipher: Cipher, userId: string, envId
       WHERE e.id = $3`,
     [userId || null, secret!.id, envId],
   );
+}
+
+// --- value rotation ------------------------------------------------------------
+
+// RotationPolicy is a secret's own rotation schedule: off unless turned on, in days, last run.
+export type RotationPolicy = { enabled: boolean; intervalDays: number; rotatedAt: string | null };
+
+// rotationPolicy reads a secret's rotation schedule. Readers may see it; only writers change it.
+export async function rotationPolicy(db: Db, userId: string, envId: string, key: string): Promise<RotationPolicy> {
+  if (userId) await allow(db, userId, envId, "read");
+  const row = await db.one(
+    `SELECT rotate_enabled, rotate_interval_days, rotated_at FROM secrets
+      WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL`,
+    [envId, key],
+  );
+  if (!row) throw new NotFound("secret not found");
+  return {
+    enabled: Boolean(row.rotate_enabled),
+    intervalDays: Number(row.rotate_interval_days),
+    rotatedAt: row.rotated_at ? new Date(row.rotated_at as string | Date).toISOString() : null,
+  };
+}
+
+// setRotationPolicy turns a secret's rotation on or off. A null enabled or intervalDays keeps the
+// stored value, so disabling ({enabled:false} with no interval) or omitting either field leaves the
+// other untouched. The 1-3650 range is checked when a new interval is supplied, and whenever the
+// resulting policy is enabled (so enabling with a stored 0 is refused, but disabling never is).
+export async function setRotationPolicy(
+  db: Db, userId: string, envId: string, key: string, enabled: boolean | null, intervalDays: number | null,
+): Promise<RotationPolicy> {
+  if (intervalDays !== null && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 3650)) {
+    throw new Invalid("rotation interval must be 1 to 3650 days");
+  }
+  if (userId) await allow(db, userId, envId, "write");
+  return db.transaction(async (tx) => {
+    const cur = await tx.one(
+      `SELECT id, rotate_enabled, rotate_interval_days FROM secrets
+        WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL FOR UPDATE`,
+      [envId, key],
+    );
+    if (!cur) throw new NotFound("secret not found");
+    // Enabling without an explicit interval is refused: the caller must name the new cadence.
+    if (enabled === true && intervalDays === null) throw new Invalid("rotation interval must be 1 to 3650 days");
+    const nextEnabled = enabled ?? Boolean(cur.rotate_enabled);
+    const nextInterval = intervalDays ?? Number(cur.rotate_interval_days);
+    if (nextEnabled && (!Number.isInteger(nextInterval) || nextInterval < 1 || nextInterval > 3650)) {
+      throw new Invalid("rotation interval must be 1 to 3650 days");
+    }
+    const row = await tx.one(
+      `UPDATE secrets SET rotate_enabled = $2, rotate_interval_days = $3 WHERE id = $1
+       RETURNING rotate_enabled, rotate_interval_days, rotated_at`,
+      [cur.id, nextEnabled, nextInterval],
+    );
+    return {
+      enabled: Boolean(row!.rotate_enabled),
+      intervalDays: Number(row!.rotate_interval_days),
+      rotatedAt: row!.rotated_at ? new Date(row!.rotated_at as string | Date).toISOString() : null,
+    };
+  });
+}
+
+// rotateSecret replaces a value with a fresh random one through the normal write path, so it works
+// on master and dek scopes alike. The rotation is audited as secret.rotate, not secret.write.
+export async function rotateSecret(deps: Deps, who: Who, envId: string, key: string): Promise<number> {
+  const { db } = deps;
+  if (who.userId) await allow(db, who.userId, envId, "write");
+  return withCipher(deps, who, envScope(envId), true, (cipher) => db.transaction(async (tx) => {
+    const row = await tx.one(
+      `UPDATE environments SET revision = revision + 1 WHERE id = $1 RETURNING revision, encryption, key_version`, [envId],
+    );
+    if (!row) throw new NotFound("environment not found");
+    checkMark(cipher, row);
+    if (who.userId) await allow(tx, who.userId, envId, "write");
+    const secret = await tx.one(
+      `SELECT id FROM secrets WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL`, [envId, key],
+    );
+    if (!secret) throw new NotFound("secret not found");
+    const sealed = await cipher.seal(randomBytes(24).toString("base64url"), secretBound(envId, key));
+    const version = await tx.one(
+      `INSERT INTO secret_versions (secret_id, ciphertext, nonce, version_number, created_by)
+       VALUES ($1, $2, $3, (SELECT COALESCE(MAX(version_number), 0) + 1 FROM secret_versions WHERE secret_id = $1), $4)
+       RETURNING id`,
+      [secret.id, sealed, Buffer.alloc(0), who.userId || null],
+    );
+    await tx.exec(`UPDATE secrets SET current_version_id = $1, rotated_at = now() WHERE id = $2`, [version!.id, secret.id]);
+    await tx.exec(
+      `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
+       SELECT p.org_id, $1, 'secret.rotate', 'secret', $2
+         FROM environments e JOIN projects p ON p.id = e.project_id
+        WHERE e.id = $3`,
+      [who.userId || null, secret.id, envId],
+    );
+    return Number(row.revision);
+  }));
+}
+
+// rotateDueSecrets rotates every secret past its interval. It runs from the cron trigger with no
+// caller, so values open only while escrow lasts; anything else is skipped for the next pass.
+export async function rotateDueSecrets(deps: Deps): Promise<{ rotated: number; skipped: number }> {
+  const due = await deps.db.query(
+    `SELECT environment_id, key_name FROM secrets
+      WHERE rotate_enabled AND deleted_at IS NULL
+        AND (rotated_at IS NULL OR rotated_at <= now() - (rotate_interval_days || ' days')::interval)`,
+  );
+  const system: Who = { userId: "", userKey: null, tokenId: "", tokenKey: null };
+  let rotated = 0, skipped = 0;
+  for (const row of due) {
+    try {
+      await rotateSecret(deps, system, row.environment_id as string, row.key_name as string);
+      rotated++;
+    } catch {
+      skipped++;
+    }
+  }
+  return { rotated, skipped };
 }
 
 // readValues decrypts every current secret in an environment.

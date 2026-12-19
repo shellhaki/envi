@@ -3,15 +3,26 @@ import { fail, readBody, param, type Ctx } from "../http";
 import { roleOf } from "../services/members";
 import * as projects from "../services/projects";
 
-// POST /projects {org_id, name, description?}
+// POST /projects {org_id, name, description?, kind?} — kind 'local' stores
+// only a sealed file-encryption key (for CLI-encrypted .env files); any
+// other value, or none, is a normal 'cloud' project.
 export async function createProject(c: Ctx) {
-  const body = await readBody(c, { org_id: "string", name: "string", description: "string" });
+  const body = await readBody(c, { org_id: "string", name: "string", description: "string", kind: "string" });
   if (!body?.org_id || !body.name) return fail(c, 400, "invalid_request", "org_id and name required");
+  const kind = body.kind || "cloud";
+  if (kind !== "cloud" && kind !== "local") return fail(c, 400, "invalid_request", "kind must be cloud or local");
+  let fileKeySealed: Buffer | null = null;
+  if (kind === "local") {
+    const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
+    if (!material) return fail(c, 500, "internal", "local projects are not configured on this server");
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    fileKeySealed = await projects.sealFileKey(material, key);
+  }
   if (c.env.deps.users && (await roleOf(c.env.deps, c.get("userId"))) !== "admin") {
     return fail(c, 403, "forbidden", "on this instance, only the admin creates projects");
   }
   try {
-    return c.json(await projects.createProject(c.env.deps.db, c.get("userId"), body.org_id, body.name, body.description), 201);
+    return c.json(await projects.createProject(c.env.deps.db, c.get("userId"), body.org_id, body.name, body.description, { kind, fileKeySealed }), 201);
   } catch (err) {
     if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
     return fail(c, 409, "conflict", "project could not be created");
@@ -36,6 +47,23 @@ export async function deleteProject(c: Ctx) {
     return fail(c, 500, "internal", "project could not be deleted");
   }
   return c.body(null, 204);
+}
+
+// GET /projects/:id/file-key returns the project's file-encryption key
+// (base64), for the CLI to encrypt/decrypt .env files locally. Only local
+// projects have one; anyone who can view the project may fetch it.
+export async function fileKey(c: Ctx) {
+  const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
+  if (!material) return fail(c, 500, "internal", "local projects are not configured on this server");
+  try {
+    const row = await projects.projectFileKey(c.env.deps.db, c.get("userId"), param(c, "id"));
+    if (!row || row.kind !== "local" || !row.sealed) return fail(c, 404, "not_found", "this project has no file key");
+    const key = await projects.openFileKey(material, row.sealed);
+    return c.json({ key: Buffer.from(key).toString("base64") });
+  } catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 500, "internal", "file key unavailable");
+  }
 }
 
 // POST /projects/:id/environments {name, is_production}

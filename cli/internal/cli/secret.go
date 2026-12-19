@@ -22,6 +22,7 @@ const (
 	getUsage    = "usage: envi get <KEY> [--env <name>]"
 	setUsage    = "usage: envi set KEY=value [KEY=value ...] | envi set KEY (value from stdin or a prompt) [--env <name>] [--yes]"
 	deleteUsage = "usage: envi delete <KEY> [KEY ...] [--env <name>] [--yes]"
+	rotateUsage = "usage: envi rotate <KEY> [--env <name>] [--yes] | envi rotate <KEY> [--enable|--disable] [--interval <days>] [--env <name>]"
 )
 
 // parseSecretArgs reads the flags the three commands share, before or after the keys.
@@ -43,6 +44,77 @@ func parseSecretArgs(name string, args []string) (origin string, yes bool, keys 
 		}
 	}
 	return origin, yes, keys, nil
+}
+
+// RotationPolicy is a secret's own rotation schedule.
+type RotationPolicy struct {
+	Enabled      bool    `json:"enabled"`
+	IntervalDays int     `json:"interval_days"`
+	RotatedAt    *string `json:"rotated_at"`
+}
+
+func rotationPath(envID, key string) string {
+	return "/environments/" + envID + "/secrets/" + url.PathEscape(key) + "/rotation"
+}
+
+// GetRotationPolicy reads a secret's rotation schedule.
+func GetRotationPolicy(ctx context.Context, c Client, envID, key string) (RotationPolicy, error) {
+	var policy RotationPolicy
+	if e := c.Do(ctx, "GET", rotationPath(envID, key), nil, &policy); e != nil {
+		return RotationPolicy{}, e
+	}
+	return policy, nil
+}
+
+// SetRotationPolicy turns a secret's rotation on or off with an interval in days.
+func SetRotationPolicy(ctx context.Context, c Client, out io.Writer, dir, originName, key string, enabled bool, intervalDays int) error {
+	t, err := writeTarget(ctx, c, dir, originName)
+	if err != nil {
+		return err
+	}
+	if _, _, err = fetchSnapshot(ctx, c, t.origin.ID); err != nil {
+		return err
+	}
+	var policy RotationPolicy
+	if e := c.Do(ctx, "PUT", rotationPath(t.origin.ID, key),
+		map[string]any{"enabled": enabled, "interval_days": intervalDays}, &policy); e != nil {
+		return e
+	}
+	ui := NewUI(out)
+	if policy.Enabled {
+		ui.Success("Rotation on for %s in %s, every %d days", key, ui.Bold(t.origin.Name), policy.IntervalDays)
+	} else {
+		ui.Success("Rotation off for %s in %s", key, ui.Bold(t.origin.Name))
+	}
+	return nil
+}
+
+// RotateSecretNow replaces one secret's value with a fresh random one from the server.
+func RotateSecretNow(ctx context.Context, c Client, in io.Reader, out io.Writer, dir, originName, key string, yes bool) error {
+	t, err := writeTarget(ctx, c, dir, originName)
+	if err != nil {
+		return err
+	}
+	_, revision, err := fetchSnapshot(ctx, c, t.origin.ID)
+	if err != nil {
+		return err
+	}
+	ui := NewUI(out)
+	if t.origin.Production && !yes {
+		ui.Warn("%s is a production environment.", t.origin.Name)
+		if !confirmWith(ui, in, fmt.Sprintf("Rotate %s on %s?", key, t.origin.Name)) {
+			return errors.New("not rotated; pass --yes to rotate in a production environment without asking")
+		}
+	}
+	var result struct {
+		Revision int64 `json:"revision"`
+	}
+	if e := c.Do(ctx, "POST", "/environments/"+t.origin.ID+"/secrets/"+url.PathEscape(key)+"/rotate", nil, &result); e != nil {
+		return e
+	}
+	keepInStep(dir, t, revision, result.Revision)
+	ui.Success("Rotated %s in %s", key, ui.Bold(t.origin.Name))
+	return nil
 }
 
 // GetSecret writes one secret's value to out, followed by a newline. It works wherever envi run does,
@@ -159,6 +231,7 @@ func SetSecrets(ctx context.Context, c Client, in io.Reader, out io.Writer, dir,
 	// A snapshot write keeps every key it isn't given, and refuses if someone wrote since revision.
 	after, err := pushSnapshot(ctx, c, t.origin.ID, values, revision)
 	if err != nil {
+		refreshLocalRevision(ctx, c, dir, t.origin.ID)
 		return withForceHint(err)
 	}
 	keepInStep(dir, t, revision, after)

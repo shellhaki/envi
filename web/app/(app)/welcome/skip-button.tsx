@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 // Skipping finishes onboarding: the welcome screen never gates again.
-export default function SkipButton() {
+export default function SkipButton({ billing }: { billing?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,10 +26,11 @@ export default function SkipButton() {
   }
   return (
     <span className="welcome-skip">
-      {error ? <span className="form-error">{error}</span> : null}
-      <button type="button" className="link-button" onClick={skip} disabled={busy}>
-        {busy ? "Saving…" : "Skip for now →"}
+      {error ? <span className="form-error" id="skip-error" role="alert">{error}</span> : null}
+      <button type="button" className="link-button" onClick={skip} disabled={busy} aria-busy={busy} aria-describedby={error ? "skip-error" : undefined}>
+        {busy ? "Saving…" : "Skip for now"}
       </button>
+      {billing ? <span className="welcome-hint">You can add a payment method later in Billing.</span> : null}
     </span>
   );
 }

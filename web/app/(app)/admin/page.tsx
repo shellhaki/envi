@@ -56,7 +56,7 @@ type Snapshot = {
   signups: Signup[]; growth: { day: string; users: number }[];
 };
 
-type Who = { role: string; announce: boolean; manage: boolean };
+type Who = { operator: boolean; role: string; email: string; announce: boolean; manage: boolean };
 
 /*
   One fetch helper for every operator endpoint.
@@ -68,27 +68,66 @@ type Who = { role: string; announce: boolean; manage: boolean };
 async function fromAPI<T>(path: string, access: string): Promise<T | null> {
   const response = await upstream(path, { headers: { Authorization: `Bearer ${access}` } }).catch(() => null);
   if (!response?.ok) return null;
-  return response.json() as Promise<T>;
+  // A 200 with a malformed or truncated body takes the same null path as a
+  // refusal instead of throwing out of load() and 500ing the whole page.
+  return response.json().catch(() => null) as Promise<T | null>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 async function load() {
   const session = readSession((await cookies()).get(sessionCookie)?.value);
   if (!session) notFound();
 
-  const who = await fromAPI<Who>("/admin/whoami", session.access);
+  const rawWho = await fromAPI<Who>("/admin/whoami", session.access);
+  // A well-formed but wrong-shaped 200 (e.g. {} from an upstream error page)
+  // must take the same null path as a refusal, not render the announcer
+  // branch for a non-operator shape. Validate the minimal shape instead of
+  // trusting fromAPI's cast.
+  const who =
+    rawWho && rawWho.operator === true && typeof rawWho.manage === "boolean" && typeof rawWho.announce === "boolean"
+      ? rawWho
+      : null;
   // Not an operator at all. Same answer a stranger gets.
   if (!who) notFound();
 
   // In parallel: three round trips in sequence would make the poll interval
   // visible as a stutter.
-  const [stats, operators, announcements] = await Promise.all([
+  const [rawStats, rawOperators, rawAnnouncements] = await Promise.all([
     who.manage ? fromAPI<Snapshot>("/admin/stats", session.access) : null,
     who.manage ? fromAPI<{ operators: Operator[] }>("/admin/operators", session.access) : null,
     who.announce
       ? fromAPI<{ announcements: Announcement[]; recipients: number }>("/admin/announcements", session.access)
       : null,
   ]);
-  return { who, stats, operators: operators?.operators ?? [], announcements };
+  // Same wrong-shape guard for the figures: without it, a shapeless stats
+  // body would throw at data.spending.totals.find(...) below and 500 the
+  // page. Any mismatch is treated as null, i.e. notFound() for a manager.
+  const stats =
+    rawStats &&
+    isRecord(rawStats.spending) &&
+    Array.isArray(rawStats.spending.totals) &&
+    Array.isArray(rawStats.spending.categories) &&
+    Array.isArray(rawStats.spending.recent) &&
+    isRecord(rawStats.revenue) &&
+    Array.isArray(rawStats.revenue.collected) &&
+    isRecord(rawStats.totals) &&
+    isRecord(rawStats.last_7_days) &&
+    isRecord(rawStats.last_30_days) &&
+    Array.isArray(rawStats.signups) &&
+    Array.isArray(rawStats.growth)
+      ? rawStats
+      : null;
+  // null (not []) when the operators fetch failed, so the page can say so
+  // instead of rendering an empty list that reads as "nobody has access".
+  const operators = rawOperators && Array.isArray(rawOperators.operators) ? rawOperators.operators : null;
+  const announcements =
+    rawAnnouncements && Array.isArray(rawAnnouncements.announcements) && rawAnnouncements.recipients != null
+      ? rawAnnouncements
+      : null;
+  return { who, stats, operators, announcements };
 }
 
 const nf = new Intl.NumberFormat("en");
@@ -108,9 +147,11 @@ export default async function AdminPage() {
           </div>
           <Link className="button secondary" href="/dashboard">Back to workspace</Link>
         </div>
-        {announcements && (
+        {announcements ? (
           <Announce recipients={announcements.recipients} sent={announcements.announcements} />
-        )}
+        ) : who.announce ? (
+          <p role="alert" className="admin-note">Could not load announcements. Check your connection, then refresh — nothing has been sent.</p>
+        ) : null}
       </main>
     );
   }
@@ -227,11 +268,17 @@ export default async function AdminPage() {
         defaultCurrency={data.currency}
       />
 
-      {announcements && (
+      {announcements ? (
         <Announce recipients={announcements.recipients} sent={announcements.announcements} />
-      )}
+      ) : who.announce ? (
+        <p role="alert" className="admin-note">Could not load announcements. Check your connection, then refresh — nothing has been sent.</p>
+      ) : null}
 
-      <Operators operators={operators} />
+      {operators !== null ? (
+        <Operators operators={operators} currentEmail={who.email} />
+      ) : (
+        <p role="alert" className="admin-note">Could not load operators. Check your connection, then refresh the page.</p>
+      )}
 
       <section className="panel">
         <div className="panel-head">
@@ -239,19 +286,21 @@ export default async function AdminPage() {
           <span className="badge">{nf.format(t.users)} total</span>
         </div>
         {data.signups.length ? (
-          <div className="data-table admin-table">
-            <div className="thead"><span>Email</span><span>Joined</span><span>Projects</span><span>Secrets</span></div>
-            {data.signups.slice(0, 25).map((person) => (
-              <div className="trow" key={person.email}>
-                <code>{person.email}</code>
-                <span className="admin-dim">{relativeTime(person.created_at)}</span>
-                {/* A signup that never made a project is the number that
-                    matters most early, and it hides inside every total. */}
-                <span className={person.projects ? "" : "admin-zero"}>{nf.format(person.projects)}</span>
-                <span className={person.secrets ? "" : "admin-zero"}>{nf.format(person.secrets)}</span>
-              </div>
-            ))}
-          </div>
+          <table className="data-table admin-table">
+            <thead className="thead"><tr><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Projects</th><th scope="col">Secrets</th></tr></thead>
+            <tbody>
+              {data.signups.slice(0, 25).map((person) => (
+                <tr className="trow" key={person.email}>
+                  <td><span>{person.email}</span></td>
+                  <td className="admin-dim">{relativeTime(person.created_at)}</td>
+                  {/* A signup that never made a project is the number that
+                      matters most early, and it hides inside every total. */}
+                  <td className={person.projects ? "" : "admin-zero"}>{nf.format(person.projects)}</td>
+                  <td className={person.secrets ? "" : "admin-zero"}>{nf.format(person.secrets)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <p className="admin-foot">Nobody yet.</p>
         )}

@@ -15,6 +15,6 @@ export default async function SecureAccountPage() {
   const needsPassword = !user.PasswordSet || user.DefaultPassword;
   return <main className="auth-page secure-page">
     <header><Brand /><div className="secure-page-actions"><ThemeToggle /><LogoutButton /></div></header>
-    <SecureFlow needsPassword={needsPassword} needsTwoFactor={!user.TwoFactor} />
+    <SecureFlow needsPassword={needsPassword} needsTwoFactor={!user.TwoFactor} needsCurrent={user.DefaultPassword && !user.KeyInSession} />
   </main>;
 }

@@ -11,6 +11,7 @@ export type Config = {
   port: number;
   host: string;
   webUrl: string;
+  vaultUrl?: string;
   docsUrl: string;
   environment: string;
   admins: string[];
@@ -23,7 +24,7 @@ export type Config = {
   // preloginSecret makes the stable made-up salts for unknown emails. Falls back to the encryption key.
   preloginSecret: string;
   currency: "NGN" | "USD";
-  bachs: { secretKey: string; webhookSecret: string; teamProductId: string; returnUrl: string };
+  paystack: { secretKey: string; webhookSecret: string; returnUrl: string };
   // github turns on "Continue with GitHub" when both are set. The callback is always webUrl + /auth/callback.
   github: { clientId: string; secret: string };
 };
@@ -55,6 +56,7 @@ export function loadConfig(env: Env): Config {
     port: Number(setting(env, "ENVI_API_PORT") || 8080),
     host: setting(env, "ENVI_API_HOST") || "0.0.0.0",
     webUrl,
+    vaultUrl: setting(env, "ENVI_VAULT_URL") || undefined,
     docsUrl: setting(env, "ENVI_DOCS_URL") || defaultDocsUrl(webUrl),
     environment: setting(env, "ENVIRONMENT"),
     admins: setting(env, "ENVI_ADMINS").split(",").map(normaliseEmail).filter(Boolean),
@@ -63,11 +65,10 @@ export function loadConfig(env: Env): Config {
     masterKeyRetired: setting(env, "ENVI_MASTER_KEY").toLowerCase() === "retired",
     preloginSecret: setting(env, "ENVI_PRELOGIN_SECRET"),
     currency,
-    bachs: {
-      secretKey: setting(env, "BACHS_SECRET_KEY"),
-      webhookSecret: setting(env, "BACHS_WEBHOOK_SECRET"),
-      teamProductId: setting(env, "BACHS_TEAM_PRODUCT_ID"),
-      returnUrl: setting(env, "BACHS_RETURN_URL"),
+    paystack: {
+      secretKey: setting(env, "PAYSTACK_SECRET_KEY"),
+      webhookSecret: setting(env, "PAYSTACK_WEBHOOK_SECRET"),
+      returnUrl: setting(env, "PAYSTACK_RETURN_URL"),
     },
     github: {
       clientId: setting(env, "GITHUB_CLIENT_ID"),

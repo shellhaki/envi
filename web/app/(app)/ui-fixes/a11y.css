@@ -1,0 +1,50 @@
+/* a11y: owned by the a11y agent. Use design tokens only. */
+
+/* Table headers are 10px normal text on --surface-2: even --muted reaches
+   only 4.35:1 there, so use --text-2 (9.51:1 light, 12.43:1 dark). This is
+   the sole owner for div-based tables (.data-table .thead); admin semantic
+   tables keep their own th color in admin.css. --faint is not redefined
+   here: globals-css.css owns that token. */
+.data-table .thead { color: var(--text-2); }
+
+/* Touch targets (WCAG 2.5.8, DESIGN.md >= 40px): row icon buttons carry
+   reveal/copy/edit/delete. Grown only on coarse pointers (below) and only
+   as <button>: fine-pointer density stays at consistency.css's 36px, and
+   the decorative span.icon-btn landing mocks must not stretch. The toast
+   dismiss already meets 40px via .toast .toast-close in
+   shared-components.css, so no .toast-close rule lives here. */
+
+/* Same minimum on coarse pointers for the remaining small fixed controls.
+   The edge toggle straddles the sidebar edge, so its -13px offsets (half of
+   26px) become -20px (half of 40px); the input button moves to right:2px so
+   its inner edge stays inside the input's 44px right padding. */
+@media (pointer: coarse) {
+  /* body button.icon-btn (0-1-2) outranks consistency.css's button.icon-btn
+     (0-1-1); .grant-chip button.icon-btn (0-2-1) still wins for the dense
+     in-chip revoke, and span mocks are excluded by the element selector. */
+  body button.icon-btn { width: 40px; height: 40px; }
+  .sidebar-edge-toggle { min-width: 40px; min-height: 40px; right: -20px; margin-top: -20px; }
+  .input-button { min-width: 40px; min-height: 40px; right: 2px; }
+  button.icon-button { min-width: 40px; min-height: 40px; }
+}
+
+/* Focus visible (WCAG 2.4.7): globals.css rings button/a/input/select/
+   textarea; extend the same ring to other keyboard-focusable elements.
+   tabindex="-1" containers (dialog, select options) are excluded: they take
+   programmatic focus and show state by other means (.active). */
+[tabindex]:not([tabindex="-1"]):focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Error identification (WCAG 3.3.1): inputs the TSX marks aria-invalid get a
+   danger border alongside the announced error text (never color alone: the
+   role="alert" message carries the meaning). */
+[aria-invalid="true"] { border-color: var(--danger); }
+
+/* Smooth scrolling must stop under reduced motion (globals.css sets it on
+   html unconditionally). */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

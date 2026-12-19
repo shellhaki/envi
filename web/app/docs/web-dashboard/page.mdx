@@ -6,7 +6,7 @@ Forms in the dashboard (adding secrets, a new environment, a new project, an inv
 
 ## Overview
 
-A workspace-level summary: how many projects you have, how many secrets are in the currently selected one, and quick actions for the things you'll do most — new project, add a secret, import a `.env` file, invite a collaborator.
+Your workspace at a glance: total projects, total secrets across all of them, and when the workspace was last active — followed by recent activity and a compact list of your projects, each opening straight into its secrets. The full searchable project library (grid or list, with search and delete) lives on the Projects page.
 
 ## Choosing a project and environment
 
@@ -54,7 +54,7 @@ The revision badge (`REV n`) in the toolbar matches what `envi diff` and `envi p
 
 A grid of every project you have access to. Each card shows the project's description and how many environments it holds. Selecting one opens it — you land on its secrets, with sharing and activity scoped to the same project. Each card also carries a delete button, which removes the project along with all of its environments and their secrets.
 
-Create a project from the **New project** button on Overview or on this page. A short description is optional — it says what the project is for, right on its card.
+Create a project from the **New project** button on Overview or on this page. A short description is optional — it says what the project is for, right on its card. When creating, choose the type: **Cloud** (secret values stored in Envi, encrypted) or **Local .env files** (Envi stores only the encryption key, and the CLI encrypts your `.env` files locally — see [Encrypted .env files](/cli)).
 
 ## Access
 

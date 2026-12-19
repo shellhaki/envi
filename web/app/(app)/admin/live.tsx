@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 
@@ -16,12 +16,19 @@ import { RefreshCw } from "lucide-react";
 */
 
 const EVERY = 15_000;
+const MAX_EVERY = EVERY * 4;
 
 export default function Live({ generatedAt }: { generatedAt: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [paused, setPaused] = useState(false);
   const [ago, setAgo] = useState("just now");
+  const pendingRef = useRef(false);
+  const wasPausedRef = useRef(false);
+
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
 
   useEffect(() => {
     const onVisibility = () => setPaused(document.hidden);
@@ -30,15 +37,49 @@ export default function Live({ generatedAt }: { generatedAt: string }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
+  // Refresh immediately when the tab becomes visible again, rather than
+  // waiting out a full interval showing stale numbers.
+  useEffect(() => {
+    if (paused) {
+      wasPausedRef.current = true;
+      return;
+    }
+    if (wasPausedRef.current) {
+      wasPausedRef.current = false;
+      if (!pendingRef.current) start(() => router.refresh());
+    }
+  }, [paused, router, start]);
+
   useEffect(() => {
     if (paused) return;
-    const id = setInterval(() => start(() => router.refresh()), EVERY);
-    return () => clearInterval(id);
-  }, [paused, router]);
+    let delay = EVERY;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      if (stopped) return;
+      if (pendingRef.current) {
+        // The previous refresh is still running: back off instead of stacking
+        // concurrent full-page refreshes on top of each other. The delay
+        // resets to EVERY as soon as a refresh has settled.
+        delay = Math.min(delay * 2, MAX_EVERY);
+      } else {
+        delay = EVERY;
+        start(() => router.refresh());
+      }
+      timer = setTimeout(step, delay);
+    };
+    timer = setTimeout(step, delay);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [paused, router, start]);
 
   // The label is its own timer so the age keeps counting between refreshes
-  // rather than freezing at "just now" until the next one lands.
+  // rather than freezing at "just now" until the next one lands. It pauses
+  // with the tab, like the poll itself.
   useEffect(() => {
+    if (paused) return;
     const tick = () => {
       const seconds = Math.max(0, Math.round((Date.now() - new Date(generatedAt).getTime()) / 1000));
       setAgo(seconds < 10 ? "just now" : seconds < 60 ? `${seconds}s ago` : `${Math.round(seconds / 60)}m ago`);
@@ -46,7 +87,7 @@ export default function Live({ generatedAt }: { generatedAt: string }) {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [generatedAt]);
+  }, [generatedAt, paused]);
 
   return (
     <div className="admin-live">

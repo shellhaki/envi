@@ -11,6 +11,132 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19",
+    version: "v1.10.0",
+    title: "Encrypt .env files you can safely commit",
+    summary: "Local projects let Envi hold only the encryption key while your secrets stay in an encrypted file in your repo.",
+    changes: [
+      "Create a local project with envi project create <name> --local, or pick Local .env files in the dashboard — Envi stores the key, never the values.",
+      "envi encrypt and envi decrypt convert .env to and from a git-safe .env.enc.",
+      "envi hooks install stops a commit that would include a plaintext .env and offers to encrypt it instead.",
+      "envi run --file .env.enc -- <command> runs your app with the values injected, without writing plaintext to disk.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "A calmer dashboard overview",
+    summary: "The overview now leads with your workspace numbers instead of repeating the project list.",
+    changes: [
+      "Total projects, total secrets and last active sit in one ruled row — no filler text.",
+      "Recent activity and a compact project list use the rest of the page; the full searchable library lives on Projects.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "Payments now run on Paystack",
+    summary: "Billing checkout and saved-card charges moved from Bachs to Paystack.",
+    changes: ["Cards saved through Bachs do not carry over; your next payment saves a card with Paystack."],
+  },
+  {
+    date: "2026-12-19",
+    title: "Review company activity in Envi Vault Business",
+    summary: "Company owners can see who invited employees, changed access, revealed a sample login or offboarded a teammate.",
+    changes: ["The activity feed also records verified invite acceptance, cancellations, group creation and membership changes."],
+  },
+  {
+    date: "2026-12-19",
+    title: "Try company vaults in Envi Vault Business",
+    summary: "Create company vaults, organize test accounts into groups and grant access to fictional samples.",
+    changes: [
+      "View, Edit and Manage access are separate vault permissions.",
+      "Invite employees with a verified email code and revoke their company vault access when they leave.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "Explore My Vault in Envi Vault Personal",
+    summary: "Add fictional logins and notes to a private Personal vault.",
+    changes: [
+      "Search your samples, open a note, or reveal and copy a fictional login.",
+      "Invite Viewers and Editors to a Personal shared vault. Shared samples are separate copies.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "Save clients and websites in Envi Vault",
+    summary: "Use your Envi account to save agency client contacts, domains and website details.",
+    changes: [
+      "The Clients page remembers your records when you return.",
+      "Edit a website draft, preview its handoff, and publish a separate snapshot.",
+      "Invite a client by email and copy a reusable handoff link. The client verifies their email before opening the handoff.",
+      "Share sample logins with specific contacts. Each reveal or copy requires a fresh email code.",
+      "Review handoff publication, invitations, login sharing and verified access in Agency Activity.",
+    ],
+  },
+  {
+    date: "2026-12-19",
+    title: "Preview a website handoff in Envi Vault",
+    summary: "Open a sample client portal to find website details, agency support and a shared login.",
+    changes: ["The preview uses fictional records and a simulated email check."],
+  },
+  {
+    date: "2026-12-18",
+    title: "A new project library and simpler navigation",
+    summary: "Find projects by name or description, then switch between cards and a compact list.",
+    changes: [
+      "Open Quick search from the dashboard header or press Cmd or Ctrl + K.",
+      "On phones, open the navigation menu to see every workspace section.",
+      "Scroll through the homepage to see how environments, permissions and the audit log work together. All sample values stay masked.",
+      "Start your first month of Team without a card on a new USD workspace. Pay $4 per month after that.",
+      "Open billing from the homepage banner or visit GitHub beside the theme toggle.",
+      "Compare Envi Cloud Individual, PayGo and Team pricing alongside free self-hosting.",
+      "The Vault preview has clearer category tabs in both light and dark mode.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "Free Team month with your card",
+    summary: "Adding your card on the billing page starts one free month of Team; after that the saved card is charged monthly. The card number never touches Envi.",
+    changes: [
+      "The billing page is just your card and the trial terms: add the card, get Team free for a month, then pay monthly on that card.",
+      "Your card number goes to the payment provider only; Envi keeps just the brand and last four.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "Email-first sign-in",
+    summary: "Signing in starts with just your email. New addresses choose a password and set up two-step sign-in before their first session; existing ones take an emailed code, then the authenticator only when it's on.",
+    changes: [
+      "Type your email first: a new address goes password, emailed code, then mandatory authenticator enrollment; an existing one goes emailed code, then the authenticator only if the account has it.",
+      "No password step for existing users: the emailed code signs in on its own, and accounts without two-step sign-in stop at the code.",
+      "Two-step sign-in is mandatory for every new account, enrolled before the first session exists.",
+      "The sign-in page says whether an address is new so it can route you; that answer reveals account existence and carries nothing else.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "A project-first dashboard",
+    summary: "Overview lists every project with search and inline creation, each project gets tabs for secrets, access, audit log, insights, and integrations, and every secret row carries its own rotation switch.",
+    changes: [
+      "Overview is a searchable project library: cards show the description and environment count, and New project grows inline without leaving the list.",
+      "Inside a project, tabs run Secrets, Access, Audit log, Insights, and Integrations under the context bar.",
+      "The secrets toolbar sorts A to Z, uploads .env files, and holds one Add New menu; each row has a rotation switch plus a rotate-now button wired to the rotation API.",
+      "Access shows each collaborator's role and project scope, and one invite sends to several comma-separated addresses.",
+      "Insights and the audit log are free on every plan; integrations list Cloudflare Workers as coming soon.",
+      "Sign-in provider buttons are full-width labeled rows instead of bare icons.",
+    ],
+  },
+  {
+    date: "2026-12-14",
+    title: "Secrets rotate themselves",
+    summary: "Turn on rotation for a secret and Envi replaces its value with a fresh random one on schedule, or rotate it now with one command.",
+    changes: [
+      "`envi rotate KEY` replaces a value at once; `envi rotate KEY --enable --interval 30` turns on rotation every 30 days (`--disable` turns it off).",
+      "Due secrets rotate hourly from the API, audited as secret.rotate with no person attached.",
+      "Each secret carries its own schedule: off and every 30 days unless set.",
+    ],
+  },
+  {
     date: "2026-12-14",
     title: "The CLI now decrypts on your device, not our server",
     summary: "Reads and writes from the CLI open and seal secrets locally with your own key. The server files the sealed boxes without opening them, and your device seals the key for teammates who lack it.",
@@ -78,17 +204,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       "New \"Continue with GitHub\" button on the sign-in page, shown where the placeholder was. Google stays a placeholder.",
       "GitHub sign-in follows the email rules: new verified emails get an account; accounts with a password keep signing in with it.",
       "Self-hosted instances can turn it on with GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET; users-file instances keep their admin-owned list.",
-    ],
-  },
-  {
-    date: "2026-12-12",
-    title: "Envi Sandbox begins: proofs that replay, stacks that boot isolated",
-    summary: "The first slices of Envi Sandbox: a demo stack with five planted bugs, `envi sandbox replay` to prove each bug on clean boots, and `envi sandbox boot` to run any stack on an isolated network.",
-    changes: [
-      "New command `envi sandbox replay`: boots the Compose stack clean, replays every proof, resets and replays again. A proof counts only when it passes on every boot; the command exits 1 otherwise.",
-      "New commands `envi sandbox boot`, `down` and `exec`: boot any stack on one internal network with nothing published, secrets injected from the linked Envi environment, plus a probe container for the commands agents will run. Boot refuses host networking and privileged containers.",
-      "Demo eval stack in sandbox/demo: one API with an IDOR, an unauthenticated admin listing, a SQL injection, a secret-leaking debug endpoint and a transfer race, each with a hand-written proof.",
-      "Proof format in sandbox/PROOF_FORMAT.md: JSON steps with status, contains and not_contains expectations, plus parallel repeat for races. Replay never prints response bodies.",
     ],
   },
   {

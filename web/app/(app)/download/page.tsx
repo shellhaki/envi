@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Menu } from "lucide-react";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
+import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
 import Platforms from "./platforms";
-
-const DOCS = "https://docs.envisecrets.com";
-const GITHUB = "https://github.com/shellhaki/envi";
+import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Download Envi",
@@ -14,15 +13,21 @@ export const metadata: Metadata = {
 
 export default function Download() {
   return <div className="site-page">
+    <a className="lp-skip-link" href="#main">Skip to content</a>
     <header className="site-header">
       <div className="site-header-inner">
         <Brand />
-        <nav><Link href="/">Home</Link><a href={DOCS}>Docs</a><Link href="/changelog">Changelog</Link></nav>
-        <div className="header-actions"><ThemeToggle /><Link className="button primary" href="/auth">Sign in</Link></div>
+        <nav aria-label="Primary" className="site-nav-desktop"><Link href="/">Home</Link><a href={DOCS}>Docs</a><Link href="/changelog">Changelog</Link></nav>
+        <div className="header-actions">
+          <MobileMenu className="site-nav-mobile" label="Menu" panelId="download-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>
+            <Link href="/">Home</Link><a href={DOCS}>Docs</a><Link href="/changelog">Changelog</Link>
+          </MobileMenu>
+          <ThemeToggle /><Link className="button primary" href="/auth">Sign in</Link>
+        </div>
       </div>
     </header>
 
-    <main className="changelog download">
+    <main id="main" tabIndex={-1} className="changelog download">
       <div className="changelog-head">
         <span className="kicker">Download</span>
         <h1>Get Envi</h1>
@@ -37,7 +42,7 @@ export default function Download() {
 
     <footer className="lp-footer">
       <div><Brand /><span>Secrets workflow for modern teams.</span></div>
-      <nav><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
+      <nav aria-label="Footer"><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
     </footer>
   </div>;
 }

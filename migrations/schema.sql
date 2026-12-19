@@ -22,6 +22,9 @@ CREATE TABLE users (
   totp_sealed         bytea,
   totp_pending_sealed bytea,
   totp_enabled_at     timestamptz,
+  -- The confirmed secret sealed to the server key, so sign-in can check authenticator codes without
+  -- the account key (which a passwordless session does not hold).
+  totp_login_sealed   bytea,
   -- Whether a device that passed every sign-in step may skip the authenticator code for 30 days.
   remember_devices    boolean NOT NULL DEFAULT false
 );
@@ -63,6 +66,10 @@ CREATE TABLE projects (
   description text NOT NULL DEFAULT '',
   -- How the key-value store is encrypted, as environments.encryption.
   kv_encryption  text NOT NULL DEFAULT 'master' CHECK (kv_encryption IN ('master', 'dek')),
+  -- 'cloud': secret values live in Envi (encrypted). 'local': secret values stay
+  -- in git (.env.enc files the CLI encrypts); Envi stores only the sealed file key.
+  kind             text NOT NULL DEFAULT 'cloud' CHECK (kind IN ('cloud', 'local')),
+  file_key_sealed  bytea,
   kv_key_version integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, name)
@@ -88,6 +95,10 @@ CREATE TABLE secrets (
   -- The foreign key is added after secret_versions exists, below.
   current_version_id uuid,
   deleted_at         timestamptz,
+  -- Per-secret value rotation: off unless turned on; interval in days; last rotation.
+  rotate_enabled       boolean NOT NULL DEFAULT false,
+  rotate_interval_days integer NOT NULL DEFAULT 30,
+  rotated_at           timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
   UNIQUE (environment_id, key_name)
 );
@@ -369,7 +380,9 @@ CREATE TABLE billing_accounts (
   plan                 text NOT NULL DEFAULT 'free' CHECK (plan IN ('free', 'payg', 'team')),
   -- The currency pay as you go is charged in. Team is always USD.
   currency             text NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD', 'NGN')),
-  bachs_customer_id    text UNIQUE,
+  paystack_customer_email text,
+  -- The reusable Paystack authorization captured from a successful charge.
+  paystack_authorization_code text,
   card_saved           boolean NOT NULL DEFAULT false,
   card_brand           text NOT NULL DEFAULT '',
   card_last4           text NOT NULL DEFAULT '',
@@ -380,9 +393,19 @@ CREATE TABLE billing_accounts (
   -- The most extra people pay as you go will allow, so a runaway invitation
   -- script cannot produce a surprise bill.
   payg_cap             integer NOT NULL DEFAULT 20 CHECK (payg_cap >= 0),
-  -- The newest subscription event applied. Bachs does not guarantee delivery
-  -- order, so an older event arriving late must not overwrite a newer state.
+  -- The newest subscription event applied. Paystack does not guarantee
+  -- delivery order, so an older event arriving late must not overwrite a
+  -- newer state.
   last_event_at        timestamptz,
+  -- When a free Team trial ends. After this, the monthly charge goes to the
+  -- saved card; NULL when never trialled or once the trial has converted.
+  trial_ends_at        timestamptz,
+  -- One free trial per organization, ever. Set when the trial is granted and
+  -- never cleared, so cancelling cannot buy another one.
+  trial_used           boolean NOT NULL DEFAULT false,
+  -- Failed Team conversion/renewal charges in a row; once they reach the
+  -- retry bound the organization drops to free instead of retrying forever.
+  conversion_attempts  integer NOT NULL DEFAULT 0,
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now()
 );
@@ -410,13 +433,14 @@ CREATE TABLE payg_charges (
   -- Earlier months too small to charge on their own, added to this one.
   carried_minor   bigint NOT NULL DEFAULT 0 CHECK (carried_minor >= 0),
   --   carried    — below the minimum; waiting to be added to a later month
-  --   processing — sent to Bachs, waiting for its webhook
+  --   pending    — created; an attempt claims it by moving it to processing
+  --   processing — sent to Paystack, waiting for its webhook
   --   succeeded  — paid
   --   failed     — refused; retried until attempts run out
   --   settled    — a carried month paid as part of a later charge
-  status          text NOT NULL CHECK (status IN ('carried', 'processing', 'succeeded', 'failed', 'settled')),
+  status          text NOT NULL CHECK (status IN ('carried', 'pending', 'processing', 'succeeded', 'failed', 'settled')),
   settled_by      uuid REFERENCES payg_charges(id) ON DELETE SET NULL,
-  bachs_charge_id text,
+  paystack_charge_id text,
   attempts        integer NOT NULL DEFAULT 0,
   next_attempt_at timestamptz,
   last_error      text NOT NULL DEFAULT '',
@@ -427,11 +451,261 @@ CREATE TABLE payg_charges (
 
 CREATE INDEX payg_charges_retry_idx ON payg_charges(next_attempt_at) WHERE status = 'failed';
 
--- Every Bachs event applied, by id. Bachs delivers at least once; an id already
--- here means the event has been applied and the delivery is acknowledged
--- without doing anything.
-CREATE TABLE bachs_events (
+-- Every Paystack event applied, by id. Paystack delivers at least once; an
+-- id already here means the event has been applied and the delivery is
+-- acknowledged without doing anything.
+CREATE TABLE paystack_events (
   id          text PRIMARY KEY,
   type        text NOT NULL,
   received_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- One row per organization per monthly Team period. Envi owns the ledger;
+-- Paystack only moves the money (a saved-authorization charge, or the
+-- hosted checkout the customer pays by card, transfer, USSD or QR). A
+-- charge.success webhook settles the invoice and renews Team for the next
+-- period. Amounts are integer minor units.
+CREATE TABLE invoices (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id           uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  number           text NOT NULL UNIQUE,
+  currency         text NOT NULL CHECK (currency IN ('USD', 'NGN')),
+  amount_minor     integer NOT NULL CHECK (amount_minor >= 0),
+  --   open   — created, awaiting payment
+  --   paid   — payment settled; the period it bought is active
+  --   failed — a collection attempt failed; a later payment still settles it
+  --   void   — cancelled before payment
+  status           text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'paid', 'failed', 'void')),
+  hosted_url       text,
+  period_start     timestamptz NOT NULL,
+  period_end       timestamptz NOT NULL CHECK (period_end > period_start),
+  due_at           timestamptz,
+  paid_at          timestamptz,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (org_id, period_start)
+);
+
+-- Vault's first agency workspace is private to its owner.
+CREATE TABLE vault_clients (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  contact_name text NOT NULL DEFAULT '',
+  contact_email text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX vault_clients_owner_idx ON vault_clients(owner_id);
+
+CREATE TABLE vault_websites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES vault_clients(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  domain text NOT NULL,
+  live_url text NOT NULL DEFAULT '',
+  admin_url text NOT NULL DEFAULT '',
+  renewal_date date,
+  support_email text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (client_id, domain)
+);
+
+-- Website edits update the draft; publication retains an explicit snapshot.
+ALTER TABLE vault_websites ADD COLUMN revision integer NOT NULL DEFAULT 1 CHECK (revision > 0);
+
+CREATE TABLE vault_website_publications (
+  website_id uuid PRIMARY KEY REFERENCES vault_websites(id) ON DELETE CASCADE,
+  revision integer NOT NULL CHECK (revision > 0),
+  snapshot jsonb NOT NULL,
+  published_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Invitations authorize one email for one website. Deleting an invitation
+-- also removes its portal sessions, without changing the website URL.
+CREATE TABLE vault_portal_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  website_id uuid NOT NULL REFERENCES vault_websites(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  sent_at timestamptz,
+  UNIQUE (website_id, email)
+);
+
+CREATE TABLE vault_portal_sessions (
+  token_hash bytea PRIMARY KEY,
+  invite_id uuid NOT NULL REFERENCES vault_portal_invites(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX vault_portal_sessions_invite_idx ON vault_portal_sessions(invite_id);
+CREATE INDEX vault_portal_sessions_expiry_idx ON vault_portal_sessions(expires_at);
+
+-- Only labels and explicit grants are stored for this sample-only feature.
+CREATE TABLE vault_sample_logins (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  website_id uuid NOT NULL REFERENCES vault_websites(id) ON DELETE CASCADE,
+  label text NOT NULL CHECK (length(label) BETWEEN 1 AND 120),
+  UNIQUE (id, website_id)
+);
+
+ALTER TABLE vault_portal_invites ADD CONSTRAINT vault_portal_invites_site_scope UNIQUE (id, website_id);
+
+CREATE TABLE vault_sample_login_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  website_id uuid NOT NULL,
+  login_id uuid NOT NULL,
+  invite_id uuid NOT NULL,
+  FOREIGN KEY (login_id, website_id) REFERENCES vault_sample_logins(id, website_id) ON DELETE CASCADE,
+  FOREIGN KEY (invite_id, website_id) REFERENCES vault_portal_invites(id, website_id) ON DELETE CASCADE,
+  UNIQUE (login_id, invite_id)
+);
+
+CREATE INDEX vault_sample_login_grants_invite_idx ON vault_sample_login_grants(invite_id);
+
+-- A fixed metadata schema keeps credentials, codes and request bodies out of activity.
+CREATE TABLE vault_activity (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  website_id uuid NOT NULL REFERENCES vault_websites(id) ON DELETE CASCADE,
+  action text NOT NULL CHECK (action IN ('published', 'invite_sent', 'invite_revoked', 'login_shared', 'login_unshared', 'login_reveal', 'login_copy')),
+  contact_email text,
+  login_id uuid,
+  revision integer CHECK (revision > 0),
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((action = 'published') = (revision IS NOT NULL)),
+  CHECK ((action <> 'published') = (contact_email IS NOT NULL)),
+  CHECK ((action IN ('login_shared', 'login_unshared', 'login_reveal', 'login_copy')) = (login_id IS NOT NULL))
+);
+
+CREATE INDEX vault_activity_website_idx ON vault_activity(website_id, id DESC);
+
+-- Prototype items point to an approved fictional record. No password or note value is stored.
+CREATE TABLE vault_personal_samples (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sample_key text NOT NULL,
+  added_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (owner_id, sample_key)
+);
+
+-- Personal sharing uses copies of sample catalog entries and explicit, per-vault membership.
+CREATE TABLE vault_personal_shared (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX vault_personal_shared_owner_idx ON vault_personal_shared(owner_id);
+
+CREATE TABLE vault_personal_shared_access (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  vault_id uuid NOT NULL REFERENCES vault_personal_shared(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  role text NOT NULL CHECK (role IN ('viewer', 'editor')),
+  member_id uuid REFERENCES users(id) ON DELETE CASCADE,
+  code_digest text,
+  expires_at timestamptz NOT NULL,
+  sent_at timestamptz,
+  UNIQUE (vault_id, email),
+  UNIQUE (vault_id, member_id)
+);
+
+CREATE INDEX vault_personal_shared_member_idx ON vault_personal_shared_access(member_id);
+
+CREATE TABLE vault_personal_shared_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  vault_id uuid NOT NULL REFERENCES vault_personal_shared(id) ON DELETE CASCADE,
+  sample_key text NOT NULL,
+  added_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (vault_id, sample_key)
+);
+
+-- Business owns its vaults independently of Personal and Agency.
+CREATE TABLE vault_business_companies (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80)
+);
+CREATE INDEX vault_business_companies_owner_idx ON vault_business_companies(owner_id);
+
+CREATE TABLE vault_business_people (
+  company_id uuid NOT NULL REFERENCES vault_business_companies(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (company_id, user_id)
+);
+CREATE INDEX vault_business_people_user_idx ON vault_business_people(user_id);
+
+CREATE TABLE vault_business_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES vault_business_companies(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  UNIQUE (company_id, id),
+  UNIQUE (company_id, name)
+);
+
+CREATE TABLE vault_business_group_people (
+  company_id uuid NOT NULL,
+  group_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  PRIMARY KEY (company_id, group_id, user_id),
+  FOREIGN KEY (company_id, group_id) REFERENCES vault_business_groups(company_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (company_id, user_id) REFERENCES vault_business_people(company_id, user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE vault_business_vaults (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES vault_business_companies(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  UNIQUE (company_id, id),
+  UNIQUE (company_id, name)
+);
+
+CREATE TABLE vault_business_grants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL,
+  vault_id uuid NOT NULL,
+  group_id uuid,
+  user_id uuid,
+  permission text NOT NULL CHECK (permission IN ('view', 'edit', 'manage')),
+  FOREIGN KEY (company_id, vault_id) REFERENCES vault_business_vaults(company_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (company_id, group_id) REFERENCES vault_business_groups(company_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (company_id, user_id) REFERENCES vault_business_people(company_id, user_id) ON DELETE CASCADE,
+  CHECK ((group_id IS NULL) <> (user_id IS NULL)),
+  UNIQUE (vault_id, group_id, permission),
+  UNIQUE (vault_id, user_id, permission)
+);
+
+CREATE TABLE vault_business_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  vault_id uuid NOT NULL REFERENCES vault_business_vaults(id) ON DELETE CASCADE,
+  sample_key text NOT NULL,
+  UNIQUE (vault_id, sample_key)
+);
+
+-- Pending Business invitations never confer company membership.
+CREATE TABLE vault_business_invitations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id uuid NOT NULL REFERENCES vault_business_companies(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  code_digest text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  sent_at timestamptz,
+  UNIQUE (company_id, email)
+);
+
+-- The Business audit trail stores action identifiers and approved metadata only.
+CREATE TABLE vault_business_activity (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  company_id uuid NOT NULL REFERENCES vault_business_companies(id) ON DELETE CASCADE,
+  actor_id uuid NOT NULL,
+  action text NOT NULL CHECK (action IN ('invite_sent', 'invite_accepted', 'invite_canceled', 'group_created', 'group_joined', 'group_left', 'access_granted', 'access_revoked', 'login_reveal', 'offboarded')),
+  contact_email text,
+  person_id uuid,
+  group_id uuid,
+  vault_id uuid,
+  item_id uuid,
+  permission text CHECK (permission IN ('view', 'edit', 'manage')),
+  occurred_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX vault_business_activity_company_idx ON vault_business_activity(company_id, id DESC);

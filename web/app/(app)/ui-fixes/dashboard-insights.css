@@ -1,0 +1,27 @@
+/* dashboard-insights: owned by the dashboard-insights agent. Use design tokens only.
+   The Insights markup is rendered by dashboard/workspace.tsx (the layout-mounted
+   component that reads the pathname); this file only refines that view.
+   Scoping: in the insights fragment, .stat-cards is immediately followed by the
+   Recent changes .panel, so ".stat-cards + .panel" selects insights content
+   without affecting the activity page, which shares .timeline/.skeleton-row. */
+
+@media (max-width: 560px) {
+  /* Stat labels truncate to unreadable stubs in the 2-column track at 390px
+     ("Secrets in this environ…"); wrap instead. Icon clearance stays. */
+  .product-page .stat-cards .stat-card > span { white-space: normal; }
+
+  /* Loading rows: stack the skeleton bars instead of squeezing the two
+     min-width columns the desktop row uses. */
+  .product-page .stat-cards + .panel .skeleton-row { grid-template-columns: 1fr; }
+
+  /* Long actor/target strings in a timeline row must break inside the row
+     rather than widening the panel past the viewport. */
+  .product-page .stat-cards + .panel .activity-body small { overflow-wrap: anywhere; }
+
+  /* The panel-head next-step link (Audit log) meets the 40px touch target
+     on mobile; desktop keeps the compact 30px ghost button. */
+  .product-page .stat-cards + .panel .panel-head .button.ghost { min-height: 40px; }
+}
+
+/* Relative timestamps are meaningful content (the full date is only in a title attribute), so they need AA contrast at 12px - the base faint gray is decorative only. */
+.product-page .stat-cards + .panel .activity-when { color: var(--text-2); }

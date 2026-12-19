@@ -38,6 +38,20 @@ describe("github oauth", () => {
     expect(stored).toBe(JSON.stringify({ next: "/dashboard" }));
   });
 
+  test("start stores only a same-origin next path", async () => {
+    for (const [next, stored] of [
+      ["/dashboard", "/dashboard"],
+      ["/projects/p1?tab=secrets#top", "/projects/p1?tab=secrets#top"],
+      ["https://envi.test/dashboard", "/dashboard"],
+      ["/\\evil.com", ""],
+      ["https://evil.com/dashboard", ""],
+      ["//evil.com/dashboard", ""],
+    ] as const) {
+      const { deps, state } = await startState(next);
+      expect(JSON.parse((await deps.redis.get(`oauth:${state}`))!)).toEqual({ next: stored });
+    }
+  });
+
   test("start is off without a client id and secret", async () => {
     const deps = await testDeps();
     expect((await call(deps, "/auth/github/start", { method: "POST", body: {} })).status).toBe(404);

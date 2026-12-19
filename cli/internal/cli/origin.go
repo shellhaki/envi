@@ -108,13 +108,16 @@ func SwitchOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 		}
 	}
 
+	prev := x
 	x.Environment = projectctx.Resource{ID: target.ID, Name: target.Name}
 	if err = projectctx.Write(dir, x); err != nil {
 		return err
 	}
 	// Pull also records the new origin's revision, so the next push compares against it.
+	// Only claim the new origin once its secrets are in .env: on failure, restore the old envi.toml.
 	n, err := Pull(ctx, c, dir)
 	if err != nil {
+		_ = projectctx.Write(dir, prev)
 		return err
 	}
 	ui.Success("Switched to %s — pulled %d secret%s", ui.Bold(target.Name), n, plural(n))
@@ -201,6 +204,7 @@ func PushToOrigin(ctx context.Context, c Client, in io.Reader, out io.Writer, di
 	}
 
 	if _, err = putSnapshot(ctx, c, target.ID, local, revision); err != nil {
+		refreshLocalRevision(ctx, c, dir, target.ID)
 		return withForceHint(err)
 	}
 	ui.Success("Pushed %d secret%s to %s", len(local), plural(len(local)), ui.Bold(target.Name))

@@ -1,0 +1,49 @@
+/* Dashboard Overview: Vercel-style ruled layout in Envi tokens. */
+.ov { display: grid; gap: 28px; }
+.ov-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.ov-head h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; margin: 0; }
+.ov-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); margin: 0; }
+.ov-stats > div { padding: 20px 20px 22px; }
+.ov-stats > div:first-child { padding-left: 0; }
+.ov-stats > div + div { border-left: 1px solid var(--line); }
+.ov-stats dt { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ov-stats dd { margin: 6px 0 0; font-size: 40px; line-height: 1.05; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ov-stats dd.ov-stat-date { font-size: 24px; padding-top: 10px; }
+.ov-stats small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ov-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.ov-panel { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.ov-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.ov-panel-head h2 { margin: 0; font-size: 15px; font-weight: 500; }
+.ov-panel-head a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.ov-panel-head a:hover { color: var(--text); }
+.ov-panel-head a svg { width: 14px; height: 14px; }
+.ov-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; font: inherit; }
+.ov-panel .ov-row:last-child { border-bottom: 0; }
+button.ov-row { cursor: pointer; }
+button.ov-row:hover { background: var(--surface-2); }
+button.ov-row:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -2px; }
+.ov-ico { width: 36px; height: 36px; flex: none; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.ov-ico svg { width: 16px; height: 16px; }
+.ov-row-main { flex: 1; min-width: 0; display: block; }
+.ov-row-main strong { display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row-main small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row-main code { font-family: var(--font-mono-face, monospace); font-size: 11px; }
+.ov-when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ov-meta svg { width: 14px; height: 14px; }
+.ov-panel-empty { margin: 0; padding: 20px; font-size: 13px; color: var(--muted); }
+.ov-panel-empty a { color: var(--text); font-weight: 500; }
+.ov-pad { display: grid; gap: 10px; padding: 20px; }
+.ov-pad .skeleton { height: 16px; }
+.ov-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 56px 20px; text-align: center; display: grid; justify-items: center; gap: 10px; }
+.ov-empty > svg { width: 32px; height: 32px; color: var(--muted); }
+.ov-empty strong { font-size: 18px; font-weight: 500; }
+.ov-empty p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+@media (max-width: 900px) { .ov-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .ov-stats { grid-template-columns: 1fr; }
+  .ov-stats > div { padding: 16px 0; }
+  .ov-stats > div:first-child { padding-top: 20px; }
+  .ov-stats > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .ov-stats dd { font-size: 32px; }
+}

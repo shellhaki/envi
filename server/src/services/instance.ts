@@ -1,6 +1,7 @@
 // The users file of a self-hosted instance: who may sign in, their role, and a hash of their password.
 // A password written in plain text (to reset it) is hashed and the file rewritten the next time it is read.
 
+import { chmod, rename, unlink, writeFile } from "node:fs/promises";
 import { randomBelow } from "../crypto";
 import { Invalid } from "../errors";
 
@@ -27,21 +28,42 @@ const HEADER = `# The people who can sign in to this Envi instance.
 
 export const MIN_PASSWORD_LENGTH = 10;
 
+// DUMMY_BCRYPT_HASH is a valid bcrypt hash of a discarded throwaway password. verify() checks
+// against it for unknown addresses so a missing user costs the same work as a wrong password.
+const DUMMY_BCRYPT_HASH = "$2b$10$ynboEsoOVQCq3cdSfe0gsusb/YebrrHkzyP9DbeUYY7PIUBZXGWBm";
+
 type Entry = { email?: unknown; role?: unknown; hash?: unknown; password?: unknown };
 
 // usersFile keeps the users in a TOML file at path. Bun only: the hosted Worker signs in by email instead.
 export function usersFile(path: string): Users {
-  let writing = Promise.resolve();
+  // Every load-modify-save runs inside this one queue, so concurrent writes
+  // cannot overwrite each other with stale snapshots. The chain settles to
+  // undefined either way, so one failed write does not poison later ones.
+  let writing: Promise<unknown> = Promise.resolve();
+  let tmpCounter = 0;
 
-  async function load(): Promise<FileUser[]> {
+  function enqueue<T>(run: () => Promise<T>): Promise<T> {
+    const result = writing.then(run, run);
+    writing = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  async function loadUnlocked(): Promise<{ users: FileUser[]; changed: boolean }> {
     const file = Bun.file(path);
     if (!(await file.exists())) throw new Error(`the users file ${path} does not exist`);
     const parsed = Bun.TOML.parse(await file.text()) as { user?: Entry[] };
     const users: FileUser[] = [];
+    const seen = new Set<string>();
     let changed = false;
     for (const entry of parsed.user ?? []) {
       const email = normalise(String(entry.email ?? ""));
       if (!email) continue;
+      // The file is hand-edited: a duplicate address would leave the later
+      // entry unreachable, so refuse it loudly instead of guessing.
+      if (seen.has(email)) {
+        throw new Error(`the users file ${path} lists ${email} more than once; remove the duplicate [[user]] entry`);
+      }
+      seen.add(email);
       const role: Role = entry.role === "admin" ? "admin" : "contributor";
       let hash = typeof entry.hash === "string" ? entry.hash : "";
       if (typeof entry.password === "string" && entry.password) {
@@ -50,22 +72,46 @@ export function usersFile(path: string): Users {
       }
       users.push({ email, role, hash });
     }
-    if (changed) await save(users);
-    return users;
+    return { users, changed };
   }
 
+  async function load(): Promise<FileUser[]> {
+    return enqueue(async () => {
+      const { users, changed } = await loadUnlocked();
+      if (changed) await save(users);
+      return users;
+    });
+  }
+
+  // save writes a temp file in the same directory and renames it over the
+  // users file, so a crash mid-write cannot leave a truncated file behind.
   async function save(users: FileUser[]) {
     const body = users.map((u) => `[[user]]\nemail = ${JSON.stringify(u.email)}\nrole = ${JSON.stringify(u.role)}\nhash = ${JSON.stringify(u.hash)}\n`);
     const text = `${HEADER}\n${body.join("\n")}`;
-    writing = writing.then(() => Bun.write(path, text).then(() => undefined));
-    await writing;
+    const tmp = `${path}.tmp-${process.pid}-${++tmpCounter}`;
+    try {
+      await writeFile(tmp, text, { mode: 0o600 });
+      await chmod(tmp, 0o600);
+      await rename(tmp, path);
+    } catch (err) {
+      await unlink(tmp).catch(() => undefined);
+      throw err;
+    }
   }
 
   async function update(email: string, change: (users: FileUser[], index: number) => void) {
-    const users = await load();
-    const index = users.findIndex((u) => u.email === normalise(email));
-    change(users, index);
-    await save(users);
+    return enqueue(async () => {
+      const { users, changed } = await loadUnlocked();
+      try {
+        const index = users.findIndex((u) => u.email === normalise(email));
+        change(users, index);
+      } catch (err) {
+        // Still persist a plaintext rehash picked up by this load, as load() would have.
+        if (changed) await save(users).catch(() => undefined);
+        throw err;
+      }
+      await save(users);
+    });
   }
 
   return {
@@ -75,7 +121,12 @@ export function usersFile(path: string): Users {
     },
     async verify(email, password) {
       const user = (await load()).find((u) => u.email === normalise(email));
-      if (!user?.hash || !password) return undefined;
+      if (!user?.hash) {
+        // Spend the same bcrypt work as a wrong password for a known user, so
+        // timing does not reveal which addresses belong to this instance.
+        await Bun.password.verify(password || "timing-dummy", DUMMY_BCRYPT_HASH).catch(() => false);
+        return undefined;
+      }
       return (await Bun.password.verify(password, user.hash).catch(() => false)) ? user : undefined;
     },
     async add(email) {

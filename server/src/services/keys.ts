@@ -40,7 +40,7 @@ export async function createUserKeys(db: Queryable, userId: string, kek: Uint8Ar
   const recovery = randomBytes(32);
   await db.exec(`DELETE FROM key_envelopes WHERE user_id = $1`, [userId]);
   await db.exec(
-    `UPDATE users SET totp_sealed = NULL, totp_pending_sealed = NULL, totp_enabled_at = NULL WHERE id = $1`, [userId],
+    `UPDATE users SET totp_sealed = NULL, totp_pending_sealed = NULL, totp_enabled_at = NULL, totp_login_sealed = NULL WHERE id = $1`, [userId],
   );
   await db.exec(`DELETE FROM recovery_codes WHERE user_id = $1`, [userId]);
   await db.exec(
@@ -241,6 +241,19 @@ async function putEnvelope(db: Queryable, scope: Scope, version: number, to: Rec
     [scope.id, version, to.userId ?? null, to.tokenId ?? null, Buffer.from(box)],
   );
   return row ? 1 : 0;
+}
+
+// upsertEnvelope stores a sealed box, replacing any envelope already there for that recipient.
+// Used where the caller holds the data key (storeEnvelopes, shareDataKey): a garbage or stale box
+// planted earlier must be replaceable, or the recipient is locked out for good. Atomic via the
+// expression unique index on (scope, version, recipient).
+async function upsertEnvelope(db: Queryable, scope: Scope, version: number, to: Recipient, box: Uint8Array): Promise<void> {
+  await db.exec(
+    `INSERT INTO key_envelopes (${column(scope)}, key_version, user_id, api_token_id, sealed) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (coalesce(environment_id, project_id), key_version, coalesce(user_id, api_token_id, '00000000-0000-0000-0000-000000000000'::uuid))
+       DO UPDATE SET sealed = EXCLUDED.sealed`,
+    [scope.id, version, to.userId ?? null, to.tokenId ?? null, Buffer.from(box)],
+  );
 }
 
 const masterBytes = (deps: Deps) => new TextEncoder().encode(deps.config.encryptionKey);

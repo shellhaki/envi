@@ -15,13 +15,16 @@
   --line-strong: #d6d6d6;
   --text: #000000;
   --text-2: #404040;
-  --muted: #737373;
+  --muted: #666666;
   --faint: #a3a3a3;
 
   --accent: #ff9b3d;
   --accent-on: #000000;
   --accent-weak: rgba(255, 155, 61, .16);
   --accent-line: rgba(255, 90, 31, .45);
+  --accent-grad: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a);
+  --accent-grad-hover: linear-gradient(90deg, #f04d12, #f58d2b 60%, #ffb466);
+  --accent-grad-diag: linear-gradient(135deg, #ff5a1f, #ffc07a);
 
   --primary: #000000;
   --primary-text: #ffffff;
@@ -114,7 +117,7 @@ body {
 h1, h2, h3 { letter-spacing: var(--tracking-tight); font-weight: 600; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; letter-spacing: inherit; color: inherit; }
-button:focus-visible, a:focus-visible {
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r-sm);
 }
 ::selection { background: var(--accent); color: var(--accent-on); }
@@ -167,7 +170,7 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 .docs-sidebar { position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 60px); overflow-y: auto; padding: 32px 0 48px; scrollbar-width: thin; }
 .docs-nav { display: grid; gap: 22px; }
 .docs-nav-group { display: grid; gap: 1px; }
-.docs-nav-label { padding: 0 10px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--faint); }
+.docs-nav-label { padding: 0 10px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .docs-nav a {
   position: relative; padding: 6px 10px; border-radius: var(--r-sm); color: var(--muted);
   font-size: 13.5px; transition: background .12s ease, color .12s ease;
@@ -266,7 +269,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .doc-param { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .doc-param-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .doc-param-head code { background: var(--surface-2); }
-.doc-param-type, .doc-param-default, .doc-param-required { font-size: 11px; font-weight: 500; color: var(--faint); }
+.doc-param-type, .doc-param-default, .doc-param-required { font-size: 11px; font-weight: 500; color: var(--muted); }
 .doc-param-required { color: var(--warning); font-weight: 600; }
 .doc-param-body { margin-top: 5px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
 .doc-param-body p { margin: 0; }
@@ -274,7 +277,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .doc-diagram { margin: 0 0 22px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); display: grid; gap: 10px; }
 .doc-diagram-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .doc-diagram-node { padding: 6px 11px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
-.doc-diagram-arrow { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); }
+.doc-diagram-arrow { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .doc-diagram-arrow em { font-style: normal; font-size: 11px; }
 .doc-diagram-arrow svg { width: 14px; color: var(--accent); }
 .doc-diagram-caption { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
@@ -284,14 +287,14 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .doc-pager-link:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .doc-pager-link svg { width: 15px; color: var(--faint); flex: none; }
 .doc-pager-link span { display: grid; gap: 1px; }
-.doc-pager-link small { font-size: 11px; font-weight: 500; color: var(--faint); }
+.doc-pager-link small { font-size: 11px; font-weight: 500; color: var(--muted); }
 .doc-pager-link.next { margin-left: auto; text-align: right; }
 
 /* ---- Linear-style furniture: search, collapsible groups, breadcrumb,
    scroll-following TOC, and copy buttons on code blocks. Brand stays Envi:
    square corners, ember square labels, Inter. */
-.doc-crumb { margin: 0 0 6px; font-family: var(--font-inter), system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
-.doc-crumb::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
+.doc-crumb { margin: 0 0 6px; font-family: var(--font-inter), system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.doc-crumb::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; background: var(--accent-grad-diag); }
 
 .docs-search { position: relative; display: flex; align-items: center; margin-bottom: 4px; }
 .docs-search > svg { position: absolute; left: 10px; width: 14px; color: var(--faint); pointer-events: none; }
@@ -300,18 +303,19 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
   color: var(--text); font-size: 13px;
 }
-.docs-search input::placeholder { color: var(--faint); }
-.docs-search input:focus { outline: none; border-color: var(--line-strong); background: var(--surface); }
+.docs-search input::placeholder { color: var(--muted); }
+.docs-search input:focus { border-color: var(--line-strong); background: var(--surface); }
+.docs-search input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .docs-search kbd, .docs-search-clear {
   position: absolute; right: 6px; display: grid; place-items: center;
   min-width: 26px; height: 22px; padding: 0 5px;
   border: 1px solid var(--line); border-radius: 4px; background: var(--surface);
-  color: var(--faint); font-family: var(--font-inter), system-ui, sans-serif; font-size: 10px;
+  color: var(--muted); font-family: var(--font-inter), system-ui, sans-serif; font-size: 10px;
 }
 .docs-search-clear { cursor: pointer; }
 .docs-search-clear:hover { color: var(--text); border-color: var(--line-strong); }
 .docs-search-clear svg { width: 12px; }
-.docs-search-empty { margin: 4px 0 0; padding: 0 10px; font-size: 13px; color: var(--faint); }
+.docs-search-empty { margin: 4px 0 0; padding: 0 10px; font-size: 13px; color: var(--muted); }
 
 .docs-nav-toggle {
   width: 100%; padding: 0; display: flex; align-items: center; justify-content: space-between;
@@ -346,6 +350,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
      leaving the page scrolled sideways. Nothing here takes input today, but
      the rule keeps that true if a search box lands in the topbar later. */
   input, select, textarea { font-size: 16px; }
+  .docs-search input { font-size: 16px; }
 
   .docs-topbar { height: 56px; padding: 0 16px; gap: 10px; }
   .docs-topbar-left { gap: 10px; }
@@ -363,6 +368,18 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   .doc-cards { grid-template-columns: minmax(0, 1fr); }
   .doc-pager { flex-direction: column; }
   .doc-pager-link.next { margin-left: 0; }
+  .docs-menu-button, .icon-button { width: 40px; height: 40px; }
+  .button { min-height: 40px; }
+  .docs-search input { height: 40px; }
+  .docs-search-clear { min-width: 40px; height: 40px; }
+  .doc-copy-btn { min-height: 40px; padding: 10px 12px; }
+  .doc-tab-list button { padding: 11px 12px; }
+  .docs-nav a { padding: 10px; }
+  .docs-nav-toggle { min-height: 40px; align-items: center; }
+  .docs-nav-toggle .docs-nav-label { padding-bottom: 0; }
+  .docs-nav-toggle > svg { margin-bottom: 0; }
+  .doc-body table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; width: max-content; max-width: 100%; }
+  .doc-body th, .doc-body td { padding: 8px 10px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
@@ -373,10 +390,10 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
    gradient on the one accent button, code-font section labels after an ember
    square, and regular-weight headings. See docs/DESIGN.md, "The homepage".
    ========================================================================== */
-.button, .icon-button, .docs-badge, .doc-card, .doc-card-icon, .doc-pager-link { border-radius: 0; }
-.button.accent { border: 0; background: linear-gradient(90deg, #ff5a1f, #ff9b3d 60%, #ffc07a); color: #000; }
-.button.accent:hover { background: linear-gradient(90deg, #f04d12, #f58d2b 60%, #ffb466); }
+.button, .icon-button, .docs-badge, .doc-card, .doc-card-icon, .doc-pager-link, .doc-callout, .doc-tabs, .doc-accordion, .doc-diagram, .doc-body pre, .docs-search input, .doc-tab-list button { border-radius: 0; }
+.button.accent { border: 0; background: var(--accent-grad); color: var(--accent-on); }
+.button.accent:hover { background: var(--accent-grad-hover); }
 .docs-nav-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 500; letter-spacing: .08em; }
-.docs-nav-label::before { content: ""; width: 6px; height: 6px; flex: none; background: linear-gradient(135deg, #ff5a1f, #ffc07a); }
+.docs-nav-label::before { content: ""; width: 6px; height: 6px; flex: none; background: var(--accent-grad-diag); }
 .doc-header h1 { font-weight: 500; letter-spacing: -.035em; color: var(--text); }
 .doc-body h2 { font-weight: 500; letter-spacing: -.02em; }

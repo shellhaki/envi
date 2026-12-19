@@ -1,0 +1,45 @@
+/* landing-install: owned by the landing-install agent. Use design tokens only. */
+
+/* Copy button meets the 40px touch minimum (44px) on every install tab. */
+.code-head .icon-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+
+/* Clipboard failure is announced (sr-only live region in install-tabs.tsx)
+   and shown here, inside the dark code window it belongs to. */
+.code-copy-error { margin: 0; padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--danger-weak); color: var(--danger); font-size: 13px; line-height: 1.5; }
+
+/* The OS Select is labelled below; the row keeps the space-between
+   layout from globals.css (label left, control right). */
+.download-top-label { font-size: 13px; font-weight: 600; }
+
+/* Unavailable-desktop next step: a sentence with a real link, not a button. */
+.download-soon { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.download-soon a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.download-soon a:hover { color: var(--muted); }
+
+#cli { scroll-margin-top: 64px; }
+
+@media (max-width: 760px) {
+  /* The full desktop/CLI command wraps inside its frame at phone width
+     instead of being clipped off-edge with no scroll affordance. */
+  .download-command .copy-command code { white-space: normal; overflow-wrap: anywhere; overflow-x: visible; }
+}
+
+@media (max-width: 560px) {
+  /* Tabs scroll sideways in their own row at a fixed width so labels
+     never wrap into a ragged, uneven-height row. */
+  .install-tab-row { display: flex; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scroll-padding-inline: 12px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .install-tab-row button { flex: none; width: 76px; }
+
+  /* Long lines scroll inside the code window (overflow-x: auto in
+     globals.css) with no permanent fade, so line tails stay fully
+     opaque once scrolled into view; line numbers (decorative,
+     aria-hidden) drop out at phone width. */
+  .code-num { display: none; }
+  .code-line { padding: 0 16px; gap: 12px; }
+}
+/* Snappy (landing-snappy): the active ring in globals.css is a box-shadow;
+   transitioning it repaints shadow paint for 150ms on every tab switch.
+   Border/background colour still ease; the ring itself snaps on. The final
+   rendered state is identical. */
+.install-tab-icon { transition: border-color .15s ease, background .15s ease; }
+

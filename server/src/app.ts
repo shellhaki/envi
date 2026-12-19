@@ -11,6 +11,13 @@ import * as billing from "./routes/billing";
 import * as projects from "./routes/projects";
 import * as secrets from "./routes/secrets";
 import * as sharing from "./routes/sharing";
+import * as vault from "./routes/vault";
+import * as vaultPortal from "./routes/vaultPortal";
+import * as vaultLogins from "./routes/vaultLogins";
+import * as vaultActivity from "./routes/vaultActivity";
+import * as vaultPersonal from "./routes/vaultPersonal";
+import * as personalShared from "./routes/vaultPersonalShared";
+import * as vaultBusiness from "./routes/vaultBusiness";
 
 // Every route, in one place. Handlers get their dependencies from c.env.deps.
 export const app = new Hono<AppEnv>();
@@ -24,16 +31,18 @@ app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/instance", instance.about);
 
 // Sign-in
+app.post("/auth/start", auth.startLogin);
+app.post("/auth/sign-up", auth.signUp);
+app.post("/auth/sign-up/verify", auth.verifySignUp);
+app.post("/auth/sign-up/totp", auth.confirmSignUpTotp);
 app.post("/auth/request-otp", auth.requestLoginCode);
 app.post("/auth/verify-otp", auth.verifyLoginCode);
+app.post("/auth/verify-totp", auth.verifyLoginTotp);
+app.post("/auth/password-login", auth.passwordLogin);
 app.post("/auth/refresh", auth.refresh);
 app.post("/auth/logout", auth.logout);
 app.post("/auth/api-key", auth.exchangeApiKey);
 app.post("/auth/password", instance.signIn);
-app.post("/auth/prelogin", auth.prelogin);
-app.post("/auth/sign-in", auth.signIn);
-app.post("/auth/sign-in/verify", auth.verifySignIn);
-app.post("/auth/sign-in/totp", auth.verifySignInTotp);
 app.post("/auth/github/start", auth.startGitHub);
 app.post("/auth/github/callback", auth.finishGitHub);
 app.post("/auth/password-setup", auth.openPasswordLink);
@@ -49,6 +58,7 @@ app.post("/auth/device/deny", signedIn, auth.denyDevice);
 
 // Account and API keys
 app.get("/me", signedIn, account.me);
+app.get("/me/salt", signedIn, account.mySalt);
 app.post("/me/api-keys", signedIn, account.createApiKey);
 app.get("/me/api-keys", signedIn, account.listApiKeys);
 app.delete("/me/api-keys/:id", signedIn, account.revokeApiKey);
@@ -60,6 +70,67 @@ app.post("/me/totp/confirm", signedIn, account.confirmTotp);
 app.post("/me/totp/disable", signedIn, account.disableTotp);
 app.put("/me/security", signedIn, account.updateSecurity);
 
+// Vault personal workspace
+app.get("/vault/personal/items", signedIn, vault.vaultOwner, vaultPersonal.list);
+app.post("/vault/personal/items", signedIn, vault.vaultOwner, vaultPersonal.create);
+app.get("/vault/personal/items/:id", signedIn, vault.vaultOwner, vaultPersonal.detail);
+app.post("/vault/personal/items/:id/reveal", signedIn, vault.vaultOwner, vaultPersonal.reveal);
+app.delete("/vault/personal/items/:id", signedIn, vault.vaultOwner, vaultPersonal.remove);
+app.get("/vault/personal/shared", signedIn, vault.vaultOwner, personalShared.list);
+app.post("/vault/personal/shared", signedIn, vault.vaultOwner, personalShared.create);
+app.get("/vault/personal/shared/:id", signedIn, vault.vaultOwner, personalShared.detail);
+app.post("/vault/personal/shared/:id/invites", signedIn, vault.vaultOwner, personalShared.invite);
+app.post("/vault/personal/shared/:id/accept", signedIn, vault.vaultOwner, personalShared.accept);
+app.delete("/vault/personal/shared/:id/invites/:invite", signedIn, vault.vaultOwner, personalShared.revoke);
+app.post("/vault/personal/shared/:id/items", signedIn, vault.vaultOwner, personalShared.shareItem);
+app.get("/vault/personal/shared/:id/items/:item", signedIn, vault.vaultOwner, personalShared.item);
+app.post("/vault/personal/shared/:id/items/:item/reveal", signedIn, vault.vaultOwner, personalShared.reveal);
+app.delete("/vault/personal/shared/:id/items/:item", signedIn, vault.vaultOwner, personalShared.remove);
+
+// Vault business workspace
+app.get("/vault/business/companies", signedIn, vault.vaultOwner, vaultBusiness.list);
+app.post("/vault/business/companies", signedIn, vault.vaultOwner, vaultBusiness.create);
+app.get("/vault/business/companies/:company", signedIn, vault.vaultOwner, vaultBusiness.detail);
+app.get("/vault/business/companies/:company/activity", signedIn, vault.vaultOwner, vaultBusiness.activity);
+app.post("/vault/business/companies/:company/invites", signedIn, vault.vaultOwner, vaultBusiness.invitePerson);
+app.get("/vault/business/companies/:company/invitation", signedIn, vault.vaultOwner, vaultBusiness.pendingInvite);
+app.post("/vault/business/companies/:company/invites/accept", signedIn, vault.vaultOwner, vaultBusiness.acceptInvite);
+app.delete("/vault/business/companies/:company/invites/:invite", signedIn, vault.vaultOwner, vaultBusiness.cancelInvite);
+app.delete("/vault/business/companies/:company/people/:person", signedIn, vault.vaultOwner, vaultBusiness.removePerson);
+app.post("/vault/business/companies/:company/groups", signedIn, vault.vaultOwner, vaultBusiness.addGroup);
+app.put("/vault/business/companies/:company/groups/:group/people/:person", signedIn, vault.vaultOwner, vaultBusiness.groupPerson);
+app.delete("/vault/business/companies/:company/groups/:group/people/:person", signedIn, vault.vaultOwner, vaultBusiness.groupPerson);
+app.post("/vault/business/companies/:company/vaults", signedIn, vault.vaultOwner, vaultBusiness.addVault);
+app.get("/vault/business/companies/:company/vaults/:vault", signedIn, vault.vaultOwner, vaultBusiness.readVault);
+app.post("/vault/business/companies/:company/vaults/:vault/grants", signedIn, vault.vaultOwner, vaultBusiness.grant);
+app.delete("/vault/business/companies/:company/vaults/:vault/grants/:grant", signedIn, vault.vaultOwner, vaultBusiness.revoke);
+app.post("/vault/business/companies/:company/vaults/:vault/items", signedIn, vault.vaultOwner, vaultBusiness.addItem);
+app.get("/vault/business/companies/:company/vaults/:vault/items/:item", signedIn, vault.vaultOwner, vaultBusiness.item);
+app.post("/vault/business/companies/:company/vaults/:vault/items/:item/reveal", signedIn, vault.vaultOwner, vaultBusiness.reveal);
+app.delete("/vault/business/companies/:company/vaults/:vault/items/:item", signedIn, vault.vaultOwner, vaultBusiness.item);
+
+// Vault agency workspace
+app.get("/vault/activity", signedIn, vault.vaultOwner, vaultActivity.list);
+app.get("/vault/clients", signedIn, vault.vaultOwner, vault.list);
+app.post("/vault/clients", signedIn, vault.vaultOwner, vault.createClient);
+app.post("/vault/clients/:id/websites", signedIn, vault.vaultOwner, vault.createWebsite);
+app.get("/vault/websites/:id", signedIn, vault.vaultOwner, vault.getWebsite);
+app.put("/vault/websites/:id", signedIn, vault.vaultOwner, vault.updateWebsite);
+app.post("/vault/websites/:id/publish", signedIn, vault.vaultOwner, vault.publishWebsite);
+app.get("/vault/websites/:id/invites", signedIn, vault.vaultOwner, vaultPortal.listInvites);
+app.post("/vault/websites/:id/invites", signedIn, vault.vaultOwner, vaultPortal.invite);
+app.delete("/vault/websites/:id/invites/:invite", signedIn, vault.vaultOwner, vaultPortal.revoke);
+app.post("/vault/portals/:id/code", vaultPortal.requestCode);
+app.post("/vault/portals/:id/verify", vaultPortal.verify);
+app.get("/vault/portals/:id", vaultPortal.read);
+app.delete("/vault/portals/:id/session", vaultPortal.logout);
+app.get("/vault/websites/:id/logins", signedIn, vault.vaultOwner, vaultLogins.list);
+app.post("/vault/websites/:id/logins", signedIn, vault.vaultOwner, vaultLogins.create);
+app.post("/vault/websites/:id/logins/:login/shares", signedIn, vault.vaultOwner, vaultLogins.share);
+app.delete("/vault/websites/:id/logins/:login/shares/:invite", signedIn, vault.vaultOwner, vaultLogins.revoke);
+app.post("/vault/portals/:id/logins/:login/code", vaultLogins.requestCode);
+app.post("/vault/portals/:id/logins/:login/confirm", vaultLogins.confirm);
+
 // Projects and environments
 app.post("/projects", signedIn, projects.createProject);
 app.get("/projects", signedIn, projects.listProjects);
@@ -67,6 +138,7 @@ app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);
 app.get("/projects/:id/keys", signedIn, projects.listKeys);
+app.get("/projects/:id/file-key", signedIn, projects.fileKey);
 app.get("/projects/:id/live", signedIn, projects.live);
 app.patch("/environments/:id", signedIn, projects.updateEnvironment);
 app.delete("/environments/:id", signedIn, projects.deleteEnvironment);
@@ -78,6 +150,9 @@ app.get("/environments/:id/secrets/client-snapshot", signedIn, secrets.getClient
 app.put("/environments/:id/secrets", signedIn, secrets.putSecrets);
 app.put("/environments/:id/secrets/snapshot", signedIn, secrets.putSnapshot);
 app.put("/environments/:id/secrets/client-snapshot", signedIn, secrets.putClientSnapshot);
+app.post("/environments/:id/secrets/:key/rotate", signedIn, secrets.rotateSecret);
+app.get("/environments/:id/secrets/:key/rotation", signedIn, secrets.getRotation);
+app.put("/environments/:id/secrets/:key/rotation", signedIn, secrets.putRotation);
 app.get("/environments/:id/key-recipients", signedIn, keyRoutes.keyRecipients);
 app.post("/environments/:id/key-envelopes", signedIn, keyRoutes.keyEnvelopes);
 app.delete("/environments/:id/secrets/:key", signedIn, secrets.deleteSecret);
@@ -116,12 +191,9 @@ app.get("/orgs/:id/audit-events", signedIn, account.listAuditEvents);
 
 // Billing (the caller's own organization)
 app.get("/billing", signedIn, billing.overview);
-app.post("/billing/payg", signedIn, billing.startPayg);
+app.post("/billing/invoices/:id/pay", signedIn, billing.payInvoice);
 app.post("/billing/team", signedIn, billing.startTeam);
-app.post("/billing/cancel", signedIn, billing.cancel);
-app.post("/billing/portal", signedIn, billing.portal);
-app.post("/billing/retry", signedIn, billing.retry);
-app.post("/webhooks/bachs", billing.webhook);
+app.post("/webhooks/paystack", billing.webhook);
 
 // Operators (answers 404 to everyone else)
 app.get("/admin/whoami", signedIn, operator, admin.whoami);

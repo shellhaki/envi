@@ -46,6 +46,17 @@ describe("operator access", () => {
     expect((await call(deps, "/admin/whoami", { token: announcer.token })).status).toBe(404);
   });
 
+  test("an operator cannot remove themselves", async () => {
+    const { deps, admin } = await withAdmin();
+    const other = await newUser(deps, "otheradmin");
+    const added = await call(deps, "/admin/operators", { method: "POST", token: admin.token, body: { email: other.email, name: "Other", role: "admin" } });
+    expect(added.status).toBe(201);
+
+    const selfRemove = await call(deps, `/admin/operators/${added.json.id}`, { method: "DELETE", token: other.token });
+    expect(selfRemove.status).toBe(403);
+    expect((await call(deps, "/admin/whoami", { token: other.token })).status).toBe(200);
+  });
+
   test("bad operators are refused", async () => {
     const { deps, admin } = await withAdmin();
     const add = (body: object) => call(deps, "/admin/operators", { method: "POST", token: admin.token, body });
@@ -84,6 +95,23 @@ describe("stats and expenses", () => {
     const badDate = await call(deps, "/admin/expenses", { method: "POST", token: admin.token, body: { amount_minor: 1, spent_on: "11/01/2026" } });
     expect(badDate.json.code).toBe("invalid_date");
   });
+
+  test("expenses beyond a safe-integer minor amount are refused", async () => {
+    const { deps, admin } = await withAdmin();
+    for (const amount_minor of [Number.MAX_SAFE_INTEGER, 0, -100]) {
+      const reply = await call(deps, "/admin/expenses", {
+        method: "POST", token: admin.token,
+        body: { amount_minor, currency: "USD", category: "hosting", description: "vps", spent_on: "2026-11-01", recurring: "monthly" },
+      });
+      expect(reply.status).toBe(400);
+      expect(reply.json.code).toBe("invalid_expense");
+    }
+    const ok = await call(deps, "/admin/expenses", {
+      method: "POST", token: admin.token,
+      body: { amount_minor: 100_000_000_000, currency: "USD", category: "hosting", description: "vps", spent_on: "2026-11-01", recurring: "monthly" },
+    });
+    expect(ok.status).toBe(201);
+  });
 });
 
 describe("announcements", () => {
@@ -110,10 +138,62 @@ describe("announcements", () => {
     expect(list.json.recipients).toBeGreaterThanOrEqual(2);
   });
 
+  test("a repeated idempotency_key returns the prior announcement without re-emailing", async () => {
+    const { deps, admin } = await withAdmin();
+    const reader = await newUser(deps, "reader");
+    const key = crypto.randomUUID();
+    const body = { subject: "Shell hooks", body: "Secrets load on cd.", confirm: true, idempotency_key: key };
+
+    const first = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body });
+    expect(first.status).toBe(201);
+    await deps.settle();
+    expect(deps.mailer.sent.filter((m) => m.to === reader.email && m.subject === "Shell hooks").length).toBe(1);
+
+    const second = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body });
+    expect(second.status).toBe(201);
+    expect(second.json.id).toBe(first.json.id);
+    await deps.settle();
+    expect(deps.mailer.sent.filter((m) => m.to === reader.email && m.subject === "Shell hooks").length).toBe(1);
+
+    const list = await call(deps, "/admin/announcements", { token: admin.token });
+    expect(list.json.announcements.filter((a: any) => a.id === first.json.id).length).toBe(1);
+  });
+
+  test("concurrent posts with one idempotency_key deliver once", async () => {
+    const { deps, admin } = await withAdmin();
+    const reader = await newUser(deps, "reader");
+    const body = { subject: "Concurrent", body: "Once only.", confirm: true, idempotency_key: crypto.randomUUID() };
+
+    const [a, b] = await Promise.all([
+      call(deps, "/admin/announcements", { method: "POST", token: admin.token, body }),
+      call(deps, "/admin/announcements", { method: "POST", token: admin.token, body }),
+    ]);
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    expect(b.json.id).toBe(a.json.id);
+    await deps.settle();
+    expect(deps.mailer.sent.filter((m) => m.to === reader.email && m.subject === "Concurrent").length).toBe(1);
+  });
+
   test("subject and body are required", async () => {
     const { deps, admin } = await withAdmin();
     const reply = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body: { subject: " ", body: "x", confirm: true } });
     expect(reply.status).toBe(400);
     expect(reply.json.error).toBe("subject is required");
+  });
+
+  test("blank and overlong announcement bodies are refused", async () => {
+    const { deps, admin } = await withAdmin();
+    const blank = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body: { subject: "Hi", body: "   ", confirm: true } });
+    expect(blank.status).toBe(400);
+    expect(blank.json.error).toBe("body is required");
+
+    const long = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body: { subject: "Hi", body: "x".repeat(20_001), confirm: true } });
+    expect(long.status).toBe(400);
+    expect(long.json.error).toContain("at most 20000 characters");
+
+    const longSubject = await call(deps, "/admin/announcements", { method: "POST", token: admin.token, body: { subject: "x".repeat(121), body: "ok", confirm: true } });
+    expect(longSubject.status).toBe(400);
+    expect(longSubject.json.error).toContain("at most 120 characters");
   });
 });

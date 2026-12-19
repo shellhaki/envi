@@ -54,7 +54,7 @@ func Mod(ctx context.Context, c Client, in io.Reader, out io.Writer, dir, envNam
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	path := filepath.Join(tmp, target.Name+".env")
+	path := filepath.Join(tmp, "secrets.env")
 	original := fmt.Sprintf(modHeader, x.Project.Name, target.Name) + secretsAsText(before)
 	text := original
 	ui := NewUI(out)
@@ -114,6 +114,7 @@ func pushEdits(ctx context.Context, c Client, ui UI, dir string, x projectctx.Co
 			return fmt.Errorf("someone else changed %s while you were editing, so nothing was pushed. Run: envi mod", target.Name)
 		}
 		if err != nil {
+			refreshLocalRevision(ctx, c, dir, target.ID)
 			return err
 		}
 		revision = next

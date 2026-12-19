@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createSession, sessionCookie, sessionOptions } from "@/lib/web-session";
+import { safeNext } from "@/lib/safe-next";
 import { upstream } from "@/lib/server-api";
 
 // GET /api/auth/github/callback?code=…&state=…: finishes GitHub sign-in. Only a
@@ -18,6 +19,6 @@ export async function GET(request: Request) {
   }
   const store = await cookies();
   store.set(sessionCookie, createSession(reply.access_token, reply.refresh_token, reply.expires_in), sessionOptions);
-  const next = typeof reply.next === "string" && reply.next.startsWith("/") && !reply.next.startsWith("//") ? reply.next : "/dashboard";
+  const next = safeNext(reply.next);
   return Response.redirect(new URL(next, request.url));
 }

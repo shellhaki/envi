@@ -1,0 +1,47 @@
+/* dashboard-palette: owned by the dashboard-palette agent. Use design tokens only. */
+/* Imported after globals.css, so same-specificity rules here override it. */
+
+/* Short/landscape viewports: let the backdrop scroll and shrink the list.
+   No backdrop blur: the 2px blur over the full viewport was resampled on
+   open and again under the panel's enter animation; the rgba(0,0,0,.4)
+   scrim is unchanged, so the page behind reads the same (flagged). */
+.palette-backdrop { overflow-y: auto; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* overscroll-behavior keeps list-end scrolling from chaining to the page. */
+.palette-list { max-height: min(320px, calc(100dvh - 190px)); overscroll-behavior: contain; }
+
+/* Touch floor without changing desktop padding. */
+.palette-item { min-height: 44px; }
+.palette-item:hover { background: var(--surface-2); }
+
+/* Long labels truncate instead of wrapping the row; hint stays put. */
+.palette-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-hint { flex: none; }
+
+/* Non-color marker for the keyboard-selected row. */
+.palette-active-bar { width: 3px; align-self: stretch; border-radius: 2px; background: var(--accent); flex: none; }
+.palette-active-spacer { width: 3px; flex: none; }
+
+/* Palette secondary text is owned here solely (globals-css.css does not
+   re-declare it). Small texts sit on --surface-2 (selected row, footer
+   chips), where --muted is only 4.35:1, so they use --text-2; the
+   placeholder on white keeps --muted. */
+.palette-input::placeholder { color: var(--muted); }
+.palette-section,
+.palette-empty,
+.palette-hint,
+.palette-footer { color: var(--text-2); }
+
+/* Visually hidden live region announcing the result count. */
+.palette-input-wrap { position: relative; }
+.palette-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Showing first 60" note under the list, above the hints footer. */
+.palette-empty.palette-truncated { padding: 10px 16px; font-size: 12px; border-top: 1px solid var(--line); }

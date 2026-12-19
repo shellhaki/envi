@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { shouldToggleSidebar, toggleSidebarState } from "@/lib/shortcuts";
 
@@ -9,18 +9,37 @@ import { shouldToggleSidebar, toggleSidebarState } from "@/lib/shortcuts";
  * layout applies it before first paint so a collapsed rail never flashes
  * open on load. The arrow flips via CSS off that same attribute. A bare B
  * does the same, everywhere except inside something you type in.
+ *
+ * collapsed mirrors that <html> attribute (synced on mount and via a
+ * MutationObserver, so the B shortcut is announced too) and is exposed as
+ * aria-expanded with a label that names the action the press will take.
  */
 export default function SidebarToggle() {
+  const [collapsed, setCollapsed] = useState(false);
+
   useEffect(() => {
+    const sync = () => setCollapsed(document.documentElement.dataset.sidebar === "collapsed");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-sidebar"] });
     function onKeyDown(event: KeyboardEvent) {
       if (shouldToggleSidebar(event)) toggleSidebarState();
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
+
+  function onClick() {
+    toggleSidebarState();
+    setCollapsed(document.documentElement.dataset.sidebar === "collapsed");
+  }
+
   return (
-    <button className="sidebar-edge-toggle" onClick={toggleSidebarState} aria-label="Toggle sidebar" title="Toggle sidebar (B)">
-      <ChevronLeft />
+    <button type="button" className="sidebar-edge-toggle" onClick={onClick} aria-expanded={!collapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title="Toggle sidebar (B)">
+      <ChevronLeft aria-hidden="true" />
     </button>
   );
 }

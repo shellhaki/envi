@@ -1,0 +1,107 @@
+/* consistency: owned by the consistency agent. Use design tokens only. */
+
+/* Ember gradient stop tokens (--accent-deep/--accent-soft/--accent-grad*)
+   are defined once in globals.css :root; the loader stops below reference
+   them instead of repeating raw hex at each use site. */
+
+/*
+  One icon-button shape (audit A1): row actions still carry the second
+  .icon-btn system in TSX (30px, borderless, --r-sm, 15px icon), so render
+  button.icon-btn exactly as .icon-button (36px, bordered, --r, 17px icon)
+  in standalone contexts -- one shape, one radius, one hover -- while
+  dense rows keep the borderless shape (see .cell-actions below).
+  Scoped to <button> so the decorative span.icon-btn mocks on the landing
+  preview keep their borderless look. Danger gets the .icon-btn.danger
+  hover on both classes (var(--danger-weak) bg, var(--danger) text).
+*/
+button.icon-btn,
+.icon-button {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+  color: var(--text-2); cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+button.icon-btn:hover,
+.icon-button:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--text); }
+button.icon-btn svg,
+.icon-button svg { width: 17px; }
+button.icon-btn.danger:hover,
+.icon-button.danger:hover {
+  background: var(--danger-weak);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+}
+button.icon-btn:disabled,
+.icon-button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Dense row contexts stay borderless at the globals.css density: the
+   .cell-actions cluster (gap: 2px, up to five actions per row) and the
+   .inline-edit save/discard buttons beside their 34px-high input were
+   designed for 30px glyph buttons, so the bordered standalone shape above
+   must not box every row action. The <=900px/coarse block below restores
+   the 40px touch floor while keeping this borderless, --r-sm treatment.
+   Danger hover colors from the generic rule are kept. */
+.cell-actions button.icon-btn, .inline-edit button.icon-btn { width: 30px; height: 30px; border: 0; background: transparent; border-radius: var(--r-sm); }
+.inline-edit button.icon-btn { height: 34px; }
+.cell-actions button.icon-btn:hover, .inline-edit button.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.cell-actions button.icon-btn.danger:hover, .inline-edit button.icon-btn.danger:hover { background: var(--danger-weak); color: var(--danger); }
+.cell-actions button.icon-btn svg, .inline-edit button.icon-btn svg { width: 15px; }
+
+/* The grant-chip revoke is a dense in-chip control, not a row action: keep
+   the small borderless circle globals.css defines for it (dashboard-users
+   grows it to 40px at narrow widths, preserved below). */
+.grant-chip button.icon-btn {
+  width: 18px; height: 18px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted);
+}
+.grant-chip button.icon-btn:hover { background: var(--line); border-color: transparent; color: var(--text); }
+.grant-chip button.icon-btn svg { width: 11px; }
+
+/*
+  Dialog close buttons share the icon-button shape (audit B1/B2): the Sheet,
+  workspace dialogs, users Dialog and announce confirm all render a bare
+  text "x" button in .dialog header. Same 36px bordered box, hover and
+  disabled states; an <svg> close (announce, integrations sheet) sizes to
+  the same 17px icon. The glyph itself is TSX (lucide X) -- see skipped.
+*/
+.dialog header button {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+  color: var(--text-2); font-size: 20px; line-height: 1; cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.dialog header button:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line-strong); color: var(--text); }
+.dialog header button:disabled { opacity: .45; cursor: not-allowed; }
+.dialog header button svg { width: 17px; }
+
+/* Sheet primitive close (sheet.tsx) is owned by shared-components.css,
+   which carries these final bordered-box values at its own specificity. */
+
+/* Settings Admin badge reads as the Users role badge (audit A-settings):
+   .badge.success, not solid-ember .badge.selected, which means
+   "selected project" elsewhere. Semantic class swap is TSX -- see skipped. */
+.settings-row-action .badge.selected {
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: var(--success-weak); color: var(--success); font-weight: 600;
+}
+
+/* Loader gradient stops reference the accent tokens (audit B-loader);
+   CSS stop-color overrides the SVG presentation attributes in loader.tsx. */
+.logo-loader stop:nth-child(1) { stop-color: var(--accent-deep); }
+.logo-loader stop:nth-child(2) { stop-color: var(--accent); }
+.logo-loader stop:nth-child(3) { stop-color: var(--accent-soft); }
+
+/* Touch targets >= 40px on narrow/coarse pointers (DESIGN.md); the
+   grant-chip keeps its 40px size on coarse pointers at any width, and
+   dense row buttons grow to 40px here but stay borderless. */
+@media (max-width: 900px), (pointer: coarse) {
+  button.icon-btn,
+  button.icon-button,
+  .dialog header button { width: 40px; height: 40px; }
+  /* .dialog.sheet-dialog .sheet-close grows to 40px in shared-components.css. */
+  .cell-actions button.icon-btn,
+  .inline-edit button.icon-btn { width: 40px; height: 40px; }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .grant-chip button.icon-btn { width: 40px; height: 40px; flex: none; }
+}

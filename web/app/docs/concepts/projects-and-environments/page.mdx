@@ -35,6 +35,12 @@ envi push .env.staging origin staging
 
 That prints what will change and asks before going ahead, since it touches an environment you are not looking at.
 
+## Local projects: key only, secrets in git
+
+A project is either a **cloud** project (the default: secret values live in Envi, encrypted) or a **local** project. For a local project, Envi stores only the project's file-encryption key — sealed at rest, and handed to people who can view the project so the CLI can encrypt and decrypt `.env` files on their own machines. The values themselves live in an encrypted `.env.enc` file that is safe to commit, and never touch Envi's servers.
+
+Create one with `envi project create <name> --local` or the dashboard's project-type choice, then use `envi encrypt`, `envi decrypt`, `envi hooks install` and `envi run --file .env.enc -- <command>` — see [Encrypted .env files](/cli). The trade-off, stated plainly: unlike cloud secrets (sealed to you, unreadable by the server), a local project's key can be recovered by someone holding both the database and the server secret. The values still never touch Envi.
+
 ## Production is marked explicitly
 
 An environment is either production or it isn't — there's no inference from its name. Mark one on creation:

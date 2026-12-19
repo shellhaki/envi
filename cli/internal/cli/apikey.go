@@ -32,6 +32,7 @@ func LoginWithKey(ctx context.Context, c Client, store TokenStore, key string, o
 	if err := store.Save(session.tokens()); err != nil {
 		return fmt.Errorf("store credentials: %w", err)
 	}
+	clearStaleUserKey(store, out)
 	fmt.Fprintln(out, "Authenticated")
 	return nil
 }

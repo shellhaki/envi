@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Clipboard, Container, Monitor, Server, Terminal, Workflow } from "lucide-react";
 
 // Getting started, one tab per place Envi runs. Each tab is the real commands, copyable in one go.
@@ -55,6 +55,8 @@ const TABS: Tab[] = [
   {
     id: "ci", label: "GitHub Actions", icon: Workflow, file: ".github/workflows/deploy.yml",
     lines: [
+      "- uses: actions/checkout@v4",
+      "",
       "- name: Install envi",
       "  run: |",
       "    curl -fsSL https://install.envisecrets.com | sh",
@@ -68,34 +70,139 @@ const TABS: Tab[] = [
   },
 ];
 
+// Joined once at module load, so copy() never rebuilds the payload string.
+export const COPY_TEXT: Record<string, string> = Object.fromEntries(TABS.map((t) => [t.id, t.lines.join("\n")]));
+
+// Memoised so a copy-state toggle re-render does not rebuild the tab row;
+// every prop passed in is stable (see InstallTabs).
+const InstallTabButton = memo(function InstallTabButton({ id, label, icon: Icon, selected, index, onSelect, onKeyDown, buttonRef }: {
+  id: string;
+  label: string;
+  icon: Tab["icon"];
+  selected: boolean;
+  index: number;
+  onSelect: (id: string) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLButtonElement>, index: number) => void;
+  buttonRef: (el: HTMLButtonElement | null) => void;
+}) {
+  return <button ref={buttonRef} id={`install-tab-${id}`} role="tab" aria-selected={selected} aria-controls={selected ? `install-panel-${id}` : undefined} tabIndex={selected ? 0 : -1} className={selected ? "active" : undefined} onClick={() => onSelect(id)} onKeyDown={(e) => onKeyDown(e, index)}>
+    <span className="install-tab-icon"><Icon /></span>{label}
+  </button>;
+});
+
+// Highlighting runs its regex splits per line; memoising on the (module-stable)
+// tab means copy toggles and hover re-renders reuse the built lines.
+const CodeLines = memo(function CodeLines({ tab }: { tab: Tab }) {
+  const lines = useMemo(() => tab.lines.map(highlight), [tab]);
+  return <pre key={tab.id}>{lines.map((line, i) => <span key={i} className="code-line">
+    <span className="code-num" aria-hidden="true">{i + 1}</span>
+    <code>{line}</code>
+  </span>)}</pre>;
+});
+
+// Single-flight + generation guard for the copy button: only one clipboard
+// write runs at a time, and a write that settles after the user switched tabs
+// (which invalidates the generation) must not flash feedback on the new tab.
+export function createCopyGuard() {
+  let generation = 0;
+  let inFlight = false;
+  return {
+    begin(): number | null {
+      if (inFlight) return null;
+      inFlight = true;
+      return ++generation;
+    },
+    isCurrent(candidate: number) { return candidate === generation; },
+    invalidate() { generation += 1; },
+    settle() { inFlight = false; },
+  };
+}
+
 export default function InstallTabs() {
   const [active, setActive] = useState(TABS[0].id);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped on every copy/tab change: a clipboard write that settles after the
+  // user has moved on must not flash "Copied" on the wrong tab or leak a timer.
+  const copyGuard = useMemo(() => createCopyGuard(), []);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tab = TABS.find((t) => t.id === active) ?? TABS[0];
 
-  async function copy() {
+  // Stable per-tab ref setters: inline refs detach and reattach on every render.
+  const tabRefSetters = useMemo(() => TABS.map((_, index) => (el: HTMLButtonElement | null) => { tabRefs.current[index] = el; }), []);
+
+  useEffect(() => () => {
+    copyGuard.invalidate();
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+  }, [copyGuard]);
+
+  const clearCopyTimer = useCallback(() => {
+    if (copyTimer.current !== null) {
+      clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+  }, []);
+
+  const selectTab = useCallback((id: string) => {
+    copyGuard.invalidate();
+    clearCopyTimer();
+    setCopied(false);
+    setCopyFailed(false);
+    setActive(id);
+  }, [clearCopyTimer, copyGuard]);
+
+  const onTabKeyDown = useCallback((e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const next = TABS[nextIndex];
+    selectTab(next.id);
+    tabRefs.current[nextIndex]?.focus();
+  }, [selectTab]);
+
+  const copy = useCallback(async () => {
+    // One write at a time: a second click while the first is still settling
+    // used to race two timers and revert the check icon early.
+    const generation = copyGuard.begin();
+    if (generation === null) return;
+    clearCopyTimer();
+    // Optimistic feedback: the icon flips on click, not after the clipboard
+    // round trip; a failure below reverts it and shows the error instead.
+    setCopyFailed(false);
+    setCopied(true);
     try {
-      await navigator.clipboard.writeText(tab.lines.join("\n"));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch { /* the code is on screen to select by hand */ }
-  }
+      await navigator.clipboard.writeText(COPY_TEXT[tab.id] ?? tab.lines.join("\n"));
+      if (!copyGuard.isCurrent(generation)) return;
+      copyTimer.current = setTimeout(() => {
+        copyTimer.current = null;
+        setCopied(false);
+      }, 1600);
+    } catch {
+      if (!copyGuard.isCurrent(generation)) return;
+      setCopied(false);
+      setCopyFailed(true);
+    } finally {
+      copyGuard.settle();
+    }
+  }, [tab, clearCopyTimer, copyGuard]);
 
   return <div className="install-tabs">
     <div className="install-tab-row" role="tablist">
-      {TABS.map(({ id, label, icon: Icon }) => <button key={id} role="tab" aria-selected={id === active} className={id === active ? "active" : undefined} onClick={() => setActive(id)}>
-        <span className="install-tab-icon"><Icon /></span>{label}
-      </button>)}
+      {TABS.map(({ id, label, icon }, index) => <InstallTabButton key={id} id={id} label={label} icon={icon} selected={id === active} index={index} onSelect={selectTab} onKeyDown={onTabKeyDown} buttonRef={tabRefSetters[index]} />)}
     </div>
-    <div className="code-window">
+    <div className="code-window" role="tabpanel" id={`install-panel-${tab.id}`} aria-labelledby={`install-tab-${tab.id}`} tabIndex={0}>
       <div className="code-head">
         <span>{tab.file}</span>
-        <button className="icon-button" onClick={copy} aria-label="Copy">{copied ? <Check /> : <Clipboard />}</button>
+        <span aria-live="polite" className="sr-only">{copied ? "Copied" : copyFailed ? "Copy failed — select the code to copy it manually" : ""}</span>
+        <button className="icon-button" onClick={copy} aria-label={copied ? "Copied" : `Copy ${tab.label} install commands`}>{copied ? <Check /> : <Clipboard />}</button>
       </div>
-      <pre key={tab.id}>{tab.lines.map((line, i) => <div key={i} className="code-line">
-        <span className="code-num">{i + 1}</span>
-        <code>{highlight(line)}</code>
-      </div>)}</pre>
+      {copyFailed && <p className="code-copy-error">Copy failed — select the code to copy it manually</p>}
+      <CodeLines tab={tab} />
     </div>
   </div>;
 }

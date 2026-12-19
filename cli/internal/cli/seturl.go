@@ -99,12 +99,20 @@ func SetAPIURL(ctx context.Context, o SetURLOptions, store TokenStore, out io.Wr
 	}
 	path := filepath.Join(dir, apiURLFile)
 
-	next := ""
-	if o.Reset {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
+	// Work out where commands would point after this change, without touching the file yet.
+	// ENVI_API_URL overrides the saved file, so it decides the intended URL in both branches.
+	intended := current
+	if v := strings.TrimSpace(os.Getenv("ENVI_API_URL")); v != "" {
+		intended = v
+	} else if o.Reset {
+		if IsDevBuild(o.Version) {
+			intended = DevAPIURL
+		} else {
+			intended = DefaultAPIURL
 		}
-	} else {
+	}
+	next := ""
+	if !o.Reset {
 		if next, err = NormalizeAPIURL(o.URL); err != nil {
 			return err
 		}
@@ -117,6 +125,22 @@ func SetAPIURL(ctx context.Context, o SetURLOptions, store TokenStore, out io.Wr
 				return fmt.Errorf("no Envi API answered at %s: %v\ncheck the URL, or save it anyway with: envi set-url %s --force", next, err, next)
 			}
 		}
+		if strings.TrimSpace(os.Getenv("ENVI_API_URL")) == "" {
+			intended = next
+		}
+	}
+	// Sign out of the old server before the saved URL changes, so its tokens can never
+	// be sent to the new one if clearing fails.
+	if intended != current && store != nil {
+		if err := store.Clear(); err != nil {
+			return fmt.Errorf("couldn't sign out of %s, so the URL wasn't changed: %w", current, err)
+		}
+	}
+	if o.Reset {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
@@ -133,12 +157,7 @@ func SetAPIURL(ctx context.Context, o SetURLOptions, store TokenStore, out io.Wr
 	if strings.HasPrefix(resolved, "http://") && !isLocalHost(resolved) {
 		ui.Warn("%s is plain http: your sign-in and secrets cross the network unencrypted. Put HTTPS in front of it.", resolved)
 	}
-	if resolved != current {
-		if store != nil {
-			if err := store.Clear(); err != nil {
-				return fmt.Errorf("saved the URL, but couldn't sign out of %s: %w", current, err)
-			}
-		}
+	if intended != current {
 		if o.SigningIn {
 			ui.Print("Signed out of %s.", current)
 		} else {

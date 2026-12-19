@@ -1,25 +1,32 @@
 import Link from "next/link";
+import { Menu } from "lucide-react";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
-
-const DOCS = "https://docs.envisecrets.com";
-const GITHUB = "https://github.com/shellhaki/envi";
+import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
+import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
 // The header and footer of the public pages (the changelog and the blog).
 export function SiteHeader() {
-  return <header className="site-header">
-    <div className="site-header-inner">
-      <Brand />
-      <nav><Link href="/">Home</Link><Link href="/blog">Blog</Link><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a></nav>
-      <div className="header-actions"><ThemeToggle /><Link className="button primary" href="/auth">Sign in</Link></div>
+  return <>
+    <a className="lp-skip-link" href="#main">Skip to content</a>
+    <header className="site-header">
+      <div className="site-header-inner">
+      <Brand priority />
+      <nav aria-label="Primary" className="site-nav-desktop"><Link href="/blog">Blog</Link><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a></nav>
+      <div className="header-actions">
+        <MobileMenu className="site-nav-mobile" label="Menu" panelId="site-nav-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>
+          <Link href="/blog">Blog</Link><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a>
+        </MobileMenu>
+        <ThemeToggle /><Link className="button primary large" href="/auth">Sign in</Link>
+      </div>
     </div>
-  </header>;
+    </header>
+  </>;
 }
 
 export function SiteFooter() {
   return <footer className="lp-footer">
     <div><Brand /><span>Secrets workflow for modern teams.</span></div>
-    <nav><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
+    <nav aria-label="Footer"><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
   </footer>;
 }
 

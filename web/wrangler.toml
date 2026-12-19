@@ -9,6 +9,7 @@ routes = [
   { pattern = "www.envisecrets.com", custom_domain = true },
   { pattern = "cloud.envisecrets.com", custom_domain = true },
   { pattern = "docs.envisecrets.com", custom_domain = true },
+  { pattern = "vault.envisecrets.com", custom_domain = true },
 ]
 
 [assets]

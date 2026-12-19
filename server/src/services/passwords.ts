@@ -1,11 +1,11 @@
-// Envi Cloud passwords: the device derives an auth key and a KEK with Argon2id; the server checks the auth
-// key, emails a code, asks for the authenticator code when two-step sign-in is on, and unwraps the user's
-// private key with the KEK for the new session.
+// Envi Cloud passwords: the device derives an auth key and a KEK with Argon2id; the server keeps only the
+// auth key's hash, and unwraps the user's private key with the KEK when a password is set, changed or
+// recovered. Passwords are never entered to sign in.
 
 import { argon2idAsync } from "@noble/hashes/argon2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { equalHex, hashToken, hmacSha256Hex, randomToken, sha256Hex } from "../crypto";
+import { equalHex, hashToken, randomToken } from "../crypto";
 import type { Queryable } from "../db";
 import type { Deps } from "../deps";
 import { setPasswordEmail } from "../emails/password";
@@ -14,40 +14,18 @@ import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import { createUserKeys, newRecoveryKey, openUserKey, openWithRecoveryKey, rewrapUserKey, userPublicKey } from "./keys";
 import { checkLoginCode, sendLoginCode } from "./login";
 import { endAllSessions } from "./sessions";
-import { checkTotp, deviceTrusted, looksLikeRecoveryCode, looksLikeRecoveryKey, totpEnabled, useRecoveryCode, useRecoveryKey } from "./twoFactor";
+import { looksLikeRecoveryCode, totpEnabled, useRecoveryCode, useRecoveryKey } from "./twoFactor";
 
 // The weakest Argon2id settings a client may use, and the most it may be asked to spend.
 export const KDF_DEFAULTS = { memory: 65536, passes: 3, parallelism: 1 };
 const KDF_MAX = { memory: 1048576, passes: 10, parallelism: 4 };
 
-const CHALLENGE_SECONDS = 10 * 60;
-const TRIES_PER_15_MINUTES = 10;
 const SETUP_LINK_DAYS = 7;
 
 export type Kdf = { memory: number; passes: number; parallelism: number };
-export type Prelogin = { salt: string; kdf: Kdf };
 
 // NewPassword is what a device sends to set a password: the salt and settings it used, and the two keys.
 export type NewPassword = { salt: string; kdf: Kdf; authKey: string; kek: string };
-
-// prelogin returns the salt and settings a device needs to derive the auth key. An email without a password
-// gets a made-up salt that stays the same, so the answer doesn't reveal who has an account.
-export async function prelogin(deps: Deps, rawEmail: string): Promise<Prelogin> {
-  const email = normalise(rawEmail);
-  const row = await deps.db.one(
-    `SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users
-      WHERE lower(email) = $1 AND auth_key_hash IS NOT NULL`,
-    [email],
-  );
-  if (row) {
-    return {
-      salt: Buffer.from(row.password_salt).toString("base64url"),
-      kdf: { memory: row.kdf_memory, passes: row.kdf_passes, parallelism: row.kdf_parallelism },
-    };
-  }
-  const fake = await hmacSha256Hex(deps.config.preloginSecret || deps.config.encryptionKey, `envi/fake-salt/v1|${email}`);
-  return { salt: Buffer.from(fake.slice(0, 32), "hex").toString("base64url"), kdf: { ...KDF_DEFAULTS } };
-}
 
 const text = new TextEncoder();
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
@@ -113,85 +91,38 @@ export async function setPassword(
       ({ privateKey: userKey, recoveryKey } = await createUserKeys(tx, userId, kek));
     }
     await storePassword(tx, userId, next);
+    // Every other session ends with the password change: its wrapped user key still opens the
+    // (re-wrapped) private key, so a stolen token would otherwise survive. The route mints the
+    // fresh current session after this transaction commits.
+    await endAllSessions(tx, userId);
     await tx.exec(`UPDATE password_setup_tokens SET used_at = now(), password_sealed = NULL WHERE user_id = $1 AND used_at IS NULL`, [userId]);
     return { userKey, recoveryKey };
   });
 }
 
-// --- signing in -----------------------------------------------------------------
-
-type Challenge = { userId: string; email: string; stage: "email" | "totp" };
-
-async function readChallenge(deps: Deps, challenge: string): Promise<[string, Challenge]> {
-  const key = `pw:challenge:${await sha256Hex(challenge)}`;
-  const stored = await deps.redis.get(key);
-  if (!stored) throw new Expired("this sign-in has expired; start again");
-  return [key, JSON.parse(stored) as Challenge];
-}
-
+// A sign-in step past its challenge answers with this: start the flow again.
 export class Expired extends Error {}
 
-// startSignIn checks the auth key and, when it's right, emails a code. It returns a challenge that the
-// next steps are checked against.
-export async function startSignIn(deps: Deps, rawEmail: string, authKey: string): Promise<string> {
-  const email = normalise(rawEmail);
-  const tries = await deps.redis.incr(`pw:try:${email}`, 15 * 60);
-  if (tries > TRIES_PER_15_MINUTES) throw new RateLimited("too many sign-in attempts; wait 15 minutes");
-
-  const hash = await authKeyHash(authKey);
-  const user = await deps.db.one(
-    `SELECT id, auth_key_hash FROM users WHERE lower(email) = $1 AND auth_key_hash IS NOT NULL`,
-    [email],
-  );
-  if (!user || !equalHex(Buffer.from(user.auth_key_hash).toString("hex"), hash)) throw new Forbidden("wrong email or password");
-
-  await deps.redis.del(`pw:try:${email}`);
-  await sendLoginCode(deps, email);
-  const challenge = randomToken();
-  const state: Challenge = { userId: user.id, email, stage: "email" };
-  await deps.redis.set(`pw:challenge:${await sha256Hex(challenge)}`, JSON.stringify(state), CHALLENGE_SECONDS);
-  return challenge;
-}
-
-export type StepResult = { userId: string; userKey: Uint8Array | null; next: "" | "totp" };
-
-// verifyEmailCode is the second step. When two-step sign-in is on (and this device isn't remembered) it
-// moves the challenge on to the authenticator code; otherwise sign-in is complete.
-export async function verifyEmailCode(deps: Deps, challenge: string, code: string, kek: string, deviceToken: string): Promise<StepResult> {
-  const [key, state] = await readChallenge(deps, challenge);
-  if (state.stage !== "email") throw new Expired("this sign-in is waiting for the authenticator code");
-  const userKey = await openUserKey(deps.db, state.userId, decode(kek, 32, "kek"));
-  await checkLoginCode(deps, state.email, code);
-  if ((await totpEnabled(deps.db, state.userId)) && !(await deviceTrusted(deps.db, state.userId, deviceToken))) {
-    await deps.redis.set(key, JSON.stringify({ ...state, stage: "totp" }), CHALLENGE_SECONDS);
-    return { userId: state.userId, userKey: null, next: "totp" };
-  }
-  await deps.redis.del(key);
-  return { userId: state.userId, userKey, next: "" };
-}
-
-// verifyTotpCode is the third step: an authenticator code, or the recovery key for a lost phone (which
-// turns two-step sign-in off so it can be set up again).
-export async function verifyTotpCode(deps: Deps, challenge: string, code: string, kek: string): Promise<StepResult & { usedRecoveryCode: boolean }> {
-  const [key, state] = await readChallenge(deps, challenge);
-  if (state.stage !== "totp") throw new Expired("enter the emailed code first");
-  const userKey = await openUserKey(deps.db, state.userId, decode(kek, 32, "kek"));
-  if (!userKey) throw new Forbidden("this account has no key");
-  let usedRecoveryCode = true;
-  if (looksLikeRecoveryKey(code)) await useRecoveryKey(deps, state.userId, code);
-  else if (looksLikeRecoveryCode(code)) await useRecoveryCode(deps, state.userId, code);
-  else {
-    await checkTotp(deps, state.userId, userKey, code);
-    usedRecoveryCode = false;
-  }
-  await deps.redis.del(key);
-  return { userId: state.userId, userKey, next: "", usedRecoveryCode };
-}
-
-// hasPassword says whether someone must sign in with a password (and so not with the email code alone).
+// hasPassword says whether an address has a password of its own. GitHub sign-in defers to it.
 export async function hasPassword(deps: Deps, rawEmail: string): Promise<boolean> {
   const row = await deps.db.one(`SELECT 1 FROM users WHERE lower(email) = $1 AND auth_key_hash IS NOT NULL`, [normalise(rawEmail)]);
   return Boolean(row);
+}
+
+// passwordLoginParams returns the salt and Argon2id settings a password sign-in for an address needs
+// to derive its keys on the device, or null when the address has no password of its own. The salt is
+// not secret; revealing it (with password presence) is the same accepted enumeration as whether an
+// address is new, and the sign-in page cannot route legacy password accounts without it.
+export async function passwordLoginParams(deps: Deps, rawEmail: string): Promise<{ salt: string; kdf: Kdf } | null> {
+  const row = await deps.db.one(
+    `SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users WHERE lower(email) = $1 AND auth_key_hash IS NOT NULL`,
+    [normalise(rawEmail)],
+  );
+  if (!row?.password_salt) return null;
+  return {
+    salt: b64(new Uint8Array(row.password_salt)),
+    kdf: { memory: Number(row.kdf_memory), passes: Number(row.kdf_passes), parallelism: Number(row.kdf_parallelism) },
+  };
 }
 
 // --- set-password links ---------------------------------------------------------------
@@ -292,13 +223,20 @@ export async function recoverAccount(deps: Deps, input: Recovery): Promise<strin
   const userId = user.id as string;
   const kek = decode(input.next.kek, 32, "kek");
   const userKey = input.recoveryKey ? await openWithRecoveryKey(deps.db, userId, input.recoveryKey) : null;
+  // Validate the new password material before spending the emailed code, so a rejected password
+  // cannot burn it (storePassword checks the same things again inside the transaction).
+  decode(input.next.salt, 16, "salt");
+  checkKdf(input.next.kdf);
+  await authKeyHash(input.next.authKey);
   await checkLoginCode(deps, email, input.code);
-  // With two-step sign-in on, the recovery key stands in for the authenticator: it proves more than a code.
-  if (!userKey && (await totpEnabled(deps.db, userId))) {
-    if (input.twoFactorCode && looksLikeRecoveryCode(input.twoFactorCode)) await useRecoveryCode(deps, userId, input.twoFactorCode);
-    else throw new Forbidden("two-step sign-in is on, so resetting your password needs your recovery key");
-  }
   return deps.db.transaction(async (tx) => {
+    // With two-step sign-in on, the recovery key stands in for the authenticator: it proves more than a code.
+    // Spending the recovery code and turning two-step sign-in off happen in this transaction, so a
+    // later failure here rolls both back instead of leaving 2FA off with the old password.
+    if (!userKey && (await totpEnabled(tx, userId))) {
+      if (input.twoFactorCode && looksLikeRecoveryCode(input.twoFactorCode)) await useRecoveryCode(deps, userId, input.twoFactorCode, tx);
+      else throw new Forbidden("two-step sign-in is on, so resetting your password needs your recovery key");
+    }
     let recoveryKey: string;
     if (userKey) {
       await rewrapUserKey(tx, userId, userKey, kek);

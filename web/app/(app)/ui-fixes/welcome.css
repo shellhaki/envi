@@ -1,0 +1,50 @@
+/* welcome: owned by the welcome agent. Use design tokens only. */
+
+/* globals.css hides .welcome at <=900px, which blanks this whole page on
+   phones/tablets. ui-fixes is imported after globals.css, so restore it. */
+@media (max-width: 900px) {
+  .welcome { display: block; }
+}
+
+/* Manage billing must not look like the surrounding hint text. */
+.welcome-hint .text-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Footer actions meet the 40px touch-target minimum. */
+.welcome-foot .link-button,
+.welcome-foot .text-link {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+/* Billing load-failure Retry is the sole recovery action in its panel, so it
+   gets the 40px touch target too. Scoped to .form-error (not .welcome-hint)
+   so the inline Manage-billing links stay text-sized. */
+.welcome .panel .form-error .text-link {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+/* Full install command wraps instead of clipping/scrolling at 390px. */
+.welcome-commands .copy-command code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The later-in-Billing hint sits inline beside Skip, not as a panel block. */
+.welcome-skip .welcome-hint {
+  padding: 0;
+}
+
+@media (max-width: 560px) {
+  .welcome-foot { flex-wrap: wrap; }
+  .welcome-skip { flex-wrap: wrap; }
+  .welcome-skip .form-error { flex: 1 1 100%; }
+}

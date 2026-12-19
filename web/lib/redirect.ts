@@ -9,3 +9,14 @@ export function leaveTo(url: string): boolean {
   window.location.href = url;
   return true;
 }
+
+// Only a Paystack https checkout may take the browser away from Envi.
+// Paystack serves its hosted checkout from checkout.paystack.com.
+export function isPaystackCheckoutUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname === "checkout.paystack.com";
+  } catch {
+    return false;
+  }
+}

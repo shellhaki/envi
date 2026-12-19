@@ -30,7 +30,7 @@ func TestCreateProject(t *testing.T) {
 	}))
 	defer s.Close()
 	var out bytes.Buffer
-	if err := CreateProject(context.Background(), Client{BaseURL: s.URL}, "acme", &out); err != nil {
+	if err := CreateProject(context.Background(), Client{BaseURL: s.URL}, "acme", false, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Created project acme (p1)") {
@@ -84,6 +84,33 @@ func TestCreateEnvFromContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Created environment staging (e2) in demo") || strings.Contains(out.String(), "[production]") {
+		t.Fatalf("output %q", out.String())
+	}
+}
+
+func TestCreateProjectLocal(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/me":
+			w.Write([]byte(`{"ID":"u1","Email":"dev@example.com","OrganizationID":"org1"}`))
+		case "/projects":
+			var in map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			if in["kind"] != "local" {
+				t.Errorf("payload %#v: kind = %q, want local", in, in["kind"])
+			}
+			w.WriteHeader(201)
+			w.Write([]byte(`{"ID":"p2","OrgID":"org1","Name":"localproj"}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer s.Close()
+	var out bytes.Buffer
+	if err := CreateProject(context.Background(), Client{BaseURL: s.URL}, "localproj", true, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "local project") {
 		t.Fatalf("output %q", out.String())
 	}
 }

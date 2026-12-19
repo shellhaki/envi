@@ -192,27 +192,34 @@ describe("the re-encryption script", () => {
     expect(await encryptionOf(deps, env.ID)).toBe("dek");
     // Output is counts and short ids: no values, keys or links.
     expect(lines.join("\n")).not.toMatch(/first|second|set-password|#/);
-    // The owner's old session ended; the link sets a password and signs in with the key.
+    // The owner's old session ended; the link's default password becomes theirs to rotate with.
     expect((await get(deps, owner.token, env.ID)).status).toBe(401);
     const mail = deps.mailer.sent.findLast((m) => m.to === owner.email && m.subject === "Your Envi password")!;
     const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
     const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
     expect(opened.json.email).toBe(owner.email);
-    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email: owner.email } });
-    const old = await derivePasswordKeys(opened.json.password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
-    const first = await signIn(deps, owner.email, Buffer.from(old.authKey).toString("base64url"), Buffer.from(old.kek).toString("base64url"));
+    const row = (await deps.db.one(`SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users WHERE id = $1`, [owner.userId]))!;
+    const old = await derivePasswordKeys(opened.json.password, new Uint8Array(row.password_salt), {
+      memory: row.kdf_memory, passes: row.kdf_passes, parallelism: row.kdf_parallelism,
+    });
+    const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+    // No password step at sign-in: the emailed code signs in, and the default rotates with itself as current.
+    const first = await signIn(deps, owner.email);
     expect(first.status).toBe(200);
     const authKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
     const kek = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
     const salt = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
     const set = await call(deps, "/me/password", {
       method: "POST", token: first.json.access_token,
-      body: { salt, kdf_memory: 65536, kdf_passes: 3, kdf_parallelism: 1, auth_key: authKey, kek, current_auth_key: "", current_kek: "" },
+      body: {
+        salt, kdf_memory: 65536, kdf_passes: 3, kdf_parallelism: 1, auth_key: authKey, kek,
+        current_auth_key: b64(old.authKey), current_kek: b64(old.kek),
+      },
     });
     expect(set.status).toBe(200);
     await cutoverFor(deps, env.ID);
-    const session = await signIn(deps, owner.email, authKey, kek);
-    expect((await get(deps, session.json.access_token, env.ID)).json).toEqual({ A: "second", B: "b" });
+    // The rotation reply carries a session holding the key, which still opens the values past cutover.
+    expect((await get(deps, set.json.access_token, env.ID)).json).toEqual({ A: "second", B: "b" });
 
     await setPhase(deps, "escrow");
     const verified = await run(deps, { verify: true, log: () => {} });
@@ -234,10 +241,24 @@ describe("the re-encryption script", () => {
     const mail = deps.mailer.sent.findLast((m) => m.to === owner.email)!;
     const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
     const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
-    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email: owner.email } });
-    const keys = await derivePasswordKeys(opened.json.password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
-    const session = await signIn(deps, owner.email, Buffer.from(keys.authKey).toString("base64url"), Buffer.from(keys.kek).toString("base64url"));
-    expect((await get(deps, session.json.access_token, env.ID)).json).toEqual({ A: "1" });
+    const row = (await deps.db.one(`SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users WHERE id = $1`, [owner.userId]))!;
+    const keys = await derivePasswordKeys(opened.json.password, new Uint8Array(row.password_salt), {
+      memory: row.kdf_memory, passes: row.kdf_passes, parallelism: row.kdf_parallelism,
+    });
+    const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
+    const session = await signIn(deps, owner.email);
+    expect(session.status).toBe(200);
+    // Rotating with the default as the current password gives a session holding the new key pair.
+    const set = await call(deps, "/me/password", {
+      method: "POST", token: session.json.access_token,
+      body: {
+        salt: b64(crypto.getRandomValues(new Uint8Array(16))), kdf_memory: 65536, kdf_passes: 3, kdf_parallelism: 1,
+        auth_key: b64(crypto.getRandomValues(new Uint8Array(32))), kek: b64(crypto.getRandomValues(new Uint8Array(32))),
+        current_auth_key: b64(keys.authKey), current_kek: b64(keys.kek),
+      },
+    });
+    expect(set.status).toBe(200);
+    expect((await get(deps, set.json.access_token, env.ID)).json).toEqual({ A: "1" });
     await setPhase(deps, "keys");
     await expect(run(deps, { resend: true, log: () => {} })).rejects.toThrow("after cutover");
     await setPhase(deps, "escrow");

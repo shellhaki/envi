@@ -3,6 +3,7 @@
 
 import type { Deps } from "../deps";
 import { Invalid } from "../errors";
+import { claimOnce } from "./login";
 import { hasPassword } from "./passwords";
 import { startSession, tokensReply } from "./sessions";
 import { findOrCreateAccount } from "./workspace";
@@ -24,10 +25,25 @@ function callbackUrl(deps: Deps): string {
   return deps.config.webUrl.replace(/\/+$/, "") + "/auth/callback";
 }
 
+// safeNext keeps only a same-origin landing path. Anything else (an absolute URL to another
+// origin, a protocol-relative or backslash trick like /\\evil.com that WHATWG parsing sends
+// off-site, or control characters) becomes the default "", never a post-login open redirect.
+function safeNext(deps: Deps, next: string): string {
+  if (!next || /[\u0000-\u0020\u007f\\]/.test(next)) return "";
+  try {
+    const base = new URL(deps.config.webUrl);
+    const url = new URL(next, base);
+    if (url.origin !== base.origin) return "";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "";
+  }
+}
+
 // startGitHub stores where to land after sign-in and returns the GitHub page.
 export async function startGitHub(deps: Deps, next: string): Promise<string> {
   const state = crypto.randomUUID().replace(/-/g, "");
-  await deps.redis.set(`oauth:${state}`, JSON.stringify({ next }), STATE_SECONDS);
+  await deps.redis.set(`oauth:${state}`, JSON.stringify({ next: safeNext(deps, next ?? "") }), STATE_SECONDS);
   const params = new URLSearchParams({
     client_id: deps.config.github.clientId,
     redirect_uri: callbackUrl(deps),
@@ -77,11 +93,15 @@ async function primaryVerifiedEmail(token: string): Promise<string> {
 // GitHub never bypasses it.
 export async function finishGitHub(deps: Deps, code: string, state: string) {
   const raw = await deps.redis.get(`oauth:${state}`);
-  if (raw) await deps.redis.del(`oauth:${state}`);
   if (!raw) throw new Invalid("unknown or expired GitHub sign-in; start again");
+  // Single-use even when two callbacks race the same state (see claimOnce in login.ts).
+  if (!(await claimOnce(deps.redis, `oauth:take:${state}`, STATE_SECONDS))) {
+    throw new Invalid("unknown or expired GitHub sign-in; start again");
+  }
+  await deps.redis.del(`oauth:${state}`);
   const token = await githubCode(deps, code);
   const email = await primaryVerifiedEmail(token);
   if (await hasPassword(deps, email)) throw new PasswordNeeded();
   const userId = await findOrCreateAccount(deps, email);
-  return { reply: tokensReply(await startSession(deps.db, userId)), next: (JSON.parse(raw) as { next?: string }).next ?? "" };
+  return { reply: tokensReply(await startSession(deps.db, userId)), next: safeNext(deps, (JSON.parse(raw) as { next?: string }).next ?? "") };
 }

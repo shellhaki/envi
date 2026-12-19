@@ -1,0 +1,13 @@
+/* blog: owned by the blog agent. Use design tokens only. */
+.site-page main.blog-post { max-width: 720px; }
+.site-page main.blog { max-width: 920px; }
+.blog-card { position: relative; }
+.blog-card h2, .blog-card p { max-width: 720px; }
+.blog-card h2 a::after { content: ""; position: absolute; inset: 0; }
+.blog-card:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.blog-card:hover h2 a { text-decoration: underline; text-underline-offset: 3px; }
+.blog-empty { border: 1px dashed var(--line-strong); border-radius: var(--r-lg); padding: 40px 24px; text-align: center; color: var(--muted); }
+.blog-back { display: inline-flex; align-items: center; min-height: 40px; font-size: 13px; }
+.blog-text-link { display: inline-flex; align-items: center; min-height: 40px; }
+.blog-post .blog-meta { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--muted); }
+.blog-post .blog-meta .blog-byline { color: var(--text-2); font-weight: 500; margin: 0; font-size: 13px; }

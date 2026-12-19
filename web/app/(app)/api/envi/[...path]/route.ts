@@ -45,8 +45,11 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   const store = await cookies();
   const session = readSession(store.get(sessionCookie)?.value);
   const path = "/" + (await params).path.join("/");
+  // Vault activity uses a cursor. Keep query forwarding scoped to this route.
+  const businessActivity = /^\/vault\/business\/companies\/[\da-f-]+\/activity$/i.test(path);
+  const query = path === "/vault/activity" || businessActivity ? new URL(request.url).search : "";
   const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
-  const send = (token?: string) => upstream(path, { method: request.method, body, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const send = (token?: string) => upstream(path + query, { method: request.method, body, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   let response = await send(session?.access);
   if (response.status === 401) {
     if (!session) return response;
@@ -66,6 +69,8 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     if (access_token && refresh_token) store.set(sessionCookie, createSession(access_token, refresh_token, expires_in), sessionOptions);
     return Response.json(rest, { status: response.status });
   }
-  return new Response(response.body, { status: response.status, headers: { "Content-Type": response.headers.get("content-type") || "application/json" } });
+  const responseHeaders = new Headers({ "Content-Type": response.headers.get("content-type") || "application/json" });
+  if (path === "/vault/activity" || path.startsWith("/vault/personal/") || path.startsWith("/vault/business/")) responseHeaders.set("Cache-Control", "no-store");
+  return new Response(response.body, { status: response.status, headers: responseHeaders });
 }
 export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle; export const DELETE = handle;

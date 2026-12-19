@@ -1,18 +1,22 @@
 import { clientIp, fail, isEmail, readBody, throttled, tooMany, type Ctx } from "../http";
-import { Forbidden, Invalid, RateLimited } from "../errors";
+import { Conflict, Forbidden, Invalid, RateLimited } from "../errors";
 import { authenticateKey } from "../services/apiKeys";
 import { approveDeviceLogin, denyDeviceLogin, DevicePending, DEVICE_CODE_SECONDS, DEVICE_POLL_SECONDS, finishDeviceLogin, startDeviceLogin } from "../services/device";
-import { checkLoginCode, sendLoginCode } from "../services/login";
+import * as emailAuth from "../services/emailAuth";
+import { checkLoginCode, hasAccount, sendLoginCode } from "../services/login";
 import * as oauth from "../services/oauth";
 import * as passwords from "../services/passwords";
 import { endSession, refreshSession, startSession, tokensReply } from "../services/sessions";
-import { totpEnabled, trustDevice } from "../services/twoFactor";
+import { deviceTrusted, totpEnabled, trustDevice } from "../services/twoFactor";
 
 const usesPassword = (c: Ctx) => fail(c, 404, "password_sign_in", "this instance signs in with a password: POST /auth/password");
 
 // POST /auth/request-otp {email}
 export async function requestLoginCode(c: Ctx) {
   if (c.env.deps.users) return usesPassword(c);
+  // Per-IP cap on top of the per-email one in sendLoginCode, so one caller cannot mail codes
+  // to unlimited addresses.
+  if (await throttled(c, `request-otp:${clientIp(c)}`, 120, 60 * 60)) return tooMany(c);
   const body = await readBody(c, { email: "string" });
   if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
   try {
@@ -25,11 +29,84 @@ export async function requestLoginCode(c: Ctx) {
   return c.body(null, 202);
 }
 
-// POST /auth/verify-otp {email, code}
+// POST /auth/start {email}: which sign-in path an address takes. Rate limited per IP. Answering
+// whether the address is new reveals account existence to anyone typing emails; that is accepted (the
+// page cannot route new addresses to sign-up otherwise), and the reply carries nothing else.
+export async function startLogin(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `start:${clientIp(c)}`, 120, 60 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string" });
+  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
+  return c.json(await emailAuth.addressStatus(c.env.deps, body.email));
+}
+
+// POST /auth/sign-up {email, salt, kdf_*, auth_key, kek}: stages a new account's password material
+// and emails its first code; nothing is written for the address until the code proves the inbox.
+// Answers with the challenge for the code step. The recovery key is shown once, at the code step.
+export async function signUp(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signup:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { ...NEW_PASSWORD, email: "string" });
+  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email and the new password's keys required");
+  try {
+    const done = await emailAuth.startSignup(c.env.deps, body.email, newPassword(body));
+    return c.json({ challenge: done.challenge, next: "email_code", ...(done.recoveryKey ? { recovery_key: done.recoveryKey } : {}) });
+  } catch (err) {
+    if (err instanceof Conflict) return fail(c, 409, "account_exists", err.message);
+    return passwordFailure(c, err);
+  }
+}
+
+// POST /auth/sign-up/verify {challenge, code, kek}: the emailed code, proving the inbox. Answers with
+// the challenge for the authenticator step plus the new secret and its otpauth:// link for the QR code.
+export async function verifySignUp(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signup-verify:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", kek: "string" });
+  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
+  try {
+    const done = await emailAuth.verifySignupCode(c.env.deps, body.challenge, body.code, body.kek);
+    return c.json({ challenge: done.challenge, next: "totp", secret: done.secret, uri: done.uri, recovery_key: done.recoveryKey });
+  } catch (err) {
+    if (err instanceof Conflict) return fail(c, 409, "account_exists", err.message);
+    if (err instanceof passwords.Expired) return passwordFailure(c, err);
+    if (err instanceof Forbidden) return fail(c, 401, "invalid_code", err.message);
+    if (err instanceof Invalid || err instanceof RateLimited) return passwordFailure(c, err);
+    return fail(c, 401, "invalid_code", "invalid or expired code");
+  }
+}
+
+// POST /auth/sign-up/totp {challenge, code, kek}: a code from the new authenticator. Starts the first
+// session, holding the new key.
+export async function confirmSignUpTotp(c: Ctx) {
+  if (c.env.deps.users) return passwordsOff(c);
+  if (await throttled(c, `signup-totp:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", kek: "string" });
+  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
+  try {
+    const done = await emailAuth.confirmSignupTotp(c.env.deps, body.challenge, body.code, body.kek);
+    return signedInReply(c, done.userId, done.userKey);
+  } catch (err) {
+    if (err instanceof passwords.Expired) return passwordFailure(c, err);
+    if (err instanceof Forbidden) return fail(c, 401, "invalid_code", err.message);
+    if (err instanceof Invalid || err instanceof RateLimited) return passwordFailure(c, err);
+    return fail(c, 401, "invalid_code", "invalid or expired code");
+  }
+}
+
+// POST /auth/verify-otp {email, code, device_token?}: the emailed code. New addresses sign up first, so
+// this step answers 404 for them. With two-step sign-in on (and no remembered device) it answers
+// {challenge, next: "totp"} instead of tokens: no session exists yet.
 export async function verifyLoginCode(c: Ctx) {
   if (c.env.deps.users) return usesPassword(c);
-  const body = await readBody(c, { email: "string", code: "string" });
+  // Per-IP throttle before the account check, so this handler is not an unthrottled
+  // account-existence oracle (the 404 below) or a free OTP guessing endpoint.
+  if (await throttled(c, `otp-verify:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { email: "string", code: "string", device_token: "string" });
   if (!body || !isEmail(body.email) || !body.code) return fail(c, 400, "invalid_request", "email and code required");
+  if (!(await hasAccount(c.env.deps, body.email))) {
+    return fail(c, 404, "account_not_found", "no account uses this email; start from the sign-in page to make one");
+  }
   let userId: string;
   try {
     userId = await checkLoginCode(c.env.deps, body.email, body.code);
@@ -37,11 +114,56 @@ export async function verifyLoginCode(c: Ctx) {
     if (err instanceof RateLimited) return fail(c, 429, "rate_limited", "too many attempts; request a new code");
     return fail(c, 401, "invalid_code", "invalid or expired OTP");
   }
-  // Checked after the code, so this answer can't be used to learn who has a password without their inbox.
-  if (await passwords.hasPassword(c.env.deps, body.email)) {
-    return fail(c, 409, "password_required", "this account signs in with its password, then the emailed code");
+  if ((await totpEnabled(c.env.deps.db, userId)) && !(await deviceTrusted(c.env.deps.db, userId, body.device_token))) {
+    return c.json({ challenge: await emailAuth.startLoginChallenge(c.env.deps, userId, body.email.trim().toLowerCase()), next: "totp" });
   }
   return c.json(tokensReply(await startSession(c.env.deps.db, userId)));
+}
+
+// POST /auth/verify-totp {challenge, code, remember_device}: the authenticator code for an existing
+// account, or the recovery key (for a lost phone, which turns two-step sign-in off). With
+// remember_device, and the person's setting on, the reply carries a device_token.
+export async function verifyLoginTotp(c: Ctx) {
+  if (c.env.deps.users) return usesPassword(c);
+  if (await throttled(c, `verify-totp:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", remember_device: "boolean" });
+  if (!body?.challenge || !body.code) return fail(c, 400, "invalid_request", "challenge and code required");
+  const deps = c.env.deps;
+  try {
+    const done = await emailAuth.verifyLoginTotp(deps, body.challenge, body.code);
+    const remember = body.remember_device && !done.usedRecoveryCode
+      && Boolean((await deps.db.one(`SELECT remember_devices FROM users WHERE id = $1`, [done.userId]))?.remember_devices);
+    const extra: Record<string, unknown> = { used_recovery_code: done.usedRecoveryCode };
+    if (remember) extra.device_token = await trustDevice(deps.db, done.userId);
+    return signedInReply(c, done.userId, done.userKey, extra);
+  } catch (err) {
+    if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
+    if (err instanceof Forbidden) return fail(c, 401, "invalid_code", err.message);
+    if (err instanceof Invalid || err instanceof RateLimited) return passwordFailure(c, err);
+    throw err;
+  }
+}
+
+// POST /auth/password-login {email, kek}: the password bridge for legacy accounts whose
+// authenticator predates passwordless sign-in. A correct password opens the account key, backfills
+// the server-sealed authenticator copy and answers {challenge, next: "totp"} when two-step sign-in
+// is on; otherwise it signs in holding the key. Every credential failure is the same generic reply.
+export async function passwordLogin(c: Ctx) {
+  if (c.env.deps.users) return usesPassword(c);
+  const body = await readBody(c, { email: "string", kek: "string" });
+  const normalizedEmail = body?.email.trim().toLowerCase() ?? "";
+  if (await throttled(c, `password-login:${clientIp(c)}:${normalizedEmail}`, 15, 15 * 60)) return tooMany(c);
+  if (await throttled(c, `password-login-email:${normalizedEmail}`, 15, 15 * 60)) return tooMany(c);
+  if (!body || !isEmail(body.email) || !body.kek) return fail(c, 400, "invalid_request", "email and kek required");
+  try {
+    const done = await emailAuth.passwordLogin(c.env.deps, body.email, body.kek);
+    if (done.challenge) return c.json({ challenge: done.challenge, next: "totp" });
+    return signedInReply(c, done.userId, done.userKey);
+  } catch (err) {
+    if (err instanceof Forbidden) return fail(c, 401, "invalid_password", "Email or password didn't work. Check both and try again.");
+    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
+    return passwordFailure(c, err);
+  }
 }
 
 const passwordsOff = (c: Ctx) => fail(c, 404, "not_found", "this instance signs in with a password: POST /auth/password");
@@ -74,76 +196,6 @@ async function signedInReply(c: Ctx, userId: string, userKey: Uint8Array | null,
   const deps = c.env.deps;
   const tokens = tokensReply(await startSession(deps.db, userId, { userKey }));
   return c.json({ ...tokens, two_factor: await totpEnabled(deps.db, userId), ...extra });
-}
-
-// POST /auth/prelogin {email}: the salt and Argon2id settings for this email's password.
-export async function prelogin(c: Ctx) {
-  if (c.env.deps.users) return passwordsOff(c);
-  if (await throttled(c, `prelogin:${clientIp(c)}`, 120, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { email: "string" });
-  if (!body || !isEmail(body.email)) return fail(c, 400, "invalid_request", "valid email required");
-  return c.json(await passwords.prelogin(c.env.deps, body.email));
-}
-
-// POST /auth/sign-in {email, auth_key}: checks the password's auth key, then emails a code.
-export async function signIn(c: Ctx) {
-  if (c.env.deps.users) return passwordsOff(c);
-  if (await throttled(c, `signin:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
-  const body = await readBody(c, { email: "string", auth_key: "string" });
-  if (!body || !isEmail(body.email) || !body.auth_key) return fail(c, 400, "invalid_request", "email and auth_key required");
-  try {
-    const challenge = await passwords.startSignIn(c.env.deps, body.email, body.auth_key);
-    return c.json({ challenge, next: "email_code" });
-  } catch (err) {
-    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
-    if (err instanceof Invalid || err instanceof Forbidden) return fail(c, 401, "invalid_credentials", "wrong email or password");
-    console.error(`password sign-in failed: ${(err as Error).message}`);
-    return fail(c, 500, "delivery_failed", "unable to send the email code");
-  }
-}
-
-// POST /auth/sign-in/verify {challenge, code, kek, device_token}: the emailed code. Answers with tokens,
-// or {next: "totp"} when the authenticator code comes next.
-export async function verifySignIn(c: Ctx) {
-  if (c.env.deps.users) return passwordsOff(c);
-  if (await throttled(c, `signin-verify:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
-  const body = await readBody(c, { challenge: "string", code: "string", kek: "string", device_token: "string" });
-  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
-  let step;
-  try {
-    step = await passwords.verifyEmailCode(c.env.deps, body.challenge, body.code, body.kek, body.device_token);
-  } catch (err) {
-    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", "too many attempts; sign in again");
-    if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
-    if (err instanceof Invalid || err instanceof Forbidden) return fail(c, 401, "invalid_credentials", "wrong email or password");
-    return fail(c, 401, "invalid_code", "invalid or expired code");
-  }
-  if (step.next === "totp") return c.json({ challenge: body.challenge, next: "totp" });
-  return signedInReply(c, step.userId, step.userKey);
-}
-
-// POST /auth/sign-in/totp {challenge, code, kek, remember_device}: the authenticator code, or a recovery
-// code. With remember_device, and the person's setting on, the reply carries a device_token.
-export async function verifySignInTotp(c: Ctx) {
-  if (c.env.deps.users) return passwordsOff(c);
-  if (await throttled(c, `signin-totp:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
-  const body = await readBody(c, { challenge: "string", code: "string", kek: "string", remember_device: "boolean" });
-  if (!body?.challenge || !body.code || !body.kek) return fail(c, 400, "invalid_request", "challenge, code and kek required");
-  const deps = c.env.deps;
-  let step;
-  try {
-    step = await passwords.verifyTotpCode(deps, body.challenge, body.code, body.kek);
-  } catch (err) {
-    if (err instanceof RateLimited) return fail(c, 429, "rate_limited", err.message);
-    if (err instanceof passwords.Expired) return fail(c, 401, "expired", err.message);
-    if (err instanceof Forbidden) return fail(c, 401, "invalid_code", err.message);
-    return passwordFailure(c, err);
-  }
-  const remember = body.remember_device && !step.usedRecoveryCode
-    && Boolean((await deps.db.one(`SELECT remember_devices FROM users WHERE id = $1`, [step.userId]))?.remember_devices);
-  const extra: Record<string, unknown> = { used_recovery_code: step.usedRecoveryCode };
-  if (remember) extra.device_token = await trustDevice(deps.db, step.userId);
-  return signedInReply(c, step.userId, step.userKey, extra);
 }
 
 // GitHub sign-in is off on users-file instances (their admin owns the user list) and wherever the
@@ -180,6 +232,7 @@ export async function finishGitHub(c: Ctx) {
 // password (making the key pair and a recovery key) or changes it. Answers with new tokens whose session
 // holds the key, and the recovery key when one was made.
 export async function setAccountPassword(c: Ctx) {
+  if (await throttled(c, `password-change:${c.get("userId")}`, 20, 15 * 60)) return tooMany(c);
   const body = await readBody(c, { ...NEW_PASSWORD, current_auth_key: "string", current_kek: "string" });
   if (!body) return fail(c, 400, "invalid_request", "salt, kdf settings, auth_key and kek required");
   try {

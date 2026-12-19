@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { Gauge } from "lucide-react";
+import { OperatorNavLink } from "@/components/sidebar-nav";
 import { upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
 
@@ -22,16 +22,17 @@ export default async function OperatorLink() {
   // screen is not worth taking the dashboard down for.
   const response = await upstream("/admin/whoami", {
     headers: { Authorization: `Bearer ${session.access}` },
+    signal: AbortSignal.timeout(1500),
   }).catch(() => null);
   if (!response?.ok) return null;
 
   return (
     <>
       <span className="sidebar-label">Operator</span>
-      <Link href="/admin" title="Instance">
-        <Gauge />
+      <OperatorNavLink>
+        <Gauge aria-hidden="true" />
         <span className="nav-label">Instance</span>
-      </Link>
+      </OperatorNavLink>
     </>
   );
 }

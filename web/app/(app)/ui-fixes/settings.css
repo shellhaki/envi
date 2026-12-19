@@ -1,0 +1,108 @@
+/* settings: owned by the settings agent. Use design tokens only. */
+
+/* Section nav links meet the 40px touch target at every width. */
+.settings-page aside a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Name and its state badge share one row. */
+.key-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Loading rows hold the final row height (12px padding + 13px name + 3px gap
+   + ~17px small + 12px padding) so the list does not jump when keys land. */
+.key-list.key-skeleton li {
+  min-height: 57px;
+  background: var(--surface-2);
+}
+
+/* Empty state: dashed frame, title, one sentence why. The New API key button
+   above stays the one primary action. */
+.key-empty {
+  margin: 16px 0 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  text-align: center;
+  color: var(--text);
+}
+.key-empty span {
+  color: var(--muted);
+}
+
+/* A failed load says what failed and offers the retry in place of the list,
+   so it never reads as an empty account. */
+.key-error {
+  margin: 16px 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  background: var(--surface-2);
+}
+.key-error p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* Expired keys stay at full opacity: the badge next to the name and the
+   danger-coloured meta carry the state, not dimming. */
+.key-list li.expired {
+  opacity: 1;
+}
+.key-list li.expired .key-name small {
+  color: var(--danger);
+}
+
+/* The one-time secret receives focus on reveal, so keep its ring visible. */
+.key-reveal:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  /* Rows stack at this width: 12 + 33 (name/meta) + 16 (gap) + 44 (button)
+     + 12 padding. */
+  .key-list.key-skeleton li {
+    min-height: 117px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* The section nav is a horizontal strip here: keep every link one line and
+     44px tall. No mask fade: it would stay faded over the last link even
+     fully scrolled, reading as disabled. */
+  .settings-page aside a {
+    flex: none;
+    white-space: nowrap;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .settings-page .button {
+    min-height: 44px;
+  }
+  /* ThemeToggle (.icon-button) and the sign-out button are not .button, so
+     raise them to the same 44px floor explicitly. */
+  .settings-page .icon-button,
+  .settings-signout button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .settings-page .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}

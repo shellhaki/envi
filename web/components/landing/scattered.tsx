@@ -6,7 +6,7 @@ const PLACES = [
   { icon: <MessageSquare />, name: "Team chat", tag: "sk_live_51H…", x: 9, y: 16 },
   { icon: <Mail />, name: "Email", tag: "Fwd: prod keys", x: 80, y: 12 },
   { icon: <FileText />, name: ".env", tag: "4 copies", x: 3, y: 52 },
-  { icon: <TerminalSquare />, name: "Shell history", tag: "export DB_PASS=…", x: 86, y: 50 },
+  { icon: <TerminalSquare />, name: "Shell history", tag: "export DB_PASS=…", x: 86, y: 68 },
   { icon: <StickyNote />, name: "Sticky note", tag: "admin / hunter2", x: 22, y: 80 },
   { icon: <NotebookText />, name: "Team wiki", tag: "API keys (old)", x: 72, y: 82 },
 ];
@@ -25,6 +25,10 @@ function arc(x: number, y: number) {
   return `M ${sx} ${sy} Q ${(sx + ex) / 2 + bend} ${(sy + ey) / 2 - Math.abs(bend)} ${ex} ${ey}`;
 }
 
+// Arc paths are fixed per tile; compute them once at module load instead of
+// rebuilding the same strings on every render.
+const ARCS = PLACES.map((p) => arc(p.x, p.y));
+
 export default function Scattered() {
   return (
     <section className="lp-scatter" aria-labelledby="scatter-title">
@@ -36,15 +40,15 @@ export default function Scattered() {
             <stop offset="1" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {PLACES.map((p) => <path key={p.name} d={arc(p.x, p.y)} />)}
+        {PLACES.map((p, i) => <path key={p.name} d={ARCS[i]} />)}
       </svg>
 
       <ul className="lp-scatter-tiles" aria-label="Places secrets end up">
         {PLACES.map((p, i) => (
           <li key={p.name} className={p.x > 50 ? "right" : undefined} style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${i * -1.1}s` }}>
-            <span className="lp-scatter-icon" title={p.name}>{p.icon}<i aria-hidden="true" /></span>
+            <span className="lp-scatter-icon">{p.icon}<i aria-hidden="true" /></span>
+            <span className="lp-scatter-name">{p.name}</span>
             <span className="lp-scatter-tag">{p.tag}</span>
-            <span className="sr-only">{p.name}</span>
           </li>
         ))}
       </ul>

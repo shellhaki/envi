@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { app } from "../src/app";
 import { canAnnounce, canManage, operator, signedIn } from "../src/middleware";
 import { instanceAdmin } from "../src/routes/instance";
+import { vaultOwner } from "../src/routes/vault";
 
 // docs/ENDPOINTS.md is the API contract. Each row: | METHOD | `path` | middleware | input | description |
 function documented() {
@@ -36,6 +37,7 @@ test("the documented middleware is the middleware that runs", () => {
     Signature: [],
     Auth: [signedIn],
     Owner: [signedIn],
+    "signedIn, vaultOwner": [signedIn, vaultOwner],
     Operator: [signedIn, operator],
     Manage: [signedIn, operator, canManage],
     Announce: [signedIn, operator, canAnnounce],
@@ -44,7 +46,7 @@ test("the documented middleware is the middleware that runs", () => {
   const routes = served();
   for (const { route, middleware } of documented()) {
     const chain = routes.get(route)!;
-    const guards = chain.filter((h) => [signedIn, operator, canManage, canAnnounce, instanceAdmin].includes(h as never));
+    const guards = chain.filter((h) => [signedIn, operator, canManage, canAnnounce, instanceAdmin, vaultOwner].includes(h as never));
     expect({ route, guards }).toEqual({ route, guards: needs[middleware] });
   }
 });

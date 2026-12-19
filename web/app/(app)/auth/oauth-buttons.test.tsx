@@ -36,9 +36,18 @@ describe("oauth buttons markup", () => {
     }
   });
 
-  test("shows only icons, naming each provider for screen readers", () => {
-    expect(markup(true)).toContain('aria-label="Continue with GitHub"');
-    expect(markup(true)).not.toContain(">Continue with");
+  test("labels every provider button in full", () => {
+    expect(markup(true)).toContain(">Continue with GitHub<");
+    expect(markup(true)).toContain(">Continue with Google<span");
+  });
+
+  test("disabled placeholders say coming soon to assistive tech, not only in the title", () => {
+    const html = markup(false);
+    expect(html).toContain('aria-describedby="github-coming-soon"');
+    expect(html).toContain('id="github-coming-soon"');
+    expect(html).toContain('aria-describedby="google-coming-soon"');
+    expect(html).toContain('id="google-coming-soon"');
+    expect(html.split("(coming soon)").length - 1).toBe(2);
   });
 
   test("keeps the marks decorative", () => {

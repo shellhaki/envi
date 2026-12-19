@@ -22,8 +22,17 @@ export async function sendLoginCode(deps: Deps, rawEmail: string): Promise<void>
   await deps.mailer.send(codeEmail(rawEmail.trim(), code));
 }
 
-// checkLoginCode verifies the code and returns the user ID, creating the account on first login.
-// A wrong guess leaves the code usable; a right one uses it up.
+// hasAccount says whether an address already belongs to someone. Sign-in starts here for existing
+// accounts; new addresses go through sign-up first, so verify-otp never creates one.
+export async function hasAccount(deps: Deps, rawEmail: string): Promise<boolean> {
+  const row = await deps.db.one(`SELECT 1 FROM users WHERE lower(email) = $1`, [normalise(rawEmail)]);
+  return Boolean(row);
+}
+
+// checkLoginCode verifies the code and returns the user ID, creating the bare account when it has none
+// yet (sign-up reaches this only after proving the inbox, so committing its password and keys in
+// verifySignupCode is the write that the proof allows). A wrong guess leaves the code usable; a
+// right one uses it up.
 export async function checkLoginCode(deps: Deps, rawEmail: string, code: string): Promise<string> {
   const email = normalise(rawEmail);
   const guesses = await deps.redis.incr(`otp:try:${email}`, CODE_SECONDS);
@@ -31,9 +40,20 @@ export async function checkLoginCode(deps: Deps, rawEmail: string, code: string)
 
   const stored = await deps.redis.get(`otp:${email}`);
   if (!stored || !equalHex(stored, await sha256Hex(code.trim()))) throw new Error("invalid or expired OTP");
+  // Single-use even under concurrency: a get-compare-delete lets two in-flight requests both
+  // read the code before either deletes it. claimOnce makes only the first correct presenter
+  // proceed; the rest are refused as if the code were gone.
+  if (!(await claimOnce(deps.redis, `otp:take:${email}:${stored}`, CODE_SECONDS))) throw new Error("invalid or expired OTP");
   await deps.redis.del(`otp:${email}`);
   await deps.redis.del(`otp:try:${email}`);
   return findOrCreateAccount(deps, email);
+}
+
+// claimOnce atomically spends one allowance for a key: true only for the first caller. It rides
+// on Redis's INCR (atomic in Upstash, Bun's Redis and the in-memory implementation alike), so
+// no Lua or extra Redis surface is needed to make a read-compare-delete single-use.
+export async function claimOnce(redis: Deps["redis"], key: string, ttlSeconds: number): Promise<boolean> {
+  return (await redis.incr(key, ttlSeconds)) === 1;
 }
 
 function normalise(email: string) {

@@ -1,0 +1,47 @@
+/* docs-shell: owned by the docs-shell agent. Overrides for docs.css, imported
+   after it in app/docs/layout.tsx. Design tokens only — no new colors,
+   radii, or shadows. */
+.docs-search input:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.docs-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, auto); white-space: nowrap; border: 0;
+}
+.doc-tab-panel[hidden] { display: none; }
+
+.doc-tab-panel:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Long from/to labels wrap inside the frame instead of clipping past it at
+   narrow widths; the frame itself can still scroll internally if needed. */
+.doc-diagram { overflow-x: auto; }
+.doc-diagram-node { white-space: normal; overflow-wrap: anywhere; }
+
+/* The TOC rail only takes a column (and its gap) when it is rendered.
+   Base template keeps the audit's auto third track; :has restores the
+   fixed 208px rail when populated and drops the third track entirely
+   (including its gap) when the aside is absent. */
+.docs-shell { grid-template-columns: 248px minmax(0, 1fr) auto; }
+.docs-shell:has(> .docs-toc) { grid-template-columns: 248px minmax(0, 1fr) 208px; }
+.docs-shell:not(:has(> .docs-toc)) { grid-template-columns: 248px minmax(0, 1fr); }
+
+@media (max-width: 1180px) {
+  .docs-shell,
+  .docs-shell:has(> .docs-toc),
+  .docs-shell:not(:has(> .docs-toc)) { grid-template-columns: 232px minmax(0, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .docs-shell,
+  .docs-shell:has(> .docs-toc),
+  .docs-shell:not(:has(> .docs-toc)) { grid-template-columns: minmax(0, 1fr); }
+  .docs-menu-button { width: 40px; height: 40px; }
+  button.icon-button { min-width: 40px; min-height: 40px; }
+}

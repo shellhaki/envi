@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { accessExpired, createSession, readSession } from "./web-session";
+import { accessExpired, createSession, readSession, sessionOptions } from "./web-session";
 
 const original = process.env.ENVI_SESSION_SECRET;
 afterEach(() => { process.env.ENVI_SESSION_SECRET = original; });
@@ -20,6 +20,14 @@ describe("web session", () => {
     const session = readSession(createSession("access", "refresh", 900));
     expect(session?.access).toBe("access");
     expect(session?.refresh).toBe("refresh");
+  });
+
+  test("sends the session cookie on a cross-site top-level GET return", () => {
+    // Returning from the Paystack hosted checkout is a cross-site top-level GET.
+    // A Strict cookie is never sent on it, so the dashboard saw no session
+    // and bounced a still-signed-in user to /auth. Lax is sent on top-level
+    // GET navigations while staying withheld on cross-site POSTs.
+    expect(sessionOptions.sameSite).toBe("lax");
   });
 
   test("rejects tampering", () => {

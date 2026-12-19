@@ -23,6 +23,7 @@ func (m *memoryStore) Load() (Tokens, error)        { return m.tokens, nil }
 func (m *memoryStore) Clear() error                 { m.tokens = Tokens{}; m.cleared = true; return nil }
 func (m *memoryStore) SaveUserKey(key []byte) error { m.key = key; return nil }
 func (m *memoryStore) LoadUserKey() ([]byte, error) { return m.key, nil }
+func (m *memoryStore) ClearUserKey() error          { m.key = nil; return nil }
 
 func TestAuthenticate(t *testing.T) {
 	var requested, verified bool
@@ -50,6 +51,33 @@ func TestAuthenticate(t *testing.T) {
 	// expires_in must be recorded, or the CLI cannot refresh ahead of expiry.
 	if store.tokens.AccessExpiry.IsZero() || time.Until(store.tokens.AccessExpiry) > 15*time.Minute {
 		t.Fatalf("access expiry = %v", store.tokens.AccessExpiry)
+	}
+}
+
+func TestAuthenticateFollowsTotpStep(t *testing.T) {
+	var totpBody map[string]any
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/request-otp":
+			w.WriteHeader(202)
+		case "/auth/verify-otp":
+			w.Write([]byte(`{"challenge":"ch-1","next":"totp"}`))
+		case "/auth/verify-totp":
+			_ = json.NewDecoder(r.Body).Decode(&totpBody)
+			w.Write([]byte(`{"access_token":"access","refresh_token":"refresh","expires_in":900}`))
+		}
+	}))
+	defer s.Close()
+	store := new(memoryStore)
+	var out bytes.Buffer
+	if e := Authenticate(context.Background(), Client{BaseURL: s.URL}, store, bytes.NewBufferString("123456\n654321\n"), &out, "a@b.com"); e != nil {
+		t.Fatal(e)
+	}
+	if totpBody["challenge"] != "ch-1" || totpBody["code"] != "654321" {
+		t.Fatalf("totp step sent %v", totpBody)
+	}
+	if store.tokens.Access != "access" || store.tokens.Refresh != "refresh" {
+		t.Fatal("auth flow incomplete")
 	}
 }
 

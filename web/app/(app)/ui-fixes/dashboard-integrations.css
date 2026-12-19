@@ -1,0 +1,60 @@
+/* dashboard-integrations: owned by the dashboard-integrations agent. Use design tokens only. */
+
+/* The dashboard layout mounts Workspace after the route's children, and
+   Workspace draws this page too (its own header + panel). Until Workspace
+   treats integrations as an own-route page like billing, hide its duplicate
+   main on this route so there is one Integrations heading. This matches
+   nothing once that guard exists. */
+.product-main:has(> .integrations-page) > main.product-page:not(.integrations-page) { display: none; }
+
+.integrations-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.integrations-breadcrumb li + li::before { content: "/"; margin: 0 8px; color: var(--faint); }
+.integrations-breadcrumb li[aria-current="page"] { color: var(--text-2); font-weight: 500; }
+
+.integrations-page .page-title h1 { margin-top: 0; }
+
+/* Multi-card rows on desktop, one column at phone width, no page overflow. */
+.integration-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+
+.integrations-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.integrations-toolbar .field > span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.integrations-search-field { flex: 1 1 260px; min-width: 0; }
+.integrations-search input { width: 100%; }
+.integrations-filter-field { flex: 0 1 200px; min-width: 0; }
+.integrations-filter-field select { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
+
+.integrations-skeleton { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); }
+.integrations-skeleton .skeleton { background-image: linear-gradient(90deg, var(--surface-3) 0%, var(--surface) 50%, var(--surface-3) 100%); }
+
+.integrations-empty { margin: 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--surface); }
+
+.integrations-error { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 14px; margin: 16px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.integrations-error-icon { flex: none; margin-top: 1px; color: var(--danger); }
+.integrations-error-icon svg { width: 18px; }
+.integrations-error strong { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+.integrations-error p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.integrations-error .button { margin-left: auto; }
+
+.integrations-card h2 { margin: 0; }
+.integrations-card-title { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
+.integrations-card-title:hover { text-decoration: underline; text-underline-offset: 2px; }
+.integrations-card-title svg { width: 14px; flex: none; color: var(--muted); }
+.integrations-card-title:hover svg { color: var(--text); }
+.integrations-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12.5px; }
+
+.integrations-sheet-status { margin: 0; }
+.integrations-sheet-body { display: grid; gap: 12px; color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
+.integrations-sheet-body p { margin: 0; }
+.integrations-sheet-body a { text-decoration: underline; text-underline-offset: 2px; }
+.integrations-sheet-body a:hover { color: var(--text); }
+.integrations-command { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
+.integrations-command .val { color: var(--text); font-weight: 500; }
+.integrations-sheet-close { display: grid; place-items: center; min-width: 36px; min-height: 36px; border-radius: var(--r-sm); }
+.integrations-sheet-close svg { width: 18px; height: 18px; }
+
+@media (max-width: 640px) {
+  .integrations-search-field,
+  .integrations-filter-field { flex: 1 1 100%; }
+  .integrations-page .button { min-height: 40px; }
+  .integrations-error .button { width: 100%; margin-left: 0; }
+}

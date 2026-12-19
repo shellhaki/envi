@@ -1,7 +1,7 @@
 // Every secrets route works for a signed-in person or for a service token.
 // A service token may only touch its own environment, and a read token may not write.
 
-import { Conflict, DekRequired, Forbidden, Invalid, KeyMissing } from "../errors";
+import { Conflict, DekRequired, Forbidden, Invalid, KeyMissing, NotFound } from "../errors";
 import { fail, forbidden, readBody, readStringMap, param, whoOf, type Ctx } from "../http";
 import * as kv from "../services/kv";
 import * as projects from "../services/projects";
@@ -38,8 +38,8 @@ export async function getSnapshot(c: Ctx) {
   try {
     if (isServiceToken(c)) {
       if (!tokenMayRead(c)) return forbidden(c);
-      const values = await secrets.readForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
-      return c.json({ values, revision: await secrets.revision(db, envId) });
+      const snap = await secrets.snapshotForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
+      return c.json(snap);
     }
     // A client that already holds this revision sends its ETag back and gets a 304: no values, no audit event.
     const held = c.req.header("If-None-Match");
@@ -144,6 +144,66 @@ export async function deleteSecret(c: Ctx) {
   return c.body(null, 204);
 }
 
+// POST /environments/:id/secrets/:key/rotate replaces the value with a fresh random one.
+export async function rotateSecret(c: Ctx) {
+  if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
+  try {
+    const revision = await secrets.rotateSecret(c.env.deps, whoOf(c), param(c, "id"), param(c, "key"));
+    return c.json({ revision });
+  } catch (err) {
+    if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof KeyMissing) return keyMissing(c, err);
+    if (err instanceof NotFound) return fail(c, 404, "not_found", "secret not found");
+    return fail(c, 500, "internal", "secret rotate failed");
+  }
+}
+
+// GET /environments/:id/secrets/:key/rotation reads the secret's rotation schedule.
+export async function getRotation(c: Ctx) {
+  const { db } = c.env.deps;
+  if (isServiceToken(c) && !tokenMayRead(c)) return forbidden(c);
+  try {
+    const policy = await secrets.rotationPolicy(db, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), param(c, "key"));
+    return c.json({ enabled: policy.enabled, interval_days: policy.intervalDays, rotated_at: policy.rotatedAt });
+  } catch (err) {
+    if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof NotFound) return fail(c, 404, "not_found", "secret not found");
+    return fail(c, 500, "internal", "rotation unavailable");
+  }
+}
+
+// PUT /environments/:id/secrets/:key/rotation {enabled, interval_days} sets the schedule.
+export async function putRotation(c: Ctx) {
+  // Parse the raw body so omitted fields are distinguishable from explicit false/0: omitting
+  // enabled keeps the stored setting and omitting interval_days keeps the stored interval
+  // (setRotationPolicy treats null as keep), instead of readBody defaults silently disabling
+  // rotation or failing on a defaulted 0 interval.
+  let raw: unknown;
+  try { raw = await c.req.json(); } catch { return fail(c, 400, "invalid_request", "rotation schedule required"); }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail(c, 400, "invalid_request", "rotation schedule required");
+  const body = raw as Record<string, unknown>;
+  const enabledRaw = body.enabled;
+  const intervalRaw = body.interval_days;
+  if ((enabledRaw !== undefined && enabledRaw !== null && typeof enabledRaw !== "boolean")
+    || (intervalRaw !== undefined && intervalRaw !== null && !(typeof intervalRaw === "number" && Number.isInteger(intervalRaw)))) {
+    return fail(c, 400, "invalid_request", "rotation schedule required");
+  }
+  const enabled = typeof enabledRaw === "boolean" ? enabledRaw : null;
+  const intervalDays = typeof intervalRaw === "number" ? intervalRaw : null;
+  if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
+  try {
+    const policy = await secrets.setRotationPolicy(
+      c.env.deps.db, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), param(c, "key"), enabled, intervalDays,
+    );
+    return c.json({ enabled: policy.enabled, interval_days: policy.intervalDays, rotated_at: policy.rotatedAt });
+  } catch (err) {
+    if (err instanceof Forbidden) return forbidden(c);
+    if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
+    if (err instanceof NotFound) return fail(c, 404, "not_found", "secret not found");
+    return fail(c, 500, "internal", "rotation update failed");
+  }
+}
+
 // GET /values?project=&environment= reads an environment by name instead of by ID.
 // A service token always gets its own environment, and is refused if the names say otherwise.
 export async function getValues(c: Ctx) {
@@ -163,8 +223,8 @@ export async function getValues(c: Ctx) {
       return fail(c, 403, "forbidden", `this token reads ${names.projectName}/${names.envName} and nothing else`);
     }
     try {
-      const values = await secrets.readForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
-      return c.json(valuesReply(names.projectName, names.envName, values, await secrets.revision(db, envId)));
+      const snap = await secrets.snapshotForService(c.env.deps, whoOf(c), c.get("serviceId"), envId);
+      return c.json(valuesReply(names.projectName, names.envName, snap.values, snap.revision));
     } catch (err) {
       if (err instanceof KeyMissing) return keyMissing(c, err);
       return fail(c, 500, "internal", "secrets unavailable");

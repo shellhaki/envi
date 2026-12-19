@@ -1,0 +1,9 @@
+/* device: owned by the device agent. Use design tokens only. */
+.device-card { padding: 28px 24px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); }
+.auth-box > p.device-account { margin: 0 0 12px; }
+.device-email { color: var(--text); overflow-wrap: anywhere; }
+.auth-box > p.device-warning { margin: 0 0 20px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); border-radius: var(--r); background: var(--warning-weak); color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.auth-page .theme-toggle { width: 44px; height: 44px; }
+.device-card > .text-link{display:flex;align-items:center;justify-content:center;min-height:40px;width:100%}
+.device-card > form > .text-link{display:flex;align-items:center;justify-content:center;min-height:40px;width:100%;margin-top:18px}
+@media (max-width: 560px) { .device-card { padding: 22px 18px; } }

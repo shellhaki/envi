@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accessExpired, readSession, sessionCookie } from "@/lib/web-session";
 import { CLOUD_URL, DOCS_URL } from "@/lib/site";
+import { vaultOrigin } from "@/lib/vault-origin";
 
 const SITE_HOSTS = ["envisecrets.com", "www.envisecrets.com"];
 const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/settings", "/admin", "/api", "/set-password", "/recover", "/secure-account"];
@@ -16,6 +17,17 @@ const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const host = request.headers.get("host") ?? "";
+
+  const bareHost = host.split(":")[0];
+  if ((bareHost === new URL(vaultOrigin).hostname || bareHost === "vault.localhost") &&
+      (pathname === "/" || pathname === "/app")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/vault/app";
+    return NextResponse.rewrite(url);
+  }
+
+  // The Vault client portal has its own session and works independently of Envi sign-in.
+  if (pathname.startsWith("/portal/")) return NextResponse.next();
 
   // The docs are app/docs, served at the root of their own host: docs.envisecrets.com/cli
   // is app/docs/cli. Locally that host is docs.localhost:3000.
@@ -34,7 +46,6 @@ export function proxy(request: NextRequest) {
 
   // envisecrets.com is the self-hosting site; the hosted dashboard is Envi Cloud. Old links to the
   // dashboard on the main site, such as invitations in past emails, move there with their path.
-  const bareHost = host.split(":")[0];
   if (SITE_HOSTS.includes(bareHost) && CLOUD_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.redirect(new URL(pathname + search, CLOUD_URL), 308);
   }

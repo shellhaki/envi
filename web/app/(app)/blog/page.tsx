@@ -11,18 +11,16 @@ export const metadata: Metadata = {
 export default function Blog() {
   return <div className="site-page">
     <SiteHeader />
-    <main className="changelog blog">
+    <main id="main" tabIndex={-1} className="changelog blog">
       <div className="changelog-head">
-        <span className="kicker">Blog</span>
-        <h1>From the Envi team</h1>
-        <p>What we build, why, and what we got wrong.</p>
+        <h1>Blog</h1>
+        <p>News and write-ups from the people who build Envi.</p>
       </div>
-      {POSTS.map((post) => <article className="blog-card" key={post.slug}>
+      {POSTS.length ? POSTS.map((post) => <article className="blog-card" key={post.slug}>
         <time dateTime={post.date}>{longDate(post.date)}</time>
-        <h2><Link href={`/blog/${post.slug}`}>{post.title}</Link></h2>
+        <h2><Link href={`/blog/${post.slug}`} aria-label={`Read: ${post.title}`}>{post.title}</Link></h2>
         <p>{post.summary}</p>
-        <Link className="text-link" href={`/blog/${post.slug}`}>Read it</Link>
-      </article>)}
+      </article>) : <div className="blog-empty"><h2>No posts yet</h2><p>Nothing has been published. Check back soon.</p></div>}
     </main>
     <SiteFooter />
   </div>;

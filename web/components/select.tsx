@@ -1,8 +1,42 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
 export type SelectOption = { value: string; label: string };
+
+// Pointer-down inside the menu must not move focus off the trigger (the
+// option being picked unmounts with the menu; focus stays put until pick
+// puts it back). Module-level so memoized rows keep a stable handler.
+const preventMenuPointerDefault = (e: React.PointerEvent) => e.preventDefault();
+
+// Memoized so arrowing/hovering re-renders only the two options whose
+// active flag flips, not the whole list.
+const SelectOptionRow = memo(function SelectOptionRow({
+  option, index, isActive, isSelected, menuId, onHover, onPick,
+}: {
+  option: SelectOption;
+  index: number;
+  isActive: boolean;
+  isSelected: boolean;
+  menuId: string;
+  onHover: (index: number) => void;
+  onPick: (option: SelectOption) => void;
+}) {
+  return (
+    <div
+      id={menuId + "-option-" + index}
+      className={"select-option" + (isActive ? " active" : "")}
+      role="option"
+      aria-selected={isSelected}
+      onMouseEnter={() => onHover(index)}
+      onPointerDown={preventMenuPointerDefault}
+      onClick={() => onPick(option)}
+    >
+      <Check className="select-check" aria-hidden="true" />
+      <span className="select-label">{option.label}</span>
+    </div>
+  );
+});
 
 /**
  * A styled replacement for <select>. The native element renders an OS-drawn
@@ -26,8 +60,10 @@ export default function Select({
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menuId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
 
-  const selected = options.find((o) => o.value === value);
+  const selected = useMemo(() => options.find((o) => o.value === value), [options, value]);
   const close = useCallback(() => setOpen(false), []);
   // Seed the highlight when opening rather than syncing it from an effect —
   // an effect would set state during render-commit for no added benefit.
@@ -47,29 +83,57 @@ export default function Select({
       if (e.key === "Escape") { e.stopPropagation(); close(); }
     }
     document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKey);
+    // Capture phase: a bubble-phase listener at document runs after a
+    // dialog's React synthetic onKeyDown at the root, so Escape inside a
+    // Select in a dialog would close the dialog first. Capture runs before
+    // the React root while the menu is open.
+    document.addEventListener("keydown", onKey, { capture: true });
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, { capture: true });
     };
   }, [open, close]);
+
+  // Disabling while open dismisses the menu: its options must not stay
+  // pickable (pick() also guards, so a raced click cannot fire onChange).
+  useEffect(() => { if (disabled && open) queueMicrotask(() => close()); }, [disabled, open, close]);
 
   // Keep the highlighted option in view when arrowing through a long list.
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelectorAll<HTMLElement>(".select-option")[active]?.scrollIntoView({ block: "nearest" });
+    // Menu children are the options in order, so the active one is an
+    // index away — no need to collect the whole list on every arrow
+    // press. "instant" keeps it in view on the keypress frame instead
+    // of smooth-scrolling after the highlight.
+    menu.current?.children[active]?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
   }, [open, active]);
 
-  function pick(option: SelectOption) {
+  const pick = useCallback((option: SelectOption) => {
+    if (disabled) return;
     onChange?.(option.value);
     close();
-  }
+    // The option being picked unmounts with the menu; put focus back on the
+    // trigger so keyboard users are not dropped at the top of the page.
+    trigger.current?.focus();
+  }, [disabled, onChange, close]);
+  const hoverOption = useCallback((index: number) => setActive(index), []);
 
   function onTriggerKey(e: React.KeyboardEvent) {
-    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+    // Escape/Tab are handled here in React (not only via the document
+    // listener): synthetic stopPropagation at the trigger prevents an
+    // ancestor dialog handler from closing the whole dialog, and Tab must
+    // dismiss the menu without trapping focus.
+    if (e.key === "Escape" && open) { e.stopPropagation(); e.preventDefault(); close(); return; }
+    if (e.key === "Tab" && open) { close(); return; }
+    if (["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"].includes(e.key)) {
+      // Home/End jump within the open menu; closed, they keep their default.
+      if ((e.key === "Home" || e.key === "End") && !open) return;
       e.preventDefault();
       if (!open) { openMenu(); return; }
       if (e.key === "Enter" || e.key === " ") { const o = options[active]; if (o) pick(o); return; }
+      if (options.length === 0) return;
+      if (e.key === "Home") { setActive(0); return; }
+      if (e.key === "End") { setActive(options.length - 1); return; }
       setActive((i) => {
         const next = e.key === "ArrowDown" ? i + 1 : i - 1;
         return (next + options.length) % options.length;
@@ -78,38 +142,40 @@ export default function Select({
   }
 
   return (
-    <div className="select" ref={root}>
+    <div className="select" ref={root} onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(); }}>
       {name && <input type="hidden" name={name} value={value ?? ""} />}
       <button
         type="button"
+        ref={trigger}
         className={`select-trigger${selected ? "" : " placeholder"}`}
         onClick={() => { if (disabled) return; if (open) close(); else openMenu(); }}
         onKeyDown={onTriggerKey}
         disabled={disabled}
+        role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={menuId}
+        aria-activedescendant={open && options[active] ? `${menuId}-option-${active}` : undefined}
         aria-label={ariaLabel}
       >
         <span className="select-value">{selected?.label ?? placeholder}</span>
-        <ChevronDown className="select-caret" />
+        <ChevronDown className="select-caret" aria-hidden="true" />
       </button>
 
       {open && (
-        <div className="select-menu" role="listbox" ref={menu} aria-label={ariaLabel}>
+        <div className="select-menu" role="listbox" id={menuId} ref={menu} aria-label={ariaLabel}>
           {options.length === 0 && <div className="select-option" aria-disabled="true">No options</div>}
           {options.map((option, i) => (
-            <button
-              type="button"
+            <SelectOptionRow
               key={option.value}
-              className={`select-option${i === active ? " active" : ""}`}
-              role="option"
-              aria-selected={option.value === value}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(option)}
-            >
-              <Check className="select-check" />
-              <span className="select-label">{option.label}</span>
-            </button>
+              option={option}
+              index={i}
+              isActive={i === active}
+              isSelected={option.value === value}
+              menuId={menuId}
+              onHover={hoverOption}
+              onPick={pick}
+            />
           ))}
         </div>
       )}

@@ -1,0 +1,20 @@
+/* auth: owned by the auth agent. Use design tokens only. */
+.auth-form .check input{width:16px;height:16px;padding:0;border:0;border-radius:4px;accent-color:var(--text);flex:none}
+.oauth-button:disabled{opacity:.55;color:var(--muted)}
+.oauth-stack .form-note{text-align:center}
+.auth-body>.text-link,.auth-form>.link-button{min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:0 12px}
+.auth-step-head{text-align:center}
+.auth-step-head h2{margin:0 0 8px;font-size:20px;letter-spacing:var(--tracking-tight)}
+.auth-step-head p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.auth-step-head h2:focus{outline:2px solid var(--text);outline-offset:4px;border-radius:var(--r-sm)}
+.auth-body>small{color:var(--muted);font-size:12px}
+.auth-body>h1+.form-error{margin:-12px 0 16px;text-align:center}
+.auth-split-solo{grid-template-columns:minmax(0,580px);justify-content:center}
+.copy-command-error{margin:0;padding:10px 14px}
+/* Snappy auth feedback. The error slot always reserves one line, so the submit button
+   never jumps when an error lands (the only visible delta: the button sits one line
+   lower than before). The spinner stays on transform only, and the focus ring
+   appears instantly instead of repainting a transitioning shadow. */
+.auth-form .auth-error-slot{min-height:1.5em;line-height:1.5}
+.auth-form .spinner{will-change:transform}
+.auth-form input{transition:border-color .15s ease}

@@ -1,0 +1,39 @@
+/* shared-components: owned by the shared-components agent. Use design tokens only. */
+
+/* Sheet (.sheet-dialog scopes these so other .dialog forms keep scrolling as before):
+   the header holds title + subtitle + close and stays put; only the body scrolls. */
+.dialog.sheet-dialog { overflow: hidden; }
+.sheet-dialog > header { flex: none; align-items: flex-start; }
+.sheet-dialog .sheet-head-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* Close button: the final bordered 36px box (40px on coarse/<=900px below),
+   raised to .dialog.sheet-dialog (0,3,0) so it beats the .dialog header
+   button shape in consistency.css (0,1,2) without a re-assertion war;
+   consistency.css no longer re-declares this button. */
+.dialog.sheet-dialog .sheet-close {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center;
+  margin: 0; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--surface); color: var(--text-2); cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.dialog.sheet-dialog .sheet-close:hover { background: var(--surface-2); border-color: var(--line-strong); color: var(--text); }
+.dialog.sheet-dialog .sheet-close:disabled { opacity: .45; cursor: not-allowed; }
+.dialog.sheet-dialog .sheet-close:disabled:hover { background: var(--surface); border-color: var(--line); color: var(--text-2); }
+@media (max-width: 900px), (pointer: coarse) {
+  .dialog.sheet-dialog .sheet-close { width: 40px; height: 40px; }
+}
+/* Programmatic focus (busy sheet, no autoFocus child) must show where focus
+   landed; inset so the ring is not clipped by the backdrop padding at 390px. */
+.sheet-dialog:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.sheet-dialog .dialog-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.sheet-dialog .dialog-body > .button:last-child,
+.sheet-dialog .dialog-body > .dialog-actions:last-child { margin-top: auto; flex: none; }
+.sheet-dialog .dialog-body > .button:last-child { min-height: 44px; }
+
+/* Toast: a 40px dismiss target in --muted, negative margins keep the toast's
+   11px/10px padding alignment. */
+.toast .toast-close { width: 40px; height: 40px; margin: -9px -8px -9px 0; color: var(--muted); }
+
+/* Loader: the label is visible (not sr-only), so the wait reads as loading
+   even when reduced motion stops the bar/dots animation. */
+.loader { gap: 10px; }
+.loader-label { font-size: 13px; color: var(--muted); letter-spacing: var(--tracking-body); }

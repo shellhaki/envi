@@ -157,7 +157,7 @@ term = box(0, 560, 240, 100, "Terminal\nenvi CLI", "#e7f5ff")
 frame(340, 40, 560, 960, "Cloudflare Workers", "#fff4e6", size=20)
 frame(370, 100, 500, 300, "envi-web · Next.js on Workers (OpenNext)", "#d0ebff", size=20)
 docs = box(390, 150, 460, 70, "Docs\ndocs.envisecrets.com")
-dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\n/api/envi proxy")
+dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\nVault: vault.envisecrets.com\n/api/envi proxy")
 text(370, 420, "make deploy-web", 16, GREY)
 
 live = box(370, 460, 500, 90, "ProjectLive · Durable Object (server/src/live.ts)\none per project: holds watching apps' WebSockets,\nsays \"changed\" after a write")
@@ -170,7 +170,7 @@ pg = box(985, 350, 270, 170, "Neon Postgres\nserverless driver\nusers, projects,
 rd = box(985, 590, 270, 170, "Upstash Redis\nREST\nlogin codes,\nrate limits", shape="ellipse")
 
 text(1360, 60, "OUTSIDE SERVICES", 20, GREY)
-bachs = box(1360, 120, 260, 100, "Bachs\npayments (USD / NGN)", "#e5dbff")
+paystack = box(1360, 120, 260, 100, "Paystack\npayments (USD / NGN)", "#e5dbff")
 resend = box(1360, 860, 260, 90, "Resend\nemail", "#e5dbff")
 gh = box(0, 1060, 520, 120, "GitHub\nActions: test, then deploy\nReleases: CLI binaries", "#e5dbff")
 
@@ -186,7 +186,7 @@ arrow([(244, 640), (300, 640), (300, 930), (366, 930)], "curl | sh", start=term,
 arrow([(874, 690), (981, 435)], "SQL over\nWebSocket", start=api, end=pg, both=True)
 arrow([(874, 730), (981, 675)], "HTTPS", start=api, end=rd, both=True)
 arrow([(874, 630), (940, 630), (940, 170), (1356, 170)], "checkout, charges\nwebhooks back",
-      start=api, end=bachs, both=True, color=PURPLE)
+      start=api, end=paystack, both=True, color=PURPLE)
 arrow([(874, 760), (940, 760), (940, 905), (1356, 905)], "login codes, invites,\nwelcome, announcements",
       start=api, end=resend, color=PURPLE)
 arrow([(120, 1056), (120, 664)], "downloads\nbinary", start=gh, end=term, color=PURPLE)
@@ -203,7 +203,7 @@ text(0, TOP, f"API endpoints · {TOTAL} · api.envisecrets.com", 36)
 text(0, TOP + 56,
      "none = public    Auth = session or service token    Owner = Auth + owns personal org\n"
      "Operator = ENVI_ADMINS or operators table (404 on refusal)\n"
-     "Manage = operator role admin    Announce = admin or announcer    Signature = Bachs HMAC webhook\n"
+     "Manage = operator role admin    Announce = admin or announcer    Signature = Paystack HMAC webhook\n"
      "Instance admin = admin in a self-hosted instance's users file",
      16, GREY, MONO)
 
@@ -304,7 +304,7 @@ LAYOUT = [
     ["organizations", "audit_events", "billable_members"],
     ["projects", "invitations", "access_grants", "service_identities"],
     ["environments", "secrets", "secret_versions", "kv_entries"],
-    ["billing_accounts", "payg_charges", "bachs_events"],
+    ["billing_accounts", "payg_charges", "paystack_events"],
 ]
 placed = {t for column in LAYOUT for t in column}
 LAYOUT[-1] += [t for t in TABLES if t not in placed]
@@ -323,7 +323,7 @@ AREA = {"users": "#a5d8ff", "organizations": "#a5d8ff", "memberships": "#a5d8ff"
         "sessions": "#ffc9c9", "api_tokens": "#ffc9c9", "service_identities": "#ffc9c9",
         "device_authorizations": "#ffc9c9",
         "billing_accounts": "#d0bfff", "billable_members": "#d0bfff", "payg_charges": "#d0bfff",
-        "bachs_events": "#d0bfff"}
+        "paystack_events": "#d0bfff"}
 
 # Lines run only through the channels between tables, never across one. Each
 # column has a gutter on either side; a link between neighbouring columns
@@ -562,8 +562,8 @@ def ts_touches(f):
         outside.append("Redis")
     if re.search(r'\bmailer\.|api\.resend\.com|"\./setup"', src):
         outside.append("Resend")
-    if re.search(r'bachs\.io|\bbachs!?\.|"\./setup"', src):
-        outside.append("Bachs")
+    if re.search(r'paystack\.com|paystack\.co|\bpaystack!?\.|"\./setup"', src):
+        outside.append("Paystack")
     return tables, uses, outside
 
 

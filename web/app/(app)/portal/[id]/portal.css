@@ -1,0 +1,7 @@
+.vault-client-reset { margin-top: 8px; white-space: normal; }
+.vault-client-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.vault-client-footer .handoff-note { margin: 0; }
+.vault-shared-list { list-style: none; padding: 0; margin: 0; }
+.vault-shared-row + .vault-shared-row { margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--line); }
+.vault-shared-value { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.vault-shared-confirm p { font-size: 14px; line-height: 1.5; color: var(--text-2); }

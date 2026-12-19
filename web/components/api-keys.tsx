@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Check, Clipboard, KeyRound, Plus, Trash2 } from "lucide-react";
-import Loader from "@/components/loader";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Check, Clipboard, Plus, Trash2 } from "lucide-react";
 import Select from "@/components/select";
+import Sheet from "@/components/sheet";
 import Toast from "@/components/toast";
 import { api } from "@/lib/api";
+import { leave } from "@/lib/sheet";
 
 type ApiKey = {
   id: string;
@@ -16,6 +17,9 @@ type ApiKey = {
   last_used_at: string | null;
   created_at: string;
 };
+
+// How long a freshly created secret stays in the DOM before it is cleared.
+const SECRET_REVEAL_MS = 60_000;
 
 const PERMISSIONS = [
   { value: "read", label: "Read — view secrets" },
@@ -34,8 +38,8 @@ const EXPIRY = [
  * Create, list and revoke personal API keys.
  *
  * The secret is returned once, by the only response that will ever contain it,
- * so a freshly created key stays on screen until it is dismissed rather than
- * disappearing into a toast.
+ * so a freshly created key is shown in place rather than disappearing into a
+ * toast, and is cleared from the DOM after a short window (SECRET_REVEAL_MS).
  */
 export default function ApiKeys() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -50,12 +54,22 @@ export default function ApiKeys() {
   const [days, setDays] = useState("90");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [pendingRevoke, setPendingRevoke] = useState<ApiKey>();
+  const revealRef = useRef<HTMLDivElement>(null);
+  const pendingRevokeRef = useRef<ApiKey | undefined>(undefined);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
+  useEffect(() => { pendingRevokeRef.current = pendingRevoke; }, [pendingRevoke]);
+  const revokeButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const newKeyRef = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError("");
     api<ApiKey[]>("/me/api-keys")
       .then((x) => setKeys(x ?? []))
-      .catch((e) => setError(e.message))
+      .catch((e) => setLoadError(e.message))
       .finally(() => setLoading(false));
   }, []);
   // Deferred past the render commit, as the dashboard does: calling setState
@@ -64,6 +78,39 @@ export default function ApiKeys() {
     const id = requestAnimationFrame(() => load());
     return () => cancelAnimationFrame(id);
   }, [load]);
+  // The one-time secret is the only copy, so move focus to it when it appears:
+  // the create form unmounts, and keyboard/screen-reader users need to land on it.
+  useEffect(() => {
+    if (created) revealRef.current?.focus();
+  }, [created]);
+
+  // Dismissing the reveal or cancelling the form unmounts the focused
+  // element, so return focus to the "New API key" button instead of <body>.
+  const dismissCreated = useCallback(() => {
+    setCreated(undefined);
+    requestAnimationFrame(() => newKeyRef.current?.focus());
+  }, []);
+  const cancelCreating = useCallback(() => {
+    setCreating(false);
+    requestAnimationFrame(() => newKeyRef.current?.focus());
+  }, []);
+
+  // Clear a revealed secret from the DOM after a short window instead of
+  // leaving the only copy on screen (and readable) until dismissed by hand.
+  useEffect(() => {
+    if (!created) return;
+    const id = setTimeout(() => dismissCreated(), SECRET_REVEAL_MS);
+    return () => clearTimeout(id);
+  }, [created, dismissCreated]);
+
+  const cancelRevoke = useCallback(() => {
+    const id = pendingRevoke?.id;
+    // A leave() timer from an earlier sheet can fire after another key's
+    // revoke sheet has opened; only the sheet this closure belongs to may clear.
+    if (!id || pendingRevokeRef.current?.id !== id) return;
+    setPendingRevoke(undefined);
+    requestAnimationFrame(() => revokeButtonRefs.current.get(id)?.focus());
+  }, [pendingRevoke]);
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,9 +141,14 @@ export default function ApiKeys() {
     setRevoking(key.id);
     try {
       await api(`/me/api-keys/${key.id}`, { method: "DELETE" });
+      setPendingRevoke(undefined);
+      // load() below unmounts this key's Revoke button, so Sheet cannot
+      // restore focus to it; land on the stable New API key button instead.
+      requestAnimationFrame(() => newKeyRef.current?.focus());
       setNotice(`Revoked ${key.name}. Anything signed in with it is signed out.`);
       load();
     } catch (e) {
+      setPendingRevoke(undefined);
       setError((e as Error).message);
     } finally {
       setRevoking("");
@@ -107,7 +159,8 @@ export default function ApiKeys() {
     try {
       await navigator.clipboard.writeText(secret);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 1600);
     } catch {
       setError("Couldn't copy. Select the key and copy it manually.");
     }
@@ -115,15 +168,9 @@ export default function ApiKeys() {
 
   return (
     <>
-      <p>
-        An API key signs you in without a browser: on a server, in a script, or from the{" "}
-        <a href="https://docs.envisecrets.com/cli#personal-api-keys">CLI</a>. It can do anything you can, up to the
-        permission you give it. For something tied to one environment, create a service token instead.
-      </p>
-
       {created && (
-        <div className="key-reveal">
-          <strong>{created.name} is ready</strong>
+        <div className="key-reveal" tabIndex={-1} ref={revealRef} aria-labelledby="key-reveal-title">
+          <strong id="key-reveal-title">{created.name} is ready</strong>
           <p>Copy it now. This is the only time it is shown, because only a hash of it is stored.</p>
           <div className="key-secret">
             <code>{created.secret}</code>
@@ -132,7 +179,7 @@ export default function ApiKeys() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <button type="button" className="button ghost" onClick={() => setCreated(undefined)}>
+          <button type="button" className="button ghost" onClick={dismissCreated}>
             Done
           </button>
         </div>
@@ -156,30 +203,44 @@ export default function ApiKeys() {
             <button className="button primary" disabled={busy}>
               {busy ? "Creating..." : "Create key"}
             </button>
-            <button type="button" className="button ghost" onClick={() => setCreating(false)} disabled={busy}>
+            <button type="button" className="button ghost" onClick={cancelCreating} disabled={busy}>
               Cancel
             </button>
           </div>
         </form>
       ) : (
-        <button type="button" className="button secondary" onClick={() => setCreating(true)}>
+        <button type="button" className="button secondary" ref={newKeyRef} onClick={() => setCreating(true)}>
           <Plus />
           New API key
         </button>
       )}
 
       {loading ? (
-        <Loader label="Loading API keys" size={36} />
+        <ul className="key-list key-skeleton" aria-busy="true" aria-label="Loading API keys">
+          <li aria-hidden="true" />
+          <li aria-hidden="true" />
+        </ul>
+      ) : loadError ? (
+        <div className="key-error">
+          <p role="alert">Couldn&apos;t load API keys. {loadError}</p>
+          <button type="button" className="button secondary" onClick={() => load()}>
+            Try again
+          </button>
+        </div>
       ) : keys.length === 0 ? (
-        <p className="key-empty">
-          <KeyRound /> No API keys yet.
-        </p>
+        <div className="key-empty">
+          <strong>No API keys yet</strong>
+          <span>Scripts and tools sign in with a key instead of your password.</span>
+        </div>
       ) : (
         <ul className="key-list">
           {keys.map((key) => (
             <li key={key.id} className={expired(key) ? "expired" : undefined}>
               <span className="key-name">
-                <strong>{key.name}</strong>
+                <span className="key-name-row">
+                  <strong>{key.name}</strong>
+                  {expired(key) && <span className="badge pending">Expired</span>}
+                </span>
                 <small>
                   {key.permission} · {describeExpiry(key)} · {describeLastUsed(key)}
                 </small>
@@ -187,9 +248,14 @@ export default function ApiKeys() {
               <button
                 type="button"
                 className="button ghost danger-text"
-                onClick={() => revoke(key)}
+                ref={(el) => {
+                  if (el) revokeButtonRefs.current.set(key.id, el);
+                  else revokeButtonRefs.current.delete(key.id);
+                }}
+                onClick={() => setPendingRevoke(key)}
                 disabled={revoking === key.id}
                 aria-label={`Revoke ${key.name}`}
+                aria-haspopup="dialog"
               >
                 <Trash2 />
                 {revoking === key.id ? "Revoking..." : "Revoke"}
@@ -197,6 +263,35 @@ export default function ApiKeys() {
             </li>
           ))}
         </ul>
+      )}
+
+      {pendingRevoke && (
+        <Sheet
+          title={`Revoke “${pendingRevoke.name}”?`}
+          sub={`Anything signed in with “${pendingRevoke.name}” is signed out. This cannot be undone.`}
+          onClose={cancelRevoke}
+          busy={revoking === pendingRevoke.id}
+        >
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button ghost"
+              autoFocus
+              onClick={() => leave(cancelRevoke)()}
+              disabled={revoking === pendingRevoke.id}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              onClick={() => void revoke(pendingRevoke)}
+              disabled={revoking === pendingRevoke.id}
+            >
+              {revoking === pendingRevoke.id ? "Revoking..." : "Revoke key"}
+            </button>
+          </div>
+        </Sheet>
       )}
 
       <div className="toast-stack">

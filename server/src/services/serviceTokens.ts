@@ -16,17 +16,21 @@ export async function createToken(
   if (!(await canCreate(db, userId, projectId, envId))) throw new Forbidden();
 
   const value = randomToken();
-  const identity = await db.one(
-    `INSERT INTO service_identities (project_id, environment_id, name) VALUES ($1, $2, $3) RETURNING id`,
-    [projectId, envId, name],
-  );
-  const token = await db.one(
-    `INSERT INTO api_tokens (service_identity_id, token_hash, permission, expires_at)
-     VALUES ($1, $2, $3, CASE WHEN $4::float8 = 0 THEN NULL ELSE now() + make_interval(secs => $4::float8) END)
-     RETURNING id, expires_at`,
-    [identity!.id, await hashToken(value), permission, ttlSeconds],
-  );
-  return { ID: identity!.id, Value: value, Permission: permission, ExpiresAt: token!.expires_at, TokenID: token!.id };
+  const tokenHash = await hashToken(value);
+  // One transaction: a failed token insert must not orphan the identity (its name stays taken).
+  return db.transaction(async (tx) => {
+    const identity = await tx.one(
+      `INSERT INTO service_identities (project_id, environment_id, name) VALUES ($1, $2, $3) RETURNING id`,
+      [projectId, envId, name],
+    );
+    const token = await tx.one(
+      `INSERT INTO api_tokens (service_identity_id, token_hash, permission, expires_at)
+       VALUES ($1, $2, $3, CASE WHEN $4::float8 = 0 THEN NULL ELSE now() + make_interval(secs => $4::float8) END)
+       RETURNING id, expires_at`,
+      [identity!.id, tokenHash, permission, ttlSeconds],
+    );
+    return { ID: identity!.id, Value: value, Permission: permission, ExpiresAt: token!.expires_at, TokenID: token!.id };
+  });
 }
 
 // revokeToken stops a token working. Only an owner or admin of its project's organization may.

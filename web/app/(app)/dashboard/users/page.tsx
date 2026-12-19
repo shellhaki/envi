@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "lucide-react";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
@@ -31,14 +31,16 @@ export default function UsersPage() {
   const [revealed, setRevealed] = useState<Revealed>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {
+    setLoadError("");
     try {
       const [users, list] = await Promise.all([api<Member[]>("/instance/users"), api<Project[]>("/projects")]);
       setMembers(users);
       setProjects(list);
     } catch (e) {
-      setError((e as Error).message);
+      setLoadError((e as Error).message);
     }
   }, []);
   useEffect(() => {
@@ -62,6 +64,7 @@ export default function UsersPage() {
     } catch (e) { setError((e as Error).message); }
   }
   async function revoke(m: Member, g: Grant) {
+    if (!confirm(`Take ${g.project_name}${g.environment_name ? ` / ${g.environment_name}` : ""} away from ${m.email}?`)) return;
     try {
       await api(`/projects/${g.project_id}/collaborators/${g.id}`, { method: "DELETE" });
       setNotice(`${m.email} no longer has ${g.project_name}${g.environment_name ? ` / ${g.environment_name}` : ""}.`);
@@ -69,7 +72,7 @@ export default function UsersPage() {
     } catch (e) { setError((e as Error).message); }
   }
 
-  return <main className="product-page">
+  return <main className="product-page" id="main-content" tabIndex={-1}>
     <div className="page-title">
       <div>
         <span className="eyebrow">Instance</span>
@@ -80,7 +83,8 @@ export default function UsersPage() {
     </div>
 
     <section className="plain-section">
-      {!members ? <div className="skeleton-list" role="status"><span className="sr-only">Loading users</span>{[0, 1, 2].map((i) => <div className="skeleton-row" key={i}><span className="skeleton" /><span className="skeleton" /></div>)}</div>
+      {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <div className="skeleton-list" role="status"><span className="sr-only">Loading users</span>{[0, 1, 2].map((i) => <div className="skeleton-row" key={i}><span className="skeleton" /><span className="skeleton" /></div>)}</div>)
+        : members.length === 0 ? <div className="data-table users-table"><div className="empty"><strong>No users yet</strong><p>Add the first person to give them sign-in access to this instance.</p><button type="button" className="button secondary" onClick={() => setAdding(true)}><UserPlus />Add person</button></div></div>
         : <div className="data-table users-table">
           <div className="thead"><span>Person</span><span>Projects</span><span /></div>
           {members.map((m) => <div className="trow" key={m.email}>
@@ -90,13 +94,13 @@ export default function UsersPage() {
                 : m.grants.length === 0 ? <span className="muted">No projects yet</span>
                 : m.grants.map((g) => <span className="grant-chip" key={g.id}>
                   {g.project_name}{g.environment_name ? ` / ${g.environment_name}` : ""} · {g.permission}
-                  <button title="Take away" onClick={() => revoke(m, g)}><X /></button>
+                  <button type="button" className="icon-btn" title="Take away" aria-label={`Take ${g.project_name} access from ${m.email}`} onClick={() => revoke(m, g)}><X /></button>
                 </span>)}
             </span>
             <div className="cell-actions">
-              {m.role !== "admin" && <button className="icon-btn" title="Give a project" onClick={() => setGranting(m)}><Plus /></button>}
-              <button className="icon-btn" title="New password" onClick={() => resetPassword(m)}><RefreshCw /></button>
-              {m.role !== "admin" && <button className="icon-btn danger" title="Remove" onClick={() => remove(m)}><Trash2 /></button>}
+              {m.role !== "admin" && <button type="button" className="icon-btn" title="Give a project" aria-label={`Give a project to ${m.email}`} onClick={() => setGranting(m)}><Plus /></button>}
+              <button type="button" className="icon-btn" title="New password" aria-label={`New password for ${m.email}`} onClick={() => resetPassword(m)}><RefreshCw /></button>
+              {m.role !== "admin" && <button type="button" className="icon-btn danger" title="Remove" aria-label={`Remove ${m.email}`} onClick={() => remove(m)}><Trash2 /></button>}
             </div>
           </div>)}
         </div>}
@@ -111,17 +115,80 @@ export default function UsersPage() {
   </main>;
 }
 
-function Dialog({ title, sub, close, busy, error, submitLabel, onSubmit, children }: {
-  title: string; sub: string; close: () => void; busy: boolean; error: string; submitLabel: string;
+/*
+  Dialog focus, following components/sheet.tsx: capture the trigger before
+  commit-time autoFocus moves focus inside, trap Tab among the dialog's
+  focusable descendants, and restore focus on close. A successor dialog
+  (PasswordReveal after AddPerson) renders while the previous one still
+  holds focus, so it inherits that dialog's trigger instead of the
+  ephemeral element inside it.
+*/
+let lastDialogReturnFocus: HTMLElement | null = null;
+
+function useDialogReturnFocus() {
+  const [returnFocus] = useState<HTMLElement | null>(() => {
+    if (typeof document === "undefined") return null;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const inherited = active?.closest(".dialog-backdrop") ? lastDialogReturnFocus : null;
+    const target = inherited?.isConnected ? inherited : active;
+    if (!target || target === document.body) return null;
+    lastDialogReturnFocus = target;
+    return target;
+  });
+  const restoreFocus = useCallback(() => {
+    const target = returnFocus?.isConnected ? returnFocus : lastDialogReturnFocus?.isConnected ? lastDialogReturnFocus : null;
+    target?.focus({ preventScroll: true });
+  }, [returnFocus]);
+  useEffect(() => () => {
+    // Success paths (AddPerson -> PasswordReveal, a granted access) unmount
+    // without a close handler; reclaim focus only if it fell to <body>,
+    // never steal it from a successor dialog's autoFocus.
+    if (!document.activeElement || document.activeElement === document.body) restoreFocus();
+  }, [restoreFocus]);
+  return restoreFocus;
+}
+
+function trapTab(e: React.KeyboardEvent, container: HTMLElement | null) {
+  if (e.key !== "Tab" || !container) return;
+  const focusable = Array.from(container.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )).filter((el) => el.tabIndex >= 0);
+  if (!focusable.length) { e.preventDefault(); return; }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!container.contains(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus({ preventScroll: true });
+  } else if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault(); last.focus({ preventScroll: true });
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault(); first.focus({ preventScroll: true });
+  }
+}
+
+function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, onSubmit, children }: {
+  title: string; sub: string; close: () => void; busy: boolean; error: string; submitLabel: string; submitDisabled?: boolean;
   onSubmit: () => Promise<void>; children: React.ReactNode;
 }) {
-  return <div className="dialog-backdrop" onMouseDown={busy ? undefined : close}>
-    <form className="dialog" onMouseDown={(e) => e.stopPropagation()} onSubmit={(e: FormEvent) => { e.preventDefault(); void onSubmit(); }}>
-      <header><h2>{title}</h2><button type="button" onClick={close} disabled={busy}>×</button></header>
+  const formRef = useRef<HTMLFormElement>(null);
+  const restoreFocus = useDialogReturnFocus();
+  const handleClose = () => { restoreFocus(); close(); };
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select, .select-trigger')?.focus();
+  }, []);
+  return <div className="dialog-backdrop" onMouseDown={busy ? undefined : handleClose}>
+    <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"
+      onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !busy && !formRef.current?.querySelector(".select-menu")) { e.preventDefault(); handleClose(); return; }
+        trapTab(e, formRef.current);
+      }}
+      onSubmit={(e: FormEvent) => { e.preventDefault(); void onSubmit(); }}>
+      <header><h2 id="dialog-title">{title}</h2><button type="button" aria-label="Close" onClick={handleClose} disabled={busy}>×</button></header>
       <p className="dialog-sub">{sub}</p>
       {children}
       {error && <p className="form-error">{error}</p>}
-      <button className="button primary" disabled={busy}>{busy && <span className="spinner" />}{busy ? "Saving..." : submitLabel}</button>
+      <button className="button primary" disabled={busy || submitDisabled}>{busy && <span className="spinner" />}{busy ? "Saving..." : submitLabel}</button>
     </form>
   </div>;
 }
@@ -150,46 +217,70 @@ function GiveAccess({ member, projects, close, onGranted }: {
   const [permission, setPermission] = useState("read");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [envLoading, setEnvLoading] = useState(true);
+  const [envError, setEnvError] = useState("");
+  const [envRetryKey, setEnvRetryKey] = useState(0);
 
   useEffect(() => {
     if (!projectId) return;
     let live = true;
-    api<Environment[]>(`/projects/${projectId}/environments`).then((list) => { if (live) { setEnvironments(list); setEnvId(""); } }).catch(() => {});
+    api<Environment[]>(`/projects/${projectId}/environments`).then((list) => {
+      if (live) { setEnvironments(list); setEnvId(""); setEnvLoading(false); setEnvError(""); }
+    }).catch(() => {
+      if (live) { setEnvironments([]); setEnvId(""); setEnvLoading(false); setEnvError("Couldn't load environments for this project."); }
+    });
     return () => { live = false; };
-  }, [projectId]);
+  }, [projectId, envRetryKey]);
 
   if (!projects.length) return <Dialog title="Give a project" sub="Create a project first, then give it to people here."
     close={close} busy={false} error="" submitLabel="Close" onSubmit={async () => close()}>{null}</Dialog>;
 
   return <Dialog title={`Give ${member.email} a project`} sub="All non-production environments, or one environment, production included."
-    close={close} busy={busy} error={error} submitLabel="Give access"
+    close={close} busy={busy} error={error} submitLabel="Give access" submitDisabled={envLoading || !!envError}
     onSubmit={async () => {
+      if (envLoading || envError) return;
       setBusy(true); setError("");
       try {
         const grant = await api<Grant>(`/projects/${projectId}/collaborators`, { method: "POST", body: JSON.stringify({ user_id: member.id, permission, environment_id: envId }) });
         await onGranted(grant);
       } catch (e) { setBusy(false); setError((e as Error).message); }
     }}>
-    <div className="field"><span>Project</span><Select ariaLabel="Project" value={projectId} onChange={setProjectId} options={projects.map((p) => ({ value: p.ID, label: p.Name }))} /></div>
-    <div className="field"><span>Environment</span><Select ariaLabel="Environment" value={envId} onChange={setEnvId}
+    <div className="field"><span>Project</span><Select ariaLabel="Project" value={projectId} onChange={(id) => { setProjectId(id); setEnvironments([]); setEnvId(""); setEnvLoading(true); setEnvError(""); }} options={projects.map((p) => ({ value: p.ID, label: p.Name }))} /></div>
+    <div className="field"><span>Environment</span><Select ariaLabel="Environment" value={envId} onChange={setEnvId} disabled={envLoading || !!envError}
       options={[{ value: "", label: "All non-production" }, ...environments.map((e) => ({ value: e.ID, label: e.Production ? `${e.Name} (production)` : e.Name }))]} /></div>
+    {envLoading && <p className="dialog-sub" role="status">Loading environments…</p>}
+    {envError && <div className="env-load-error"><p className="form-error" role="alert">{envError}</p><button type="button" className="button secondary" onClick={() => { setEnvError(""); setEnvLoading(true); setEnvRetryKey((k) => k + 1); }}>Retry</button></div>}
     <div className="field"><span>Permission</span><Select ariaLabel="Permission" value={permission} onChange={setPermission} options={PERMISSIONS} /></div>
   </Dialog>;
 }
 
 function PasswordReveal({ email, password, isNew, close }: Revealed & { close: () => void }) {
   const [copied, setCopied] = useState(false);
-  return <div className="dialog-backdrop">
-    <div className="dialog" role="dialog" aria-modal="true">
-      <header><h2>{isNew ? `${email} can sign in` : `New password for ${email}`}</h2></header>
+  const [copyFailed, setCopyFailed] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const restoreFocus = useDialogReturnFocus();
+  const handleClose = () => { restoreFocus(); close(); };
+  return <div className="dialog-backdrop" onMouseDown={handleClose}>
+    <div ref={dialogRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="password-title"
+      onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") { e.preventDefault(); handleClose(); return; }
+        trapTab(e, dialogRef.current);
+      }}>
+      <header><h2 id="password-title">{isNew ? `${email} can sign in` : `New password for ${email}`}</h2><button type="button" aria-label="Close" onClick={handleClose}>×</button></header>
       <p className="dialog-sub">Give them this password yourself. It is shown only now; if it&rsquo;s lost, reset it again.</p>
       <div className="password-reveal">
         <KeyRound />
         <code>{password}</code>
-        <button type="button" className="icon-btn" title="Copy" onClick={async () => { await navigator.clipboard.writeText(password); setCopied(true); }}>{copied ? <Check /> : <Clipboard />}</button>
+        <button type="button" className="icon-btn" title="Copy" aria-label={copied ? "Password copied" : "Copy password"} onClick={async () => {
+          try { await navigator.clipboard.writeText(password); setCopied(true); setCopyFailed(false); }
+          catch { setCopyFailed(true); }
+        }}>{copied ? <Check /> : <Clipboard />}</button>
+        <span role="status" className="sr-only">{copied ? "Password copied" : ""}</span>
       </div>
+      {copyFailed && <p className="dialog-sub" role="alert">Copy failed — select the password and copy it manually.</p>}
       <p className="dialog-sub">They sign in at <strong>{typeof window === "undefined" ? "" : window.location.origin}/auth</strong> and can change it in Settings. From the CLI: <code>envi set-url</code> with this instance&rsquo;s API URL, then <code>envi auth</code>.</p>
-      <button className="button primary" onClick={close}>Done</button>
+      <button type="button" autoFocus className="button primary" onClick={handleClose}>Done</button>
     </div>
   </div>;
 }

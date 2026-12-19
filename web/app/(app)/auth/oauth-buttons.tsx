@@ -22,23 +22,25 @@ export function GoogleMark() {
   </svg>;
 }
 
+// Provider buttons stack full-width with labels, one per row: the first tap
+// is the one people take, and an icon alone never says which account it is.
 export default function OAuthButtons({ github, next = "" }: { github: boolean; next?: string }) {
   const start = `/api/auth/github/start${next ? `?next=${encodeURIComponent(next)}` : ""}`;
   return (
     <div className="oauth-stack">
       {github ? (
         <a key="github" className="oauth-button" href={start} aria-label="Continue with GitHub">
-          <GitHubMark />
+          <GitHubMark />Continue with GitHub
         </a>
       ) : (
-        <button key="github" type="button" className="oauth-button" disabled title="GitHub sign-in is coming soon" aria-label="Continue with GitHub">
-          <GitHubMark />
+        <button key="github" type="button" className="oauth-button" disabled title="GitHub sign-in is coming soon" aria-label="Continue with GitHub" aria-describedby="github-coming-soon">
+          <GitHubMark />Continue with GitHub<span id="github-coming-soon" className="sr-only">(coming soon)</span>
         </button>
       )}
       {OAUTH_PROVIDERS.map(({ id, label, title }) => {
         const Mark = id === "google" ? GoogleMark : GitHubMark;
-        return <button key={id} type="button" className="oauth-button" disabled title={title} aria-label={label}>
-          <Mark />
+        return <button key={id} type="button" className="oauth-button" disabled title={title} aria-label={label} aria-describedby={`${id}-coming-soon`}>
+          <Mark />{label}<span id={`${id}-coming-soon`} className="sr-only">(coming soon)</span>
         </button>;
       })}
     </div>

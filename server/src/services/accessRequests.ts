@@ -29,15 +29,30 @@ export async function requestAccess(deps: Deps, userId: string, projectId: strin
   if (!project) throw new NotFound();
   // An environment that isn't this project's is ignored rather than refused: the request still makes sense.
   const env = UUID.test(envId)
-    ? await db.one(`SELECT id FROM environments WHERE id = $1 AND project_id = $2`, [envId, projectId])
+    ? await db.one(`SELECT id, is_production FROM environments WHERE id = $1 AND project_id = $2`, [envId, projectId])
     : undefined;
 
-  const access = await db.one(
-    `SELECT (EXISTS (SELECT 1 FROM memberships WHERE org_id = $1 AND user_id = $3)
-          OR EXISTS (SELECT 1 FROM access_grants WHERE project_id = $2 AND subject_user_id = $3)) AS ok`,
-    [project.org_id, projectId, userId],
-  );
-  if (access!.ok) throw new Conflict("you already have access to this project");
+  // Only refuse when the user already satisfies allow()-equivalent read access for the requested
+  // environment: a plain member has no production access, and a grant for another environment
+  // does not cover this one, so either may still request it. With no environment requested,
+  // project access (membership or any grant) is the test, as before.
+  let hasAccess: boolean;
+  if (env) {
+    const access = await db.one(
+      `SELECT (EXISTS (SELECT 1 FROM access_grants g WHERE g.subject_user_id = $3 AND g.project_id = $2 AND (g.environment_id = $4 OR (g.environment_id IS NULL AND NOT $5::boolean)))
+            OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = $1 AND m.user_id = $3 AND (NOT $5::boolean OR m.role IN ('owner', 'admin')))) AS ok`,
+      [project.org_id, projectId, userId, env.id, env.is_production],
+    );
+    hasAccess = Boolean(access!.ok);
+  } else {
+    const access = await db.one(
+      `SELECT (EXISTS (SELECT 1 FROM memberships WHERE org_id = $1 AND user_id = $3)
+            OR EXISTS (SELECT 1 FROM access_grants WHERE project_id = $2 AND subject_user_id = $3)) AS ok`,
+      [project.org_id, projectId, userId],
+    );
+    hasAccess = Boolean(access!.ok);
+  }
+  if (hasAccess) throw new Conflict("you already have access to this project");
 
   const recent = await db.one(
     `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 hour') AS asked,
@@ -78,7 +93,7 @@ export async function listRequests(deps: Deps, userId: string): Promise<AccessRe
        LEFT JOIN environments e ON e.id = r.environment_id
       WHERE r.status = 'pending'
         AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $1 AND m.role IN ('owner', 'admin'))
-          OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage'))
+          OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = r.environment_id)))
       ORDER BY r.created_at`,
     [userId],
   );
@@ -92,7 +107,7 @@ export async function approveRequest(deps: Deps, userId: string, requestId: stri
     const target = envId || r.environment_id || "";
     if (!(await canManage(tx, r.project_id, userId, target))) throw new Forbidden();
     let orgId = "";
-    if (deps.bachs) {
+    if (deps.paystack) {
       orgId = await orgOf(tx, r.project_id);
       await billing.allowNewPerson(deps, orgId, r.email);
     }
@@ -103,7 +118,7 @@ export async function approveRequest(deps: Deps, userId: string, requestId: stri
     );
     return orgId;
   });
-  if (deps.bachs) {
+  if (deps.paystack) {
     await billing.recordPerson(deps, decided.orgId, decided.user_id).catch((err) => {
       console.error(`billing: recording ${decided.user_id} in ${decided.orgId}: ${err.message}`); // the hourly sweep catches it anyway
     });
@@ -117,7 +132,7 @@ export async function approveRequest(deps: Deps, userId: string, requestId: stri
 
 export async function denyRequest(deps: Deps, userId: string, requestId: string): Promise<void> {
   await decide(deps, userId, requestId, "denied", async (tx, r) => {
-    if (!(await canManage(tx, r.project_id, userId, ""))) throw new Forbidden();
+    if (!(await canManage(tx, r.project_id, userId, r.environment_id || ""))) throw new Forbidden();
     return "";
   });
 }
@@ -147,7 +162,7 @@ async function decide(
 
 async function notifyManagers(deps: Deps, requestId: string) {
   const r = await deps.db.one(
-    `SELECT p.id AS project_id, p.name AS project_name, COALESCE(e.name, '') AS environment_name, u.email
+    `SELECT p.id AS project_id, p.name AS project_name, r.environment_id::text AS environment_id, COALESCE(e.name, '') AS environment_name, u.email
        FROM access_requests r JOIN projects p ON p.id = r.project_id JOIN users u ON u.id = r.user_id
        LEFT JOIN environments e ON e.id = r.environment_id
       WHERE r.id = $1`,
@@ -156,8 +171,8 @@ async function notifyManagers(deps: Deps, requestId: string) {
   const managers = await deps.db.query(
     `SELECT DISTINCT u.email FROM users u
       WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id = m.org_id WHERE p.id = $1 AND m.role IN ('owner', 'admin')
-                     UNION SELECT g.subject_user_id FROM access_grants g WHERE g.project_id = $1 AND g.permission = 'manage')`,
-    [r!.project_id],
+                     UNION SELECT g.subject_user_id FROM access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = NULLIF($2::text, '')::uuid))`,
+    [r!.project_id, r!.environment_id ?? ""],
   );
   const failed = await deps.mailer
     .sendMany(managers.map((m) => accessRequestEmail(m.email, r!.email, r!.project_name, r!.environment_name, deps.config.webUrl)))

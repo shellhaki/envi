@@ -19,6 +19,10 @@ const (
 	minKDFMemory      = 65536
 	minKDFPasses      = 3
 	minKDFParallelism = 1
+	// Ceilings so a malicious server can't force unbounded Argon2id work (finding: OOM/hang on sign-in).
+	maxKDFMemory      = 1 << 20
+	maxKDFPasses      = 100
+	maxKDFParallelism = 16
 )
 
 type kdfSettings struct {
@@ -37,6 +41,9 @@ type passwordKeys struct {
 func derivePasswordKeys(password string, salt []byte, kdf kdfSettings) (passwordKeys, error) {
 	if kdf.Memory < minKDFMemory || kdf.Passes < minKDFPasses || kdf.Parallelism < minKDFParallelism {
 		return passwordKeys{}, fmt.Errorf("the server asked for weaker password settings than envi allows (memory %d KiB, %d passes); refusing", kdf.Memory, kdf.Passes)
+	}
+	if kdf.Memory > maxKDFMemory || kdf.Passes > maxKDFPasses || kdf.Parallelism > maxKDFParallelism {
+		return passwordKeys{}, fmt.Errorf("the server asked for stronger password settings than envi allows (memory %d KiB, %d passes, parallelism %d); refusing", kdf.Memory, kdf.Passes, kdf.Parallelism)
 	}
 	if len(salt) != 16 {
 		return passwordKeys{}, errors.New("the server sent a salt of the wrong length; refusing")

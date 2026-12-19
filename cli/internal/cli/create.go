@@ -10,8 +10,10 @@ import (
 	projectctx "shellhaki/envi/internal/cli/project"
 )
 
-// CreateProject creates a project in the caller's personal organization.
-func CreateProject(ctx context.Context, c Client, name string, out io.Writer) error {
+// CreateProject creates a project in the caller's personal organization. A
+// local project stores only a sealed file-encryption key in Envi; its secret
+// values stay in CLI-encrypted .env files (see envfile.go).
+func CreateProject(ctx context.Context, c Client, name string, local bool, out io.Writer) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("give the project a name. Run: envi project create <name>")
@@ -23,9 +25,17 @@ func CreateProject(ctx context.Context, c Client, name string, out io.Writer) er
 	if me.OrganizationID == "" {
 		return errors.New("no organization found for this account; sign in again: envi auth")
 	}
+	body := map[string]string{"org_id": me.OrganizationID, "name": name}
+	if local {
+		body["kind"] = "local"
+	}
 	var p struct{ ID, Name string }
-	if e := c.Do(ctx, "POST", "/projects", map[string]string{"org_id": me.OrganizationID, "name": name}, &p); e != nil {
+	if e := c.Do(ctx, "POST", "/projects", body, &p); e != nil {
 		return e
+	}
+	if local {
+		fmt.Fprintf(out, "Created local project %s (%s). Envi stores only its encryption key — encrypt files with: envi encrypt\n", p.Name, p.ID)
+		return nil
 	}
 	fmt.Fprintf(out, "Created project %s (%s)\n", p.Name, p.ID)
 	return nil

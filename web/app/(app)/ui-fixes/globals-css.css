@@ -1,0 +1,158 @@
+/* globals-css: owned by the globals-css agent. Use design tokens only. */
+/* Imported after globals.css (ui-fixes/index.css), so same-specificity rules
+   here override it. Single-owner fixes only: palette text belongs in
+   dashboard-palette.css and the greeting caption in landing-hero.css, so
+   those selectors are deliberately not re-declared here. */
+
+/* ---- Tokens: --faint contrast (audit B) + undefined --text-3 alias (A/B) ----
+   Light --faint #a3a3a3 was ~2.5:1 on --bg for 11px text; #767676 is 4.54:1
+   on --surface and 4.35:1 on --bg. Dark #a3a3a3 on black is 8.33:1 (was ~4.0:1).
+   Small text no longer uses --faint at all (moved to --muted below, which is
+   >=4.5:1 on --bg/--surface); remaining --faint uses are icons/decorative,
+   which need only 3:1 non-text contrast.
+   --text-3 was never defined, so palette text fell back to inherited ink;
+   alias it to --muted in both themes (palette rules live in dashboard-palette.css). */
+:root {
+  --faint: #767676;
+  --text-3: var(--muted);
+}
+html[data-theme="dark"] {
+  --faint: #a3a3a3;
+  --text-3: var(--muted);
+}
+
+/* Small/text-bearing uses of --faint move to --muted, the smallest text gray;
+   --faint itself is now only left on decorative icons/marks. */
+.project-card small,
+.user-meta small,
+.dp-user small,
+.sidebar-label,
+.page-title .eyebrow,
+.auth-box > small,
+.auth-body > small,
+.stepper li,
+.stepper-label small,
+.activity-when,
+.library-count,
+.admin-row-head dt,
+.admin-row-head dd span,
+.admin-chart-foot,
+.admin-foot,
+.admin-spend-total > small,
+.admin-zero,
+.select-trigger.placeholder .select-value,
+.pending-value,
+.dp-input,
+.lp-search,
+.copy-command code span,
+.quick-add input::placeholder { color: var(--muted); }
+
+/* ---- Radius cap: one family, max --r-xl (audit A) ----
+   .site-page rules in globals.css set these to 0 at higher specificity and
+   are unaffected. */
+.lp-card,
+.lp-shot,
+.dp-window,
+.code-window,
+.auth-card,
+.auth-aside,
+.install-tab-icon,
+.lp-scatter-icon { border-radius: var(--r-xl); }
+
+@media (max-width: 900px) {
+  /* globals.css zeroes the auth card radius at this width (full-bleed);
+     re-assert it so the cap above does not round the mobile card. */
+  .auth-card { border-radius: 0; }
+}
+
+/* ---- Focus-visible: never outline:none with only a faint wash (A/B) ---- */
+.auth-form input:focus,
+.auth-form select:focus,
+.auth-form textarea:focus,
+.dialog input:focus,
+.dialog select:focus,
+.dialog textarea:focus,
+.settings-content input:focus,
+.settings-content select:focus,
+.settings-content textarea:focus,
+.context-bar input:focus,
+.context-bar select:focus,
+.panel-search input:focus,
+.code-input input:focus {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-color: var(--text);
+  box-shadow: none;
+}
+.inline-edit input:focus,
+.quick-add input:focus {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-color: var(--text);
+  box-shadow: none;
+}
+/* Palette input is flush with the palette edges (overflow:hidden), so the
+   ring is inset instead of offset outside and clipped. */
+.palette-input:focus { outline: 2px solid var(--text); outline-offset: -2px; }
+
+/* ---- Disabled buttons: legible distinct state, not a wash (audit B) ---- */
+.button:disabled {
+  opacity: 1;
+  background: var(--surface-3);
+  color: var(--muted);
+  border-color: var(--line-strong);
+  cursor: not-allowed;
+}
+.button.accent:disabled { background: var(--surface-3); color: var(--muted); border-color: var(--line-strong); }
+.button:disabled:hover { background: var(--surface-3); color: var(--muted); border-color: var(--line-strong); }
+
+/* ---- Select check: ember is a fill, never a light-theme icon color (A) ---- */
+html:not([data-theme="dark"]) .select-option .select-check { color: var(--text); }
+
+/* ---- Touch targets >= 40px on mobile (A at 560px, B at 900px) ----
+   Scoped areas already at 40px keep their values (same or higher specificity
+   in their own files); this covers the remaining shared controls. */
+@media (max-width: 900px) {
+  .button { min-height: 40px; }
+  /* button-scoped: the decorative span.icon-btn landing mocks keep their
+     30px borderless look (consistency.css scopes the same way). */
+  button.icon-btn { width: 40px; height: 40px; }
+  /* Switch tracks grow to a 40px-high hit area with the knob centred.
+     .switch keeps auth-security.css's 44px width/travel (its checked
+     transform is untouched); .rotation-switch gets its 44px width here and
+     its knob travel solely from motion.css (transform) — only height/top
+     change here. (.icon-button and .toast-close 40px rules live in
+     consistency.css and shared-components.css respectively.) */
+  .switch { height: 40px; min-height: 40px; }
+  .switch span { top: 11px; }
+  .rotation-switch { width: 44px; height: 40px; min-height: 40px; }
+  .rotation-switch .rotation-knob { top: calc(50% - 7.5px); }
+}
+
+/* <=560px table/input touch and stacking rules live in their area files:
+   .input-button 40px in auth-security.css (<=640px) and the secrets/access
+   stacking in responsive.css (<=640px); neither is re-declared here. */
+
+/* ---- Reduced motion: transitions off, entrance animations off, but the
+   loading cues keep moving (audit B). Deliberately no universal
+   animation kill: globals.css only slows .spinner (1.8s) because a frozen
+   spinner reads as a hung page, and motion.css likewise scopes its kills.
+   Entrance/decorative animations are enumerated instead (mirroring
+   motion.css, plus the globals.css animations it does not re-assert), and
+   the loading cues are re-asserted after them. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+  .select-menu, .add-menu-list, .code-window pre,
+  .success-mark, .success-card, .secure-card, .greeting-lang,
+  .dialog, .dialog-backdrop, .dialog-backdrop.leaving,
+  .dialog-backdrop.leaving .dialog,
+  .palette, .palette-backdrop, .toast,
+  .lp-rotator > span, .greeting h1 > span, .lp-scatter-tiles li,
+  .logo-loader-bar, .logo-loader-dot { animation: none !important; }
+  /* Slowed, not stopped — see globals.css and motion.css. */
+  .spinner { animation: spin 1.8s linear infinite !important; }
+  .skeleton { animation: shimmer 1.3s ease-in-out infinite !important; }
+}

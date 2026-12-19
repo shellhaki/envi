@@ -56,18 +56,22 @@ export async function listKeys(db: Db, userId: string): Promise<Key[]> {
 
 // revokeKey stops a key working and ends every session started from it.
 export async function revokeKey(db: Db, userId: string, keyId: string): Promise<void> {
-  let changed: number;
   try {
-    changed = await db.exec(
-      `UPDATE api_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`,
-      [keyId, userId],
-    );
+    await db.transaction(async (tx) => {
+      const changed = await tx.exec(
+        `UPDATE api_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`,
+        [keyId, userId],
+      );
+      if (changed === 0) throw new NotFound("api key not found");
+      await tx.exec(
+        `UPDATE sessions SET revoked_at = now(), user_key_by_access = NULL, user_key_by_refresh = NULL WHERE api_key_id = $1 AND revoked_at IS NULL`,
+        [keyId],
+      );
+    });
   } catch (err) {
     if (isInvalidText(err)) throw new NotFound("api key not found");
     throw err;
   }
-  if (changed === 0) throw new NotFound("api key not found");
-  await db.exec(`UPDATE sessions SET revoked_at = now() WHERE api_key_id = $1 AND revoked_at IS NULL`, [keyId]);
 }
 
 // authenticateKey returns whose key it is and what it may do, and records that it was used.

@@ -22,7 +22,7 @@ await redis.get("envi:ping");
 const users = config.usersFile ? usersFile(config.usersFile) : null;
 const deps = await makeDeps(config, db, redis, (work) => void work.catch((err) => console.error(err)), users);
 if (users) console.log(`password sign-in: ${(await syncUsers(deps)).length} user(s) in ${config.usersFile}`);
-console.log(`mode: ${config.mode} (billing ${deps.bachs ? "on" : "off"}), ENVI_ADMINS: ${config.admins.length} address(es)`);
+console.log(`mode: ${config.mode} (billing ${deps.paystack ? "on" : "off"}), ENVI_ADMINS: ${config.admins.length} address(es)`);
 
 const server = Bun.serve({ port: config.port, hostname: config.host, fetch: (request) => app.fetch(request, { deps }) });
 console.log(`API listening on :${server.port}`);

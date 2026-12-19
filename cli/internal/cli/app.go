@@ -176,19 +176,19 @@ func (a App) Run(args []string) int {
 		})
 	case "workers":
 		return a.workers(args[1:])
-	case "sandbox":
-		return a.sandbox(args[1:])
 	case "get", "set", "delete":
 		return a.secret(args[0], args[1:])
+	case "rotate":
+		return a.rotate(args[1:])
 	case "run":
-		origin, preserve, argv, e := parseRunArgs(args[1:])
+		origin, preserve, file, argv, e := parseRunArgs(args[1:])
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
-			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file.enc>] -- <command> [args...]")
 			return ExitUsage
 		}
 		if len(argv) == 0 {
-			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file.enc>] -- <command> [args...]")
 			return ExitUsage
 		}
 		c, code := a.session()
@@ -202,7 +202,12 @@ func (a App) Run(args []string) int {
 		}
 		// Run stops the spinner once the fetch is done, so it doesn't draw over the child's output.
 		fetching := NewUI(a.Out).Spinner("Fetching secrets")
-		status, e := Run(context.Background(), c, dir, origin, preserve, argv, a.Err, fetching.Stop)
+		var status int
+		if file != "" {
+			status, e = RunFile(context.Background(), c, dir, file, preserve, argv, a.Err, fetching.Stop)
+		} else {
+			status, e = Run(context.Background(), c, dir, origin, preserve, argv, a.Err, fetching.Stop)
+		}
 		fetching.Stop()
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
@@ -412,13 +417,36 @@ func (a App) Run(args []string) int {
 			warnMissing(ui, name, missing, true)
 			return nil
 		})
+	case "encrypt":
+		return a.envFileCmd(args[1:], true)
+	case "decrypt":
+		return a.envFileCmd(args[1:], false)
+	case "hooks":
+		return a.hooksCmd(args[1:])
 	case "project":
 		if len(args) < 3 || args[1] != "create" {
-			fmt.Fprintln(a.Err, "usage: envi project create <name>")
+			fmt.Fprintln(a.Err, "usage: envi project create <name> [--local]")
+			return ExitUsage
+		}
+		name, local := "", false
+		for _, word := range args[2:] {
+			switch word {
+			case "--local":
+				local = true
+			default:
+				if strings.HasPrefix(word, "--") || name != "" {
+					fmt.Fprintln(a.Err, "usage: envi project create <name> [--local]")
+					return ExitUsage
+				}
+				name = word
+			}
+		}
+		if name == "" {
+			fmt.Fprintln(a.Err, "usage: envi project create <name> [--local]")
 			return ExitUsage
 		}
 		return a.authenticated("Creating project", func(c Client, out io.Writer) error {
-			return CreateProject(context.Background(), c, args[2], out)
+			return CreateProject(context.Background(), c, name, local, out)
 		})
 	case "switch":
 		return a.switchEnv(args[1:])
@@ -542,6 +570,83 @@ func (a App) Run(args []string) int {
 	}
 }
 
+// rotate runs envi rotate: a fresh random value now, or a rotation schedule.
+// envi rotate <KEY> [--env <name>] [--yes] rotates the value at once.
+// envi rotate <KEY> --enable [--interval <days>] / --disable sets the schedule;
+// --interval on its own keeps the current toggle and changes the interval.
+func (a App) rotate(args []string) int {
+	fs := flag.NewFlagSet("rotate", flag.ContinueOnError)
+	fs.SetOutput(a.Err)
+	var origin string
+	fs.StringVar(&origin, "env", "", "another environment instead of the linked one")
+	fs.StringVar(&origin, "origin", "", "same as --env")
+	yes := fs.Bool("yes", false, "skip the confirmation prompt")
+	fs.BoolVar(yes, "y", false, "skip the confirmation prompt")
+	enable := fs.Bool("enable", false, "turn rotation on")
+	disable := fs.Bool("disable", false, "turn rotation off")
+	interval := fs.Int("interval", -1, "rotate every this many days")
+	var keys []string
+	rest := args
+	for len(rest) > 0 {
+		if e := fs.Parse(rest); e != nil {
+			fmt.Fprintln(a.Err, e)
+			fmt.Fprintln(a.Err, rotateUsage)
+			return ExitUsage
+		}
+		rest = fs.Args()
+		if len(rest) > 0 {
+			keys = append(keys, rest[0])
+			rest = rest[1:]
+		}
+	}
+	if len(keys) != 1 || (*enable && *disable) || (*interval != -1 && *interval <= 0) {
+		if *interval != -1 && *interval <= 0 {
+			fmt.Fprintln(a.Err, "--interval takes a positive number of days")
+		}
+		fmt.Fprintln(a.Err, rotateUsage)
+		return ExitUsage
+	}
+	key := keys[0]
+	if !*enable && !*disable && *interval == -1 {
+		return a.authenticated("Rotating secret", func(c Client, out io.Writer) error {
+			dir, e := os.Getwd()
+			if e != nil {
+				return e
+			}
+			return RotateSecretNow(context.Background(), c, a.input(), out, dir, origin, key, *yes)
+		})
+	}
+	return a.authenticated("Setting rotation", func(c Client, out io.Writer) error {
+		ctx := context.Background()
+		dir, e := os.Getwd()
+		if e != nil {
+			return e
+		}
+		enabled := *enable
+		days := *interval
+		if *disable {
+			enabled = false
+		}
+		if days == -1 || (!*enable && !*disable) {
+			t, e := writeTarget(ctx, c, dir, origin)
+			if e != nil {
+				return e
+			}
+			current, e := GetRotationPolicy(ctx, c, t.origin.ID, key)
+			if e != nil {
+				return e
+			}
+			if days == -1 {
+				days = current.IntervalDays
+			}
+			if !*enable && !*disable {
+				enabled = current.Enabled
+			}
+		}
+		return SetRotationPolicy(ctx, c, out, dir, origin, key, enabled, days)
+	})
+}
+
 // secret runs envi get, envi set and envi delete.
 func (a App) secret(command string, args []string) int {
 	usage := map[string]string{"get": getUsage, "set": setUsage, "delete": deleteUsage}[command]
@@ -610,10 +715,10 @@ Secrets                    --env <name> works on another environment, envi.toml 
   get        Print one secret (get KEY)
   set        Add or update secrets (set KEY=value ... | set KEY to type it in) [--yes]
   delete     Delete secrets (delete KEY ...) [--yes]
+  rotate     Rotate a secret now or set its schedule (rotate KEY [--yes] | rotate KEY --enable --interval 30)
   copy       Copy secrets to the clipboard (copy | copy KEY | copy --single)
   clean      Delete .env once the server has everything in it
   workers    Send secrets to a Cloudflare Worker (workers push | status | delete <key> | dev | deploy)
-  sandbox    Isolate a stack and replay proofs (sandbox boot | replay | exec)
 
 Team and automation
   share      Invite someone to a project (share <email>)

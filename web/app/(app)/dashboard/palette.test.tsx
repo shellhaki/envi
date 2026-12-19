@@ -39,10 +39,32 @@ describe("palette items", () => {
     expect(ids.find((id) => id.startsWith("secret:") || id.startsWith("copy:"))).toBeUndefined();
   });
 
-  test("secret rows stop at sixty", () => {
+  test("secret rows are not capped before filtering: a key past sixty is still listed", () => {
     const keys = Array.from({ length: 80 }, (_, i) => `K${i}`);
     const copies = buildPaletteItems(source({ keys })).filter((i) => i.id.startsWith("copy:"));
-    expect(copies.length).toBe(60);
+    expect(copies.length).toBe(80);
+    // The component filters this unfiltered list by query, so K79 — beyond
+    // the old pre-filter cap — is reachable by typing it.
+    const late = copies.find((i) => i.label === "K79")!;
+    expect(late).toBeDefined();
+    expect(`Secrets ${late.label} ${late.keywords ?? ''}`.toLowerCase()).toContain("k79");
+  });
+
+  test("unfiltered rendering still caps visible rows at sixty, with the truncation notice", () => {
+    const keys = Array.from({ length: 80 }, (_, i) => `K${i}`);
+    const html = renderToStaticMarkup(<Palette open={true} onClose={() => {}} source={source({ keys })} />);
+    expect((html.match(/class="palette-item"/g) ?? []).length).toBe(60);
+    expect(html).toContain("keep typing to narrow results");
+  });
+
+  test("key text with spaces never becomes a DOM id", () => {
+    const items = buildPaletteItems(source({ keys: ["MY KEY"] }));
+    const copy = items.find((i) => i.label === "MY KEY")!;
+    expect(copy.id).not.toContain(" ");
+    const html = renderToStaticMarkup(<Palette open={true} onClose={() => {}} source={source({ keys: ["MY KEY"] })} />);
+    expect(html).not.toContain('id="copy:MY KEY"');
+    expect(html).toContain('id="palette-item-');
+    expect(html).toContain("MY KEY");
   });
 
   test("runs call through", () => {

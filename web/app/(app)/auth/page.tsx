@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Terminal } from "lucide-react";
 import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
+import { parseSafeNext } from "@/lib/safe-next";
 import { account, firstName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
-import AccountPasswordForm from "./account-password-form";
 import AuthForm from "./auth-form";
 import CopyCommand from "./copy-command";
+import EmailFirstForm from "./email-first-form";
 import OAuthButtons from "./oauth-buttons";
 import PasswordForm from "./password-form";
 
@@ -16,8 +17,9 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   const email = (Array.isArray(params.email) ? params.email[0] : params.email) ?? "";
   const next = (Array.isArray(rawNext) ? rawNext[0] : rawNext) ?? "";
   const failed = (Array.isArray(params.error) ? params.error[0] : params.error) === "github";
-  // Only allow same-site relative paths; reject "//host" protocol-relative URLs.
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : undefined;
+  // Only allow same-site relative paths; lib/safe-next rejects "//host",
+  // backslash and encoded-separator tricks by parsing against a dummy origin.
+  const safeNext = parseSafeNext(next);
   const [user, server] = await Promise.all([account(), instance()]);
   const password = server.sign_in === "password";
 
@@ -40,20 +42,20 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
     const github = server.oauth?.includes("github") ?? false;
     body = <>
       <h1>Sign in to Envi</h1>
-      <AccountPasswordForm next={safeNext} initialEmail={email} />
-      <div className="auth-divider"><span>or</span></div>
+      {failed && <p role="alert" className="form-error">GitHub sign-in didn&apos;t finish. Try GitHub again, or sign in with your email instead.</p>}
+      <EmailFirstForm next={safeNext} initialEmail={email} />
+      {github && <div className="auth-divider"><span>or</span></div>}
       <OAuthButtons github={github} next={safeNext} />
-      {failed && <p className="form-error">GitHub sign-in failed. Try again.</p>}
-      <small>Your password never leaves this device. After it, we email you a code to make sure it&apos;s you.</small>
+      <small>Type your email to begin. New here? You&apos;ll choose a password, then set up two-step sign-in.</small>
     </>;
   } else {
     const github = server.oauth?.includes("github") ?? false;
     body = <>
       <h1>Get started with Envi</h1>
+      {failed && <p role="alert" className="form-error">GitHub sign-in didn&apos;t finish. Try GitHub again, or sign in with your email instead.</p>}
       <AuthForm next={safeNext} />
-      <div className="auth-divider"><span>or</span></div>
+      {github && <div className="auth-divider"><span>or</span></div>}
       <OAuthButtons github={github} next={safeNext} />
-      {failed && <p className="form-error">GitHub sign-in failed. Try again.</p>}
       <small>We email you a short-lived code; there is no password to remember.</small>
     </>;
   }

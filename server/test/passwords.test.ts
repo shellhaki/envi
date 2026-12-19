@@ -21,17 +21,19 @@ export async function passwordUser(deps: TestDeps) {
   return { ...user, authKey, kek, salt: s, recoveryKey: set.json.recovery_key as string, token: set.json.access_token as string, refresh: set.json.refresh_token as string };
 }
 
-// signIn runs password, then email code, then (when asked for) the authenticator code.
-export async function signIn(deps: TestDeps, email: string, authKey: string, kek: string, totp?: () => Promise<string>, extra: Record<string, unknown> = {}) {
-  const started = await call(deps, "/auth/sign-in", { method: "POST", body: { email, auth_key: authKey } });
-  if (started.status !== 200) return started;
-  const code = deps.mailer.codeFor(email);
-  const verified = await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code, kek, ...extra } });
+// signIn runs the email-first path: the emailed code, then (when asked for) the authenticator code.
+// Extra fields ride along on both steps (device_token is read at the code step, remember_device at the
+// authenticator step); each step ignores what it doesn't take.
+export async function signIn(deps: TestDeps, email: string, totp?: () => Promise<string>, extra: Record<string, unknown> = {}) {
+  await call(deps, "/auth/request-otp", { method: "POST", body: { email } });
+  const verified = await call(deps, "/auth/verify-otp", { method: "POST", body: { email, code: deps.mailer.codeFor(email), ...extra } });
   if (verified.json?.next !== "totp" || !totp) return verified;
-  return call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: started.json.challenge, code: await totp(), kek, ...extra } });
+  return call(deps, "/auth/verify-totp", {
+    method: "POST", body: { challenge: verified.json.challenge, code: await totp(), remember_device: false, ...extra },
+  });
 }
 
-async function totpFor(deps: TestDeps, token: string) {
+export async function totpFor(deps: TestDeps, token: string) {
   const started = await call(deps, "/me/totp/start", { method: "POST", token });
   expect(started.status).toBe(200);
   expect(started.json.uri).toStartWith("otpauth://totp/Envi%3A");
@@ -55,7 +57,8 @@ describe("account passwords", () => {
     const deps = await testDeps();
     expect((await call(deps, "/instance")).json.passwords).toBe(true);
     const instance = { ...deps, users: { read: async () => [] } as never };
-    expect((await call(instance, "/auth/prelogin", { method: "POST", body: { email: "a@b.co" } })).status).toBe(404);
+    expect((await call(instance, "/auth/start", { method: "POST", body: { email: "a@b.co" } })).status).toBe(404);
+    expect((await call(instance, "/auth/sign-up", { method: "POST", body: { email: "a@b.co" } })).status).toBe(404);
   });
 
   test("a first password makes a key pair, a recovery key and a session holding the key", async () => {
@@ -67,74 +70,47 @@ describe("account passwords", () => {
     expect((await call(deps, "/me", { token: p.token })).json).toMatchObject({ PasswordSet: true, KeyInSession: true, TwoFactor: false });
   });
 
-  test("password, then the emailed code, signs in with the key", async () => {
+  test("the emailed code signs in someone with a password, without the key", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
-    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email: p.email.toUpperCase() } });
-    expect(pre.json).toEqual({ salt: p.salt, kdf: { memory: 65536, passes: 3, parallelism: 1 } });
-
-    const started = await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: p.authKey } });
-    expect(started.json.next).toBe("email_code");
-    const code = deps.mailer.codeFor(p.email);
-    const done = await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code, kek: p.kek } });
+    // No password step: the code alone signs in, and the session holds no key.
+    const done = await signIn(deps, p.email);
     expect(done.status).toBe(200);
-    expect(done.json.two_factor).toBe(false);
-    expect((await call(deps, "/me", { token: done.json.access_token })).json.KeyInSession).toBe(true);
-    // A challenge works once.
-    expect((await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code, kek: p.kek } })).status).toBe(401);
+    expect(done.json.next).toBeUndefined();
+    expect(done.json.access_token).toBeString();
+    expect((await call(deps, "/me", { token: done.json.access_token })).json.KeyInSession).toBe(false);
+    // A code works once.
+    expect((await call(deps, "/auth/verify-otp", {
+      method: "POST", body: { email: p.email, code: deps.mailer.codeFor(p.email) },
+    })).status).toBe(401);
   });
 
-  test("a wrong KEK is refused before the code is spent", async () => {
-    const deps = await testDeps();
-    const p = await passwordUser(deps);
-    const started = await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: p.authKey } });
-    const code = deps.mailer.codeFor(p.email);
-    expect((await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code, kek: key() } })).status).toBe(401);
-    expect((await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code, kek: p.kek } })).status).toBe(200);
-  });
-
-  test("a wrong password sends no code", async () => {
+  test("sign-up for an address with a password is refused and sends no code", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
     const before = deps.mailer.sent.length;
-    const r = await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: key() } });
-    expect(r.status).toBe(401);
-    expect(r.json.error).toBe("wrong email or password");
-    expect(deps.mailer.sent.length).toBe(before);
-    expect((await call(deps, "/auth/sign-in", { method: "POST", body: { email: "nobody@example.com", auth_key: key() } })).json.error).toBe("wrong email or password");
-  });
-
-  test("the email code alone no longer signs in someone with a password", async () => {
-    const deps = await testDeps();
-    const p = await passwordUser(deps);
-    await call(deps, "/auth/request-otp", { method: "POST", body: { email: p.email } });
-    const r = await call(deps, "/auth/verify-otp", { method: "POST", body: { email: p.email, code: deps.mailer.codeFor(p.email) } });
+    const r = await call(deps, "/auth/sign-up", {
+      method: "POST", body: { email: p.email, salt: salt(), ...kdf, auth_key: key(), kek: key() },
+    });
     expect(r.status).toBe(409);
-    expect(r.json.code).toBe("password_required");
-
-    const other = await newUser(deps);
-    await call(deps, "/auth/request-otp", { method: "POST", body: { email: other.email } });
-    expect((await call(deps, "/auth/verify-otp", { method: "POST", body: { email: other.email, code: deps.mailer.codeFor(other.email) } })).status).toBe(200);
+    expect(r.json.code).toBe("account_exists");
+    expect(deps.mailer.sent.length).toBe(before);
   });
 
-  test("a code sent for one sign-in can't finish another person's", async () => {
+  test("a code emailed for one address can't finish another address's sign-up", async () => {
     const deps = await testDeps();
-    const p = await passwordUser(deps);
-    const started = await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: p.authKey } });
+    const email = `signup-${Date.now()}@example.com`;
+    const kek = key();
+    const started = await call(deps, "/auth/sign-up", {
+      method: "POST", body: { email, salt: salt(), ...kdf, auth_key: key(), kek },
+    });
+    expect(started.status).toBe(200);
     const other = await newUser(deps);
     await call(deps, "/auth/request-otp", { method: "POST", body: { email: other.email } });
-    const r = await call(deps, "/auth/sign-in/verify", { method: "POST", body: { challenge: started.json.challenge, code: deps.mailer.codeFor(other.email), kek: p.kek } });
+    const r = await call(deps, "/auth/sign-up/verify", {
+      method: "POST", body: { challenge: started.json.challenge, code: deps.mailer.codeFor(other.email), kek },
+    });
     expect(r.status).toBe(401);
-  });
-
-  test("an unknown email gets a steady made-up salt", async () => {
-    const deps = await testDeps();
-    const a = await call(deps, "/auth/prelogin", { method: "POST", body: { email: "ghost@example.com" } });
-    const b = await call(deps, "/auth/prelogin", { method: "POST", body: { email: "ghost@example.com" } });
-    const c = await call(deps, "/auth/prelogin", { method: "POST", body: { email: "other@example.com" } });
-    expect(a.json).toEqual(b.json);
-    expect(a.json.salt).not.toBe(c.json.salt);
-    expect(Buffer.from(a.json.salt, "base64url").length).toBe(16);
   });
 
   test("changing a password needs the current auth key and KEK, and keeps the key pair", async () => {
@@ -151,9 +127,49 @@ describe("account passwords", () => {
     const ok = await change(p.authKey, p.kek);
     expect(ok.status).toBe(200);
     expect(ok.json.recovery_key).toBeUndefined();
-    const again = await signIn(deps, p.email, newAuth, newKek);
+    // The reply carries a session holding the re-wrapped key.
+    expect((await call(deps, "/me", { token: ok.json.access_token })).json.KeyInSession).toBe(true);
+    // And the new password opens the same key pair for the next change.
+    const second = (current: string, currentKek: string) => call(deps, "/me/password", {
+      method: "POST", token: ok.json.access_token, body: { salt: salt(), ...kdf, auth_key: key(), kek: key(), current_auth_key: current, current_kek: currentKek },
+    });
+    expect((await second(p.authKey, p.kek)).status).toBe(403);
+    expect((await second(newAuth, newKek)).status).toBe(200);
+    // A fresh email-code sign-in holds no key.
+    const again = await signIn(deps, p.email);
     expect(again.status).toBe(200);
-    expect((await call(deps, "/me", { token: again.json.access_token })).json.KeyInSession).toBe(true);
+    expect((await call(deps, "/me", { token: again.json.access_token })).json.KeyInSession).toBe(false);
+  });
+
+  test("changing a password ends every other session; the reply's session still works", async () => {
+    const deps = await testDeps();
+    const p = await passwordUser(deps);
+    const other = await signIn(deps, p.email);
+    expect(other.status).toBe(200);
+    const newAuth = key();
+    const newKek = key();
+    const changed = await call(deps, "/me/password", {
+      method: "POST", token: p.token, body: { salt: salt(), ...kdf, auth_key: newAuth, kek: newKek, current_auth_key: p.authKey, current_kek: p.kek },
+    });
+    expect(changed.status).toBe(200);
+    // Both pre-change sessions are dead, by access token and by refresh token.
+    expect((await call(deps, "/me", { token: p.token })).status).toBe(401);
+    expect((await call(deps, "/me", { token: other.json.access_token })).status).toBe(401);
+    expect((await call(deps, "/auth/refresh", { method: "POST", body: { refresh_token: other.json.refresh_token } })).status).toBe(401);
+    // The fresh session minted by the reply holds the re-wrapped key.
+    expect(changed.json.access_token).toBeString();
+    expect((await call(deps, "/me", { token: changed.json.access_token })).json).toMatchObject({ PasswordSet: true, KeyInSession: true });
+  });
+
+  test("your own salt is handed out for proving the current password, and nothing without one", async () => {
+    const deps = await testDeps();
+    const p = await passwordUser(deps);
+    const salt = await call(deps, "/me/salt", { token: p.token });
+    expect(salt.status).toBe(200);
+    expect(salt.json).toEqual({ salt: p.salt, kdf: { memory: 65536, passes: 3, parallelism: 1 } });
+    const plain = await newUser(deps);
+    expect((await call(deps, "/me/salt", { token: plain.token })).status).toBe(404);
+    expect((await call(deps, "/me/salt")).status).toBe(401);
   });
 
   test("weak settings and malformed values are refused", async () => {
@@ -168,12 +184,6 @@ describe("account passwords", () => {
     expect((await set({ kek: "" })).status).toBe(400);
   });
 
-  test("guessing is cut off", async () => {
-    const deps = await testDeps();
-    const p = await passwordUser(deps);
-    for (let i = 0; i < 10; i++) await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: key() } });
-    expect((await call(deps, "/auth/sign-in", { method: "POST", body: { email: p.email, auth_key: p.authKey } })).status).toBe(429);
-  });
 });
 
 describe("two-step sign-in", () => {
@@ -189,34 +199,34 @@ describe("two-step sign-in", () => {
     const { next } = await totpFor(deps, p.token);
     expect((await call(deps, "/me", { token: p.token })).json.TwoFactor).toBe(true);
 
-    const half = await signIn(deps, p.email, p.authKey, p.kek);
+    const half = await signIn(deps, p.email);
     expect(half.json).toEqual({ challenge: expect.any(String), next: "totp" });
     expect(half.json.access_token).toBeUndefined();
-    const wrong = await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: half.json.challenge, code: "000000", kek: p.kek } });
+    const wrong = await call(deps, "/auth/verify-totp", { method: "POST", body: { challenge: half.json.challenge, code: "000000" } });
     expect(wrong.status).toBe(401);
     const code = await next();
-    const done = await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: half.json.challenge, code, kek: p.kek } });
+    const done = await call(deps, "/auth/verify-totp", { method: "POST", body: { challenge: half.json.challenge, code } });
     expect(done.status).toBe(200);
     expect(done.json.two_factor).toBe(true);
 
     // The same code can't be used twice.
-    const again = await signIn(deps, p.email, p.authKey, p.kek);
-    expect((await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: again.json.challenge, code, kek: p.kek } })).status).toBe(401);
+    const again = await signIn(deps, p.email);
+    expect((await call(deps, "/auth/verify-totp", { method: "POST", body: { challenge: again.json.challenge, code } })).status).toBe(401);
   });
 
   test("the recovery key gets past a lost phone and turns two-step sign-in off", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
     await totpFor(deps, p.token);
-    const wrong = await signIn(deps, p.email, p.authKey, p.kek);
+    const wrong = await signIn(deps, p.email);
     const fake = "ABCD-".repeat(13).slice(0, -1);
-    expect((await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: wrong.json.challenge, code: fake, kek: p.kek } })).status).toBe(401);
-    const half = await signIn(deps, p.email, p.authKey, p.kek);
-    const done = await call(deps, "/auth/sign-in/totp", { method: "POST", body: { challenge: half.json.challenge, code: p.recoveryKey.toLowerCase(), kek: p.kek } });
+    expect((await call(deps, "/auth/verify-totp", { method: "POST", body: { challenge: wrong.json.challenge, code: fake } })).status).toBe(401);
+    const half = await signIn(deps, p.email);
+    const done = await call(deps, "/auth/verify-totp", { method: "POST", body: { challenge: half.json.challenge, code: p.recoveryKey.toLowerCase() } });
     expect(done.status).toBe(200);
     expect(done.json.used_recovery_code).toBe(true);
     expect((await call(deps, "/me", { token: done.json.access_token })).json.TwoFactor).toBe(false);
-    expect((await signIn(deps, p.email, p.authKey, p.kek)).json.access_token).toBeString();
+    expect((await signIn(deps, p.email)).json.access_token).toBeString();
   });
 
   test("turning it off needs a current code", async () => {
@@ -233,20 +243,20 @@ describe("two-step sign-in", () => {
     const p = await passwordUser(deps);
     const { next } = await totpFor(deps, p.token);
     // Off by default: no device token even when asked.
-    let done = await signIn(deps, p.email, p.authKey, p.kek, next, { remember_device: true });
+    let done = await signIn(deps, p.email, next, { remember_device: true });
     expect(done.json.device_token).toBeUndefined();
 
     expect((await call(deps, "/me/security", { method: "PUT", token: p.token, body: { remember_devices: true } })).status).toBe(204);
-    done = await signIn(deps, p.email, p.authKey, p.kek, next, { remember_device: true });
+    done = await signIn(deps, p.email, next, { remember_device: true });
     const device = done.json.device_token as string;
     expect(device).toBeString();
-    const skipped = await signIn(deps, p.email, p.authKey, p.kek, undefined, { device_token: device });
+    const skipped = await signIn(deps, p.email, undefined, { device_token: device });
     expect(skipped.json.access_token).toBeString();
     // The email code is still asked for: a remembered device skips only the authenticator.
     expect(deps.mailer.codeFor(p.email)).toMatch(/^\d{6}$/);
 
     await call(deps, "/me/security", { method: "PUT", token: p.token, body: { remember_devices: false } });
-    expect((await signIn(deps, p.email, p.authKey, p.kek, undefined, { device_token: device })).json.next).toBe("totp");
+    expect((await signIn(deps, p.email, undefined, { device_token: device })).json.next).toBe("totp");
   });
 });
 
@@ -263,16 +273,20 @@ describe("set-password links", () => {
     return { ...user, password, setupToken };
   }
 
-  // keysOf derives a password's keys the way a device does, from the salt the server hands out.
-  async function keysOf(deps: TestDeps, email: string, password: string) {
-    const pre = await call(deps, "/auth/prelogin", { method: "POST", body: { email } });
-    const keys = await derivePasswordKeys(password, Buffer.from(pre.json.salt, "base64url"), pre.json.kdf);
+  // keysOf derives a password's keys the way a device does, from the salt stored for the account.
+  async function keysOf(deps: TestDeps, userId: string, password: string) {
+    const row = (await deps.db.one(
+      `SELECT password_salt, kdf_memory, kdf_passes, kdf_parallelism FROM users WHERE id = $1`, [userId],
+    ))!;
+    const keys = await derivePasswordKeys(password, new Uint8Array(row.password_salt), {
+      memory: row.kdf_memory, passes: row.kdf_passes, parallelism: row.kdf_parallelism,
+    });
     return { authKey: b64(keys.authKey), kek: b64(keys.kek) };
   }
 
   const ownPassword = () => ({ salt: salt(), ...kdf, auth_key: key(), kek: key(), current_auth_key: "", current_kek: "" });
 
-  test("the link shows the default password once; signed in with it, the person chooses their own", async () => {
+  test("the link shows the default password once; signed in, the person chooses their own with it", async () => {
     const deps = await testDeps();
     const u = await defaultPasswordUser(deps);
     const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } });
@@ -280,17 +294,18 @@ describe("set-password links", () => {
     expect(opened.json).toEqual({ email: u.email, password: u.password });
     expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } })).status).toBe(401);
 
-    const old = await keysOf(deps, u.email, u.password);
-    const session = await signIn(deps, u.email, old.authKey, old.kek);
-    expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: true });
-    // The session's key stands in for the current password, which the person just typed.
-    const own = ownPassword();
+    const old = await keysOf(deps, u.userId, u.password);
+    // No password step at sign-in: the emailed code signs in, without the key.
+    const session = await signIn(deps, u.email);
+    expect(session.status).toBe(200);
+    expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: false });
+    // Choosing their own password takes the default as the current one.
+    const own = { ...ownPassword(), current_auth_key: old.authKey, current_kek: old.kek };
     const set = await call(deps, "/me/password", { method: "POST", token: session.json.access_token, body: own });
     expect(set.status).toBe(200);
     expect(set.json.recovery_key).toBeString();
     expect((await call(deps, "/me", { token: set.json.access_token })).json).toMatchObject({ DefaultPassword: false, KeyInSession: true });
-    expect((await signIn(deps, u.email, old.authKey, old.kek)).status).toBe(401);
-    expect((await signIn(deps, u.email, own.auth_key, own.kek)).status).toBe(200);
+    expect((await signIn(deps, u.email)).status).toBe(200);
     // From now on, changing it needs the current password again.
     expect((await call(deps, "/me/password", { method: "POST", token: set.json.access_token, body: ownPassword() })).status).toBe(403);
   });
@@ -299,9 +314,12 @@ describe("set-password links", () => {
     const deps = await testDeps();
     const u = await defaultPasswordUser(deps);
     const spare = await createSetupToken(deps.db, u.userId, u.password);
-    const old = await keysOf(deps, u.email, u.password);
-    const session = await signIn(deps, u.email, old.authKey, old.kek);
-    expect((await call(deps, "/me/password", { method: "POST", token: session.json.access_token, body: ownPassword() })).status).toBe(200);
+    const old = await keysOf(deps, u.userId, u.password);
+    const session = await signIn(deps, u.email);
+    expect((await call(deps, "/me/password", {
+      method: "POST", token: session.json.access_token,
+      body: { ...ownPassword(), current_auth_key: old.authKey, current_kek: old.kek },
+    })).status).toBe(200);
     for (const token of [u.setupToken, spare]) {
       expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token } })).status).toBe(401);
     }
@@ -321,15 +339,21 @@ describe("set-password links", () => {
       expect((await call(deps, "/auth/password-setup/new-link", { method: "POST", body: { email: person.email } })).status).toBe(202);
       const mail = deps.mailer.sent.at(-1)!;
       expect(mail.to).toBe(person.email);
-      // Asking changes nothing: the old password still works until the link is opened.
+      // Asking changes nothing until the link is opened.
       const token = mail.text.match(/set-password#([0-9a-f]{64})\s/)![1];
       const opened = await call(deps, "/auth/password-setup", { method: "POST", body: { token } });
       expect(opened.status).toBe(200);
       expect(opened.json.password).toHaveLength(32);
       expect((await call(deps, "/me", { token: person.token })).status).toBe(401);
-      const keys = await keysOf(deps, person.email, opened.json.password);
-      const session = await signIn(deps, person.email, keys.authKey, keys.kek);
-      expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: true });
+      const keys = await keysOf(deps, person.userId, opened.json.password);
+      const session = await signIn(deps, person.email);
+      expect((await call(deps, "/me", { token: session.json.access_token })).json).toMatchObject({ DefaultPassword: true, KeyInSession: false });
+      // The new default becomes theirs to rotate with as the current password.
+      const rotated = await call(deps, "/me/password", {
+        method: "POST", token: session.json.access_token,
+        body: { ...ownPassword(), current_auth_key: keys.authKey, current_kek: keys.kek },
+      });
+      expect(rotated.status).toBe(200);
     }
     // The first link died with the new one's opening.
     expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } })).status).toBe(401);
@@ -349,11 +373,11 @@ describe("forgotten passwords", () => {
   test("with the recovery key, the key pair survives and all sessions end", async () => {
     const deps = await testDeps();
     const p = await passwordUser(deps);
-    const { r, authKey, kek } = await reset(deps, p.email, { recovery_key: p.recoveryKey.toLowerCase().replaceAll("-", " ") });
+    const { r } = await reset(deps, p.email, { recovery_key: p.recoveryKey.toLowerCase().replaceAll("-", " ") });
     expect(r.status).toBe(200);
     expect(r.json.recovery_key).not.toBe(p.recoveryKey);
     expect((await call(deps, "/me", { token: p.token })).status).toBe(401);
-    expect((await signIn(deps, p.email, authKey, kek)).status).toBe(200);
+    expect((await signIn(deps, p.email)).status).toBe(200);
   });
 
   test("a wrong recovery key is refused; none at all makes a new key pair", async () => {

@@ -4,7 +4,7 @@ import type { Db } from "./db";
 import type { Deps, Live } from "./deps";
 import { noMailer, resendMailer } from "./mail";
 import type { Redis } from "./redis";
-import { bachsClient, type Bachs } from "./services/bachs";
+import { paystackClient, type Paystack } from "./services/paystack";
 import type { Users } from "./services/instance";
 
 // makeDeps assembles everything a request needs from the config and the runtime's db and redis.
@@ -19,7 +19,7 @@ export async function makeDeps(
     cipher: await makeCipher(config.encryptionKey),
     // A self-hosted instance with a users file needs no email provider.
     mailer: config.resendApiKey ? resendMailer(config.resendApiKey, config.resendFrom) : noMailer,
-    bachs: billingProvider(config),
+    paystack: billingProvider(config),
     users,
     live,
     background,
@@ -27,21 +27,20 @@ export async function makeDeps(
   };
 }
 
-// billingProvider returns the Bachs client when this deployment bills, or null.
-export function billingProvider(config: Config): Bachs | null {
+// billingProvider returns the Paystack client when this deployment bills, or null.
+export function billingProvider(config: Config): Paystack | null {
   if (config.mode !== "hosted") return null;
-  let client: Bachs;
+  let client: Paystack;
   try {
-    client = bachsClient(config.bachs.secretKey);
+    client = paystackClient(config.paystack.secretKey);
   } catch (err) {
-    console.warn(`WARNING: billing is OFF: ${(err as Error).message} (hosted mode needs BACHS_SECRET_KEY)`);
+    console.warn(`WARNING: billing is OFF: ${(err as Error).message} (hosted mode needs PAYSTACK_SECRET_KEY)`);
     return null;
   }
   // A live key with a local database or dashboard is a laptop, whatever ENVIRONMENT says.
   if (client.live && (!config.environment || isLocalUrl(config.databaseUrl) || isLocalUrl(config.webUrl))) {
-    throw new Error("refusing to start: a live Bachs key (sk_live_) on a local instance; use an sk_sandbox_ key locally");
+    throw new Error("refusing to start: a live Paystack key (sk_live_) on a local instance");
   }
-  if (!client.live && config.environment === "production") console.warn("WARNING: production is using a sandbox Bachs key — no real money moves");
-  if (!config.bachs.webhookSecret) console.warn("WARNING: BACHS_WEBHOOK_SECRET is unset — payments will be taken but never recorded");
+  if (!config.paystack.webhookSecret) console.warn("WARNING: PAYSTACK_WEBHOOK_SECRET is unset — payments will be taken but never recorded");
   return client;
 }

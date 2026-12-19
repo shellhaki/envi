@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "bun test",
-    "ci": "bun test && bun run lint && bun run build",
+    "typecheck": "tsc --noEmit",
+    "ci": "bun test && bun run typecheck && bun run lint && bun run build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },

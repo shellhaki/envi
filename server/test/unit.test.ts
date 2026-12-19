@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { loadConfig, readConfig, setting } from "../src/config";
-import { hashToken, makeCipher, randomBelow, toHex } from "../src/crypto";
+import { hashToken, hmacSha512Hex, makeCipher, randomBelow, toHex } from "../src/crypto";
 import type { AppEnv } from "../src/deps";
 import { readBody } from "../src/http";
 import { memoryRedis } from "../src/redis";
-import { bachsClient, money, signWebhook, verifyWebhook } from "../src/services/bachs";
+import { money, paystackClient, signPaystackWebhook, verifyPaystackWebhook } from "../src/services/paystack";
 import { ENCRYPTION_KEY } from "./helpers";
 
 describe("encryption matches the retired Go server", () => {
@@ -49,8 +49,8 @@ describe("encryption matches the retired Go server", () => {
   });
 });
 
-describe("bachs", () => {
-  const body = `{"id":"evt_1","type":"collection.succeeded","created_at":"2026-10-15T10:00:00Z","data":{"charge_id":"ch_1"}}`;
+describe("paystack", () => {
+  const body = `{"event":"charge.success","data":{"reference":"invoice-abc","status":"success"}}`;
   const now = new Date();
   const headers = (entries: Record<string, string>) => new Headers(entries);
 
@@ -59,76 +59,40 @@ describe("bachs", () => {
     for (const [minor, text] of Object.entries(cases)) expect(money(Number(minor))).toBe(text);
   });
 
-  test("a good signature verifies", async () => {
-    const event = await verifyWebhook("whsec_x", headers({ "X-Bachs-Signature-V2": await signWebhook("whsec_x", body, now) }), body, now);
-    expect(event).toMatchObject({ id: "evt_1", type: "collection.succeeded" });
+  test("a good current-scheme signature verifies", async () => {
+    const event = await verifyPaystackWebhook("whsec_x", "sk_test_x", headers({ "Paystack-Signature": await signPaystackWebhook("whsec_x", body, now) }), body, now);
+    expect(event).toMatchObject({ id: "charge.success:invoice-abc", type: "charge.success" });
+    expect(event.data.reference).toBe("invoice-abc");
   });
 
   test("forged and replayed deliveries are refused", async () => {
-    const good = await signWebhook("whsec_x", body, now);
+    const good = await signPaystackWebhook("whsec_x", body, now);
     const later = new Date(now.getTime() + 6 * 60 * 1000);
     const cases: [Headers, string, Date][] = [
-      [headers({ "X-Bachs-Signature-V2": await signWebhook("whsec_other", body, now) }), body, now],
-      [headers({ "X-Bachs-Signature-V2": good }), body.replace("ch_1", "ch_2"), now],
-      [headers({ "X-Bachs-Signature-V2": good }), body, later],
-      [headers({ "X-Bachs-Signature-V2": await signWebhook("whsec_x", body, new Date(now.getTime() + 10 * 60 * 1000)) }), body, now],
+      [headers({ "Paystack-Signature": await signPaystackWebhook("whsec_other", body, now) }), body, now],
+      [headers({ "Paystack-Signature": good }), body.replace("success", "failed"), now],
+      [headers({ "Paystack-Signature": good }), body, later],
+      [headers({ "Paystack-Signature": await signPaystackWebhook("whsec_x", body, new Date(now.getTime() + 10 * 60 * 1000)) }), body, now],
       [headers({}), body, now],
-      [headers({ "X-Bachs-Signature-V2": "nonsense" }), body, now],
-      [headers({ "X-Bachs-Signature-V2": "v1=abcd" }), body, now],
+      [headers({ "Paystack-Signature": "nonsense" }), body, now],
     ];
-    for (const [h, b, at] of cases) await expect(verifyWebhook("whsec_x", h, b, at)).rejects.toThrow();
-    await expect(verifyWebhook("", headers({ "X-Bachs-Signature-V2": good }), body, now)).rejects.toThrow();
+    for (const [h, b, at] of cases) await expect(verifyPaystackWebhook("whsec_x", "sk_test_x", h, b, at)).rejects.toThrow();
+    await expect(verifyPaystackWebhook("", "sk_test_x", headers({ "Paystack-Signature": good }), body, now)).rejects.toThrow();
   });
 
-  test("either secret verifies during a rotation", async () => {
-    const oldSig = await signWebhook("whsec_old", body, now);
-    const newSig = await signWebhook("whsec_new", body, now);
-    const both = `${oldSig},${newSig.slice(newSig.indexOf("v1="))}`;
-    for (const secret of ["whsec_old", "whsec_new"]) {
-      expect(await verifyWebhook(secret, headers({ "X-Bachs-Signature-V2": both }), body, now)).toBeDefined();
-    }
+  test("the legacy secret-key header verifies as a fallback", async () => {
+    const legacy = await hmacSha512Hex("sk_test_x", body);
+    const event = await verifyPaystackWebhook("", "sk_test_x", headers({ "X-Paystack-Signature": legacy }), body, now);
+    expect(event.type).toBe("charge.success");
+    await expect(verifyPaystackWebhook("", "sk_other", headers({ "X-Paystack-Signature": legacy }), body, now)).rejects.toThrow();
   });
 
-  test("the older two-header form verifies", async () => {
-    const [t, v1] = (await signWebhook("whsec_x", body, now)).split(",");
-    const h = headers({ "X-Bachs-Timestamp": t.slice(2), "X-Bachs-Signature": v1.slice(3) });
-    expect(await verifyWebhook("whsec_x", h, body, now)).toBeDefined();
-  });
-
-  test("the key picks the server", () => {
-    expect(bachsClient("sk_sandbox_abc").live).toBe(false);
-    expect(bachsClient("sk_live_abc").live).toBe(true);
-    for (const bad of ["", "pk_live_abc", "sk_test_abc", "abc"]) expect(() => bachsClient(bad)).toThrow();
-  });
-
-  describe("requests", () => {
-    const realFetch = globalThis.fetch;
-    afterEach(() => {
-      globalThis.fetch = realFetch;
-    });
-
-    test("a charge carries the key, the idempotency key and a decimal amount", async () => {
-      let seen: Request | undefined;
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        seen = new Request(input, init);
-        return new Response(`{"charge_id":"ch_9","status":"processing"}`, { status: 201 });
-      }) as typeof fetch;
-
-      const charge = await bachsClient("sk_sandbox_k").chargeSavedCard("cust_1", 1200, "USD", "Envi", "payg:org:2026-09:1");
-      expect(charge).toEqual({ id: "ch_9", status: "processing" });
-      expect(seen!.url).toBe("https://sandbox-api.bachs.io/v1/charges");
-      expect(seen!.headers.get("Authorization")).toBe("Bearer sk_sandbox_k");
-      expect(seen!.headers.get("Idempotency-Key")).toBe("payg:org:2026-09:1");
-      expect(await seen!.json()).toMatchObject({ amount: "12.00", currency: "USD", customer: "cust_1", reference: "payg:org:2026-09:1" });
-    });
-
-    test("an API error surfaces with its status", async () => {
-      globalThis.fetch = (async () => new Response(`{"error":"card declined"}`, { status: 402 })) as unknown as typeof fetch;
-      await expect(bachsClient("sk_sandbox_k").chargeSavedCard("c", 100, "USD", "x", "k")).rejects.toMatchObject({ status: 402 });
-    });
+  test("the key picks live versus test mode", () => {
+    expect(paystackClient("sk_live_abc").live).toBe(true);
+    expect(paystackClient("sk_test_abc").live).toBe(false);
+    for (const bad of ["", "pk_live_abc", "sk_sandbox_abc", "abc"]) expect(() => paystackClient(bad)).toThrow();
   });
 });
-
 describe("config", () => {
   const complete = {
     DATABASE_URL: "postgres://db",

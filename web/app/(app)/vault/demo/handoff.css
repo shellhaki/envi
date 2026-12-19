@@ -1,0 +1,78 @@
+.handoff {
+  min-height: 100dvh;
+  color: var(--text);
+  background: radial-gradient(ellipse 34rem 18rem at 50% 10rem, var(--accent-weak), transparent 95%), var(--bg);
+}
+.handoff-top { border-bottom: 1px solid var(--line); background: var(--surface); }
+.handoff-top > div {
+  margin: auto;
+  width: min(100% - 32px, 70rem);
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.handoff-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; }
+.handoff-brand .brand-logo { width: 76px; height: auto; }
+.handoff-brand > span { padding-inline-start: 10px; border-inline-start: 1px solid var(--line-strong); }
+.handoff-badge { white-space: nowrap; font-size: 12px; font-weight: 550; border: 1px solid var(--line-strong); border-radius: 99px; padding: 4px 9px; color: var(--text-2); }
+.handoff-main { width: min(100% - 32px, 34rem); margin: auto; padding: clamp(28px, 6vw, 60px) 0 40px; }
+.handoff-heading { margin-bottom: 24px; }
+.handoff-monogram {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  color: var(--accent-on);
+  background: var(--accent-grad);
+  font: 600 22px/1 Georgia, serif;
+  margin-bottom: 14px;
+}
+.handoff-byline { color: var(--text-2); font-size: 13px; font-weight: 500; line-height: 1.5; }
+.handoff-byline span { padding: 0 4px; }
+.handoff-heading h1 { font-size: clamp(31px, 7vw, 48px); margin: 8px 0 0; line-height: 1.06; letter-spacing: -.055em; font-weight: 600; }
+.handoff-heading h1:focus { outline: none; }
+.handoff-card {
+  padding: clamp(16px, 4vw, 26px);
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.handoff-card h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.handoff-card-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.handoff svg:not(.brand-logo) { width: 18px; height: 18px; flex: none; }
+.handoff-explain { margin: 8px 0 21px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.handoff label { display: block; font-size: 13px; font-weight: 550; margin: 0 0 6px; }
+.handoff-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.handoff .button { min-height: 44px; }
+.handoff-open { width: 100%; margin-top: 14px; }
+.handoff-error, .handoff-copy-status { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.handoff-copy-status:empty { margin: 0; }
+.handoff-links { padding: 0; list-style: none; margin: 8px 0 0; }
+.handoff-links li, .handoff-login { display: flex; gap: 11px; padding: 12px 0; align-items: start; }
+.handoff-links li + li { border-top: 1px solid var(--line); }
+.handoff-links li:last-child { padding-bottom: 0; }
+.handoff-links li > svg, .handoff-login > svg { margin-top: 3px; color: var(--muted); }
+.handoff-links li > div, .handoff-login > div { min-width: 0; display: grid; gap: 3px; }
+.handoff-links li span, .handoff-links small, .handoff-login span { font-size: 13px; color: var(--muted); }
+.handoff-links strong, .handoff-login strong { font-size: 15px; font-weight: 550; }
+.handoff-links a { font-size: 15px; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.handoff-links a svg { display: inline-block; vertical-align: middle; }
+.handoff-password { font-family: ui-monospace, monospace; }
+.handoff-actions { display: flex; gap: 8px; margin-top: 8px; }
+.handoff-actions .button { flex: 1; }
+.handoff-note { margin: 16px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }

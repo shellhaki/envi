@@ -11,6 +11,9 @@ export default async function CallbackPage({ searchParams }: { searchParams: Pro
   if (error === "password") {
     return <Failed title="This account uses a password" detail="Sign in with your password instead of GitHub." />;
   }
+  if (error && error !== "password") {
+    return <Failed title="GitHub sign-in was cancelled" detail="No access was granted. Try GitHub again, or sign in with your email instead." />;
+  }
   const code = Array.isArray(params.code) ? params.code[0] : params.code;
   const state = Array.isArray(params.state) ? params.state[0] : params.state;
   if (!code || !state) {
@@ -20,7 +23,7 @@ export default async function CallbackPage({ searchParams }: { searchParams: Pro
 }
 
 function Failed({ title, detail }: { title: string; detail: string }) {
-  return <main className="auth-split">
+  return <main className="auth-split auth-split-solo">
     <section className="auth-card">
       <header><Brand /></header>
       <div className="auth-body">

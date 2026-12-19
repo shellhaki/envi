@@ -4,6 +4,8 @@ How Envi looks and behaves, for anyone (person or agent) changing the website, t
 The source of truth is the token block at the top of `web/app/(app)/globals.css`. If this file and the
 CSS disagree, the CSS wins and this file needs fixing.
 
+For Vault screens and component references, see [Envi Vault design reference](VAULT-DESIGN.md).
+
 ## The idea
 
 The logo is a `.env` line with its value hidden: a black bar (the key) and three ember dots (the hidden
@@ -92,7 +94,12 @@ separately), so a token change goes in both files.
 | Page header | `.page-title` with `.eyebrow`, `h1`, one-line `p`, and the page action on the right |
 | Section | `.panel` with `.panel-head` |
 | Numbers | `.stat-cards` / `.stat-card` |
-| Lists | `.data-table` |
+| Lists | `.data-table` (`.secrets-table` adds the rotation column, `.access-table` the role/scope columns) |
+| Sections inside a project | `.project-tabs`: Secrets, Access, Audit log, Insights, Integrations |
+| Project library | Overview and Projects share name and description search, the result count and grid/list controls. New project opens a sheet. |
+| Secrets toolbar | Filter, A–Z/Z–A sort, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
+| Per-secret rotation | `.rotation-switch` arms the schedule; the rotate button replaces the value at once |
+| Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
 | Project and environment pickers | `.context-bar` with `components/select.tsx` |
 | Forms in a dialog | `.dialog` with `label > input` (labels sit above fields, 12px, `--text-2`) |
 | Feedback | `components/toast.tsx`; errors stay longer than notices |
@@ -130,22 +137,19 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
 
 ## The homepage
 
-The homepage (everything under `.site-page`) has its own stricter style, like a technical drawing. The dashboard
-does not use it.
+The homepage uses a framed column, centered headline and a masked dashboard preview.
 
-- One 1200px column framed by 1px lines, sections split by full-width lines, and a small "+" where a section
-  line meets the frame.
-- Headings are weight 500 with -0.035em tracking. Each heading marks one word with `<mark className="hl">`:
-  the ember gradient as a block behind black text. One mark per heading, never more.
-- Buttons, cards, panels and pills are square (no radius). Main buttons start with a `ChevronRight` icon.
-- Labels (`.kicker`) are 11px Inter caps after a small ember square.
-- Product shots are real dashboard markup on an ember gradient panel with a little grain.
-- One inverted band (the security facts), with stepped pixel squares leading into it.
+- Highlight “secrets” with the ember gradient. The dotted waves pause offscreen and stay static with reduced motion.
+- Place the GitHub mark beside the theme toggle. The dismissible ember banner links to Envi Cloud at /billing. Compare self-hosting with Envi Cloud Individual, PayGo and Team.
+- The product index follows the illustrated environment, access and audit chapters. Security, installation and hosting follow.
+- The homepage reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
 
 ## Layout
 
+- The dashboard groups links by workspace, project and administration. Below 901px, the top bar menu replaces the sidebar. Quick search opens the command palette on workspace routes.
 - Dashboard: fixed sidebar (collapsible), a thin top bar, and `.product-page` content up to 1160px wide
-  (28px side padding, 16px on phones). Page title, then the context bar, then panels with 16px gaps.
+  (28px side padding, 16px on phones). Page title, then the context bar, then the project tabs,
+  then panels with 16px gaps. Overview skips the context bar: it is the project library.
 - Marketing pages: sections up to 1200px wide with 24px side padding and large vertical gaps (128px).
 - The page never scrolls sideways. Long keys and values truncate with an ellipsis or scroll inside their
   own box.

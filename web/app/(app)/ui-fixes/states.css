@@ -1,0 +1,116 @@
+/* states: owned by the states agent. Use design tokens only. */
+
+/* Empty states get a dashed frame so the region reads as deliberately empty
+   (title + why + next step), not a blank panel. Inside a bordered panel or
+   table the frame insets by the same 16px the key/integrations empties use;
+   at page level it sits flush, like the grid it replaces. */
+.empty {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+}
+.panel .empty,
+.data-table .empty {
+  margin: 16px;
+}
+/* Long load errors and long search queries must wrap inside the frame. */
+.empty p {
+  overflow-wrap: anywhere;
+}
+/* Titles interpolate raw search input; a no-space token must wrap too. */
+.empty strong,
+.empty h2 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.empty .empty-icon {
+  flex: none;
+}
+/* The action is the next step: never shrink it, let it wrap instead. */
+.empty .button {
+  flex: none;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+/* Load errors are not empty states. A solid danger border on the danger-weak
+   fill (the .billing-alert pattern) plus the wording says what failed; the
+   retry button is the next step. Not color alone: the frame changes too.
+   TSX: add state-error + role="alert" to error empties (see skipped). */
+.empty.state-error,
+.empty[role="alert"] {
+  border: 1px solid var(--danger);
+  background: var(--danger-weak);
+  color: var(--text-2);
+}
+.empty.state-error p,
+.empty[role="alert"] p {
+  color: var(--text-2);
+}
+.empty.state-error .empty-icon,
+.empty[role="alert"] .empty-icon {
+  background: var(--surface);
+  color: var(--danger);
+}
+/* Standalone error panel for lists that render outside .empty. */
+.load-error,
+.panel.state-error,
+.panel[role="alert"] {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 20px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r-lg);
+  background: var(--danger-weak);
+  color: var(--text-2);
+}
+.load-error strong,
+.panel.state-error strong,
+.panel[role="alert"] strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.load-error p,
+.panel.state-error p,
+.panel[role="alert"] p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* StaleError banners (.load-error above) always label content that follows
+   or surrounds them, so they never butt against it: above .project-grid on
+   overview/projects, inside section.plain-section above the sharing
+   requests/collaborators tables, and below .context-bar (envError) above
+   the tabs/list that follow. One bottom margin covers every placement;
+   inside a section where the banner is the only element it simply insets
+   the section's bottom padding. */
+.load-error { margin-bottom: 16px; }
+
+/* Project skeleton cards hold the real card height (icon row + title +
+   two meta lines + padding) so the grid does not jump when projects land. */
+.project-grid .skeleton-card {
+  min-height: 144px;
+}
+
+@media (max-width: 640px) {
+  /* Skeleton rows must not force horizontal overflow inside a padded
+     section at phone width: let both bars shrink. */
+  .skeleton-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+  .empty {
+    min-height: 180px;
+    padding: 24px 16px;
+  }
+  /* Retry / next-step actions in a state panel meet the 40px touch target. */
+  .empty .button,
+  .load-error .button,
+  .panel.state-error .button,
+  .panel[role="alert"] .button {
+    min-height: 40px;
+  }
+}

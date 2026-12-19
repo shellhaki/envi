@@ -1,5 +1,5 @@
 "use client";
-import { useId } from "react";
+import { memo, useId } from "react";
 
 /**
  * A focal loading indicator, for the moments where there is nothing on screen
@@ -12,11 +12,13 @@ import { useId } from "react";
  * lands. Buttons use the small CSS `.spinner`, because this animation needs
  * room to read as anything but a smudge.
  */
-export default function Loader({ label, size = 44 }: { label: string; size?: number }) {
+const DOT_DELAYS = ["0.15s", "0.3s", "0.45s"] as const;
+
+const Loader = memo(function Loader({ label, size = 44 }: { label: string; size?: number }) {
   const gradient = useId();
   return (
     <div className="loader" role="status" aria-live="polite">
-      <svg className="logo-loader" width={size * 2} height={size} viewBox="0 0 120 60" aria-hidden="true">
+      <svg className="logo-loader" width={Math.max(size, 44) * 2} height={Math.max(size, 44)} viewBox="0 0 120 60" aria-hidden="true">
         <defs>
           <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="#ff5a1f" />
@@ -25,11 +27,13 @@ export default function Loader({ label, size = 44 }: { label: string; size?: num
           </linearGradient>
         </defs>
         <rect className="logo-loader-bar" x="8" y="6" width="104" height="18" rx="3" />
-        <circle className="logo-loader-dot" cx="28" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: "0.15s" }} />
-        <circle className="logo-loader-dot" cx="60" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: "0.3s" }} />
-        <circle className="logo-loader-dot" cx="92" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: "0.45s" }} />
+        <circle className="logo-loader-dot" cx="28" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: DOT_DELAYS[0] }} />
+        <circle className="logo-loader-dot" cx="60" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: DOT_DELAYS[1] }} />
+        <circle className="logo-loader-dot" cx="92" cy="46" r="8" fill={`url(#${gradient})`} style={{ animationDelay: DOT_DELAYS[2] }} />
       </svg>
-      <span className="sr-only">{label}</span>
+      <span className="loader-label">{label}</span>
     </div>
   );
-}
+});
+
+export default Loader;

@@ -1,0 +1,76 @@
+/* admin: owned by the admin agent. Use design tokens only. */
+
+/* Icon buttons in admin meet the 40px touch target (globals .icon-btn is 30px). */
+.admin-page button.icon-btn { width: 40px; height: 40px; }
+
+/* Delete-failure alerts sit above their tables. */
+.admin-delete-error { padding: 12px 16px 0; }
+
+/*
+  Semantic tables in place of the div-based .data-table/.thead/.trow markup.
+  Native table layout; column widths below mirror the grid templates that
+  globals.css defined for the div versions, with the action column widened
+  to fit the 40px icon buttons plus cell padding.
+*/
+.admin-page table.data-table { display: table; width: 100%; border-collapse: collapse; table-layout: fixed; }
+.admin-page table.data-table thead.thead { display: table-header-group; }
+.admin-page table.data-table tr.trow { display: table-row; }
+.admin-page table.data-table th,
+.admin-page table.data-table td { padding: 15px 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; font-weight: 400; }
+.admin-page table.data-table thead th { padding-top: 11px; padding-bottom: 11px; background: var(--surface-2); color: var(--text-2); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+.admin-page table.data-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Signups */
+.admin-page table.data-table.admin-table th:nth-child(2) { width: 20%; }
+.admin-page table.data-table.admin-table th:nth-child(3),
+.admin-page table.data-table.admin-table th:nth-child(4) { width: 90px; }
+.admin-page table.data-table.admin-table td { font-size: 13px; font-variant-numeric: tabular-nums; }
+.admin-page table.data-table.admin-table td:first-child span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Expenses */
+.admin-page table.data-table.admin-expense-table th:nth-child(2) { width: 120px; }
+.admin-page table.data-table.admin-expense-table th:nth-child(3) { width: 90px; }
+.admin-page table.data-table.admin-expense-table th:nth-child(4) { width: 110px; }
+.admin-page table.data-table.admin-expense-table th:nth-child(5) { width: 72px; }
+.admin-page table.data-table.admin-expense-table td { font-size: 13px; }
+.admin-page table.data-table.admin-expense-table td strong { font-weight: 500; }
+
+/* Operators */
+.admin-page table.data-table.admin-operator-table th:nth-child(2) { width: 160px; }
+.admin-page table.data-table.admin-operator-table th:nth-child(3) { width: 72px; }
+
+/* Announcements */
+.admin-page table.data-table.admin-announce-table th:nth-child(2) { width: 20%; }
+.admin-page table.data-table.admin-announce-table th:nth-child(3) { width: 130px; }
+.admin-page table.data-table.admin-announce-table th:nth-child(4) { width: 110px; }
+
+@media (max-width: 900px) {
+  .admin-page .admin-expense-form input,
+  .admin-page .admin-expense-form select,
+  .admin-page .admin-operator-form input,
+  .admin-page .admin-operator-form select,
+  .admin-page .admin-announce-form input,
+  .admin-page .admin-announce-form textarea { font-size: 16px; }
+}
+
+@media (max-width: 620px) {
+  .admin-page .button { min-height: 40px; }
+  .admin-page .admin-live .button { min-height: 40px; }
+  .admin-page table.data-table th,
+  .admin-page table.data-table td { padding-left: 14px; padding-right: 14px; overflow-wrap: anywhere; }
+  .admin-page table.data-table.admin-table th:nth-child(2),
+  .admin-page table.data-table.admin-table td:nth-child(2),
+  .admin-page table.data-table.admin-expense-table th:nth-child(3),
+  .admin-page table.data-table.admin-expense-table td:nth-child(3),
+  .admin-page table.data-table.admin-expense-table th:nth-child(4),
+  .admin-page table.data-table.admin-expense-table td:nth-child(4),
+  .admin-page table.data-table.admin-announce-table th:nth-child(2),
+  .admin-page table.data-table.admin-announce-table td:nth-child(2),
+  .admin-page table.data-table.admin-announce-table th:nth-child(4),
+  .admin-page table.data-table.admin-announce-table td:nth-child(4) { display: none; }
+  .admin-page table.data-table.admin-table th:nth-child(3),
+  .admin-page table.data-table.admin-table th:nth-child(4) { width: 70px; }
+  .admin-page table.data-table.admin-expense-table th:nth-child(2) { width: 100px; }
+  .admin-page table.data-table.admin-announce-table th:nth-child(3) { width: 90px; }
+  .admin-page table.data-table.admin-operator-table th:nth-child(2) { width: 118px; }
+}

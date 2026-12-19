@@ -41,7 +41,7 @@ This writes a compressed dump of the database to `/opt/envi/backups`. Secrets in
 Copy the backups off the server too, for example from a nightly cron job:
 
 ```bash
-0 3 * * * envi-instance backup && rsync -a /opt/envi/backups/ backup-host:envi/
+0 3 * * * sudo envi-instance backup && sudo rsync -a /opt/envi/backups/ backup-host:envi/
 ```
 
 ## Restore

@@ -100,7 +100,7 @@ func (c Client) do(ctx context.Context, method, path string, in, out any) error 
 	if out == nil || res.StatusCode == 204 {
 		return nil
 	}
-	if e = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out); e != nil {
+	if e = json.NewDecoder(io.LimitReader(res.Body, 64<<20)).Decode(out); e != nil {
 		return errors.New("invalid API response")
 	}
 	return nil

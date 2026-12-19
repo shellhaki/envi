@@ -1,0 +1,115 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestEnvFileRoundtrip(t *testing.T) {
+	key := bytes.Repeat([]byte{7}, 32)
+	plain := []byte("DATABASE_URL=postgres://x\nAPI_KEY=supersecret\n# comment\nEMPTY=\n")
+	enc, err := encryptEnvBytes(key, plain, "proj-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(enc), "supersecret") {
+		t.Fatal("ciphertext leaks plaintext")
+	}
+	id, err := parseEnvFileHeader(enc)
+	if err != nil || id != "proj-1" {
+		t.Fatalf("header id = %q, err = %v", id, err)
+	}
+	gof, err := decryptEnvBytes(key, enc, "proj-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(gof, plain) {
+		t.Fatalf("roundtrip mismatch: %q", gof)
+	}
+}
+
+func TestEnvFileRejectsWrongKeyAndProject(t *testing.T) {
+	key := bytes.Repeat([]byte{7}, 32)
+	other := bytes.Repeat([]byte{9}, 32)
+	enc, err := encryptEnvBytes(key, []byte("A=1\n"), "proj-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decryptEnvBytes(other, enc, "proj-1"); err == nil {
+		t.Fatal("wrong key decrypted")
+	}
+	if _, err := decryptEnvBytes(key, enc, "proj-2"); err == nil {
+		t.Fatal("wrong project decrypted")
+	}
+	tampered := append([]byte(nil), enc...)
+	tampered[len(tampered)-3] ^= 1
+	if _, err := decryptEnvBytes(key, tampered, "proj-1"); err == nil {
+		t.Fatal("tampered file decrypted")
+	}
+	if _, err := decryptEnvBytes(key, []byte("A=1\n"), "proj-1"); err == nil {
+		t.Fatal("plaintext accepted as encrypted")
+	}
+}
+
+func TestHookScriptGuardsPlaintextEnv(t *testing.T) {
+	for _, want := range []string{"git diff --cached", "/dev/tty", "Encrypt it with Envi before committing?", "git rm --cached", "envi encrypt"} {
+		if !strings.Contains(hookScript, want) {
+			t.Errorf("hook script missing %q", want)
+		}
+	}
+}
+
+func TestEncryptDecryptFilesViaAPI(t *testing.T) {
+	key := bytes.Repeat([]byte{3}, 32)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/projects":
+			w.Write([]byte(`[{"ID":"p1","OrgID":"org1","Name":"acme"}]`))
+		case r.URL.Path == "/projects/p1/file-key":
+			w.Write([]byte(`{"key":"` + base64.StdEncoding.EncodeToString(key) + `"}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer s.Close()
+	c := Client{BaseURL: s.URL}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_KEY=topsecret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := EncryptFile(context.Background(), c, dir, "acme", "", "", &out); err != nil {
+		t.Fatal(err)
+	}
+	enc, err := os.ReadFile(filepath.Join(dir, ".env.enc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(enc), "topsecret") {
+		t.Fatal("encrypted file leaks plaintext")
+	}
+	if err := os.Remove(filepath.Join(dir, ".env")); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := DecryptFile(context.Background(), c, dir, "", "", "", false, &out); err != nil {
+		t.Fatal(err)
+	}
+	plain, err := os.ReadFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(plain) != "API_KEY=topsecret\n" {
+		t.Fatalf("decrypted = %q", plain)
+	}
+	if err := DecryptFile(context.Background(), c, dir, "", "", "", false, &out); err == nil {
+		t.Fatal("decrypt overwrote an existing file without --force")
+	}
+}

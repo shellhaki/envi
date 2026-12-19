@@ -1,5 +1,5 @@
 "use client";
-import { Children, isValidElement, useState, type ReactElement } from "react";
+import { Children, isValidElement, useId, useRef, useState, type ReactElement } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, Info, Lightbulb } from "lucide-react";
 
@@ -47,16 +47,45 @@ export function Tabs({ children }: { children: React.ReactNode }) {
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<{ title?: string }>[];
   const labels = items.map((c) => c.props.title ?? "");
   const [active, setActive] = useState(0);
+  const uid = useId().replace(/:/g, "");
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
+    if (!items.length) return;
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = (i + 1) % items.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + items.length) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    setActive(next);
+    tabRefs.current[next]?.focus();
+  }
+  if (!items.length) return <div className="doc-tabs" />;
   return (
     <div className="doc-tabs">
       <div className="doc-tab-list" role="tablist">
         {labels.map((label, i) => (
-          <button key={label + i} role="tab" aria-selected={i === active} className={i === active ? "active" : undefined} onClick={() => setActive(i)}>
+          <button
+            key={label + i}
+            ref={(el) => { tabRefs.current[i] = el; }}
+            type="button"
+            role="tab"
+            id={`${uid}-tab-${i}`}
+            aria-selected={i === active}
+            aria-controls={`${uid}-panel-${i}`}
+            tabIndex={i === active ? 0 : -1}
+            className={i === active ? "active" : undefined}
+            onClick={() => setActive(i)}
+            onKeyDown={(e) => onTabKeyDown(e, i)}
+          >
             {label}
           </button>
         ))}
       </div>
-      <div className="doc-tab-panel">{items[active]}</div>
+      {items.map((item, i) => (
+        <div key={`${uid}-panel-${i}`} className="doc-tab-panel" role="tabpanel" id={`${uid}-panel-${i}`} aria-labelledby={`${uid}-tab-${i}`} tabIndex={i === active ? 0 : -1} hidden={i !== active}>{item}</div>
+      ))}
     </div>
   );
 }

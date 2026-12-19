@@ -5,11 +5,11 @@ import LogoutButton from "@/components/logout-button";
 import { account, firstName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
 import CopyCommand from "../auth/copy-command";
-import PaymentCard from "./payment-card";
 import SkipButton from "./skip-button";
+import StartTeamButton from "./start-team-button";
 
-// First run after sign-up: install the CLI, sign it in, optionally add a
-// payment method for the free month. Skipping finishes onboarding too.
+// First run after sign-up: install the CLI and sign it in. Skipping
+// finishes onboarding too.
 export default async function WelcomePage() {
   const [user, server] = await Promise.all([account(), instance()]);
   if (!user) redirect("/auth");
@@ -25,7 +25,7 @@ export default async function WelcomePage() {
         <div>
           <span className="eyebrow welcome-eyebrow">Welcome, {firstName(user.Email)}</span>
           <h1>Set up the Envi CLI</h1>
-          <p>You create and run secrets from your terminal. Run this in yours: it installs the CLI and signs it in to finish setting up your account.</p>
+          <p>Run the two commands below in your terminal to install the Envi CLI and sign in this machine — <code>envi auth</code> opens your browser to approve it.</p>
         </div>
       </div>
       <div className="welcome-stack">
@@ -35,12 +35,16 @@ export default async function WelcomePage() {
             <CopyCommand command={INSTALL_CLI} />
             <CopyCommand command="envi auth" />
           </div>
-          <p className="welcome-hint"><code>envi auth</code> opens the browser so you can approve this machine.</p>
         </section>
-        {server.billing && <PaymentCard />}
+        <section className="panel">
+          <div className="panel-head"><h2>Team</h2></div>
+          <p className="welcome-hint">Team is billed monthly by invoice — pay by card or transfer at checkout. Add your card now and your first month is free.</p>
+          <StartTeamButton />
+          <Link className="text-link" href="/dashboard/billing">See billing</Link>
+        </section>
       </div>
       <div className="welcome-foot">
-        <SkipButton />
+        <SkipButton billing={server.billing} />
         <Link className="text-link" href="/docs/cli">CLI reference</Link>
       </div>
     </main>

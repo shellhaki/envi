@@ -1,0 +1,15 @@
+/* secure-account: owned by the secure-account agent. Use design tokens only. */
+.secure-card { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-xl); padding: 24px; }
+.done-mark { background: var(--primary); color: var(--primary-text); }
+.recovery-key .check { min-height: 40px; font-size: 13px; }
+.recovery-key .check input { width: 18px; height: 18px; flex: none; }
+.secure-card h1[tabindex="-1"]:focus { outline: none; }
+.stepper li { position: relative; }
+.stepper-label { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 560px) {
+  .secure-card { padding: 16px; }
+  .stepper li { gap: 8px; }
+  .stepper li:not(.current) .stepper-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .auth-page > header { padding: 0 16px; }
+  .secure-page-actions > button:last-child { min-height: 40px; padding: 0 12px; }
+}

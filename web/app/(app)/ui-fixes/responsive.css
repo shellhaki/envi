@@ -1,0 +1,56 @@
+/* responsive: owned by the responsive agent. Use design tokens only. */
+
+/* iOS focus-zoom guard, extended to the controls globals.css's <=900px list
+   omits: .palette-input inherits the 14px body size and the inline-edit /
+   quick-add inputs are 12.5px, so focusing any of them zooms the page
+   sideways on iPhone. Same 16px fix, same breakpoint as globals.css. */
+@media (max-width: 900px) {
+  .palette-input, .inline-edit input, .quick-add input { font-size: 16px; }
+}
+
+/* Secrets/access rows: this file owns the stacked collapse at <=640px.
+   dashboard-workspace.css enlarges row icon buttons to 40px at <=900px,
+   which leaves both tables overflowing between 561-640px (secrets needs
+   ~656px of minimums + actions, access ~500px) — and access had no collapse
+   at any width, since its minmax(120px) columns outrank the generic <=560px
+   .trow rule. Actions span all three text rows in column 2. The headers
+   hide with the collapse, as dashboard-users.css does for its table at
+   <=640px. */
+@media (max-width: 640px) {
+  .secrets-table .thead, .access-table .thead { display: none; }
+  .secrets-table .trow, .access-table .trow { grid-template-columns: minmax(0, 1fr) auto; }
+
+  /* Wrap long keys: globals.css ellipsizes .trow > code and the TSX renders
+     no title, so a truncated key was unreadable at phone width. */
+  .secrets-table .trow > code:first-child { grid-column: 1; grid-row: 1; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .secrets-table .trow .val, .secrets-table .inline-edit { grid-column: 1; grid-row: 2; min-width: 0; }
+  .secrets-table .rotation-cell { grid-column: 1; grid-row: 3; }
+  .secrets-table .cell-actions { grid-column: 2; grid-row: 1 / 4; }
+  /* While editing, the value input spans the row (it sat beside the ~166px
+     actions column, ~80px wide) and the row actions drop below it. */
+  .secrets-table .trow.editing .inline-edit { grid-column: 1 / -1; }
+  .secrets-table .trow.editing .cell-actions { grid-column: 1; grid-row: 4; justify-content: flex-start; }
+  .secrets-table .quick-add input:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .secrets-table .quick-add input:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .secrets-table .quick-add > span { display: none; }
+  /* Show-more row stacks with its table: count on row 1, button below it on
+     row 2 (both column 1), and the two empty filler spans drop out instead
+     of orphaning into implicit rows. The 40px button target is base-owned
+     in dashboard-workspace.css. */
+  .secrets-table .trow.show-more-row > span:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .secrets-table .trow.show-more-row > span:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .secrets-table .trow.show-more-row > span:empty { display: none; }
+
+  .access-table .trow > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .access-table .perm-cell { grid-column: 1; grid-row: 2; min-width: 0; }
+  /* Row 3, not the generic .val row 2: keeps DOM order (role before
+     project) when the row stacks, so the project/environment scope stays
+     visible below the permission cell. */
+  .access-table .trow .val { display: block; grid-column: 1; grid-row: 3; }
+  .access-table .cell-actions { grid-column: 2; grid-row: 1 / 4; }
+}
+
+/* The <=560px icon-button touch floor lives in globals-css.css (button-
+   scoped, <=900px) and consistency.css (coarse/<=900px); no phone-width
+   .icon-btn rule is needed here, and span.icon-btn landing mocks must never
+   match one. */

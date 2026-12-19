@@ -1,0 +1,35 @@
+/* auth-security: owned by the auth-security agent. Use design tokens only. */
+
+/* Remember-devices switch: wider track than globals, and a >=40px touch target on narrow screens. */
+.switch { width: 44px; height: 28px; min-width: 44px; }
+.switch span { top: 5px; }
+.switch[aria-checked=true] span { transform: translateX(22px); }
+.switch:disabled { cursor: wait; opacity: .7; }
+.switch-control { display: grid; gap: 6px; justify-items: end; text-align: right; }
+.switch-control .form-error { max-width: 260px; }
+
+/* Repeat-password feedback: text hint plus danger-tinted mismatch icon (never color alone). */
+.repeat-hint { display: block; min-height: 1.45em; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.repeat-hint.ok { color: var(--success); }
+.input-button.mismatch { color: var(--danger); cursor: default; }
+.input-button.mismatch:hover { color: var(--danger); }
+
+/* Rejected code boxes: pair the danger border with the alert text in the parent. */
+.code-input input[aria-invalid="true"] { border-color: var(--danger); }
+
+@media (max-width: 640px) {
+  .input-button { width: 40px; height: 40px; }
+  .setup-key .button { min-height: 40px; }
+  .input-with-button input { padding-right: 52px; }
+  .switch { min-width: 44px; min-height: 40px; height: 40px; }
+  .switch span { top: 11px; }
+  .switch-control { justify-items: start; text-align: left; }
+  .switch-control .form-error { max-width: none; }
+}
+
+/* Snappy feedback: instant focus ring and strength bars instead of repainted
+   transitions, and the strength label keeps one line reserved so typing does
+   not shift the fields below (same reserved-line delta as .repeat-hint). */
+.code-input input { transition: border-color .15s ease; }
+.strength-bars i { transition: none; }
+.strength small { line-height: 1.5; min-height: 1.5em; }

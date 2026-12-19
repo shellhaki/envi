@@ -133,7 +133,11 @@ export async function grantAccess(
   deps: Deps, actorId: string, projectId: string, userId: string, permission: string, envId: string,
 ): Promise<Grant> {
   if (!["read", "write", "manage"].includes(permission)) throw new Invalid(`permission must be "read", "write" or "manage"`);
-  if (!(await canManage(deps.db, actorId, projectId))) throw new Forbidden();
+  if (envId) {
+    const env = await deps.db.one(`SELECT 1 FROM environments WHERE id::text = $1 AND project_id = $2`, [envId, projectId]);
+    if (!env) throw new Invalid("that environment is not in this project");
+  }
+  if (!(await canManage(deps.db, actorId, projectId, envId))) throw new Forbidden();
   const email = await emailOf(deps, userId).catch(() => "");
   if (!email || !(await usersOf(deps).find(email))) throw new Invalid("that person is not a user of this instance");
 

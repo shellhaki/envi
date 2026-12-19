@@ -48,6 +48,8 @@ const SERVICE_TOKEN_ROUTES = new Set([
   "/environments/:id/secrets/snapshot",
   "/environments/:id/secrets/client-snapshot",
   "/environments/:id/secrets/:key",
+  "/environments/:id/secrets/:key/rotate",
+  "/environments/:id/secrets/:key/rotation",
   "/values",
   "/kv",
 ]);
@@ -62,6 +64,8 @@ const WRITE_KEY_ROUTES = new Set([
   "/environments/:id/secrets",
   "/environments/:id/secrets/snapshot",
   "/environments/:id/secrets/:key",
+  "/environments/:id/secrets/:key/rotate",
+  "/environments/:id/secrets/:key/rotation",
   "/kv",
 ]);
 

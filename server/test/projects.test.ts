@@ -29,3 +29,31 @@ describe("project descriptions and environment counts", () => {
     expect(await countOf()).toBe(2);
   });
 });
+
+describe("local projects and file keys", () => {
+  test("a local project returns its key to viewers only; cloud projects have none", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+
+    const local = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "localp", kind: "local" } });
+    expect(local.status).toBe(201);
+    expect(local.json.Kind).toBe("local");
+
+    const key1 = await call(deps, `/projects/${local.json.ID}/file-key`, { token: user.token });
+    expect(key1.status).toBe(200);
+    expect(Buffer.from(key1.json.key, "base64").length).toBe(32);
+
+    const key2 = await call(deps, `/projects/${local.json.ID}/file-key`, { token: user.token });
+    expect(key2.json.key).toBe(key1.json.key); // stable: one key per project
+
+    const cloud = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "cloudp" } });
+    expect(cloud.json.Kind).toBe("cloud");
+    expect((await call(deps, `/projects/${cloud.json.ID}/file-key`, { token: user.token })).status).toBe(404);
+
+    const bad = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "badp", kind: "weird" } });
+    expect(bad.status).toBe(400);
+
+    const stranger = await newUser(deps);
+    expect((await call(deps, `/projects/${local.json.ID}/file-key`, { token: stranger.token })).status).toBe(403);
+  });
+});

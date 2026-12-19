@@ -3,7 +3,7 @@ import type { Cipher } from "./crypto";
 import type { Db } from "./db";
 import type { Mailer } from "./mail";
 import type { Redis } from "./redis";
-import type { Bachs } from "./services/bachs";
+import type { Paystack } from "./services/paystack";
 import type { Users } from "./services/instance";
 
 // Live tells the apps watching a project that something in it changed. It is a Durable Object on
@@ -20,7 +20,7 @@ export type Deps = {
   redis: Redis;
   cipher: Cipher;
   mailer: Mailer;
-  bachs: Bachs | null; // null when billing is off
+  paystack: Paystack | null; // null when billing is off
   users: Users | null; // the users file of a self-hosted instance, or null for email sign-in
   live: Live | null;
   // background keeps work running after the response is sent (waitUntil on Workers).

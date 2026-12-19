@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Inter } from "next/font/google";
 import DocsShell from "@/components/docs/docs-shell";
 import "./docs.css";
+import "../(app)/ui-fixes/docs-shell.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${inter.variable}`}>
       <body>
         <Script id="theme" strategy="beforeInteractive">
-          {`try{document.documentElement.dataset.theme=localStorage.getItem('envi_theme')||((matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light')}catch(e){}`}
+          {`try{var v=null;try{v=localStorage.getItem('envi_theme')}catch(e){}document.documentElement.dataset.theme=(v==='dark'||v==='light')?v:((matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light')}catch(e){}`}
         </Script>
         <DocsShell>{children}</DocsShell>
       </body>

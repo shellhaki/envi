@@ -1,0 +1,52 @@
+/* motion: owned by the motion agent. Use design tokens only.
+   Imported after globals.css via ui-fixes/index.css, so same-specificity
+   rules here override globals.css. Values below are the durations/easing
+   already dominant in globals.css (.15s micro, .2s sheet enter,
+   cubic-bezier(.16,1,.3,1) enter curve), named once; globals.css adoption
+   is the globals owner's follow-up. */
+
+:root {
+  --dur-micro: 150ms;
+  --dur-enter: 200ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Rotation switch: animate transform only, matching .switch in globals.css.
+   Knob sits at left:2px in both states (was left:17px when on, 15px travel). */
+.rotation-switch .rotation-knob { left: 2px; transform: translateX(0); transition: transform var(--dur-micro) ease; }
+.rotation-switch.on .rotation-knob { left: 2px; transform: translateX(15px); }
+
+/* Sheet/palette backdrop enter at the named enter duration (was .2s). */
+.dialog-backdrop, .palette-backdrop { animation: sheet-fade var(--dur-enter) ease-out; }
+
+/* Enter pairs share the named durations so panel and backdrop finish
+   together (sheet was .32s in globals.css; palette was .15s). The
+   higher-specificity .leaving rules in globals.css are unaffected. */
+.dialog { animation: sheet-in var(--dur-enter) var(--ease-out); }
+.palette { animation: palette-in var(--dur-micro) var(--ease-out); }
+
+/* Success pop: drop the overshoot curve (.34,1.56,.64,1) for the shared
+   enter easing. Duration and delay unchanged. */
+.success-mark { animation: success-pop .6s var(--dur-micro) var(--ease-out) both; }
+
+/* Headline swap: opacity/translate only — blur(8px) repaint removed.
+   Keyframes redefined here win over globals.css (later stylesheet). */
+.lp-rotator > span.on, .greeting h1 > span.on { animation: swap-in .7s var(--ease-out) both; }
+@keyframes swap-in { from { opacity: 0; transform: translateY(.45em); } }
+@keyframes swap-out { to { opacity: 0; transform: translateY(-.45em); } }
+
+/* Loader dots: backwards fill applies the 0% keyframe (opacity .25) during
+   each dot's positive animation-delay, so dots no longer sit at base
+   opacity 1 then pop on the first cycle. */
+.logo-loader-dot { animation-fill-mode: backwards; }
+
+/* Reduced motion: complete the guards globals.css missed (select-in,
+   code-in), and re-assert none for every animation overridden above so
+   this later stylesheet cannot re-enable them. Deliberately not
+   * { animation: none }: globals.css intentionally slows (not stops)
+   .spinner under reduced motion, and a universal kill would freeze it. */
+@media (prefers-reduced-motion: reduce) {
+  .select-menu, .add-menu-list, .code-window pre,
+  .success-mark, .dialog, .palette, .dialog-backdrop, .palette-backdrop, .logo-loader-dot { animation: none; }
+  .rotation-switch .rotation-knob { transition: none; }
+}

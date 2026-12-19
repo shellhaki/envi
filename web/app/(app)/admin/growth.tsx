@@ -46,12 +46,12 @@ export default function Growth({ points }: { points: Point[] }) {
               stroke="var(--line)" strokeWidth="1" />
 
         <path d={area} fill="url(#growth-fill)" />
-        <path d={line} fill="none" stroke="var(--accent-line)" strokeWidth="2"
+        <path d={line} fill="none" stroke="var(--text)" strokeWidth="2"
               strokeLinecap="round" strokeLinejoin="round" />
 
         {points.map((p, i) =>
           p.users > 0 ? (
-            <circle key={p.day} cx={x(i)} cy={y(p.users)} r="3" fill="var(--accent-line)">
+            <circle key={p.day} cx={x(i)} cy={y(p.users)} r="3" fill="var(--accent)">
               <title>{`${p.day.slice(0, 10)}: ${p.users} signup${p.users === 1 ? "" : "s"}`}</title>
             </circle>
           ) : null,

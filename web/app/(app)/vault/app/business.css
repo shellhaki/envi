@@ -1,0 +1,51 @@
+.vb-icon {
+  display: grid; width: 34px; height: 34px; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.vb svg { flex: none; width: 16px; height: 16px; }
+.vb-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 20px; }
+.vb-tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--text-2); }
+.vb-tabs a[aria-current=page] { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.vb-panels { display: grid; gap: 14px; }
+.vb-section { padding: 16px; }
+.vb-section h2, .vb-section-head h2, .vb-section h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+.vb-section p, .vb-section-head p { font-size: 14px; margin: 0 0 12px; }
+.vb-section-head { margin-bottom: 12px; }
+.vb-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 8px 0 12px; }
+.vb-inline label { flex: 1 1 185px; min-width: 0; font-size: 13px; font-weight: 550; }
+.vb-inline input, .vb-inline select { display: block; width: 100%; min-height: 44px; font-size: 16px; margin-top: 5px; }
+.vb .button { min-height: 44px; }
+.vb-person, .vb-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 52px; border-top: 1px solid var(--line); font-size: 14px; }
+.vb-person strong { overflow-wrap: anywhere; font-weight: 550; }
+.vb-person > button { margin-inline-start: auto; }
+.vb-item .button { justify-content: start; }
+.vb-notice:empty { display: none; }
+.vb-notice { margin-block: 8px; font-size: 14px; }
+.vb-password { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vb-invitation { max-width: 510px; padding: 16px; gap: 8px; }
+.vb-invitation input, .vb-employee-invite input {
+  width: 100%; min-height: 44px; padding: 8px 11px; font-size: 16px;
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  color: var(--text);
+}
+.vb-invitation input { letter-spacing: .1em; }
+.vb-section .vb-people-heading { margin-top: 18px; }
+.vb-person small { display: block; color: var(--muted); font-size: 12px; }
+.vb-invite-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.vb-tabs { flex-wrap: wrap; }
+.vb-activity-events { list-style: none; margin: 4px 0 0; padding: 0; }
+.vb-activity-event {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px 20px;
+  border-top: 1px solid var(--line); padding: 13px 0; font-size: 14px; overflow-wrap: anywhere;
+}
+.vb-activity-event strong { font-weight: 600; }
+.vb-activity-detail { margin-top: 2px; }
+.vb-activity-detail a { text-decoration: underline; text-underline-offset: 3px; }
+.vb-activity-actor, .vb-activity-event time { color: var(--text-2); font-size: 12px; }
+.vb-activity-actor { margin-top: 3px; }
+.vb-activity-event time { flex-shrink: 0; }
+.vb-activity > .button { margin-top: 8px; }
+
+@media (max-width: 560px) {
+  .vb-activity-event { flex-direction: column; }
+}

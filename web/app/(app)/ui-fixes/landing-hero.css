@@ -1,0 +1,181 @@
+/* landing-hero: owned by the landing-hero agent. Use design tokens only. */
+
+/* Gutters: align header/footer with the framed main column (PILOT #1). */
+@media (min-width: 961px) {
+  .site-page .site-header-inner,
+  .site-page .lp-footer { padding-inline: 56px; }
+}
+@media (max-width: 560px) {
+  .site-page .site-header-inner,
+  .site-page .lp-footer,
+  .site-page main > section { padding-inline: 16px; }
+}
+
+/* Skip link (PILOT #3): off-screen until keyboard focus. */
+.lp-skip-link {
+  position: fixed; inset-block-start: 12px; inset-inline-start: 12px; z-index: 100;
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+  transform: translateY(-200%); opacity: 0; pointer-events: none;
+}
+.lp-skip-link:focus-visible { transform: none; opacity: 1; pointer-events: auto; }
+
+/* Mobile nav (PILOT #2): native disclosure replaces the desktop nav <=900px,
+   which globals.css hides with no replacement. */
+.site-mobile-menu { display: none; }
+.site-mobile-menu button {
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; cursor: pointer; list-style: none;
+  border: 0; background: transparent; color: inherit; padding: 0; font: inherit;
+}
+.site-mobile-menu button:focus-visible {
+  outline: 2px solid var(--text); outline-offset: 2px; border-radius: var(--r-sm);
+}
+@media (max-width: 900px) {
+  .site-mobile-menu { display: block; position: relative; flex: none; }
+  .site-page .site-header-inner { gap: 12px; }
+  .site-page .header-actions { margin-inline-start: auto; }
+  .site-mobile-menu[data-open="true"] nav {
+    position: absolute; inset-block-start: calc(100% + 20px); inset-inline-end: 0; z-index: 40;
+    display: grid; gap: 2px; width: min(280px, calc(100vw - 32px)); padding: 8px;
+    border: 1px solid var(--line-strong); background: var(--surface);
+  }
+  .site-mobile-menu nav a {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px;
+    color: var(--text-2); font-size: 13px;
+  }
+  .site-mobile-menu nav a:hover { color: var(--text); }
+}
+
+/* Hero breathing room on phones (PILOT #4): the framed-section rule otherwise
+   keeps the desktop 96px top/bottom padding at <=760px. */
+@media (max-width: 760px) {
+  .site-page main > .lp-hero { padding-top: 48px; padding-bottom: 56px; }
+}
+
+/* One ember CTA above the fold (B): the pill is a label, not a second link
+   to #install, so its "New" badge no longer uses the ember gradient fill. */
+.lp-pill b { background: var(--surface-3); color: var(--text); }
+
+/* Greeting caption (PILOT #5, stronger than B's --muted fix): --faint at
+   12.5px is ~2.4:1 on --bg; --text-2 at 13px clears AA comfortably. */
+.greeting p { color: var(--text-2); font-size: 13px; }
+
+/* Dashboard preview on phones (PILOT #7): taller window and a later fade so
+   the secrets table is not hidden behind the mask at 390px. */
+@media (max-width: 900px) {
+  .dp-window { height: 640px; }
+  .dp-stage {
+    mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent 100%);
+  }
+}
+
+/* Scattered tiles (B): the place name is now visible text before the tag,
+   styled as a light pill to sit beside the black tag pill. */
+.lp-scatter-name {
+  position: relative; z-index: 1; margin: 0 0 0 -12px; padding: 4px 10px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface);
+  color: var(--text-2); font: 500 11px var(--font-inter), system-ui, sans-serif; white-space: nowrap;
+}
+/* Stacked layout (A #46): drop the desktop 40px top offset on the tag. */
+@media (max-width: 860px) {
+  .lp-scatter-tag { margin: 0 0 0 -12px; }
+}
+/* Snappy (landing-snappy): below-fold stages skip their paint work until
+   scrolled near. Intrinsic sizes match the fixed heights already in place
+   (dp-window 720px desktop / 640px <=900px above; lp-scatter min-height
+   640px), and the `auto` keyword remembers the real height after the first
+   render, so reserving space cannot shift layout. Once rendered, the
+   visuals are exactly as before. */
+.dp-stage { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+@media (max-width: 900px) {
+  .dp-stage { contain-intrinsic-size: auto 640px; }
+}
+@media (min-width: 861px) {
+  .lp-scatter { content-visibility: auto; contain-intrinsic-size: auto 640px; }
+  /* Tiles already animate transform; declaring it keeps each shadowed tile
+     on its own composited layer instead of repainting shadows per frame. */
+  .lp-scatter-tiles li { will-change: transform; }
+}
+
+
+/* Bring the masked values up into the first viewport. The lines behind
+   the window use the same dots as Envi's mark and the masked values. */
+.site-page main > .home-hero {
+  display: block;
+  isolation: isolate;
+  padding: clamp(48px, 5vw, 76px) 0 0;
+  overflow: hidden;
+}
+.home-hero .lp-hero-text { position: relative; z-index: 1; text-align: center; padding: 0 20px; }
+.home-hero .source-link {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 36px;
+  color: var(--text-2); font-size: 13px; font-weight: 500;
+}
+.source-link span { width: 7px; height: 7px; background: var(--accent-grad-diag); }
+.source-link svg { width: 14px; height: 14px; }
+.source-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.home-hero .lp-rotator {
+  margin: 16px auto 0; max-width: none; min-height: 0;
+  font-size: clamp(48px, 6.4vw, 88px); letter-spacing: -.05em; line-height: 1.04;
+}
+.home-hero .lp-rotator > span { background: none; color: var(--text); }
+.home-hero .lp-rotator mark.hl { padding: 0 .1em .035em; background-size: 100% 85%; background-position: center 85%; background-repeat: no-repeat; }
+.home-hero .lp-lede { max-width: 560px; margin: 24px auto 28px; color: var(--text-2); font-size: 18px; line-height: 1.55; text-wrap: balance; }
+.home-hero .lp-hero-actions { justify-content: center; flex-direction: row; }
+.home-hero .lp-hero-actions .button.large { min-height: 48px; padding: 0 21px; gap: 10px; }
+.home-hero .lp-hero-actions .button.large svg { width: 17px; }
+.home-hero .dp-stage {
+  margin-top: -132px; padding: 198px 0 0; height: 660px;
+  contain-intrinsic-size: none; content-visibility: visible;
+  mask-image: linear-gradient(to bottom, black 78%, transparent);
+}
+.home-hero .dp-stage::before { display: none; }
+.dp-strands { position: absolute; inset: 0; width: 100%; height: 520px; pointer-events: none; }
+.home-hero .dp-window {
+  width: min(900px, 82%); margin: auto; grid-template-columns: 190px minmax(0, 1fr);
+  height: 590px; background: var(--surface); border-color: var(--line-strong);
+  outline: 7px solid color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: var(--shadow-lg);
+}
+.dp-window .dp-side { background: var(--bg); }
+.dp-window .dp-main { gap: 16px; padding: 26px; }
+.dp-window .dp-title h2 { font-size: 27px; margin: 0 0 3px; line-height: 1.15; letter-spacing: var(--tracking-tighter); }
+.dp-window .dp-input { background: var(--bg); border-radius: var(--r); height: 36px; }
+.dp-window .dp-toolbar { grid-template-columns: 1fr 150px; }
+.dp-window .dp-tabs span { font-size: 13px; }
+.dp-window .dp-group span.active { background: var(--accent-weak); }
+.dp-window .data-table > :is(.thead, .trow) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 100px; }
+.dp-window .trow .val { letter-spacing: .08em; }
+@media (max-width: 900px) {
+  .home-hero .dp-window { grid-template-columns: minmax(0, 1fr); }
+  .dp-window .dp-toolbar { grid-template-columns: 1fr; }
+  .home-hero .dp-stage { height: 590px; }
+}
+@media (max-width: 600px) {
+  .site-page main > .home-hero { padding-top: 34px; }
+  .site-page .site-header .brand-logo { width: 94px; height: auto; }
+  .home-hero .lp-hero-text { padding-inline: 12px; }
+  .home-hero .lp-rotator { font-size: clamp(31px, 10.15vw, 56px); line-height: 1.12; margin-top: 10px; }
+  .home-hero .lp-lede { max-width: 390px; font-size: 16px; margin: 18px auto 24px; }
+  .home-hero .lp-hero-actions { gap: 8px; }
+  .home-hero .lp-hero-actions .button.large { padding: 0 12px; gap: 7px; font-size: 13px; }
+  .home-hero .dp-stage { margin-top: -16px; padding-top: 90px; height: 474px; }
+  .home-hero .dp-window { width: 90%; }
+  .dp-strands { height: 230px; }
+  .dp-window .dp-main { padding: 16px 12px; gap: 12px; }
+  .dp-window .dp-title h2 { font-size: 22px; }
+  .dp-window .dp-tabs { gap: 0; justify-content: space-between; }
+  .dp-window .dp-tabs span { padding: 7px 5px; font-size: 12px; }
+  .dp-window .dp-actions .icon-button, .dp-window .cell-actions { display: none; }
+  .dp-window .data-table > :is(.thead, .trow) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding: 0 10px;
+  }
+  .dp-window .thead span:last-child { display: none; }
+  .dp-window .trow code { font-size: 11px; }
+  .dp-window .trow .val { display: block; letter-spacing: 0; grid-column: 2; grid-row: 1; }
+}
+
+canvas.dp-strands:not([data-moving]),
+canvas.dp-strands[data-moving] + svg.dp-strands { visibility: hidden; }

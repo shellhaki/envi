@@ -175,14 +175,15 @@ func exitStatus(state *os.ProcessState) int {
 }
 
 // parseRunArgs splits envi's own flags from the command to be run.
-func parseRunArgs(args []string) (origin string, preserve bool, argv []string, err error) {
+func parseRunArgs(args []string) (origin string, preserve bool, file string, argv []string, err error) {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	o := fs.String("env", "", "run against another environment instead of the linked one")
 	fs.StringVar(o, "origin", "", "same as --env")
 	p := fs.Bool("preserve-env", false, "keep the existing value when a name is already set")
+	f := fs.String("file", "", "run from an encrypted env file (e.g. .env.enc) instead of Envi secrets")
 	if err = fs.Parse(args); err != nil {
-		return "", false, nil, err
+		return "", false, "", nil, err
 	}
-	return *o, *p, fs.Args(), nil
+	return *o, *p, *f, fs.Args(), nil
 }

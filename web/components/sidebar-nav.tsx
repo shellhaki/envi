@@ -1,40 +1,78 @@
 "use client";
 import Link from "next/link";
+import { Fragment, memo, useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { Activity, CreditCard, Folder, KeyRound, LayoutDashboard, ScrollText, UserCog, Users } from "lucide-react";
+import { MobileMenu } from "./theme-toggle";
+import { Menu, Activity, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, ScrollText, UserCog, Users } from "lucide-react";
 
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/projects", label: "Projects", icon: Folder },
   { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
   { href: "/dashboard/sharing", label: "Access", icon: Users },
   { href: "/dashboard/activity", label: "Audit log", icon: ScrollText },
-  { href: "/dashboard/projects", label: "Projects", icon: Folder },
+  { href: "/dashboard/insights", label: "Insights", icon: Activity },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
-// billing is false on a server with no billing; admin adds the Users page of a self-hosted instance.
-export default function SidebarNav({ billing = true, admin = false, children }: { billing?: boolean; admin?: boolean; children?: React.ReactNode }) {
-  const pathname = usePathname();
-  const shown = [
-    ...(billing ? items : items.filter((item) => item.href !== "/dashboard/billing")),
-    ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: UserCog }] : []),
-  ];
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
+
+// Memoized so a route change re-renders only the rows whose active flag
+// flips; the item objects are stable across renders (see `shown` below).
+const NavRow = memo(function NavRow({ item, active }: { item: NavItem; active: boolean }) {
+  const { href, label, icon: Icon } = item;
   return (
-    <nav className="sidebar-nav">
+    <Link href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} title={label} aria-label={label}>
+      <Icon aria-hidden="true" />
+      <span className="nav-label">{label}</span>
+    </Link>
+  );
+});
+
+// billing is false on a server with no billing; admin adds the Users page of a self-hosted instance.
+export default function SidebarNav({ billing = true, admin = false, mobile = false, children }: { mobile?: boolean; billing?: boolean; admin?: boolean; children?: React.ReactNode }) {
+  const pathname = usePathname();
+  const shown = useMemo(
+    () => [
+      ...(billing ? items : items.filter((item) => item.href !== "/dashboard/billing")),
+      ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: UserCog }] : []),
+    ],
+    [billing, admin],
+  );
+  const links = (
+    <>
       <span className="sidebar-label">Workspace</span>
-      {shown.map(({ href, label, icon: Icon }) => {
+      {shown.map((item) => {
         // "/dashboard" must match exactly; the rest match their subtree.
-        const active = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
-        return (
-          <Link key={href} href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} title={label}>
-            <Icon />
-            <span className="nav-label">{label}</span>
-          </Link>
-        );
+        const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
+        return <Fragment key={item.href}>
+          {item.href === "/dashboard/secrets" && <span className="sidebar-label">Project</span>}
+          {(item.href === "/dashboard/billing" || (!billing && item.href === "/dashboard/users")) && <span className="sidebar-label">Administration</span>}
+          <NavRow item={item} active={active} />
+        </Fragment>;
       })}
       {/* Server-rendered, and absent entirely for anyone who is not an
           operator — see components/operator-link.tsx. */}
       {children}
-    </nav>
+    </>
+  );
+  if (mobile) return <MobileMenu className="workspace-menu" label="Open navigation" panelId="workspace-navigation" panelLabel="Workspace" trigger={<Menu aria-hidden="true" />}>
+    {links}
+  </MobileMenu>;
+  return <nav className="sidebar-nav" aria-label="Workspace">{links}</nav>;
+}
+
+// The operator link (components/operator-link.tsx, server-rendered) needs the
+// same current-page treatment as the items above, which takes the pathname —
+// client state. This wrapper lives here because this module is already a
+// client component; the server component renders the icon and label into it.
+export function OperatorNavLink({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const active = pathname === "/admin" || pathname.startsWith("/admin/");
+  return (
+    <Link href="/admin" className={active ? "active" : undefined} aria-current={active ? "page" : undefined} aria-label="Instance">
+      {children}
+    </Link>
   );
 }

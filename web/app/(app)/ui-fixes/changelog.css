@@ -1,0 +1,12 @@
+/* changelog: owned by the changelog agent. Use design tokens only. */
+.changelog-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--muted); }
+.changelog-entry-link { display: inline-flex; align-items: center; min-height: 40px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.changelog-entry-link:hover { color: var(--text); }
+.changelog-version { text-transform: none; letter-spacing: 0; }
+.changelog code { border-radius: var(--r-sm); }
+.changelog-empty { border: 1px dashed var(--line-strong); border-radius: var(--r-lg); }
+.changelog-empty h2 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+@media (max-width: 720px) {
+  .changelog-entry { display: flex; flex-direction: column; }
+  .changelog-entry .changelog-meta { flex-direction: row; align-items: center; }
+}
