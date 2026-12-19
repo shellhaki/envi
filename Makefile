@@ -4,7 +4,8 @@ CLI_ENV    ?= $(if $(CI),file,envi)
 CLI_ORIGIN ?= cli
 
 .PHONY: help dev-api dev-ui dev-worker test test-api test-install test-web test-cli \
-	secrets deploy deploy-api deploy-install deploy-web logs cli cli-env cli-ldflags db db-migrate diagram
+	secrets deploy deploy-api deploy-install deploy-web logs cli cli-env cli-ldflags db db-migrate diagram \
+	release-patch release-minor release-major release-tag
 
 help: ## List every target
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -90,6 +91,35 @@ cli-ldflags: ## Print the -X flags the CLI is built with
 	  [ -n "$$k" ] && [ -n "$$v" ] && printf ' -X %s.%s=%s' "$(CLI_PKG)" "$$k" "$$v"; \
 	done; true
 
+
+# CLI releases: tagging vX.Y.Z triggers the Release workflow (GoReleaser).
+# The tree must be clean — commit first; the tag points at HEAD.
+release-patch: ## Tag the next patch CLI release (e.g. v1.11.0 -> v1.11.1) and push it
+	@$(MAKE) --no-print-directory release-tag BUMP=patch
+
+release-minor: ## Tag the next minor CLI release (e.g. v1.11.0 -> v1.12.0) and push it
+	@$(MAKE) --no-print-directory release-tag BUMP=minor
+
+release-major: ## Tag the next major CLI release (e.g. v1.11.0 -> v2.0.0) and push it
+	@$(MAKE) --no-print-directory release-tag BUMP=major
+
+release-tag:
+	@dirty=$$(git status --porcelain); \
+	if [ -n "$$dirty" ]; then echo "working tree is dirty — commit first:"; echo "$$dirty" | head -5; exit 1; fi; \
+	latest=$$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1); \
+	[ -n "$$latest" ] || { echo "no vX.Y.Z tag found to bump from"; exit 1; }; \
+	ver=$${latest#v}; major=$${ver%%.*}; rest=$${ver#*.}; minor=$${rest%%.*}; patch=$${rest#*.}; \
+	case "$(BUMP)" in \
+	  patch) patch=$$((patch + 1)) ;; \
+	  minor) minor=$$((minor + 1)); patch=0 ;; \
+	  major) major=$$((major + 1)); minor=0; patch=0 ;; \
+	  *) echo "BUMP must be patch, minor or major"; exit 1 ;; \
+	esac; \
+	next="v$$major.$$minor.$$patch"; \
+	[ -z "$$(git tag -l $$next)" ] || { echo "tag $$next already exists"; exit 1; }; \
+	echo "Tagging $$next (from $$latest) at $$(git rev-parse --short HEAD)"; \
+	git tag -a $$next -m "$$next" && git push origin $$next && \
+	echo "Pushed $$next — watch https://github.com/shellhaki/envi/actions"
 db: ## Open psql on DATABASE_URL from .env
 	psql "$(DATABASE_URL)"
 

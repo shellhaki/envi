@@ -7,6 +7,7 @@ import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
 import Palette, { type PaletteSource } from "./palette";
 import Overview from "./overview";
+import LocalProjectPanel from "./local-project";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
 import { leave } from "@/lib/sheet";
@@ -669,7 +670,10 @@ export default function Workspace({ name, instance = false, admin = false, navig
       const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: orgId, name: data.name, description: data.description ?? "", kind: data.kind ?? "cloud" }) });
       await loadProjects();
       setProjectQuery("");
-      if (created?.ID) setProject(created);
+      if (created?.ID) {
+        setProject(created);
+        router.push("/dashboard/secrets");
+      }
       setNotice(`Created project ${data.name}.`);
     }
     if (type === "secret" && env) {
@@ -1053,7 +1057,8 @@ export default function Workspace({ name, instance = false, admin = false, navig
             action={projectsError ? <button className="button secondary" onClick={() => loadProjects()}><RefreshCw />Retry</button> : projectQuery ? <button className="button secondary" onClick={() => setProjectQuery("")}>Clear filter</button> : canCreate ? <button className="button primary" onClick={() => setModal("project")}><Plus />New project</button> : undefined} />}
     </>}
 
-    {page === "secrets" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
+    {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
+    {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="panel-head">

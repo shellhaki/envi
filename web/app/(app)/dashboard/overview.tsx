@@ -7,7 +7,7 @@ import { relativeTime } from "@/lib/utils";
 // row, then recent activity beside a compact project list. Hairlines and
 // type hierarchy do the work; ember is reserved for the primary action.
 
-export type OverviewProject = { ID: string; Name: string; Description: string; Environments: number };
+export type OverviewProject = { ID: string; Name: string; Description: string; Kind?: string; Environments: number };
 export type OverviewEvent = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
 
 function actionLabel(a: string) {
@@ -106,7 +106,7 @@ export default function Overview({
                 <span className="ov-ico"><Folder aria-hidden="true" /></span>
                 <span className="ov-row-main">
                   <strong>{p.Name}</strong>
-                  <small>{p.Description || "No description yet"}</small>
+                  <small>{p.Description || "No description yet"}{p.Kind === "local" ? " · Local .env" : ""}</small>
                 </span>
                 <span className="ov-meta"><Layers aria-hidden="true" />{p.Environments}<ChevronRight aria-hidden="true" /></span>
               </button>

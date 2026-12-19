@@ -184,11 +184,11 @@ func (a App) Run(args []string) int {
 		origin, preserve, file, argv, e := parseRunArgs(args[1:])
 		if e != nil {
 			fmt.Fprintln(a.Err, e)
-			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file.enc>] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file>] -- <command> [args...]")
 			return ExitUsage
 		}
 		if len(argv) == 0 {
-			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file.enc>] -- <command> [args...]")
+			fmt.Fprintln(a.Err, "usage: envi run [--env <name>] [--preserve-env] [--file <file>] -- <command> [args...]")
 			return ExitUsage
 		}
 		c, code := a.session()

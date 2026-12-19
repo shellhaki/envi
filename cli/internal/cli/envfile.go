@@ -1,15 +1,15 @@
 package cli
 
 // Encrypted .env files for 'local' projects: Envi stores only the project's
-// file key (sealed server-side); the secret values themselves live in an
-// encrypted file that is safe to commit to git. Format (text, git-friendly):
-
+// file key (sealed server-side); the secret values themselves live inside
+// the .env file, encrypted in place, so the file itself is safe to commit
+// to git. Format (text, git-friendly):
+//
 //	# envi-enc:v1 project=<project id>
 //	<base64 nonce||ciphertext, wrapped at 64 chars>
 //
 // AES-256-GCM under the project file key, bound to the project id, so a file
 // encrypted for one project cannot be opened with another project's key.
-
 import (
 	"bytes"
 	"context"
@@ -93,6 +93,30 @@ func decryptEnvBytes(key, data []byte, projectID string) ([]byte, error) {
 	return plain, nil
 }
 
+// writeFileAtomic replaces path by rename, so an interrupted encrypt or
+// decrypt never leaves a half-written .env behind.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".envi-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName) // no-op after a successful rename
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(perm); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
 func fetchFileKey(ctx context.Context, c Client, projectID string) ([]byte, error) {
 	var v struct{ Key string }
 	if err := c.Do(ctx, "GET", "/projects/"+projectID+"/file-key", nil, &v); err != nil {
@@ -105,17 +129,15 @@ func fetchFileKey(ctx context.Context, c Client, projectID string) ([]byte, erro
 	return key, nil
 }
 
-// EncryptFile encrypts in (default .env) into out (default in + .enc) under
-// the project's file key. The output is safe to commit.
+// EncryptFile encrypts in (default .env) under the project's file key. By
+// default it encrypts in place — the .env file itself becomes the encrypted,
+// commit-safe file; --out writes a separate file instead.
 func EncryptFile(ctx context.Context, c Client, dir, projectName, in, out string, w io.Writer) error {
 	if in == "" {
 		in = ".env"
 	}
 	if out == "" {
-		out = in + ".enc"
-	}
-	if filepath.Clean(in) == filepath.Clean(out) {
-		return errors.New("input and output must differ")
+		out = in
 	}
 	inPath := resolveEnvFile(dir, in)
 	plain, err := os.ReadFile(inPath)
@@ -137,27 +159,31 @@ func EncryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(resolveEnvFile(dir, out), ciphertext, 0o644); err != nil {
+	outPath := resolveEnvFile(dir, out)
+	if err := writeFileAtomic(outPath, ciphertext, 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "Encrypted %s -> %s (project %s). %s is safe to commit; keep %s out of git.\n", in, out, label, out, in)
+	if filepath.Clean(inPath) == filepath.Clean(outPath) {
+		fmt.Fprintf(w, "Encrypted %s in place (project %s). The file is now safe to commit.\n", in, label)
+	} else {
+		fmt.Fprintf(w, "Encrypted %s -> %s (project %s). %s is safe to commit; keep %s out of git.\n", in, out, label, out, in)
+	}
 	return nil
 }
 
-// DecryptFile decrypts an Envi-encrypted file back to plaintext (0600).
-// It refuses to overwrite an existing file unless force is set.
+// DecryptFile decrypts an Envi-encrypted env file back to plaintext. By
+// default it decrypts in place — the encrypted .env becomes a plaintext
+// .env again. With a separate --out it refuses to overwrite an existing
+// file unless force is set.
 func DecryptFile(ctx context.Context, c Client, dir, projectName, in, out string, force bool, w io.Writer) error {
 	if in == "" {
-		in = ".env.enc"
+		in = ".env"
 	}
 	if out == "" {
-		if strings.HasSuffix(in, ".enc") {
-			out = strings.TrimSuffix(in, ".enc")
-		} else {
-			out = in + ".dec"
-		}
+		out = in
 	}
-	data, err := os.ReadFile(resolveEnvFile(dir, in))
+	inPath := resolveEnvFile(dir, in)
+	data, err := os.ReadFile(inPath)
 	if err != nil {
 		return err
 	}
@@ -175,8 +201,11 @@ func DecryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 		}
 	}
 	outPath := resolveEnvFile(dir, out)
-	if _, err := os.Stat(outPath); err == nil && !force {
-		return fmt.Errorf("refusing to overwrite %s; pass --force to replace it", out)
+	inPlace := filepath.Clean(inPath) == filepath.Clean(outPath)
+	if !inPlace {
+		if _, err := os.Stat(outPath); err == nil && !force {
+			return fmt.Errorf("refusing to overwrite %s; pass --force to replace it", out)
+		}
 	}
 	key, err := fetchFileKey(ctx, c, headerID)
 	if err != nil {
@@ -186,10 +215,14 @@ func DecryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(outPath, plain, 0o600); err != nil {
+	if err := writeFileAtomic(outPath, plain, 0o600); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "Decrypted %s -> %s. Keep %s out of git.\n", in, out, out)
+	if inPlace {
+		fmt.Fprintf(w, "Decrypted %s in place. It is plaintext again — re-encrypt before committing.\n", in)
+	} else {
+		fmt.Fprintf(w, "Decrypted %s -> %s. Keep %s out of git.\n", in, out, out)
+	}
 	return nil
 }
 
@@ -197,7 +230,7 @@ func DecryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 // values injected — no plaintext file is ever written.
 func RunFile(ctx context.Context, c Client, dir, file string, preserve bool, argv []string, errOut io.Writer, ready func()) (int, error) {
 	if len(argv) == 0 {
-		return 0, errors.New("no command given; usage: envi run --file <file.enc> -- <command> [args...]")
+		return 0, errors.New("no command given; usage: envi run --file <file> -- <command> [args...]")
 	}
 	data, err := os.ReadFile(resolveEnvFile(dir, file))
 	if err != nil {
@@ -234,25 +267,27 @@ func RunFile(ctx context.Context, c Client, dir, file string, preserve bool, arg
 }
 
 const hookScript = `#!/bin/sh
-# envi pre-commit hook (installed by ` + "`envi hooks install`" + `).
-# Stops a commit that would put a plaintext .env into git; offers to
-# encrypt it with Envi instead (the .enc file is staged, the plaintext is
-# removed from the index). Saying no always blocks the commit.
-files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env($|\.)' | grep -vE '\.enc$|\.example$|\.sample$' || true)
+# envi pre-commit hook (installed by: envi hooks install).
+# Keeps plaintext .env files out of git: a staged .env that is not already
+# Envi-encrypted stops the commit and offers to encrypt it in place (the
+# encrypted .env is then staged). Saying no always blocks the commit.
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env($|\.)' | grep -vE '\.example$|\.sample$' || true)
 [ -z "$files" ] && exit 0
-if [ ! -r /dev/tty ]; then
-  echo "envi: plaintext .env files are staged ($files) and this commit has no terminal to ask on. Run: envi encrypt (per file), git add <file>.enc, git rm --cached <file>" >&2
-  exit 1
-fi
 for f in $files; do
-  printf 'envi: %s is staged to commit in plaintext. Encrypt it with Envi before committing? [y/N] ' "$f" > /dev/tty
+  if head -n 1 "$f" 2>/dev/null | grep -q '^# envi-enc:v1'; then
+    continue
+  fi
+  if [ ! -r /dev/tty ]; then
+    echo "envi: plaintext .env files are staged ($files) and this commit has no terminal to ask on. Run: envi encrypt, git add <file>, then commit" >&2
+    exit 1
+  fi
+  printf 'envi: %s is staged to commit in plaintext. Encrypt it in place with Envi first? [y/N] ' "$f" > /dev/tty
   read ans < /dev/tty
   case "$ans" in
     y|Y|yes|YES)
       envi encrypt --in "$f" || exit 1
-      git add "$f.enc"
-      git rm --cached -q "$f"
-      echo "envi: encrypted $f -> $f.enc (staged the encrypted file instead)" > /dev/tty ;;
+      git add "$f"
+      echo "envi: encrypted $f in place (staged the encrypted file)" > /dev/tty ;;
     *)
       echo "envi: commit blocked - $f would be committed in plaintext. Encrypt it yourself (envi encrypt), or unstage it: git rm --cached $f" >&2
       exit 1 ;;
@@ -260,7 +295,6 @@ for f in $files; do
 done
 exit 0
 `
-
 const hookMarker = "envi pre-commit hook"
 
 func gitDir(dir string) (string, error) {

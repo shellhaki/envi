@@ -16,7 +16,7 @@ northwind-api · development  14 secrets
   Add one: envi set STRIPE_KEY
 
   envi run -- <command>   run your app with these secrets, nothing written to disk
-  envi encrypt          encrypt .env into a git-safe .env.enc (local projects)
+  envi encrypt          encrypt .env in place so it is safe to commit (local projects)
   envi decrypt          decrypt .env.enc back to .env
   envi hooks install    stop commits that would include a plaintext .env
   envi pull               write them to .env
@@ -309,17 +309,17 @@ In CI or a container, set `ENVI_TOKEN` to a [service token](/ci-service-tokens) 
 
 ### Encrypted .env files: `envi encrypt`, `envi decrypt`, `envi hooks`
 
-For a [local project](/concepts/projects-and-environments), the secret values never live in Envi — they live in an encrypted file that is safe to commit to git. Envi stores only the project's file key; the CLI fetches it (only project members can) and encrypts locally.
+For a [local project](/concepts/projects-and-environments), the secret values never live in Envi — they live inside your `.env` file, encrypted in place, so the file itself is safe to commit to git. Envi stores only the project's file key; the CLI fetches it (only project members can) and encrypts locally.
 
 ```bash
-envi encrypt                    # .env -> .env.enc
-envi decrypt                    # .env.enc -> .env (refuses to overwrite; --force replaces)
-envi run --file .env.enc -- npm start
+envi encrypt                    # encrypt .env in place (safe to commit)
+envi decrypt                    # decrypt .env back to plaintext, in place
+envi run --file .env -- npm start
 ```
 
-Flags: `--in`, `--out`, `--project` narrow or redirect the files; with no `--project` the linked project from `envi.toml` is used. The encrypted file starts with an `# envi-enc:v1` header naming its project, so `envi decrypt` needs no flag — it asks the server for that project's key. Decrypted files are written with owner-only permissions.
+Flags: `--in`, `--out`, `--project` narrow or redirect the files; with no `--project` the linked project from `envi.toml` is used. The encrypted file starts with an `# envi-enc:v1` header naming its project, so `envi decrypt` needs no flag — it asks the server for that project's key. Both directions write atomically (temp file + rename), so an interrupted run never leaves a half-written `.env`. With a separate `--out`, decrypt refuses to overwrite an existing file unless `--force` is passed; decrypted output is owner-only (0600).
 
-`envi hooks install` adds a git pre-commit hook: if a plaintext `.env` (but not `.env.enc` or `.env.example`) is staged, the commit stops and asks whether to encrypt it first. Yes encrypts the file, stages the `.enc` instead, and unstages the plaintext; no — or no terminal, as in CI — blocks the commit. `envi hooks uninstall` removes the hook (only if it is Envi's).
+`envi hooks install` adds a git pre-commit hook: if a plaintext `.env` (but not `.env.example` or an already-encrypted `.env`) is staged, the commit stops and asks whether to encrypt it in place first. Yes encrypts the staged `.env` file itself and stages the encrypted version; no — or no terminal, as in CI — blocks the commit. `envi hooks uninstall` removes the hook (only if it is Envi's).
 
 ### `envi workers`
 

@@ -59,7 +59,7 @@ func TestEnvFileRejectsWrongKeyAndProject(t *testing.T) {
 }
 
 func TestHookScriptGuardsPlaintextEnv(t *testing.T) {
-	for _, want := range []string{"git diff --cached", "/dev/tty", "Encrypt it with Envi before committing?", "git rm --cached", "envi encrypt"} {
+	for _, want := range []string{"git diff --cached", "/dev/tty", "Encrypt it in place", "envi-enc:v1", "envi encrypt"} {
 		if !strings.Contains(hookScript, want) {
 			t.Errorf("hook script missing %q", want)
 		}
@@ -81,24 +81,39 @@ func TestEncryptDecryptFilesViaAPI(t *testing.T) {
 	defer s.Close()
 	c := Client{BaseURL: s.URL}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_KEY=topsecret\n"), 0o600); err != nil {
+	original := []byte("API_KEY=topsecret\n")
+	if err := os.WriteFile(filepath.Join(dir, ".env"), original, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
+	// Default encrypt is in place: .env itself becomes the encrypted file.
 	if err := EncryptFile(context.Background(), c, dir, "acme", "", "", &out); err != nil {
 		t.Fatal(err)
 	}
-	enc, err := os.ReadFile(filepath.Join(dir, ".env.enc"))
+	enc, err := os.ReadFile(filepath.Join(dir, ".env"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(enc), "# envi-enc:v1") {
+		t.Fatalf("in-place encrypt left %q", enc[:min(40, len(enc))])
 	}
 	if strings.Contains(string(enc), "topsecret") {
 		t.Fatal("encrypted file leaks plaintext")
 	}
-	if err := os.Remove(filepath.Join(dir, ".env")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".env.enc")); !os.IsNotExist(err) {
+		t.Fatal("encrypt created a separate .env.enc file")
+	}
+	// A separate --out still refuses to overwrite without force.
+	if err := os.WriteFile(filepath.Join(dir, "plain.env"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out.Reset()
+	if err := DecryptFile(context.Background(), c, dir, "", ".env", "plain.env", false, &out); err == nil {
+		t.Fatal("decrypt overwrote an existing separate file without --force")
+	}
+	if err := DecryptFile(context.Background(), c, dir, "", ".env", "plain.env", true, &out); err != nil {
+		t.Fatal(err)
+	}
+	// Default decrypt is in place too: .env becomes plaintext again.
 	if err := DecryptFile(context.Background(), c, dir, "", "", "", false, &out); err != nil {
 		t.Fatal(err)
 	}
@@ -106,10 +121,7 @@ func TestEncryptDecryptFilesViaAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(plain) != "API_KEY=topsecret\n" {
-		t.Fatalf("decrypted = %q", plain)
-	}
-	if err := DecryptFile(context.Background(), c, dir, "", "", "", false, &out); err == nil {
-		t.Fatal("decrypt overwrote an existing file without --force")
+	if !bytes.Equal(plain, original) {
+		t.Fatalf("decrypted = %q, want %q", plain, original)
 	}
 }

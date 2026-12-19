@@ -12,14 +12,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-19",
-    version: "v1.11.0",
+    version: "v1.11.1",
     title: "Encrypt .env files you can safely commit",
     summary: "Local projects let Envi hold only the encryption key while your secrets stay in an encrypted file in your repo.",
     changes: [
       "Create a local project with envi project create <name> --local, or pick Local .env files in the dashboard — Envi stores the key, never the values.",
-      "envi encrypt and envi decrypt convert .env to and from a git-safe .env.enc.",
+      "envi encrypt encrypts .env in place so the file itself is safe to commit; envi decrypt turns it back into plaintext on your machine.",
       "envi hooks install stops a commit that would include a plaintext .env and offers to encrypt it instead.",
-      "envi run --file .env.enc -- <command> runs your app with the values injected, without writing plaintext to disk.",
+      "envi run --file .env -- <command> runs your app with the values injected, without writing plaintext to disk.",
     ],
   },
   {
