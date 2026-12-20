@@ -1,21 +1,56 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { CircleAlert, CircleCheck, X } from "@/components/icons";
 
-// Notices dismiss themselves. Errors stay until dismissed by hand: they
-// usually carry the only copy of why something failed, and a touch reader
-// cannot hover-hold one nor a keyboard reader who is not tabbing — silently
-// dropping an unread error loses the reason with no way to recall it.
-const LIFETIME = { notice: 4500 };
+const LIFETIME = { notice: 3200, error: 7500 };
 const EXIT_MS = 200;
+const ToastHost = createContext<HTMLDivElement | null | undefined>(undefined);
 
-/**
- * A small notification that rises in from the bottom, like the cookie notice
- * but lighter, and leaves on its own unless it is an error, which waits to
- * be dismissed. Hovering holds a notice so it can be read.
- * Key it by message so a new message replays the entrance.
- */
-export default function Toast({ kind, message, onClose }: { kind: "notice" | "error"; message: string; onClose: () => void }) {
+type Notification = { id: number; message: string; kind: "notice" | "error" };
+type Notify = (message: string, kind?: Notification["kind"]) => void;
+const Notifications = createContext<Notify>(() => {});
+
+export function useNotify() {
+  return useContext(Notifications);
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [items, setItems] = useState<Notification[]>([]);
+  const sequence = useRef(0);
+  const notify = useCallback<Notify>((message, kind = "notice") => {
+    if (!message) return;
+    const item = { id: ++sequence.current, message, kind };
+    setItems((prev) => [
+      ...prev.filter((n) => n.message !== message || n.kind !== kind).slice(-2),
+      item,
+    ]);
+  }, []);
+
+  return (
+    <Notifications.Provider value={notify}>
+      <ToastHost.Provider value={host}>{children}</ToastHost.Provider>
+      <div ref={setHost} className="toast-stack">
+        {items.map(({ id, kind, message }) => (
+          <Message key={id} kind={kind} message={message}
+            onClose={() => setItems((prev) => prev.filter((n) => n.id !== id))} />
+        ))}
+      </div>
+    </Notifications.Provider>
+  );
+}
+
+type Props = { kind: "notice" | "error"; message: string; onClose: () => void };
+
+export default function Toast(props: Props) {
+  const host = useContext(ToastHost);
+  const message = <Message key={props.kind + props.message} {...props} />;
+  if (host === undefined) return <div className="toast-stack">{message}</div>;
+  return host && createPortal(message, host);
+}
+
+function Message({ kind, message, onClose }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [held, setHeld] = useState(false);
   // The parent passes a fresh closure every render; reading it through a ref
@@ -30,15 +65,14 @@ export default function Toast({ kind, message, onClose }: { kind: "notice" | "er
   }, [leaving]);
 
   useEffect(() => {
-    if (held || leaving || kind === "error") return;
-    const id = setTimeout(() => setLeaving(true), LIFETIME.notice);
+    if (held || leaving) return;
+    const id = setTimeout(() => setLeaving(true), LIFETIME[kind]);
     return () => clearTimeout(id);
   }, [held, leaving, kind]);
 
   const Icon = kind === "error" ? CircleAlert : CircleCheck;
   return (
     <div className={`toast ${kind}${leaving ? " leaving" : ""}`} role={kind === "error" ? "alert" : "status"}
-      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <Icon className="toast-icon" aria-hidden="true" />
       <p>{message}</p>

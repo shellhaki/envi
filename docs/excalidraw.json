@@ -8,8 +8,8 @@
    "type": "rectangle",
    "x": -140,
    "y": -260,
-   "width": 11756.600000000002,
-   "height": 10515.5,
+   "width": 12731.0,
+   "height": 10550.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffffff",
@@ -38,7 +38,7 @@
    "x": 1780.0,
    "y": -40,
    "width": 0.0,
-   "height": 10195.5,
+   "height": 10230.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -65,7 +65,7 @@
     ],
     [
      0.0,
-     10195.5
+     10230.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -81,7 +81,7 @@
    "x": 3229.6,
    "y": -40,
    "width": 0.0,
-   "height": 10195.5,
+   "height": 10230.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -108,7 +108,7 @@
     ],
     [
      0.0,
-     10195.5
+     10230.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -121,10 +121,10 @@
   {
    "id": "lin614",
    "type": "line",
-   "x": 7335.800000000001,
+   "x": 7377.800000000001,
    "y": -40,
    "width": 0.0,
-   "height": 10195.5,
+   "height": 10230.5,
    "angle": 0,
    "strokeColor": "#adb5bd",
    "backgroundColor": "transparent",
@@ -151,7 +151,7 @@
     ],
     [
      0.0,
-     10195.5
+     10230.5
     ]
    ],
    "lastCommittedPoint": null,
@@ -1155,8 +1155,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n154 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n154 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n155 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n155 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3324,7 +3324,7 @@
   {
    "id": "tex75",
    "type": "text",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 0,
    "width": 811.8000000000001,
    "height": 45.0,
@@ -3347,8 +3347,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 154 · api.envisecrets.com",
-   "originalText": "API endpoints · 154 · api.envisecrets.com",
+   "text": "API endpoints · 155 · api.envisecrets.com",
+   "originalText": "API endpoints · 155 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -3360,7 +3360,7 @@
   {
    "id": "tex76",
    "type": "text",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 56,
    "width": 940.8,
    "height": 80.0,
@@ -3396,7 +3396,7 @@
   {
    "id": "rec77",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 200,
    "width": 1459.2,
    "height": 146.75,
@@ -3427,7 +3427,7 @@
   {
    "id": "tex78",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 224,
    "width": 72.60000000000001,
    "height": 27.5,
@@ -3465,7 +3465,7 @@
   {
    "id": "tex79",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 257.5,
    "width": 132.6,
    "height": 16.25,
@@ -3503,7 +3503,7 @@
   {
    "id": "tex80",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 287.75,
    "width": 184.79999999999998,
    "height": 35.0,
@@ -3541,7 +3541,7 @@
   {
    "id": "rec81",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 386.75,
    "width": 1459.2,
    "height": 181.75,
@@ -3572,7 +3572,7 @@
   {
    "id": "tex82",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 410.75,
    "width": 375.1,
    "height": 27.5,
@@ -3610,7 +3610,7 @@
   {
    "id": "tex83",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 444.25,
    "width": 85.8,
    "height": 16.25,
@@ -3648,7 +3648,7 @@
   {
    "id": "tex84",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 474.5,
    "width": 1411.2,
    "height": 70.0,
@@ -3686,7 +3686,7 @@
   {
    "id": "rec85",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 608.5,
    "width": 1459.2,
    "height": 234.25,
@@ -3717,7 +3717,7 @@
   {
    "id": "tex86",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 632.5,
    "width": 96.80000000000001,
    "height": 27.5,
@@ -3755,7 +3755,7 @@
   {
    "id": "tex87",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 666.0,
    "width": 54.6,
    "height": 16.25,
@@ -3793,7 +3793,7 @@
   {
    "id": "tex88",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 696.25,
    "width": 386.4,
    "height": 122.5,
@@ -3831,7 +3831,7 @@
   {
    "id": "rec89",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 882.75,
    "width": 1459.2,
    "height": 794.25,
@@ -3862,7 +3862,7 @@
   {
    "id": "tex90",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 906.75,
    "width": 290.40000000000003,
    "height": 27.5,
@@ -3900,7 +3900,7 @@
   {
    "id": "tex91",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 940.25,
    "width": 0.0,
    "height": 16.25,
@@ -3938,7 +3938,7 @@
   {
    "id": "tex92",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 970.5,
    "width": 831.6,
    "height": 682.5,
@@ -3976,7 +3976,7 @@
   {
    "id": "rec93",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 1717.0,
    "width": 1459.2,
    "height": 566.75,
@@ -4007,7 +4007,7 @@
   {
    "id": "tex94",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 1741.0,
    "width": 84.7,
    "height": 27.5,
@@ -4045,7 +4045,7 @@
   {
    "id": "tex95",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 1774.5,
    "width": 78.0,
    "height": 16.25,
@@ -4083,7 +4083,7 @@
   {
    "id": "tex96",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 1804.75,
    "width": 579.6,
    "height": 455.0,
@@ -4121,7 +4121,7 @@
   {
    "id": "rec97",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 2323.75,
    "width": 1459.2,
    "height": 234.25,
@@ -4152,7 +4152,7 @@
   {
    "id": "tex98",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2347.75,
    "width": 338.8,
    "height": 27.5,
@@ -4190,7 +4190,7 @@
   {
    "id": "tex99",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2381.25,
    "width": 85.8,
    "height": 16.25,
@@ -4228,7 +4228,7 @@
   {
    "id": "tex100",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2411.5,
    "width": 453.59999999999997,
    "height": 122.5,
@@ -4266,7 +4266,7 @@
   {
    "id": "rec101",
    "type": "rectangle",
-   "x": 7455.800000000001,
+   "x": 7497.800000000001,
    "y": 2598.0,
    "width": 1459.2,
    "height": 356.75,
@@ -4297,7 +4297,7 @@
   {
    "id": "tex102",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2622.0,
    "width": 254.10000000000002,
    "height": 27.5,
@@ -4335,7 +4335,7 @@
   {
    "id": "tex103",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2655.5,
    "width": 62.4,
    "height": 16.25,
@@ -4373,7 +4373,7 @@
   {
    "id": "tex104",
    "type": "text",
-   "x": 7479.800000000001,
+   "x": 7521.800000000001,
    "y": 2685.75,
    "width": 697.1999999999999,
    "height": 245.0,
@@ -4411,9 +4411,9 @@
   {
    "id": "rec105",
    "type": "rectangle",
-   "x": 8955.000000000002,
+   "x": 8997.000000000002,
    "y": 200,
-   "width": 862.8,
+   "width": 2652.0,
    "height": 461.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4442,7 +4442,7 @@
   {
    "id": "tex106",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 224,
    "width": 399.3,
    "height": 27.5,
@@ -4480,7 +4480,7 @@
   {
    "id": "tex107",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 257.5,
    "width": 54.6,
    "height": 16.25,
@@ -4518,7 +4518,7 @@
   {
    "id": "tex108",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 287.75,
    "width": 688.8,
    "height": 350.0,
@@ -4556,10 +4556,10 @@
   {
    "id": "rec109",
    "type": "rectangle",
-   "x": 8955.000000000002,
+   "x": 8997.000000000002,
    "y": 701.75,
-   "width": 862.8,
-   "height": 304.25,
+   "width": 2652.0,
+   "height": 339.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffd8a8",
@@ -4587,7 +4587,7 @@
   {
    "id": "tex110",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 725.75,
    "width": 84.7,
    "height": 27.5,
@@ -4625,7 +4625,7 @@
   {
    "id": "tex111",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 759.25,
    "width": 78.0,
    "height": 16.25,
@@ -4663,10 +4663,10 @@
   {
    "id": "tex112",
    "type": "text",
-   "x": 8979.000000000002,
+   "x": 9021.000000000002,
    "y": 789.5,
-   "width": 260.4,
-   "height": 192.5,
+   "width": 378.0,
+   "height": 227.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -4688,8 +4688,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
-   "originalText": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
+   "text": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/agent-tasks   [Auth]\n      ↳ user session, body {enabled: boolean}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
+   "originalText": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/agent-tasks   [Auth]\n      ↳ user session, body {enabled: boolean}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -4701,9 +4701,9 @@
   {
    "id": "rec113",
    "type": "rectangle",
-   "x": 8955.000000000002,
-   "y": 1046.0,
-   "width": 862.8,
+   "x": 8997.000000000002,
+   "y": 1081.0,
+   "width": 2652.0,
    "height": 794.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4714,7 +4714,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card12306"
+    "card12341"
    ],
    "frameId": null,
    "roundness": {
@@ -4732,8 +4732,8 @@
   {
    "id": "tex114",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1070.0,
+   "x": 9021.000000000002,
+   "y": 1105.0,
    "width": 266.20000000000005,
    "height": 27.5,
    "angle": 0,
@@ -4745,7 +4745,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card12306"
+    "card12341"
    ],
    "frameId": null,
    "roundness": null,
@@ -4770,8 +4770,8 @@
   {
    "id": "tex115",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1103.5,
+   "x": 9021.000000000002,
+   "y": 1138.5,
    "width": 0.0,
    "height": 16.25,
    "angle": 0,
@@ -4783,7 +4783,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card12306"
+    "card12341"
    ],
    "frameId": null,
    "roundness": null,
@@ -4808,8 +4808,8 @@
   {
    "id": "tex116",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1133.75,
+   "x": 9021.000000000002,
+   "y": 1168.75,
    "width": 814.8,
    "height": 682.5,
    "angle": 0,
@@ -4821,7 +4821,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card12306"
+    "card12341"
    ],
    "frameId": null,
    "roundness": null,
@@ -4846,9 +4846,9 @@
   {
    "id": "rec117",
    "type": "rectangle",
-   "x": 8955.000000000002,
-   "y": 1880.25,
-   "width": 862.8,
+   "x": 8997.000000000002,
+   "y": 1915.25,
+   "width": 2652.0,
    "height": 251.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4859,7 +4859,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card13140"
+    "card13175"
    ],
    "frameId": null,
    "roundness": {
@@ -4877,8 +4877,8 @@
   {
    "id": "tex118",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1904.25,
+   "x": 9021.000000000002,
+   "y": 1939.25,
    "width": 169.4,
    "height": 27.5,
    "angle": 0,
@@ -4890,7 +4890,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13140"
+    "card13175"
    ],
    "frameId": null,
    "roundness": null,
@@ -4915,8 +4915,8 @@
   {
    "id": "tex119",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1937.75,
+   "x": 9021.000000000002,
+   "y": 1972.75,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -4928,7 +4928,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13140"
+    "card13175"
    ],
    "frameId": null,
    "roundness": null,
@@ -4953,8 +4953,8 @@
   {
    "id": "tex120",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 1968.0,
+   "x": 9021.000000000002,
+   "y": 2003.0,
    "width": 302.4,
    "height": 140.0,
    "angle": 0,
@@ -4966,7 +4966,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13140"
+    "card13175"
    ],
    "frameId": null,
    "roundness": null,
@@ -4991,20 +4991,20 @@
   {
    "id": "rec121",
    "type": "rectangle",
-   "x": 8955.000000000002,
-   "y": 2172.0,
-   "width": 862.8,
-   "height": 356.75,
+   "x": 8997.000000000002,
+   "y": 2207.0,
+   "width": 2652.0,
+   "height": 234.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#b2f2bb",
+   "backgroundColor": "#ffec99",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card13432"
+    "card13467"
    ],
    "frameId": null,
    "roundness": {
@@ -5022,9 +5022,9 @@
   {
    "id": "tex122",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2196.0,
-   "width": 350.90000000000003,
+   "x": 9021.000000000002,
+   "y": 2231.0,
+   "width": 181.50000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5035,7 +5035,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13432"
+    "card13467"
    ],
    "frameId": null,
    "roundness": null,
@@ -5047,8 +5047,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Invitations and collaborators",
-   "originalText": "Invitations and collaborators",
+   "text": "Access requests",
+   "originalText": "Access requests",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5060,8 +5060,8 @@
   {
    "id": "tex123",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2229.5,
+   "x": 9021.000000000002,
+   "y": 2264.5,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5073,7 +5073,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13432"
+    "card13467"
    ],
    "frameId": null,
    "roundness": null,
@@ -5098,10 +5098,10 @@
   {
    "id": "tex124",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2259.75,
-   "width": 604.8,
-   "height": 245.0,
+   "x": 9021.000000000002,
+   "y": 2294.75,
+   "width": 478.79999999999995,
+   "height": 122.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5111,7 +5111,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13432"
+    "card13467"
    ],
    "frameId": null,
    "roundness": null,
@@ -5123,8 +5123,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
-   "originalText": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
+   "text": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
+   "originalText": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5136,20 +5136,20 @@
   {
    "id": "rec125",
    "type": "rectangle",
-   "x": 8955.000000000002,
-   "y": 2568.75,
-   "width": 862.8,
-   "height": 216.75,
+   "x": 8997.000000000002,
+   "y": 2481.25,
+   "width": 2652.0,
+   "height": 146.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#99e9f2",
+   "backgroundColor": "#d0bfff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card13828"
+    "card13741"
    ],
    "frameId": null,
    "roundness": {
@@ -5167,9 +5167,9 @@
   {
    "id": "tex126",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2592.75,
-   "width": 84.7,
+   "x": 9021.000000000002,
+   "y": 2505.25,
+   "width": 108.9,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5180,7 +5180,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13828"
+    "card13741"
    ],
    "frameId": null,
    "roundness": null,
@@ -5192,8 +5192,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Billing",
-   "originalText": "Billing",
+   "text": "Audit log",
+   "originalText": "Audit log",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5205,8 +5205,8 @@
   {
    "id": "tex127",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2626.25,
+   "x": 9021.000000000002,
+   "y": 2538.75,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -5218,7 +5218,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13828"
+    "card13741"
    ],
    "frameId": null,
    "roundness": null,
@@ -5230,8 +5230,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "billing.ts",
-   "originalText": "billing.ts",
+   "text": "account.ts",
+   "originalText": "account.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5243,10 +5243,10 @@
   {
    "id": "tex128",
    "type": "text",
-   "x": 8979.000000000002,
-   "y": 2656.5,
-   "width": 369.59999999999997,
-   "height": 105.0,
+   "x": 9021.000000000002,
+   "y": 2569.0,
+   "width": 294.0,
+   "height": 35.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5256,7 +5256,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13828"
+    "card13741"
    ],
    "frameId": null,
    "roundness": null,
@@ -5268,8 +5268,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
-   "originalText": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
+   "text": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
+   "originalText": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5281,20 +5281,20 @@
   {
    "id": "rec129",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 200,
-   "width": 1618.8,
-   "height": 321.75,
+   "x": 8997.000000000002,
+   "y": 2668.0,
+   "width": 2652.0,
+   "height": 286.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffec99",
+   "backgroundColor": "#eebefa",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card13928"
    ],
    "frameId": null,
    "roundness": {
@@ -5312,9 +5312,9 @@
   {
    "id": "tex130",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 224,
-   "width": 653.4000000000001,
+   "x": 9021.000000000002,
+   "y": 2692.0,
+   "width": 193.60000000000002,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5325,7 +5325,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card13928"
    ],
    "frameId": null,
    "roundness": null,
@@ -5337,8 +5337,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Sign-in (passwords, settings and recovery, Envi Cloud)",
-   "originalText": "Sign-in (passwords, settings and recovery, Envi Cloud)",
+   "text": "Workspace agents",
+   "originalText": "Workspace agents",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5350,9 +5350,9 @@
   {
    "id": "tex131",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 257.5,
-   "width": 54.6,
+   "x": 9021.000000000002,
+   "y": 2725.5,
+   "width": 0.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5363,7 +5363,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card13928"
    ],
    "frameId": null,
    "roundness": null,
@@ -5375,8 +5375,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "auth.ts",
-   "originalText": "auth.ts",
+   "text": "",
+   "originalText": "",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5388,10 +5388,10 @@
   {
    "id": "tex132",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 287.75,
-   "width": 714.0,
-   "height": 210.0,
+   "x": 9021.000000000002,
+   "y": 2755.75,
+   "width": 2604.0,
+   "height": 175.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5401,7 +5401,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card13928"
    ],
    "frameId": null,
    "roundness": null,
@@ -5413,8 +5413,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
-   "originalText": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "text": "GET   /agents                         [Auth]\n      ↳ human session\nPOST  /agents                         [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                  [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders  [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss",
+   "originalText": "GET   /agents                         [Auth]\n      ↳ human session\nPOST  /agents                         [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                  [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders  [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5426,20 +5426,20 @@
   {
    "id": "rec133",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 561.75,
-   "width": 1618.8,
-   "height": 234.25,
+   "x": 11689.0,
+   "y": 200,
+   "width": 762.0,
+   "height": 321.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#d0bfff",
+   "backgroundColor": "#ffec99",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card21460"
    ],
    "frameId": null,
    "roundness": {
@@ -5457,9 +5457,9 @@
   {
    "id": "tex134",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 585.75,
-   "width": 302.5,
+   "x": 11713.0,
+   "y": 224,
+   "width": 653.4000000000001,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5470,7 +5470,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5482,8 +5482,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "CLI sign-in (device flow)",
-   "originalText": "CLI sign-in (device flow)",
+   "text": "Sign-in (passwords, settings and recovery, Envi Cloud)",
+   "originalText": "Sign-in (passwords, settings and recovery, Envi Cloud)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5495,8 +5495,8 @@
   {
    "id": "tex135",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 619.25,
+   "x": 11713.0,
+   "y": 257.5,
    "width": 54.6,
    "height": 16.25,
    "angle": 0,
@@ -5508,7 +5508,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5533,10 +5533,10 @@
   {
    "id": "tex136",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 649.5,
-   "width": 352.8,
-   "height": 122.5,
+   "x": 11713.0,
+   "y": 287.75,
+   "width": 714.0,
+   "height": 210.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5546,7 +5546,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5558,8 +5558,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
-   "originalText": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
+   "text": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "originalText": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5571,20 +5571,20 @@
   {
    "id": "rec137",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 836.0,
-   "width": 1618.8,
-   "height": 601.75,
+   "x": 11689.0,
+   "y": 561.75,
+   "width": 762.0,
+   "height": 234.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#eebefa",
+   "backgroundColor": "#d0bfff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card21821"
    ],
    "frameId": null,
    "roundness": {
@@ -5602,9 +5602,9 @@
   {
    "id": "tex138",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 860.0,
-   "width": 290.40000000000003,
+   "x": 11713.0,
+   "y": 585.75,
+   "width": 302.5,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5615,7 +5615,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5627,8 +5627,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Vault Personal workspace",
-   "originalText": "Vault Personal workspace",
+   "text": "CLI sign-in (device flow)",
+   "originalText": "CLI sign-in (device flow)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5640,9 +5640,9 @@
   {
    "id": "tex139",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 893.5,
-   "width": 0.0,
+   "x": 11713.0,
+   "y": 619.25,
+   "width": 54.6,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5653,7 +5653,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5665,8 +5665,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "",
-   "originalText": "",
+   "text": "auth.ts",
+   "originalText": "auth.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5678,10 +5678,10 @@
   {
    "id": "tex140",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 923.75,
-   "width": 646.8,
-   "height": 490.0,
+   "x": 11713.0,
+   "y": 649.5,
+   "width": 352.8,
+   "height": 122.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5691,7 +5691,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5703,8 +5703,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
-   "originalText": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
+   "text": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
+   "originalText": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5716,20 +5716,20 @@
   {
    "id": "rec141",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 1477.75,
-   "width": 1618.8,
-   "height": 444.25,
+   "x": 11689.0,
+   "y": 836.0,
+   "width": 762.0,
+   "height": 601.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#fcc2d7",
+   "backgroundColor": "#eebefa",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card22096"
    ],
    "frameId": null,
    "roundness": {
@@ -5747,9 +5747,9 @@
   {
    "id": "tex142",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 1501.75,
-   "width": 302.5,
+   "x": 11713.0,
+   "y": 860.0,
+   "width": 290.40000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5760,7 +5760,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5772,8 +5772,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Projects and environments",
-   "originalText": "Projects and environments",
+   "text": "Vault Personal workspace",
+   "originalText": "Vault Personal workspace",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5785,9 +5785,9 @@
   {
    "id": "tex143",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 1535.25,
-   "width": 85.8,
+   "x": 11713.0,
+   "y": 893.5,
+   "width": 0.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5798,7 +5798,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5810,8 +5810,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "projects.ts",
-   "originalText": "projects.ts",
+   "text": "",
+   "originalText": "",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5823,10 +5823,10 @@
   {
    "id": "tex144",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 1565.5,
-   "width": 420.0,
-   "height": 332.5,
+   "x": 11713.0,
+   "y": 923.75,
+   "width": 646.8,
+   "height": 490.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5836,7 +5836,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5848,8 +5848,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
-   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "text": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
+   "originalText": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5861,20 +5861,20 @@
   {
    "id": "rec145",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 1962.0,
-   "width": 1618.8,
-   "height": 181.75,
+   "x": 11689.0,
+   "y": 1477.75,
+   "width": 762.0,
+   "height": 444.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#a5d8ff",
+   "backgroundColor": "#fcc2d7",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23222"
+    "card22737"
    ],
    "frameId": null,
    "roundness": {
@@ -5892,9 +5892,9 @@
   {
    "id": "tex146",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 1986.0,
-   "width": 169.4,
+   "x": 11713.0,
+   "y": 1501.75,
+   "width": 302.5,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5905,7 +5905,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23222"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5917,8 +5917,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Service tokens",
-   "originalText": "Service tokens",
+   "text": "Projects and environments",
+   "originalText": "Projects and environments",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5930,9 +5930,9 @@
   {
    "id": "tex147",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2019.5,
-   "width": 78.0,
+   "x": 11713.0,
+   "y": 1535.25,
+   "width": 85.8,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5943,7 +5943,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23222"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5955,8 +5955,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "sharing.ts",
-   "originalText": "sharing.ts",
+   "text": "projects.ts",
+   "originalText": "projects.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5968,10 +5968,10 @@
   {
    "id": "tex148",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2049.75,
-   "width": 520.8,
-   "height": 70.0,
+   "x": 11713.0,
+   "y": 1565.5,
+   "width": 420.0,
+   "height": 332.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5981,7 +5981,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23222"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5993,8 +5993,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
-   "originalText": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
+   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6006,20 +6006,20 @@
   {
    "id": "rec149",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 2183.75,
-   "width": 1618.8,
-   "height": 234.25,
+   "x": 11689.0,
+   "y": 1962.0,
+   "width": 762.0,
+   "height": 181.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffec99",
+   "backgroundColor": "#a5d8ff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23443"
+    "card23222"
    ],
    "frameId": null,
    "roundness": {
@@ -6037,9 +6037,9 @@
   {
    "id": "tex150",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2207.75,
-   "width": 181.50000000000003,
+   "x": 11713.0,
+   "y": 1986.0,
+   "width": 169.4,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6050,7 +6050,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23443"
+    "card23222"
    ],
    "frameId": null,
    "roundness": null,
@@ -6062,8 +6062,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Access requests",
-   "originalText": "Access requests",
+   "text": "Service tokens",
+   "originalText": "Service tokens",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6075,8 +6075,8 @@
   {
    "id": "tex151",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2241.25,
+   "x": 11713.0,
+   "y": 2019.5,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -6088,7 +6088,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23443"
+    "card23222"
    ],
    "frameId": null,
    "roundness": null,
@@ -6113,10 +6113,10 @@
   {
    "id": "tex152",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2271.5,
-   "width": 478.79999999999995,
-   "height": 122.5,
+   "x": 11713.0,
+   "y": 2049.75,
+   "width": 520.8,
+   "height": 70.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6126,7 +6126,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23443"
+    "card23222"
    ],
    "frameId": null,
    "roundness": null,
@@ -6138,8 +6138,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
-   "originalText": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
+   "text": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
+   "originalText": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6151,20 +6151,20 @@
   {
    "id": "rec153",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 2458.0,
-   "width": 1618.8,
-   "height": 146.75,
+   "x": 11689.0,
+   "y": 2183.75,
+   "width": 762.0,
+   "height": 356.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#d0bfff",
+   "backgroundColor": "#b2f2bb",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23718"
+    "card23443"
    ],
    "frameId": null,
    "roundness": {
@@ -6182,9 +6182,9 @@
   {
    "id": "tex154",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2482.0,
-   "width": 108.9,
+   "x": 11713.0,
+   "y": 2207.75,
+   "width": 350.90000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6195,7 +6195,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23718"
+    "card23443"
    ],
    "frameId": null,
    "roundness": null,
@@ -6207,8 +6207,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Audit log",
-   "originalText": "Audit log",
+   "text": "Invitations and collaborators",
+   "originalText": "Invitations and collaborators",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6220,8 +6220,8 @@
   {
    "id": "tex155",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2515.5,
+   "x": 11713.0,
+   "y": 2241.25,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -6233,7 +6233,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23718"
+    "card23443"
    ],
    "frameId": null,
    "roundness": null,
@@ -6245,8 +6245,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "account.ts",
-   "originalText": "account.ts",
+   "text": "sharing.ts",
+   "originalText": "sharing.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6258,10 +6258,10 @@
   {
    "id": "tex156",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2545.75,
-   "width": 294.0,
-   "height": 35.0,
+   "x": 11713.0,
+   "y": 2271.5,
+   "width": 604.8,
+   "height": 245.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6271,7 +6271,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23718"
+    "card23443"
    ],
    "frameId": null,
    "roundness": null,
@@ -6283,8 +6283,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
-   "originalText": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
+   "text": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
+   "originalText": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6296,20 +6296,20 @@
   {
    "id": "rec157",
    "type": "rectangle",
-   "x": 9857.800000000001,
-   "y": 2644.75,
-   "width": 1618.8,
-   "height": 286.75,
+   "x": 11689.0,
+   "y": 2580.5,
+   "width": 762.0,
+   "height": 216.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#eebefa",
+   "backgroundColor": "#99e9f2",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23904"
+    "card23840"
    ],
    "frameId": null,
    "roundness": {
@@ -6327,9 +6327,9 @@
   {
    "id": "tex158",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2668.75,
-   "width": 193.60000000000002,
+   "x": 11713.0,
+   "y": 2604.5,
+   "width": 84.7,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6340,7 +6340,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23904"
+    "card23840"
    ],
    "frameId": null,
    "roundness": null,
@@ -6352,8 +6352,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Workspace agents",
-   "originalText": "Workspace agents",
+   "text": "Billing",
+   "originalText": "Billing",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6365,9 +6365,9 @@
   {
    "id": "tex159",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2702.25,
-   "width": 0.0,
+   "x": 11713.0,
+   "y": 2638.0,
+   "width": 78.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -6378,7 +6378,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23904"
+    "card23840"
    ],
    "frameId": null,
    "roundness": null,
@@ -6390,8 +6390,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "",
-   "originalText": "",
+   "text": "billing.ts",
+   "originalText": "billing.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6403,10 +6403,10 @@
   {
    "id": "tex160",
    "type": "text",
-   "x": 9881.800000000001,
-   "y": 2732.5,
-   "width": 1570.8,
-   "height": 175.0,
+   "x": 11713.0,
+   "y": 2668.25,
+   "width": 369.59999999999997,
+   "height": 105.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6416,7 +6416,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23904"
+    "card23840"
    ],
    "frameId": null,
    "roundness": null,
@@ -6428,8 +6428,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /agents                         [Auth]\n      ↳ human session\nPOST  /agents                         [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                  [none]\n      ↳ Agent bearer verified by handler. Action is whoami, discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders  [Auth]\n      ↳ manager session, id, value or existing, runtime or dismiss",
-   "originalText": "GET   /agents                         [Auth]\n      ↳ human session\nPOST  /agents                         [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                  [none]\n      ↳ Agent bearer verified by handler. Action is whoami, discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders  [Auth]\n      ↳ manager session, id, value or existing, runtime or dismiss",
+   "text": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
+   "originalText": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6968,8 +6968,8 @@
    "type": "rectangle",
    "x": 3938.0,
    "y": 602.0,
-   "width": 334.4,
-   "height": 361.5,
+   "width": 376.4,
+   "height": 379.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffffff",
@@ -7104,7 +7104,7 @@
    "type": "rectangle",
    "x": 3938.0,
    "y": 602.0,
-   "width": 334.4,
+   "width": 376.4,
    "height": 40,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7173,8 +7173,8 @@
    "type": "text",
    "x": 3954.0,
    "y": 654.0,
-   "width": 302.4,
-   "height": 297.5,
+   "width": 344.4,
+   "height": 315.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -7196,8 +7196,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "PK id                   uuid\nUQ email                text\n   name                 text?\n   onboarded_at         timestamptz?\n   created_at           timestamptz\n   password_salt        bytea?\n   auth_key_hash        bytea?\n   kdf_memory           int?\n   kdf_passes           int?\n   kdf_parallelism      int?\n   password_set_at      timestamptz?\n   password_is_default  bool\n   totp_sealed          bytea?\n   totp_pending_sealed  bytea?\n   totp_enabled_at      timestamptz?\n   totp_login_sealed    bytea?\n   remember_devices     bool",
-   "originalText": "PK id                   uuid\nUQ email                text\n   name                 text?\n   onboarded_at         timestamptz?\n   created_at           timestamptz\n   password_salt        bytea?\n   auth_key_hash        bytea?\n   kdf_memory           int?\n   kdf_passes           int?\n   kdf_parallelism      int?\n   password_set_at      timestamptz?\n   password_is_default  bool\n   totp_sealed          bytea?\n   totp_pending_sealed  bytea?\n   totp_enabled_at      timestamptz?\n   totp_login_sealed    bytea?\n   remember_devices     bool",
+   "text": "PK id                        uuid\nUQ email                     text\n   name                      text?\n   onboarded_at              timestamptz?\n   created_at                timestamptz\n   password_salt             bytea?\n   auth_key_hash             bytea?\n   kdf_memory                int?\n   kdf_passes                int?\n   kdf_parallelism           int?\n   password_set_at           timestamptz?\n   password_is_default       bool\n   totp_sealed               bytea?\n   totp_pending_sealed       bytea?\n   totp_enabled_at           timestamptz?\n   totp_login_sealed         bytea?\n   auto_approve_agent_tasks  bool\n   remember_devices          bool",
+   "originalText": "PK id                        uuid\nUQ email                     text\n   name                      text?\n   onboarded_at              timestamptz?\n   created_at                timestamptz\n   password_salt             bytea?\n   auth_key_hash             bytea?\n   kdf_memory                int?\n   kdf_passes                int?\n   kdf_parallelism           int?\n   password_set_at           timestamptz?\n   password_is_default       bool\n   totp_sealed               bytea?\n   totp_pending_sealed       bytea?\n   totp_enabled_at           timestamptz?\n   totp_login_sealed         bytea?\n   auto_approve_agent_tasks  bool\n   remember_devices          bool",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -7210,8 +7210,8 @@
    "id": "rec179",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1033.5,
-   "width": 334.4,
+   "y": 1051.0,
+   "width": 376.4,
    "height": 151.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7250,8 +7250,8 @@
    "id": "rec180",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1033.5,
-   "width": 334.4,
+   "y": 1051.0,
+   "width": 376.4,
    "height": 40,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7281,7 +7281,7 @@
    "id": "tex181",
    "type": "text",
    "x": 3954.0,
-   "y": 1042.5,
+   "y": 1060.0,
    "width": 118.8,
    "height": 22.5,
    "angle": 0,
@@ -7319,7 +7319,7 @@
    "id": "tex182",
    "type": "text",
    "x": 3954.0,
-   "y": 1085.5,
+   "y": 1103.0,
    "width": 218.4,
    "height": 87.5,
    "angle": 0,
@@ -7357,8 +7357,8 @@
    "id": "rec183",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1255.0,
-   "width": 334.4,
+   "y": 1272.5,
+   "width": 376.4,
    "height": 169.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7393,8 +7393,8 @@
    "id": "rec184",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1255.0,
-   "width": 334.4,
+   "y": 1272.5,
+   "width": 376.4,
    "height": 40,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7424,7 +7424,7 @@
    "id": "tex185",
    "type": "text",
    "x": 3954.0,
-   "y": 1264.0,
+   "y": 1281.5,
    "width": 97.2,
    "height": 22.5,
    "angle": 0,
@@ -7462,7 +7462,7 @@
    "id": "tex186",
    "type": "text",
    "x": 3954.0,
-   "y": 1307.0,
+   "y": 1324.5,
    "width": 218.4,
    "height": 105.0,
    "angle": 0,
@@ -7500,8 +7500,8 @@
    "id": "rec187",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1494.0,
-   "width": 334.4,
+   "y": 1511.5,
+   "width": 376.4,
    "height": 186.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7536,8 +7536,8 @@
    "id": "rec188",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1494.0,
-   "width": 334.4,
+   "y": 1511.5,
+   "width": 376.4,
    "height": 40,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7567,7 +7567,7 @@
    "id": "tex189",
    "type": "text",
    "x": 3954.0,
-   "y": 1503.0,
+   "y": 1520.5,
    "width": 140.4,
    "height": 22.5,
    "angle": 0,
@@ -7605,7 +7605,7 @@
    "id": "tex190",
    "type": "text",
    "x": 3954.0,
-   "y": 1546.0,
+   "y": 1563.5,
    "width": 243.6,
    "height": 122.5,
    "angle": 0,
@@ -7643,8 +7643,8 @@
    "id": "rec191",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1750.5,
-   "width": 334.4,
+   "y": 1768.0,
+   "width": 376.4,
    "height": 204.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7679,8 +7679,8 @@
    "id": "rec192",
    "type": "rectangle",
    "x": 3938.0,
-   "y": 1750.5,
-   "width": 334.4,
+   "y": 1768.0,
+   "width": 376.4,
    "height": 40,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -7710,7 +7710,7 @@
    "id": "tex193",
    "type": "text",
    "x": 3954.0,
-   "y": 1759.5,
+   "y": 1777.0,
    "width": 86.39999999999999,
    "height": 22.5,
    "angle": 0,
@@ -7748,7 +7748,7 @@
    "id": "tex194",
    "type": "text",
    "x": 3954.0,
-   "y": 1802.5,
+   "y": 1820.0,
    "width": 235.2,
    "height": 140.0,
    "angle": 0,
@@ -7785,7 +7785,7 @@
   {
    "id": "rec195",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 602.0,
    "width": 275.6,
    "height": 151.5,
@@ -7857,7 +7857,7 @@
   {
    "id": "rec196",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 602.0,
    "width": 275.6,
    "height": 40,
@@ -7888,7 +7888,7 @@
   {
    "id": "tex197",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 611.0,
    "width": 140.4,
    "height": 22.5,
@@ -7926,7 +7926,7 @@
   {
    "id": "tex198",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 654.0,
    "width": 243.6,
    "height": 87.5,
@@ -7964,7 +7964,7 @@
   {
    "id": "rec199",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 823.5,
    "width": 275.6,
    "height": 204.0,
@@ -8004,7 +8004,7 @@
   {
    "id": "rec200",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 823.5,
    "width": 275.6,
    "height": 40,
@@ -8035,7 +8035,7 @@
   {
    "id": "tex201",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 832.5,
    "width": 129.6,
    "height": 22.5,
@@ -8073,7 +8073,7 @@
   {
    "id": "tex202",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 875.5,
    "width": 226.79999999999998,
    "height": 140.0,
@@ -8111,7 +8111,7 @@
   {
    "id": "rec203",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 1097.5,
    "width": 275.6,
    "height": 116.5,
@@ -8151,7 +8151,7 @@
   {
    "id": "rec204",
    "type": "rectangle",
-   "x": 4648.4,
+   "x": 4690.4,
    "y": 1097.5,
    "width": 275.6,
    "height": 40,
@@ -8182,7 +8182,7 @@
   {
    "id": "tex205",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 1106.5,
    "width": 172.79999999999998,
    "height": 22.5,
@@ -8220,7 +8220,7 @@
   {
    "id": "tex206",
    "type": "text",
-   "x": 4664.4,
+   "x": 4706.4,
    "y": 1149.5,
    "width": 134.4,
    "height": 52.5,
@@ -8258,7 +8258,7 @@
   {
    "id": "rec207",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 602.0,
    "width": 292.4,
    "height": 221.5,
@@ -8326,7 +8326,7 @@
   {
    "id": "rec208",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 602.0,
    "width": 292.4,
    "height": 40,
@@ -8357,7 +8357,7 @@
   {
    "id": "tex209",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 611.0,
    "width": 86.39999999999999,
    "height": 22.5,
@@ -8395,7 +8395,7 @@
   {
    "id": "tex210",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 654.0,
    "width": 260.4,
    "height": 157.5,
@@ -8433,7 +8433,7 @@
   {
    "id": "rec211",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 893.5,
    "width": 292.4,
    "height": 274.0,
@@ -8481,7 +8481,7 @@
   {
    "id": "rec212",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 893.5,
    "width": 292.4,
    "height": 40,
@@ -8512,7 +8512,7 @@
   {
    "id": "tex213",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 902.5,
    "width": 118.8,
    "height": 22.5,
@@ -8550,7 +8550,7 @@
   {
    "id": "tex214",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 945.5,
    "width": 252.0,
    "height": 210.0,
@@ -8588,7 +8588,7 @@
   {
    "id": "rec215",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 1237.5,
    "width": 292.4,
    "height": 169.0,
@@ -8632,7 +8632,7 @@
   {
    "id": "rec216",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 1237.5,
    "width": 292.4,
    "height": 40,
@@ -8663,7 +8663,7 @@
   {
    "id": "tex217",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 1246.5,
    "width": 140.4,
    "height": 22.5,
@@ -8701,7 +8701,7 @@
   {
    "id": "tex218",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 1289.5,
    "width": 260.4,
    "height": 105.0,
@@ -8739,7 +8739,7 @@
   {
    "id": "rec219",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 1476.5,
    "width": 292.4,
    "height": 151.5,
@@ -8783,7 +8783,7 @@
   {
    "id": "rec220",
    "type": "rectangle",
-   "x": 5156.0,
+   "x": 5198.0,
    "y": 1476.5,
    "width": 292.4,
    "height": 40,
@@ -8814,7 +8814,7 @@
   {
    "id": "tex221",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 1485.5,
    "width": 194.4,
    "height": 22.5,
@@ -8852,7 +8852,7 @@
   {
    "id": "tex222",
    "type": "text",
-   "x": 5172.0,
+   "x": 5214.0,
    "y": 1528.5,
    "width": 252.0,
    "height": 87.5,
@@ -8890,7 +8890,7 @@
   {
    "id": "rec223",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 602.0,
    "width": 342.8,
    "height": 204.0,
@@ -8958,7 +8958,7 @@
   {
    "id": "rec224",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 602.0,
    "width": 342.8,
    "height": 40,
@@ -8989,7 +8989,7 @@
   {
    "id": "tex225",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 611.0,
    "width": 129.6,
    "height": 22.5,
@@ -9027,7 +9027,7 @@
   {
    "id": "tex226",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 654.0,
    "width": 243.6,
    "height": 140.0,
@@ -9065,7 +9065,7 @@
   {
    "id": "rec227",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 876.0,
    "width": 342.8,
    "height": 221.5,
@@ -9109,7 +9109,7 @@
   {
    "id": "rec228",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 876.0,
    "width": 342.8,
    "height": 40,
@@ -9140,7 +9140,7 @@
   {
    "id": "tex229",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 885.0,
    "width": 75.6,
    "height": 22.5,
@@ -9178,7 +9178,7 @@
   {
    "id": "tex230",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 928.0,
    "width": 310.8,
    "height": 157.5,
@@ -9216,7 +9216,7 @@
   {
    "id": "rec231",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 1167.5,
    "width": 342.8,
    "height": 186.5,
@@ -9264,7 +9264,7 @@
   {
    "id": "rec232",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 1167.5,
    "width": 342.8,
    "height": 40,
@@ -9295,7 +9295,7 @@
   {
    "id": "tex233",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 1176.5,
    "width": 162.0,
    "height": 22.5,
@@ -9333,7 +9333,7 @@
   {
    "id": "tex234",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 1219.5,
    "width": 252.0,
    "height": 122.5,
@@ -9371,7 +9371,7 @@
   {
    "id": "rec235",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 1424.0,
    "width": 342.8,
    "height": 169.0,
@@ -9407,7 +9407,7 @@
   {
    "id": "rec236",
    "type": "rectangle",
-   "x": 5632.4,
+   "x": 5674.4,
    "y": 1424.0,
    "width": 342.8,
    "height": 40,
@@ -9438,7 +9438,7 @@
   {
    "id": "tex237",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 1433.0,
    "width": 108.0,
    "height": 22.5,
@@ -9476,7 +9476,7 @@
   {
    "id": "tex238",
    "type": "text",
-   "x": 5648.4,
+   "x": 5690.4,
    "y": 1476.0,
    "width": 218.4,
    "height": 105.0,
@@ -9514,7 +9514,7 @@
   {
    "id": "rec239",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 602.0,
    "width": 401.59999999999997,
    "height": 396.5,
@@ -9550,7 +9550,7 @@
   {
    "id": "rec240",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 602.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -9581,7 +9581,7 @@
   {
    "id": "tex241",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 611.0,
    "width": 172.79999999999998,
    "height": 22.5,
@@ -9619,7 +9619,7 @@
   {
    "id": "tex242",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 654.0,
    "width": 369.59999999999997,
    "height": 332.5,
@@ -9657,7 +9657,7 @@
   {
    "id": "rec243",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1068.5,
    "width": 401.59999999999997,
    "height": 326.5,
@@ -9701,7 +9701,7 @@
   {
    "id": "rec244",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1068.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -9732,7 +9732,7 @@
   {
    "id": "tex245",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1077.5,
    "width": 129.6,
    "height": 22.5,
@@ -9770,7 +9770,7 @@
   {
    "id": "tex246",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1120.5,
    "width": 294.0,
    "height": 262.5,
@@ -9808,7 +9808,7 @@
   {
    "id": "rec247",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1465.0,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -9839,7 +9839,7 @@
   {
    "id": "rec248",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1465.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -9870,7 +9870,7 @@
   {
    "id": "tex249",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1474.0,
    "width": 162.0,
    "height": 22.5,
@@ -9908,7 +9908,7 @@
   {
    "id": "tex250",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1517.0,
    "width": 226.79999999999998,
    "height": 52.5,
@@ -9946,7 +9946,7 @@
   {
    "id": "rec251",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1651.5,
    "width": 401.59999999999997,
    "height": 151.5,
@@ -9982,7 +9982,7 @@
   {
    "id": "rec252",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1651.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -10013,7 +10013,7 @@
   {
    "id": "tex253",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1660.5,
    "width": 97.2,
    "height": 22.5,
@@ -10051,7 +10051,7 @@
   {
    "id": "tex254",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1703.5,
    "width": 294.0,
    "height": 87.5,
@@ -10089,7 +10089,7 @@
   {
    "id": "rec255",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1873.0,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -10137,7 +10137,7 @@
   {
    "id": "rec256",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 1873.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -10168,7 +10168,7 @@
   {
    "id": "tex257",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1882.0,
    "width": 162.0,
    "height": 22.5,
@@ -10206,7 +10206,7 @@
   {
    "id": "tex258",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 1925.0,
    "width": 260.4,
    "height": 140.0,
@@ -10244,7 +10244,7 @@
   {
    "id": "rec259",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2147.0,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -10292,7 +10292,7 @@
   {
    "id": "rec260",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2147.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -10323,7 +10323,7 @@
   {
    "id": "tex261",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2156.0,
    "width": 140.4,
    "height": 22.5,
@@ -10361,7 +10361,7 @@
   {
    "id": "tex262",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2199.0,
    "width": 252.0,
    "height": 140.0,
@@ -10399,7 +10399,7 @@
   {
    "id": "rec263",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2421.0,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -10430,7 +10430,7 @@
   {
    "id": "rec264",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2421.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -10461,7 +10461,7 @@
   {
    "id": "tex265",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2430.0,
    "width": 172.79999999999998,
    "height": 22.5,
@@ -10499,7 +10499,7 @@
   {
    "id": "tex266",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2473.0,
    "width": 218.4,
    "height": 52.5,
@@ -10537,7 +10537,7 @@
   {
    "id": "rec267",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2607.5,
    "width": 401.59999999999997,
    "height": 151.5,
@@ -10573,7 +10573,7 @@
   {
    "id": "rec268",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2607.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -10604,7 +10604,7 @@
   {
    "id": "tex269",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2616.5,
    "width": 151.2,
    "height": 22.5,
@@ -10642,7 +10642,7 @@
   {
    "id": "tex270",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2659.5,
    "width": 226.79999999999998,
    "height": 87.5,
@@ -10680,7 +10680,7 @@
   {
    "id": "rec271",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2829.0,
    "width": 401.59999999999997,
    "height": 151.5,
@@ -10716,7 +10716,7 @@
   {
    "id": "rec272",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 2829.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -10747,7 +10747,7 @@
   {
    "id": "tex273",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2838.0,
    "width": 162.0,
    "height": 22.5,
@@ -10785,7 +10785,7 @@
   {
    "id": "tex274",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 2881.0,
    "width": 218.4,
    "height": 87.5,
@@ -10823,7 +10823,7 @@
   {
    "id": "rec275",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3050.5,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -10859,7 +10859,7 @@
   {
    "id": "rec276",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3050.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -10890,7 +10890,7 @@
   {
    "id": "tex277",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3059.5,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -10928,7 +10928,7 @@
   {
    "id": "tex278",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3102.5,
    "width": 268.8,
    "height": 140.0,
@@ -10966,7 +10966,7 @@
   {
    "id": "rec279",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3324.5,
    "width": 401.59999999999997,
    "height": 291.5,
@@ -11002,7 +11002,7 @@
   {
    "id": "rec280",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3324.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -11033,7 +11033,7 @@
   {
    "id": "tex281",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3333.5,
    "width": 86.39999999999999,
    "height": 22.5,
@@ -11071,7 +11071,7 @@
   {
    "id": "tex282",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3376.5,
    "width": 243.6,
    "height": 227.5,
@@ -11109,7 +11109,7 @@
   {
    "id": "rec283",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3686.0,
    "width": 401.59999999999997,
    "height": 169.0,
@@ -11149,7 +11149,7 @@
   {
    "id": "rec284",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3686.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -11180,7 +11180,7 @@
   {
    "id": "tex285",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3695.0,
    "width": 140.4,
    "height": 22.5,
@@ -11218,7 +11218,7 @@
   {
    "id": "tex286",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3738.0,
    "width": 243.6,
    "height": 105.0,
@@ -11256,7 +11256,7 @@
   {
    "id": "rec287",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3925.0,
    "width": 401.59999999999997,
    "height": 221.5,
@@ -11308,7 +11308,7 @@
   {
    "id": "rec288",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 3925.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -11339,7 +11339,7 @@
   {
    "id": "tex289",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3934.0,
    "width": 151.2,
    "height": 22.5,
@@ -11377,7 +11377,7 @@
   {
    "id": "tex290",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 3977.0,
    "width": 243.6,
    "height": 157.5,
@@ -11415,7 +11415,7 @@
   {
    "id": "rec291",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4216.5,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -11451,7 +11451,7 @@
   {
    "id": "rec292",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4216.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -11482,7 +11482,7 @@
   {
    "id": "tex293",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4225.5,
    "width": 280.8,
    "height": 22.5,
@@ -11520,7 +11520,7 @@
   {
    "id": "tex294",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4268.5,
    "width": 235.2,
    "height": 70.0,
@@ -11558,7 +11558,7 @@
   {
    "id": "rec295",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4420.5,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -11602,7 +11602,7 @@
   {
    "id": "rec296",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4420.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -11633,7 +11633,7 @@
   {
    "id": "tex297",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4429.5,
    "width": 216.0,
    "height": 22.5,
@@ -11671,7 +11671,7 @@
   {
    "id": "tex298",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4472.5,
    "width": 226.79999999999998,
    "height": 70.0,
@@ -11709,7 +11709,7 @@
   {
    "id": "rec299",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4624.5,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -11745,7 +11745,7 @@
   {
    "id": "rec300",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4624.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -11776,7 +11776,7 @@
   {
    "id": "tex301",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4633.5,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -11814,7 +11814,7 @@
   {
    "id": "tex302",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4676.5,
    "width": 218.4,
    "height": 52.5,
@@ -11852,7 +11852,7 @@
   {
    "id": "rec303",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4811.0,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -11892,7 +11892,7 @@
   {
    "id": "rec304",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4811.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -11923,7 +11923,7 @@
   {
    "id": "tex305",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4820.0,
    "width": 205.2,
    "height": 22.5,
@@ -11961,7 +11961,7 @@
   {
    "id": "tex306",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 4863.0,
    "width": 159.6,
    "height": 52.5,
@@ -11999,7 +11999,7 @@
   {
    "id": "rec307",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4997.5,
    "width": 401.59999999999997,
    "height": 169.0,
@@ -12039,7 +12039,7 @@
   {
    "id": "rec308",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 4997.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -12070,7 +12070,7 @@
   {
    "id": "tex309",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5006.5,
    "width": 270.0,
    "height": 22.5,
@@ -12108,7 +12108,7 @@
   {
    "id": "tex310",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5049.5,
    "width": 159.6,
    "height": 105.0,
@@ -12146,7 +12146,7 @@
   {
    "id": "rec311",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5236.5,
    "width": 401.59999999999997,
    "height": 186.5,
@@ -12182,7 +12182,7 @@
   {
    "id": "rec312",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5236.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -12213,7 +12213,7 @@
   {
    "id": "tex313",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5245.5,
    "width": 151.2,
    "height": 22.5,
@@ -12251,7 +12251,7 @@
   {
    "id": "tex314",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5288.5,
    "width": 243.6,
    "height": 122.5,
@@ -12289,7 +12289,7 @@
   {
    "id": "rec315",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5493.0,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -12325,7 +12325,7 @@
   {
    "id": "rec316",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5493.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -12356,7 +12356,7 @@
   {
    "id": "tex317",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5502.0,
    "width": 237.6,
    "height": 22.5,
@@ -12394,7 +12394,7 @@
   {
    "id": "tex318",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5545.0,
    "width": 218.4,
    "height": 70.0,
@@ -12432,7 +12432,7 @@
   {
    "id": "rec319",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5697.0,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -12476,7 +12476,7 @@
   {
    "id": "rec320",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5697.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -12507,7 +12507,7 @@
   {
    "id": "tex321",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5706.0,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -12545,7 +12545,7 @@
   {
    "id": "tex322",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5749.0,
    "width": 218.4,
    "height": 70.0,
@@ -12583,7 +12583,7 @@
   {
    "id": "rec323",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5901.0,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -12623,7 +12623,7 @@
   {
    "id": "rec324",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 5901.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -12654,7 +12654,7 @@
   {
    "id": "tex325",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5910.0,
    "width": 302.4,
    "height": 22.5,
@@ -12692,7 +12692,7 @@
   {
    "id": "tex326",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 5953.0,
    "width": 235.2,
    "height": 140.0,
@@ -12730,7 +12730,7 @@
   {
    "id": "rec327",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6175.0,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -12766,7 +12766,7 @@
   {
    "id": "rec328",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6175.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -12797,7 +12797,7 @@
   {
    "id": "tex329",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6184.0,
    "width": 291.59999999999997,
    "height": 22.5,
@@ -12835,7 +12835,7 @@
   {
    "id": "tex330",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6227.0,
    "width": 218.4,
    "height": 70.0,
@@ -12873,7 +12873,7 @@
   {
    "id": "rec331",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6379.0,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -12929,7 +12929,7 @@
   {
    "id": "rec332",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6379.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -12960,7 +12960,7 @@
   {
    "id": "tex333",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6388.0,
    "width": 259.2,
    "height": 22.5,
@@ -12998,7 +12998,7 @@
   {
    "id": "tex334",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6431.0,
    "width": 151.2,
    "height": 52.5,
@@ -13036,7 +13036,7 @@
   {
    "id": "rec335",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6565.5,
    "width": 401.59999999999997,
    "height": 99.0,
@@ -13084,7 +13084,7 @@
   {
    "id": "rec336",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6565.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -13115,7 +13115,7 @@
   {
    "id": "tex337",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6574.5,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -13153,7 +13153,7 @@
   {
    "id": "tex338",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6617.5,
    "width": 159.6,
    "height": 35.0,
@@ -13191,7 +13191,7 @@
   {
    "id": "rec339",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6734.5,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -13235,7 +13235,7 @@
   {
    "id": "rec340",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6734.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -13266,7 +13266,7 @@
   {
    "id": "tex341",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6743.5,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -13304,7 +13304,7 @@
   {
    "id": "tex342",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6786.5,
    "width": 159.6,
    "height": 52.5,
@@ -13342,7 +13342,7 @@
   {
    "id": "rec343",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6921.0,
    "width": 401.59999999999997,
    "height": 151.5,
@@ -13382,7 +13382,7 @@
   {
    "id": "rec344",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 6921.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -13413,7 +13413,7 @@
   {
    "id": "tex345",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6930.0,
    "width": 291.59999999999997,
    "height": 22.5,
@@ -13451,7 +13451,7 @@
   {
    "id": "tex346",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 6973.0,
    "width": 159.6,
    "height": 87.5,
@@ -13489,7 +13489,7 @@
   {
    "id": "rec347",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7142.5,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -13533,7 +13533,7 @@
   {
    "id": "rec348",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7142.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -13564,7 +13564,7 @@
   {
    "id": "tex349",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7151.5,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -13602,7 +13602,7 @@
   {
    "id": "tex350",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7194.5,
    "width": 159.6,
    "height": 52.5,
@@ -13640,7 +13640,7 @@
   {
    "id": "rec351",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7329.0,
    "width": 401.59999999999997,
    "height": 221.5,
@@ -13684,7 +13684,7 @@
   {
    "id": "rec352",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7329.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -13715,7 +13715,7 @@
   {
    "id": "tex353",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7338.0,
    "width": 226.79999999999998,
    "height": 22.5,
@@ -13753,7 +13753,7 @@
   {
    "id": "tex354",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7381.0,
    "width": 168.0,
    "height": 157.5,
@@ -13791,7 +13791,7 @@
   {
    "id": "rec355",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7620.5,
    "width": 401.59999999999997,
    "height": 116.5,
@@ -13827,7 +13827,7 @@
   {
    "id": "rec356",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7620.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -13858,7 +13858,7 @@
   {
    "id": "tex357",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7629.5,
    "width": 216.0,
    "height": 22.5,
@@ -13896,7 +13896,7 @@
   {
    "id": "tex358",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7672.5,
    "width": 159.6,
    "height": 52.5,
@@ -13934,7 +13934,7 @@
   {
    "id": "rec359",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7807.0,
    "width": 401.59999999999997,
    "height": 169.0,
@@ -13970,7 +13970,7 @@
   {
    "id": "rec360",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 7807.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -14001,7 +14001,7 @@
   {
    "id": "tex361",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7816.0,
    "width": 280.8,
    "height": 22.5,
@@ -14039,7 +14039,7 @@
   {
    "id": "tex362",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 7859.0,
    "width": 235.2,
    "height": 105.0,
@@ -14077,7 +14077,7 @@
   {
    "id": "rec363",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8046.0,
    "width": 401.59999999999997,
    "height": 256.5,
@@ -14113,7 +14113,7 @@
   {
    "id": "rec364",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8046.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -14144,7 +14144,7 @@
   {
    "id": "tex365",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8055.0,
    "width": 248.39999999999998,
    "height": 22.5,
@@ -14182,7 +14182,7 @@
   {
    "id": "tex366",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8098.0,
    "width": 243.6,
    "height": 192.5,
@@ -14220,7 +14220,7 @@
   {
    "id": "rec367",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8372.5,
    "width": 401.59999999999997,
    "height": 134.0,
@@ -14260,7 +14260,7 @@
   {
    "id": "rec368",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8372.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -14291,7 +14291,7 @@
   {
    "id": "tex369",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8381.5,
    "width": 118.8,
    "height": 22.5,
@@ -14329,7 +14329,7 @@
   {
    "id": "tex370",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8424.5,
    "width": 184.79999999999998,
    "height": 70.0,
@@ -14367,7 +14367,7 @@
   {
    "id": "rec371",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8576.5,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -14419,7 +14419,7 @@
   {
    "id": "rec372",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8576.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -14450,7 +14450,7 @@
   {
    "id": "tex373",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8585.5,
    "width": 64.8,
    "height": 22.5,
@@ -14488,7 +14488,7 @@
   {
    "id": "tex374",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8628.5,
    "width": 243.6,
    "height": 140.0,
@@ -14526,7 +14526,7 @@
   {
    "id": "rec375",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8850.5,
    "width": 401.59999999999997,
    "height": 221.5,
@@ -14574,7 +14574,7 @@
   {
    "id": "rec376",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 8850.5,
    "width": 401.59999999999997,
    "height": 40,
@@ -14605,7 +14605,7 @@
   {
    "id": "tex377",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8859.5,
    "width": 129.6,
    "height": 22.5,
@@ -14643,7 +14643,7 @@
   {
    "id": "tex378",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 8902.5,
    "width": 210.0,
    "height": 157.5,
@@ -14681,7 +14681,7 @@
   {
    "id": "rec379",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9142.0,
    "width": 401.59999999999997,
    "height": 204.0,
@@ -14721,7 +14721,7 @@
   {
    "id": "rec380",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9142.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -14752,7 +14752,7 @@
   {
    "id": "tex381",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9151.0,
    "width": 151.2,
    "height": 22.5,
@@ -14790,7 +14790,7 @@
   {
    "id": "tex382",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9194.0,
    "width": 235.2,
    "height": 140.0,
@@ -14828,7 +14828,7 @@
   {
    "id": "rec383",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9416.0,
    "width": 401.59999999999997,
    "height": 169.0,
@@ -14868,7 +14868,7 @@
   {
    "id": "rec384",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9416.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -14899,7 +14899,7 @@
   {
    "id": "tex385",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9425.0,
    "width": 129.6,
    "height": 22.5,
@@ -14937,7 +14937,7 @@
   {
    "id": "tex386",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9468.0,
    "width": 218.4,
    "height": 105.0,
@@ -14975,7 +14975,7 @@
   {
    "id": "rec387",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9655.0,
    "width": 401.59999999999997,
    "height": 169.0,
@@ -15019,7 +15019,7 @@
   {
    "id": "rec388",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9655.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -15050,7 +15050,7 @@
   {
    "id": "tex389",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9664.0,
    "width": 183.6,
    "height": 22.5,
@@ -15088,7 +15088,7 @@
   {
    "id": "tex390",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9707.0,
    "width": 159.6,
    "height": 105.0,
@@ -15126,10 +15126,10 @@
   {
    "id": "rec391",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9894.0,
    "width": 401.59999999999997,
-   "height": 221.5,
+   "height": 256.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#ffffff",
@@ -15170,7 +15170,7 @@
   {
    "id": "rec392",
    "type": "rectangle",
-   "x": 6735.200000000001,
+   "x": 6777.200000000001,
    "y": 9894.0,
    "width": 401.59999999999997,
    "height": 40,
@@ -15201,7 +15201,7 @@
   {
    "id": "tex393",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9903.0,
    "width": 194.4,
    "height": 22.5,
@@ -15239,10 +15239,10 @@
   {
    "id": "tex394",
    "type": "text",
-   "x": 6751.200000000001,
+   "x": 6793.200000000001,
    "y": 9946.0,
    "width": 252.0,
-   "height": 157.5,
+   "height": 192.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -15264,8 +15264,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "PK id              uuid\nFK connection_id   uuid\nFK environment_id  uuid\n   key_name        text\n   description     text\n   recipient       bytea?\n   sealed_value    bytea?\nFK version_id      uuid?\n   created_at      timestamptz",
-   "originalText": "PK id              uuid\nFK connection_id   uuid\nFK environment_id  uuid\n   key_name        text\n   description     text\n   recipient       bytea?\n   sealed_value    bytea?\nFK version_id      uuid?\n   created_at      timestamptz",
+   "text": "PK id              uuid\nFK connection_id   uuid\nFK environment_id  uuid\n   key_name        text\n   description     text\n   optional        bool\n   how_to_get      text\n   recipient       bytea?\n   sealed_value    bytea?\nFK version_id      uuid?\n   created_at      timestamptz",
+   "originalText": "PK id              uuid\nFK connection_id   uuid\nFK environment_id  uuid\n   key_name        text\n   description     text\n   optional        bool\n   how_to_get      text\n   recipient       bytea?\n   sealed_value    bytea?\nFK version_id      uuid?\n   created_at      timestamptz",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -15277,7 +15277,7 @@
   {
    "id": "arr395",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 1747.25,
    "width": 2458.8,
    "height": 1175.25,
@@ -15319,11 +15319,11 @@
     ],
     [
      -2432.8,
-     -1005.6000000000004
+     -1000.3500000000004
     ],
     [
      -2458.8,
-     -1005.6000000000004
+     -1000.3500000000004
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -15344,8 +15344,8 @@
   {
    "id": "arr396",
    "type": "arrow",
-   "x": 4105.2,
-   "y": 1031.5,
+   "x": 4126.2,
+   "y": 1049.0,
    "width": 0.0,
    "height": 66.0,
    "angle": 0,
@@ -15395,10 +15395,10 @@
   {
    "id": "arr397",
    "type": "arrow",
-   "x": 4274.4,
-   "y": 1129.25,
+   "x": 4316.4,
+   "y": 1146.75,
    "width": 372.0,
-   "height": 447.41666666666697,
+   "height": 464.91666666666697,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -15429,11 +15429,11 @@
     ],
     [
      42.0,
-     -447.41666666666697
+     -464.91666666666697
     ],
     [
      372.0,
-     -447.41666666666697
+     -464.91666666666697
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -15454,7 +15454,7 @@
   {
    "id": "arr398",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 691.375,
    "width": 228.0,
    "height": 29.4375,
@@ -15513,7 +15513,7 @@
   {
    "id": "arr399",
    "type": "arrow",
-   "x": 5630.4,
+   "x": 5672.4,
    "y": 679.6000000000004,
    "width": 180.0,
    "height": 2.0166666666673336,
@@ -15572,7 +15572,7 @@
   {
    "id": "arr400",
    "type": "arrow",
-   "x": 5803.8,
+   "x": 5845.8,
    "y": 874.0,
    "width": 0.0,
    "height": 66.0,
@@ -15623,7 +15623,7 @@
   {
    "id": "arr401",
    "type": "arrow",
-   "x": 5746.666666666667,
+   "x": 5788.666666666667,
    "y": 1165.5,
    "width": 114.26666666666642,
    "height": 66.0,
@@ -15682,7 +15682,7 @@
   {
    "id": "arr402",
    "type": "arrow",
-   "x": 5630.4,
+   "x": 5672.4,
    "y": 1280.75,
    "width": 1356.0000000000002,
    "height": 724.75,
@@ -15724,11 +15724,11 @@
     ],
     [
      -1298.0000000000002,
-     -569.6499999999996
+     -566.1499999999996
     ],
     [
      -1356.0000000000002,
-     -569.6499999999996
+     -566.1499999999996
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -15749,7 +15749,7 @@
   {
    "id": "arr403",
    "type": "arrow",
-   "x": 5630.4,
+   "x": 5672.4,
    "y": 1528.5,
    "width": 180.0,
    "height": 823.333333333333,
@@ -15808,7 +15808,7 @@
   {
    "id": "arr404",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 1360.833333333333,
    "width": 879.6000000000001,
    "height": 820.833333333333,
@@ -15850,11 +15850,11 @@
     ],
     [
      -805.6000000000001,
-     -634.458333333333
+     -630.083333333333
     ],
     [
      -879.6000000000001,
-     -634.458333333333
+     -630.083333333333
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -15875,7 +15875,7 @@
   {
    "id": "arr405",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 1323.166666666667,
    "width": 170.0,
    "height": 590.416666666667,
@@ -15934,7 +15934,7 @@
   {
    "id": "arr406",
    "type": "arrow",
-   "x": 5450.4,
+   "x": 5492.4,
    "y": 1342.0,
    "width": 180.0,
    "height": 603.1999999999998,
@@ -15993,7 +15993,7 @@
   {
    "id": "arr407",
    "type": "arrow",
-   "x": 5302.2,
+   "x": 5344.2,
    "y": 891.5,
    "width": 0.0,
    "height": 66.0,
@@ -16044,7 +16044,7 @@
   {
    "id": "arr408",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 1014.166666666667,
    "width": 228.0,
    "height": 328.35416666666697,
@@ -16103,7 +16103,7 @@
   {
    "id": "arr409",
    "type": "arrow",
-   "x": 5450.4,
+   "x": 5492.4,
    "y": 1050.5,
    "width": 180.0,
    "height": 341.3000000000002,
@@ -16162,7 +16162,7 @@
   {
    "id": "arr410",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 1086.833333333333,
    "width": 879.6000000000001,
    "height": 562.833333333333,
@@ -16204,11 +16204,11 @@
     ],
     [
      -789.6000000000001,
-     -406.28333333333285
+     -404.53333333333285
     ],
     [
      -879.6000000000001,
-     -406.28333333333285
+     -404.53333333333285
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16229,7 +16229,7 @@
   {
    "id": "arr411",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 1980.1999999999998,
    "width": 1282.8000000000002,
    "height": 1472.1999999999998,
@@ -16296,7 +16296,7 @@
   {
    "id": "arr412",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 1950.6000000000004,
    "width": 756.0,
    "height": 1271.0,
@@ -16355,7 +16355,7 @@
   {
    "id": "arr413",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2009.8000000000002,
    "width": 2458.8,
    "height": 1517.8000000000002,
@@ -16397,11 +16397,11 @@
     ],
     [
      -2352.8,
-     -1252.875
+     -1246.75
     ],
     [
      -2458.8,
-     -1252.875
+     -1246.75
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16422,7 +16422,7 @@
   {
    "id": "arr414",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2039.3999999999996,
    "width": 2458.8,
    "height": 1563.3999999999996,
@@ -16464,11 +16464,11 @@
     ],
     [
      -2336.8,
-     -1267.1999999999998
+     -1260.1999999999998
     ],
     [
      -2458.8,
-     -1267.1999999999998
+     -1260.1999999999998
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16492,7 +16492,7 @@
    "x": 3756.0,
    "y": 1017.875,
    "width": 180.0,
-   "height": 280.5892857142853,
+   "height": 275.5892857142853,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -16523,11 +16523,11 @@
     ],
     [
      26.0,
-     -280.5892857142853
+     -275.5892857142853
     ],
     [
      180.0,
-     -280.5892857142853
+     -275.5892857142853
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16648,7 +16648,7 @@
   {
    "id": "arr418",
    "type": "arrow",
-   "x": 5154.0,
+   "x": 5196.0,
    "y": 1556.333333333333,
    "width": 122.0,
    "height": 782.208333333333,
@@ -16707,7 +16707,7 @@
   {
    "id": "arr419",
    "type": "arrow",
-   "x": 5450.4,
+   "x": 5492.4,
    "y": 1572.25,
    "width": 180.0,
    "height": 803.8500000000004,
@@ -16769,7 +16769,7 @@
    "x": 3756.0,
    "y": 1370.625,
    "width": 180.0,
-   "height": 546.0535714285716,
+   "height": 536.0535714285716,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -16800,11 +16800,11 @@
     ],
     [
      58.0,
-     -546.0535714285716
+     -536.0535714285716
     ],
     [
      180.0,
-     -546.0535714285716
+     -536.0535714285716
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16827,7 +16827,7 @@
    "type": "arrow",
    "x": 3756.0,
    "y": 1420.75,
-   "width": 1398.0,
+   "width": 1440.0,
    "height": 1128.166666666667,
    "angle": 0,
    "strokeColor": "#495057",
@@ -16862,15 +16862,15 @@
      -960.75
     ],
     [
-     1292.0,
+     1334.0,
      -960.75
     ],
     [
-     1292.0,
+     1334.0,
      167.41666666666697
     ],
     [
-     1398.0,
+     1440.0,
      167.41666666666697
     ]
    ],
@@ -16895,7 +16895,7 @@
    "x": 3756.0,
    "y": 741.5,
    "width": 180.0,
-   "height": 47.85714285714312,
+   "height": 45.35714285714312,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -16926,11 +16926,11 @@
     ],
     [
      90.0,
-     -47.85714285714312
+     -45.35714285714312
     ],
     [
      180.0,
-     -47.85714285714312
+     -45.35714285714312
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -16951,7 +16951,7 @@
   {
    "id": "arr423",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2224.6000000000004,
    "width": 756.0,
    "height": 1515.4000000000005,
@@ -17010,7 +17010,7 @@
   {
    "id": "arr424",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2254.2,
    "width": 1282.8000000000002,
    "height": 1810.1999999999998,
@@ -17077,7 +17077,7 @@
   {
    "id": "arr425",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2283.8,
    "width": 2458.8,
    "height": 1855.8000000000002,
@@ -17119,11 +17119,11 @@
     ],
     [
      -2320.8,
-     -1496.3249999999998
+     -1488.4499999999998
     ],
     [
      -2458.8,
-     -1496.3249999999998
+     -1488.4499999999998
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17144,9 +17144,9 @@
   {
    "id": "arr426",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2313.3999999999996,
-   "width": 2977.2000000000003,
+   "width": 3019.2000000000003,
    "height": 1901.3999999999996,
    "angle": 0,
    "strokeColor": "#495057",
@@ -17181,15 +17181,15 @@
      -1901.3999999999996
     ],
     [
-     -2871.2000000000003,
+     -2913.2000000000003,
      -1901.3999999999996
     ],
     [
-     -2871.2000000000003,
+     -2913.2000000000003,
      -842.5249999999996
     ],
     [
-     -2977.2000000000003,
+     -3019.2000000000003,
      -842.5249999999996
     ]
    ],
@@ -17211,7 +17211,7 @@
   {
    "id": "arr427",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2703.25,
    "width": 2458.8,
    "height": 2307.25,
@@ -17253,11 +17253,11 @@
     ],
     [
      -2304.8,
-     -1900.5
+     -1891.75
     ],
     [
      -2458.8,
-     -1900.5
+     -1891.75
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17278,7 +17278,7 @@
   {
    "id": "arr428",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 2924.75,
    "width": 2458.8,
    "height": 2544.75,
@@ -17320,11 +17320,11 @@
     ],
     [
      -2288.8,
-     -2106.7250000000004
+     -2097.1000000000004
     ],
     [
      -2458.8,
-     -2106.7250000000004
+     -2097.1000000000004
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17345,7 +17345,7 @@
   {
    "id": "arr429",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 3172.5,
    "width": 2458.8,
    "height": 2808.5,
@@ -17387,11 +17387,11 @@
     ],
     [
      -2272.8,
-     -2339.2
+     -2328.7
     ],
     [
      -2458.8,
-     -2339.2
+     -2328.7
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17412,7 +17412,7 @@
   {
    "id": "arr430",
    "type": "arrow",
-   "x": 4786.2,
+   "x": 4828.2,
    "y": 821.5,
    "width": 0.0,
    "height": 66.0,
@@ -17463,10 +17463,10 @@
   {
    "id": "arr431",
    "type": "arrow",
-   "x": 4646.4,
+   "x": 4688.4,
    "y": 945.5,
    "width": 372.0,
-   "height": 280.22500000000036,
+   "height": 279.35000000000036,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -17497,11 +17497,11 @@
     ],
     [
      -170.0,
-     -280.22500000000036
+     -279.35000000000036
     ],
     [
      -372.0,
-     -280.22500000000036
+     -279.35000000000036
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17523,9 +17523,9 @@
    "id": "arr432",
    "type": "arrow",
    "x": 3936.0,
-   "y": 1872.5,
+   "y": 1890.0,
    "width": 58.0,
-   "height": 960.6428571428569,
+   "height": 963.1428571428569,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -17556,11 +17556,11 @@
     ],
     [
      -58.0,
-     -960.6428571428569
+     -963.1428571428569
     ],
     [
      0.0,
-     -960.6428571428569
+     -963.1428571428569
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17582,9 +17582,9 @@
    "id": "arr433",
    "type": "arrow",
    "x": 3936.0,
-   "y": 1359.5,
+   "y": 1377.0,
    "width": 42.0,
-   "height": 578.5714285714284,
+   "height": 588.5714285714284,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -17615,11 +17615,11 @@
     ],
     [
      -42.0,
-     -578.5714285714284
+     -588.5714285714284
     ],
     [
      0.0,
-     -578.5714285714284
+     -588.5714285714284
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17641,9 +17641,9 @@
    "id": "arr434",
    "type": "arrow",
    "x": 3936.0,
-   "y": 1607.25,
+   "y": 1624.75,
    "width": 26.0,
-   "height": 739.0357142857147,
+   "height": 744.0357142857147,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -17674,11 +17674,11 @@
     ],
     [
      -26.0,
-     -739.0357142857147
+     -744.0357142857147
     ],
     [
      0.0,
-     -739.0357142857147
+     -744.0357142857147
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17699,7 +17699,7 @@
   {
    "id": "arr435",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 820.25,
    "width": 1807.2000000000003,
    "height": 472.25,
@@ -17766,7 +17766,7 @@
   {
    "id": "arr436",
    "type": "arrow",
-   "x": 4646.4,
+   "x": 4688.4,
    "y": 1165.666666666667,
    "width": 154.0,
    "height": 452.0,
@@ -17825,10 +17825,10 @@
   {
    "id": "arr437",
    "type": "arrow",
-   "x": 4646.4,
+   "x": 4688.4,
    "y": 1185.833333333333,
    "width": 372.0,
-   "height": 490.0083333333332,
+   "height": 487.3833333333332,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -17859,11 +17859,11 @@
     ],
     [
      -138.0,
-     -490.0083333333332
+     -487.3833333333332
     ],
     [
      -372.0,
-     -490.0083333333332
+     -487.3833333333332
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -17884,7 +17884,7 @@
   {
    "id": "arr438",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 1251.75,
    "width": 1807.2000000000003,
    "height": 919.75,
@@ -17951,7 +17951,7 @@
   {
    "id": "arr439",
    "type": "arrow",
-   "x": 7138.8,
+   "x": 7180.8,
    "y": 1192.666666666667,
    "width": 33.0,
    "height": 118.16666666666606,
@@ -18015,7 +18015,7 @@
   {
    "id": "tex440",
    "type": "text",
-   "x": 7127.8,
+   "x": 7169.8,
    "y": 1241.75,
    "width": 88.0,
    "height": 20.0,
@@ -18051,7 +18051,7 @@
   {
    "id": "arr441",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 3490.25,
    "width": 1807.2000000000003,
    "height": 3174.25,
@@ -18118,7 +18118,7 @@
   {
    "id": "arr442",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 3790.5,
    "width": 2458.8,
    "height": 3490.5,
@@ -18160,11 +18160,11 @@
     ],
     [
      -2208.8,
-     -2941.925
+     -2930.55
     ],
     [
      -2458.8,
-     -2941.925
+     -2930.55
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -18185,7 +18185,7 @@
   {
    "id": "arr443",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 3923.0,
    "width": 0.0,
    "height": 66.0,
@@ -18236,7 +18236,7 @@
   {
    "id": "arr444",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 4214.5,
    "width": 0.0,
    "height": 66.0,
@@ -18287,7 +18287,7 @@
   {
    "id": "arr445",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 4494.5,
    "width": 474.0,
    "height": 480.125,
@@ -18346,7 +18346,7 @@
   {
    "id": "arr446",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 4622.5,
    "width": 0.0,
    "height": 66.0,
@@ -18397,7 +18397,7 @@
   {
    "id": "arr447",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 4889.25,
    "width": 458.0,
    "height": 833.5,
@@ -18456,7 +18456,7 @@
   {
    "id": "arr448",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 4995.5,
    "width": 0.0,
    "height": 66.0,
@@ -18507,7 +18507,7 @@
   {
    "id": "arr449",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 5102.0,
    "width": 442.0,
    "height": 581.5,
@@ -18566,7 +18566,7 @@
   {
    "id": "arr450",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 5349.75,
    "width": 426.0,
    "height": 1252.625,
@@ -18625,7 +18625,7 @@
   {
    "id": "arr451",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 5580.0,
    "width": 2458.8,
    "height": 5296.0,
@@ -18667,11 +18667,11 @@
     ],
     [
      -2192.8,
-     -4716.15
+     -4703.9
     ],
     [
      -2458.8,
-     -4716.15
+     -4703.9
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -18692,7 +18692,7 @@
   {
    "id": "arr452",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 5771.0,
    "width": 2458.8,
    "height": 5503.0,
@@ -18734,11 +18734,11 @@
     ],
     [
      -2176.8,
-     -4891.875
+     -4878.75
     ],
     [
      -2458.8,
-     -4891.875
+     -4878.75
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -18759,7 +18759,7 @@
   {
    "id": "arr453",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 5899.0,
    "width": 0.0,
    "height": 66.0,
@@ -18810,7 +18810,7 @@
   {
    "id": "arr454",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 6023.0,
    "width": 2458.8,
    "height": 5771.0,
@@ -18852,11 +18852,11 @@
     ],
     [
      -2160.8,
-     -5128.6
+     -5114.6
     ],
     [
      -2458.8,
-     -5128.6
+     -5114.6
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -18877,7 +18877,7 @@
   {
    "id": "arr455",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 6262.0,
    "width": 362.0,
    "height": 465.0,
@@ -18936,7 +18936,7 @@
   {
    "id": "arr456",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 6437.083333333334,
    "width": 2458.8,
    "height": 6201.083333333334,
@@ -18978,11 +18978,11 @@
     ],
     [
      -2144.8,
-     -5527.408333333334
+     -5512.533333333334
     ],
     [
      -2458.8,
-     -5527.408333333334
+     -5512.533333333334
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -19003,7 +19003,7 @@
   {
    "id": "arr457",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 6563.5,
    "width": 0.0,
    "height": 66.0,
@@ -19054,7 +19054,7 @@
   {
    "id": "arr458",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 6624.25,
    "width": 2458.8,
    "height": 6404.25,
@@ -19096,11 +19096,11 @@
     ],
     [
      -2128.8,
-     -5699.3
+     -5683.55
     ],
     [
      -2458.8,
-     -5699.3
+     -5683.55
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -19121,7 +19121,7 @@
   {
    "id": "arr459",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 6802.666666666666,
    "width": 314.0,
    "height": 355.5,
@@ -19180,7 +19180,7 @@
   {
    "id": "arr460",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 6919.0,
    "width": 0.0,
    "height": 66.0,
@@ -19231,7 +19231,7 @@
   {
    "id": "arr461",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7016.75,
    "width": 298.0,
    "height": 381.75,
@@ -19290,7 +19290,7 @@
   {
    "id": "arr462",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7210.666666666666,
    "width": 282.0,
    "height": 753.4166666666661,
@@ -19349,7 +19349,7 @@
   {
    "id": "arr463",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 7327.0,
    "width": 0.0,
    "height": 66.0,
@@ -19400,7 +19400,7 @@
   {
    "id": "arr464",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7487.333333333334,
    "width": 266.0,
    "height": 664.5,
@@ -19459,7 +19459,7 @@
   {
    "id": "arr465",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7432.166666666666,
    "width": 250.0,
    "height": 786.4166666666661,
@@ -19518,7 +19518,7 @@
   {
    "id": "arr466",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7698.75,
    "width": 234.0,
    "height": 467.91666666666606,
@@ -19577,7 +19577,7 @@
   {
    "id": "arr467",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 7911.5,
    "width": 218.0,
    "height": 1444.166666666666,
@@ -19636,7 +19636,7 @@
   {
    "id": "arr468",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 8194.25,
    "width": 202.0,
    "height": 1716.833333333334,
@@ -19695,7 +19695,7 @@
   {
    "id": "arr469",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 8446.5,
    "width": 1807.2000000000003,
    "height": 8242.5,
@@ -19762,7 +19762,7 @@
   {
    "id": "arr470",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 8654.1,
    "width": 1807.2000000000003,
    "height": 8466.1,
@@ -19829,7 +19829,7 @@
   {
    "id": "arr471",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 8848.5,
    "width": 0.0,
    "height": 66.0,
@@ -19880,7 +19880,7 @@
   {
    "id": "arr472",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 8953.666666666666,
    "width": 756.0,
    "height": 8214.866666666665,
@@ -19939,7 +19939,7 @@
   {
    "id": "arr473",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9008.833333333334,
    "width": 138.0,
    "height": 536.3333333333339,
@@ -19998,7 +19998,7 @@
   {
    "id": "arr474",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9264.0,
    "width": 122.0,
    "height": 580.2999999999993,
@@ -20057,7 +20057,7 @@
   {
    "id": "arr475",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 9140.0,
    "width": 0.0,
    "height": 66.0,
@@ -20108,7 +20108,7 @@
   {
    "id": "arr476",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9539.333333333334,
    "width": 106.0,
    "height": 826.0333333333347,
@@ -20167,7 +20167,7 @@
   {
    "id": "arr477",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9501.666666666666,
    "width": 2458.8,
    "height": 9329.666666666666,
@@ -20209,11 +20209,11 @@
     ],
     [
      -2112.8,
-     -8561.441666666666
+     -8544.816666666666
     ],
     [
      -2458.8,
-     -8561.441666666666
+     -8544.816666666666
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -20234,7 +20234,7 @@
   {
    "id": "arr478",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9778.333333333334,
    "width": 74.0,
    "height": 1035.4333333333343,
@@ -20293,7 +20293,7 @@
   {
    "id": "arr479",
    "type": "arrow",
-   "x": 6733.200000000001,
+   "x": 6775.200000000001,
    "y": 9740.666666666666,
    "width": 1282.8000000000002,
    "height": 9584.666666666666,
@@ -20360,7 +20360,7 @@
   {
    "id": "arr480",
    "type": "arrow",
-   "x": 6936.0,
+   "x": 6978.0,
    "y": 9892.0,
    "width": 0.0,
    "height": 66.0,
@@ -20411,10 +20411,10 @@
   {
    "id": "arr481",
    "type": "arrow",
-   "x": 6733.200000000001,
-   "y": 9997.166666666666,
+   "x": 6775.200000000001,
+   "y": 10008.833333333334,
    "width": 756.0,
-   "height": 9228.766666666666,
+   "height": 9240.433333333334,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -20445,11 +20445,11 @@
     ],
     [
      -42.0,
-     -9228.766666666666
+     -9240.433333333334
     ],
     [
      -756.0,
-     -9228.766666666666
+     -9240.433333333334
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -20470,10 +20470,10 @@
   {
    "id": "arr482",
    "type": "arrow",
-   "x": 6733.200000000001,
-   "y": 10052.333333333334,
+   "x": 6775.200000000001,
+   "y": 10075.666666666666,
    "width": 756.0,
-   "height": 8771.583333333334,
+   "height": 8794.916666666666,
    "angle": 0,
    "strokeColor": "#495057",
    "backgroundColor": "transparent",
@@ -20504,11 +20504,11 @@
     ],
     [
      -26.0,
-     -8771.583333333334
+     -8794.916666666666
     ],
     [
      -756.0,
-     -8771.583333333334
+     -8794.916666666666
     ]
    ],
    "startArrowhead": "crowfoot_many",
@@ -20529,7 +20529,7 @@
   {
    "id": "arr483",
    "type": "arrow",
-   "x": 5746.666666666667,
+   "x": 5788.666666666667,
    "y": 1099.5,
    "width": 114.26666666666642,
    "height": 66.0,

@@ -19,8 +19,6 @@
 .vb-person strong { overflow-wrap: anywhere; font-weight: 550; }
 .vb-person > button { margin-inline-start: auto; }
 .vb-item .button { justify-content: start; }
-.vb-notice:empty { display: none; }
-.vb-notice { margin-block: 8px; font-size: 14px; }
 .vb-password { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .vb-invitation { max-width: 510px; padding: 16px; gap: 8px; }
 .vb-invitation input, .vb-employee-invite input {

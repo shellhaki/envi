@@ -36,6 +36,22 @@ test("agents enforce named permissions, one-time decisions and revocation after 
       (await call(deps, "/environments/" + env.ID + "/secrets", { token: key }))
         .status,
     ).toBe(401);
+    for (const days of [0, 366, 1.5, "90"]) {
+      expect((await admin("create", { name: "invalid", days })).status).toBe(400);
+    }
+    const permanent = (await admin("create", { name: "permanent", days: "never" })).json;
+    const legacy = (await invoke("whoami", {}, permanent.key)).json;
+    expect(legacy.agent.expires_at).toBeNull();
+    expect(legacy.mcp.update_available).toBe(true);
+    const current = (await invoke("whoami", { mcp_revision: legacy.mcp.latest_revision }, permanent.key)).json;
+    expect(current.mcp.update_available).toBe(false);
+    expect(current.mcp.instructions).toContain("how_to_get");
+    expect(current.mcp.instructions).toContain("separate envi_placeholders calls");
+    expect(current.mcp.instructions).toContain("select the matching environment");
+    const temporary = (await admin("rotate", { agent: permanent.id, days: 17 })).json;
+    const expiry = (await invoke("whoami", {}, temporary.key)).json.agent.expires_at;
+    expect(Math.round((Date.parse(expiry) - Date.now()) / 86400000)).toBe(17);
+    expect((await invoke("whoami", {}, permanent.key)).status).toBe(403);
     const role = (
       await admin("role", { name: "runner", permissions: ["discover", "use"] })
     ).json.id;

@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import Brand from "@/components/brand";
 import LogoutButton from "@/components/logout-button";
-import ThemeToggle from "@/components/theme-toggle";
 import { account, instance } from "@/lib/server-api";
 import { needsSecuring } from "@/lib/secure-account";
 import SecureFlow from "./secure-flow";
@@ -14,7 +13,7 @@ export default async function SecureAccountPage() {
   if (!needsSecuring(user, server)) redirect("/dashboard");
   const needsPassword = !user.PasswordSet || user.DefaultPassword;
   return <main className="auth-page secure-page">
-    <header><Brand /><div className="secure-page-actions"><ThemeToggle /><LogoutButton /></div></header>
+    <header><Brand /><div className="secure-page-actions"><LogoutButton /></div></header>
     <SecureFlow needsPassword={needsPassword} needsTwoFactor={!user.TwoFactor} needsCurrent={user.DefaultPassword && !user.KeyInSession} />
   </main>;
 }

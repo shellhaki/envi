@@ -3,7 +3,6 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
 
 type Preview = { Email: string; ProjectName: string; EnvironmentName: string; Permission: string; ExpiresAt: string };
 // "checking" covers both the initial preview load and the accept attempt that
@@ -118,7 +117,7 @@ export default function InvitePage() {
   }
 
   return <main className="auth-page">
-    <header><Brand /><ThemeToggle /></header>
+    <header><Brand /></header>
     <section className="auth-box" aria-busy={phase === "checking"}>
       {phase === "checking" && <><span className="kicker">Invitation</span><h1 className="invite-checking-title"><span className="spinner" aria-hidden />Checking your invite&hellip;</h1><span className="skeleton invite-skeleton invite-skeleton-pill" aria-hidden /><span className="skeleton invite-skeleton invite-skeleton-line" aria-hidden /><span className="skeleton invite-skeleton invite-skeleton-short" aria-hidden /><p className="sr-only" role="status" aria-live="polite">Checking your invite&hellip;</p></>}
 

@@ -1,5 +1,4 @@
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
 import { account, upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
 import { cookies } from "next/headers";
@@ -48,7 +47,7 @@ export default async function DevicePage({ searchParams }: { searchParams: Promi
   }
   return (
     <main className="auth-page">
-      <header><Brand /><ThemeToggle /></header>
+      <header><Brand /></header>
       <section className="auth-box device-card" aria-labelledby="device-title">
         <span className="kicker">Device authorization</span>
         <h1 id="device-title" tabIndex={-1}>Authorize device</h1>

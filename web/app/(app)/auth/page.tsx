@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Terminal } from "lucide-react";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
 import { parseSafeNext } from "@/lib/safe-next";
 import { account, firstName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
@@ -62,7 +61,7 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
 
   return <main className="auth-split">
     <section className="auth-card">
-      <header><Brand /><ThemeToggle /></header>
+      <header><Brand /></header>
       <div className="auth-body">{body}</div>
     </section>
     <aside className="auth-aside">

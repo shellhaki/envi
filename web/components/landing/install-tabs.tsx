@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/toast";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Check, Clipboard, Container, Monitor, Server, Terminal, Workflow } from "@/components/icons";
 
@@ -120,8 +121,9 @@ export function createCopyGuard() {
 
 export default function InstallTabs() {
   const [active, setActive] = useState(TABS[0].id);
+  const notify = useNotify();
   const [copied, setCopied] = useState(false);
-  const [copyFailed, setCopyFailed] = useState(false);
+
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Bumped on every copy/tab change: a clipboard write that settles after the
   // user has moved on must not flash "Copied" on the wrong tab or leak a timer.
@@ -148,7 +150,6 @@ export default function InstallTabs() {
     copyGuard.invalidate();
     clearCopyTimer();
     setCopied(false);
-    setCopyFailed(false);
     setActive(id);
   }, [clearCopyTimer, copyGuard]);
 
@@ -173,11 +174,11 @@ export default function InstallTabs() {
     clearCopyTimer();
     // Optimistic feedback: the icon flips on click, not after the clipboard
     // round trip; a failure below reverts it and shows the error instead.
-    setCopyFailed(false);
     setCopied(true);
     try {
       await navigator.clipboard.writeText(COPY_TEXT[tab.id] ?? tab.lines.join("\n"));
       if (!copyGuard.isCurrent(generation)) return;
+      notify("Install commands copied");
       copyTimer.current = setTimeout(() => {
         copyTimer.current = null;
         setCopied(false);
@@ -185,11 +186,11 @@ export default function InstallTabs() {
     } catch {
       if (!copyGuard.isCurrent(generation)) return;
       setCopied(false);
-      setCopyFailed(true);
+      notify("Copy failed. Select the text and copy it manually.", "error");
     } finally {
       copyGuard.settle();
     }
-  }, [tab, clearCopyTimer, copyGuard]);
+  }, [tab, clearCopyTimer, copyGuard, notify]);
 
   return <div className="install-tabs">
     <div className="install-tab-row" role="tablist">
@@ -198,10 +199,8 @@ export default function InstallTabs() {
     <div className="code-window" role="tabpanel" id={`install-panel-${tab.id}`} aria-labelledby={`install-tab-${tab.id}`} tabIndex={0}>
       <div className="code-head">
         <span>{tab.file}</span>
-        <span aria-live="polite" className="sr-only">{copied ? "Copied" : copyFailed ? "Copy failed — select the code to copy it manually" : ""}</span>
         <button className="icon-button" onClick={copy} aria-label={copied ? "Copied" : `Copy ${tab.label} install commands`}>{copied ? <Check /> : <Clipboard />}</button>
       </div>
-      {copyFailed && <p className="code-copy-error">Copy failed — select the code to copy it manually</p>}
       <CodeLines tab={tab} />
     </div>
   </div>;

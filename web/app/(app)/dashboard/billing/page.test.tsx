@@ -165,12 +165,13 @@ describe("billing body", () => {
     expect(html.toLowerCase()).not.toContain("update card");
   });
 
-  test("a load error offers Retry and loading shows skeletons", () => {
+  test("a load error offers Retry and loading stays inside each panel", () => {
     const failed = markup(<BillingBody overview={null} loading={false} error="Billing failed to load." onRetry={noop} />);
     expect(failed).toContain("Retry");
     expect(failed).toContain("Billing failed to load.");
     const loading = markup(<BillingBody overview={null} loading={true} error="" onRetry={noop} />);
-    expect(loading).toContain("skeleton");
+    expect(loading).not.toContain("skeleton");
+    expect(loading).toContain("Loading invoices");
     expect(loading).toContain("Loading billing");
     expect(loading).toContain("Invoice history");
   });

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Menu } from "@/components/icons";
 import Brand from "@/components/brand";
-import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
+import { MobileMenu } from "@/components/theme-toggle";
 import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
 // The header and footer of the public pages (the changelog and the blog).
@@ -16,7 +16,7 @@ export function SiteHeader() {
         <MobileMenu className="site-nav-mobile" label="Menu" panelId="site-nav-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>
           <Link href="/blog">Blog</Link><a href={DOCS}>Docs</a><a href={GITHUB}>GitHub</a>
         </MobileMenu>
-        <ThemeToggle /><Link className="button primary large" href="/auth">Sign in</Link>
+        <Link className="button primary large" href="/auth">Sign in</Link>
       </div>
     </div>
     </header>
@@ -26,7 +26,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   return <footer className="lp-footer">
     <div><Brand /><span>Secrets workflow for modern teams.</span></div>
-    <nav aria-label="Footer"><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
+    <nav aria-label="Footer"><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><Link href="/support">Support</Link><a href={GITHUB}>GitHub</a><Link href="/auth">Sign in</Link></nav>
   </footer>;
 }
 

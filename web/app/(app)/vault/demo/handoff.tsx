@@ -1,7 +1,8 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Eye, EyeOff, Globe2, KeyRound, LayoutDashboard, Mail, ShieldCheck } from "@/components/icons";
+import { ArrowRight, ArrowUpRight, CalendarDays, Copy, Eye, EyeOff, Globe2, KeyRound, LayoutDashboard, Mail, ShieldCheck } from "@/components/icons";
 
 const invitedEmail = "owner@palmandflour.example";
 const samplePassword = "PalmFlour-Sample-2026!";
@@ -10,7 +11,7 @@ export default function Handoff() {
   const [verified, setVerified] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const [copyStatus, setCopyStatus] = useState("");
+  const notify = useNotify();
   const details = useRef<HTMLHeadingElement>(null);
   const password = useRef<HTMLInputElement>(null);
 
@@ -31,10 +32,10 @@ export default function Handoff() {
   async function copyPassword() {
     try {
       await navigator.clipboard.writeText(samplePassword);
-      setCopyStatus("Sample password copied.");
+      notify("Sample password copied.");
     } catch {
       setRevealed(true);
-      setCopyStatus("Clipboard unavailable. Select the sample password to copy it manually.");
+      notify("Clipboard unavailable. Select the sample password to copy it manually.", "error");
     }
   }
 
@@ -65,10 +66,9 @@ export default function Handoff() {
             {revealed ? "Hide" : "Reveal"}
           </button>
           <button type="button" className="button secondary" onClick={() => void copyPassword()}>
-            {copyStatus === "Sample password copied." ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}Copy
+            <Copy aria-hidden="true" />Copy
           </button>
         </div>
-        <div role="status" className="handoff-copy-status">{copyStatus}</div>
       </section>
       <p className="handoff-note">Keep this link to find your handoff again. The website, addresses and login shown here are fictional.</p>
     </> : <section className="handoff-card" aria-labelledby="verify-heading">

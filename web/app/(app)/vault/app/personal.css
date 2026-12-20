@@ -47,8 +47,7 @@
 .vp-note h3 { font-size: 13px; color: var(--muted); margin: 0; }
 .vp-note p { white-space: pre-wrap; font-size: 14px; line-height: 1.6; margin: 7px 0 15px; }
 .vp-item-actions { border-top: 1px solid var(--line); padding-top: 10px; }
-.vp-item-actions span, .vp-feedback { font-size: 13px; }
-.vp-feedback:not(:empty) { margin-top: 8px; }
+.vp-item-actions span { font-size: 13px; }
 .vw-editor select[name=sample] { display: block; width: 100%; min-height: 44px; margin-top: 5px; font-size: 16px; }
 @media (max-width: 760px) {
   .vp-browser { display: block; min-height: 0; }

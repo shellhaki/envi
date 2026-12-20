@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/toast";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Download } from "@/components/icons";
 
@@ -11,8 +12,9 @@ export default function RecoveryKey({ value, onDone, doneLabel = "Continue", int
   value: string; onDone: () => void; doneLabel?: string; intro?: ReactNode; confirmText?: string; fileName?: string; label?: string;
 }) {
   const [saved, setSaved] = useState(false);
+  const notify = useNotify();
   const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState(false);
+
   const copyTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => { if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current); }, []);
   const groups = value.includes("-") ? value.split("-") : [value];
@@ -20,13 +22,13 @@ export default function RecoveryKey({ value, onDone, doneLabel = "Continue", int
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setCopyError(false);
       setCopied(true);
+      notify("Recovery key copied");
       if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
-      setCopyError(true);
+      notify("Copy failed. Select the recovery key and copy it manually.", "error");
     }
   }
 
@@ -52,7 +54,6 @@ export default function RecoveryKey({ value, onDone, doneLabel = "Continue", int
       <button type="button" className="button secondary" onClick={() => void copy()}>{copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy"}</button>
       {groups.length > 1 && <button type="button" className="button secondary" onClick={download}><Download />Download</button>}
     </div>
-    {copyError && <p role="status">Copy failed — triple-click the key above and press Cmd/Ctrl+C.</p>}
     <label className="check"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> {confirmText}</label>
     <button type="button" className="button accent large" disabled={!saved} onClick={onDone}>{doneLabel}</button>
   </div>;

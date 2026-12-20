@@ -33,8 +33,6 @@ button.ov-row:focus-visible { outline: 2px solid var(--line-strong); outline-off
 .ov-meta svg { width: 14px; height: 14px; }
 .ov-panel-empty { margin: 0; padding: 20px; font-size: 13px; color: var(--muted); }
 .ov-panel-empty a { color: var(--text); font-weight: 500; }
-.ov-pad { display: grid; gap: 10px; padding: 20px; }
-.ov-pad .skeleton { height: 16px; }
 .ov-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 56px 20px; text-align: center; display: grid; justify-items: center; gap: 10px; }
 .ov-empty > svg { width: 32px; height: 32px; color: var(--muted); }
 .ov-empty strong { font-size: 18px; font-weight: 500; }

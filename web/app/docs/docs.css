@@ -7,13 +7,13 @@
    from the main site (docs.envisecrets.com vs envisecrets.com).
    ========================================================================== */
 :root {
-  --bg: #fafafa;
+  --bg: #f6f6f4;
   --surface: #ffffff;
-  --surface-2: #f5f5f5;
+  --surface-2: #f2f2ef;
   --surface-3: #ebebeb;
-  --line: #e8e8e8;
-  --line-strong: #d6d6d6;
-  --text: #000000;
+  --line: #deded9;
+  --line-strong: #c9c9c3;
+  --text: #1b1b19;
   --text-2: #404040;
   --muted: #666666;
   --faint: #a3a3a3;
@@ -39,8 +39,8 @@
 
   --r-sm: 6px;
   --r: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
+  --r-lg: 10px;
+  --r-xl: 14px;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
   --shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
@@ -59,12 +59,12 @@
   --tracking-tighter: -.032em;
 }
 html[data-theme=dark] {
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
-  --surface-3: #1f1f1f;
-  --line: #222222;
-  --line-strong: #333333;
+  --bg: #101011;
+  --surface: #19191b;
+  --surface-2: #212123;
+  --surface-3: #2b2b2e;
+  --line: #313134;
+  --line-strong: #48484d;
   --text: #fafafa;
   --text-2: #d4d4d4;
   --muted: #a3a3a3;
@@ -102,7 +102,8 @@ html[data-theme=dark] {
    Base
    ========================================================================== */
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background: var(--bg); color-scheme: light; }
+html[data-theme=dark] { color-scheme: dark; }
 body {
   margin: 0;
   background: var(--bg);
@@ -431,3 +432,13 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   .docs-sidebar.open { animation: docs-enter 180ms ease-out; }
   @keyframes docs-enter { from { transform: translateX(-100%); } }
 }
+
+.docs-page .docs-nav a.active {
+  background: var(--accent-weak);
+  box-shadow: inset 3px 0 var(--accent);
+  border-radius: 0 8px 8px 0;
+}
+.docs-main { line-height: 1.7; }
+.docs-main :is(h1,h2,h3) { text-wrap: balance; letter-spacing: -.035em; }
+.docs-main :is(h2,h3) { scroll-margin-top: 96px; }
+.docs-main :is(p,li) { text-wrap: pretty; }

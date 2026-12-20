@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Globe2 } from "@/components/icons";
 import { api } from "@/lib/api";
@@ -24,9 +25,8 @@ function WebsiteFields({ site }: { site: HandoffFields }) {
 export default function WebsiteDetail({ id, workspace }: { id: string; workspace: Workspace }) {
   const [result, setResult] = useState<Result>();
   const [retry, retryLoad] = useState(0);
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const [view, setView] = useState<"draft" | "preview" | "published" | "logins">("draft");
-  const [publishError, setPublishError] = useState("");
   const [busy, setBusy] = useState(false);
   const publishing = useRef(false);
   const resource = `/vault/websites/${encodeURIComponent(id)}`;
@@ -60,8 +60,6 @@ export default function WebsiteDetail({ id, workspace }: { id: string; workspace
   async function publish() {
     if (publishing.current || !changed) return;
     publishing.current = true;
-    setPublishError("");
-    setNotice("");
     setBusy(true);
     try {
       const saved = await api<WebsiteDraft>(resource + "/publish", {
@@ -69,9 +67,9 @@ export default function WebsiteDetail({ id, workspace }: { id: string; workspace
       });
       setResult({ draft: saved });
       setView("published");
-      setNotice("Handoff published.");
+      notify("Handoff published.");
     } catch (error) {
-      setPublishError(error instanceof Error ? error.message : "Could not publish the handoff.");
+      notify(error instanceof Error ? error.message : "Could not publish the handoff.", "error");
     } finally {
       publishing.current = false;
       setBusy(false);
@@ -84,8 +82,7 @@ export default function WebsiteDetail({ id, workspace }: { id: string; workspace
       <div><h1>{draft.name}</h1><p className="vw-description">{draft.domain}</p></div>
       {view === "draft" && <ClientEditor kind="draft" site={draft} onSaved={saved => {
         setResult({ draft: saved });
-        setNotice("Draft saved.");
-        setPublishError("");
+        notify("Draft saved.");
       }} />}
     </div>
     <div className="vw-handoff-controls">
@@ -99,7 +96,6 @@ export default function WebsiteDetail({ id, workspace }: { id: string; workspace
         {publication ? changed ? "Unpublished changes" : "Published" : "Unpublished"}
       </span>
     </div>
-    <div className="vw-website-notice" role="status">{notice}</div>
     {view === "logins" ? <WebsiteLogins id={draft.id} published={!!publication} /> : view === "draft" ? <section className="vw-panel vw-website-panel" aria-labelledby="vw-draft">
       <h2 id="vw-draft"><Globe2 aria-hidden="true" /> Website draft</h2>
       <WebsiteFields site={draft} />
@@ -120,7 +116,6 @@ export default function WebsiteDetail({ id, workspace }: { id: string; workspace
           <button className="button accent" type="button" disabled={!changed || busy} onClick={() => void publish()}>
             {busy ? "Publishing…" : publication ? "Publish changes" : "Publish handoff"}
           </button>
-          {publishError && <p className="form-error" role="alert">{publishError}</p>}
         </> : publication && <p>
           Published on {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(publication.published_at))}.
         </p>}

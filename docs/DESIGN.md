@@ -197,3 +197,9 @@ Use the topic mapping in `web/components/docs/topic-icon.tsx` for the sidebar an
 ## Mac app
 
 Desktop uses the shared SVG library through the relative link at `desktop/src/icons.tsx`. Vite preserves the link so the Mac build only needs the desktop dependencies. Keep the translucent sidebar, 28px window titles, 17px navigation icons, flat ember actions and the selection dot. Reserve space for the dot in the command menu and menu-bar panel so moving the selection keeps labels aligned.
+
+### Theme controls
+
+Default to System and follow OS changes live. Only the homepage and docs header show
+the quick theme switch. Settings → Appearance offers System, Light and Dark. Store
+explicit choices per origin in this browser. Returning to System clears the override.

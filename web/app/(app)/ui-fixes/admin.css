@@ -4,7 +4,6 @@
 .admin-page button.icon-btn { width: 40px; height: 40px; }
 
 /* Delete-failure alerts sit above their tables. */
-.admin-delete-error { padding: 12px 16px 0; }
 
 /*
   Semantic tables in place of the div-based .data-table/.thead/.trow markup.

@@ -3,16 +3,12 @@
    component that reads the pathname); this file only refines that view.
    Scoping: in the insights fragment, .stat-cards is immediately followed by the
    Recent changes .panel, so ".stat-cards + .panel" selects insights content
-   without affecting the activity page, which shares .timeline/.skeleton-row. */
+   without affecting the activity page, which shares .timeline. */
 
 @media (max-width: 560px) {
   /* Stat labels truncate to unreadable stubs in the 2-column track at 390px
      ("Secrets in this environ…"); wrap instead. Icon clearance stays. */
   .product-page .stat-cards .stat-card > span { white-space: normal; }
-
-  /* Loading rows: stack the skeleton bars instead of squeezing the two
-     min-width columns the desktop row uses. */
-  .product-page .stat-cards + .panel .skeleton-row { grid-template-columns: 1fr; }
 
   /* Long actor/target strings in a timeline row must break inside the row
      rather than widening the panel past the viewport. */

@@ -1,3 +1,4 @@
+import PageLoader from "@/components/page-loader";
 import { ArrowRight, ChevronRight, Eye, Folder, Layers, Pencil, Plus, Trash2 } from "@/components/icons";
 import Link from "next/link";
 import Greeting from "@/components/greeting";
@@ -29,12 +30,12 @@ export default function Overview({
   loading: boolean;
   projects: OverviewProject[];
   secretCount: number | null;
-  events: OverviewEvent[];
+  events: OverviewEvent[] | null;
   onNewProject: () => void;
   onOpenProject: (id: string) => void;
 }) {
-  const lastActive = events[0]?.created_at ?? null;
-  const shownEvents = events.slice(0, 6);
+  const lastActive = events?.[0]?.created_at ?? null;
+  const shownEvents = events?.slice(0, 6) ?? [];
   const shownProjects = projects.slice(0, 6);
   return (
     <div className="ov">
@@ -74,8 +75,8 @@ export default function Overview({
               <h2>Recent activity</h2>
               <Link href="/dashboard/activity">View audit log<ArrowRight aria-hidden="true" /></Link>
             </div>
-            {loading ? (
-              <div className="ov-pad"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>
+            {events === null ? (
+              <PageLoader label="Loading recent activity" />
             ) : shownEvents.length ? shownEvents.map((x, i) => {
               const kind = x.action.includes("delete") ? "delete" : x.action.includes("write") ? "write" : "read";
               const Icon = kind === "delete" ? Trash2 : kind === "write" ? Pencil : Eye;
@@ -100,7 +101,7 @@ export default function Overview({
               <Link href="/dashboard/projects">All projects<ArrowRight aria-hidden="true" /></Link>
             </div>
             {loading ? (
-              <div className="ov-pad"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>
+              <PageLoader label="Loading projects" />
             ) : shownProjects.map((p) => (
               <button type="button" className="ov-row" key={p.ID} onClick={() => onOpenProject(p.ID)}>
                 <span className="ov-ico"><Folder aria-hidden="true" /></span>

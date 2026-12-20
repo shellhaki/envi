@@ -76,6 +76,7 @@ app.post("/me/recovery-key", signedIn, account.replaceRecoveryKey);
 app.post("/me/totp/start", signedIn, account.startTotp);
 app.post("/me/totp/confirm", signedIn, account.confirmTotp);
 app.post("/me/totp/disable", signedIn, account.disableTotp);
+app.put("/me/agent-tasks", signedIn, account.agentTasks);
 app.put("/me/security", signedIn, account.updateSecurity);
 
 // Vault personal workspace

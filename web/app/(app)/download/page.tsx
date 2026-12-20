@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import Brand from "@/components/brand";
-import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
+import { MobileMenu } from "@/components/theme-toggle";
 import Platforms from "./platforms";
 import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
@@ -22,7 +22,7 @@ export default function Download() {
           <MobileMenu className="site-nav-mobile" label="Menu" panelId="download-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>
             <Link href="/">Home</Link><a href={DOCS}>Docs</a><Link href="/changelog">Changelog</Link>
           </MobileMenu>
-          <ThemeToggle /><Link className="button primary" href="/auth">Sign in</Link>
+          <Link className="button primary" href="/auth">Sign in</Link>
         </div>
       </div>
     </header>

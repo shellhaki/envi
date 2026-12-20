@@ -1,4 +1,5 @@
 "use client";
+import NavIndicator from "@/components/nav-indicator";
 import Link, { useLinkStatus } from "next/link";
 import { Fragment, memo, useMemo } from "react";
 import { usePathname } from "next/navigation";
@@ -64,7 +65,7 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
     </>
   );
   if (mobile) return <MobileSidebar><nav aria-label="Workspace">{links}</nav>{footer}</MobileSidebar>;
-  return <nav className="sidebar-nav" aria-label="Workspace">{links}</nav>;
+  return <nav className="sidebar-nav" aria-label="Workspace"><NavIndicator />{links}</nav>;
 }
 
 // The operator link (components/operator-link.tsx, server-rendered) needs the

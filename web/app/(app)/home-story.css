@@ -272,3 +272,37 @@
   .site-page:has(.home-story) .site-header-inner > nav { display: none; }
   .site-page:has(.home-story) .site-header-inner > .brand { margin-right: auto; }
 }
+
+/* Keep the product visible alongside the install actions on wide screens. */
+@media (min-width: 1080px) {
+  .site-page main > .home-hero {
+    display: grid;
+    grid-template-columns: 44% minmax(0, 1fr);
+    align-items: center;
+    padding: 56px 0 56px 48px;
+    gap: 28px;
+  }
+  .site-page .home-hero .lp-hero-text { text-align: left; padding: 0; }
+  .site-page .home-hero .lp-rotator {
+    font-size: clamp(46px, 4.45vw, 62px);
+    line-height: 1.08;
+    font-weight: 550;
+  }
+  .site-page .home-hero .lp-lede { margin: 24px 0; max-width: 42ch; text-wrap: pretty; }
+  .site-page .home-hero .lp-hero-actions { justify-content: flex-start; }
+  .site-page .home-hero .dp-stage {
+    margin: 0;
+    padding: 48px 32px;
+    height: 580px;
+    mask-image: none;
+  }
+  .site-page .home-hero .dp-window {
+    height: auto;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    outline: 4px solid color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .home-hero .dp-window .dp-side { display: none; }
+  .home-hero .dp-window .data-table .trow:nth-of-type(n + 6) { display: none; }
+  .home-hero .dp-window .dp-main { padding: 20px; }
+}

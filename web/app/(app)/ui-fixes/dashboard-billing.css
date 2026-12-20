@@ -11,13 +11,6 @@
 .billing-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px; }
 .billing-load-error .form-error { flex: 1 1 240px; font-size: 13.5px; }
 
-/* Loading skeleton mirroring .billing-current: label, title, line, action. */
-.billing-skeleton-main { display: grid; gap: 12px; align-content: start; flex: 1 1 280px; }
-.billing-skeleton-label { width: 96px; height: 12px; }
-.billing-skeleton-title { width: min(340px, 100%); height: 24px; }
-.billing-skeleton-line { width: min(460px, 100%); height: 12px; }
-.billing-skeleton-button { width: 148px; height: 44px; border-radius: var(--r); }
-
 /* Current plan and next invoice: price and due amount line up in tabular nums. */
 .billing-current-sub { margin: 0; color: var(--muted); font-size: 13.5px; }
 .billing-next-billing { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
@@ -36,9 +29,6 @@
 .billing-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .billing-row-actions .button { min-height: 32px; }
 .billing-empty { min-height: 180px; }
-
-/* Skeleton panels match the loaded panels above. */
-.billing-skeleton-panel { display: grid; gap: 12px; align-content: start; padding: 20px; }
 
 @media (max-width: 640px) {
   .billing-invoices .thead { display: none; }

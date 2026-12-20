@@ -1,11 +1,12 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useNotify } from "@/components/toast";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Menu, Search, X } from "@/components/icons";
 import Brand from "@/components/docs/brand";
 import TopicIcon from "./topic-icon";
-import ThemeToggle from "@/components/docs/theme-toggle";
+import ThemeToggle from "@/components/theme-toggle";
 import { SITE_URL, docsNav, findDoc } from "@/lib/docs-nav";
 import { CLOUD_URL } from "@/lib/site";
 
@@ -56,14 +57,8 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   const tocRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const [copyMessage, setCopyMessage] = useState("");
+  const notify = useNotify();
   const copyIcons = useRef<HTMLSpanElement>(null);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const announceCopy = useCallback((message: string) => {
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    setCopyMessage(message);
-    copyTimerRef.current = setTimeout(() => setCopyMessage(""), 4000);
-  }, []);
   // The group the open page sits in, shown above the title as orientation.
   const group = docsNav.find((g) => g.pages.some((p) => p.slug === doc?.page.slug))?.group;
 
@@ -167,12 +162,12 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         } catch {
           setBtnLabel(btn, "Failed");
           restoreSoon(btn, 4000);
-          announceCopy("Copy failed. Select the code and copy manually.");
+          notify("Copy failed. Select the code and copy manually.", "error");
           return;
         }
         setBtnLabel(btn, "Copied");
         restoreSoon(btn, 1200);
-        announceCopy("Copied code block.");
+        notify("Copied code block.");
       };
       btn.addEventListener("click", onClick);
       pre.appendChild(btn);
@@ -198,11 +193,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       observer?.disconnect();
       timers.forEach((t) => clearTimeout(t));
       timers.clear();
-      if (copyTimerRef.current) { clearTimeout(copyTimerRef.current); copyTimerRef.current = null; }
-      setCopyMessage("");
       cleanups.forEach((fn) => fn());
     };
-  }, [pathname, announceCopy]);
+  }, [pathname, notify]);
 
   // Cmd/Ctrl+K jumps to the sidebar filter from anywhere on the page.
   useEffect(() => {
@@ -352,7 +345,6 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       <span ref={copyIcons} hidden>
         <Copy data-copy-state="Copy" /><Check data-copy-state="Copied" /><X data-copy-state="Failed" />
       </span>
-      <span className="docs-visually-hidden" role="status" aria-live="polite">{copyMessage}</span>
       <header ref={headerRef} className="docs-topbar">
         <div className="docs-topbar-left">
           <button ref={menuButtonRef} className="docs-menu-button" onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-controls="docs-sidebar" aria-label={navOpen ? "Close documentation menu" : "Open documentation menu"}>

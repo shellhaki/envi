@@ -9,7 +9,6 @@ import WorkspaceSwitcher from "./switcher";
 import { workspaceFor, workspaceHref } from "./workspaces";
 import MobileSidebar from "@/components/mobile-sidebar";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
 import "./workspace.css";
 
 export const metadata: Metadata = {
@@ -55,13 +54,13 @@ export default async function VaultWorkspace({ searchParams }: { searchParams: S
     <header className="vw-mobile-bar">
       <MobileSidebar brand={brand}>{navigation}</MobileSidebar>
       {brand}
-      <ThemeToggle />
+
     </header>
     <div className="vw-body">
       <aside className="vw-sidebar">
         <header className="vw-header">
           {brand}
-          <ThemeToggle />
+
         </header>
         {navigation}
       </aside>

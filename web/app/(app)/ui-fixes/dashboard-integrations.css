@@ -1,4 +1,4 @@
-/* Integrations gallery (Neon-style sections + scroll-spy rail), Envi tokens. */
+/* Deployment platforms and workflows. */
 .ig-page { display: grid; gap: 8px; }
 .ig-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .ig-head h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; }
@@ -6,30 +6,67 @@
 .ig-crumb a { color: var(--muted); text-decoration: none; }
 .ig-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .ig-suggest { flex: none; }
-.ig-layout { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 40px; align-items: start; margin-top: 20px; }
-.ig-sections { display: grid; gap: 48px; min-width: 0; }
-.ig-section { scroll-margin-top: 24px; }
-.ig-section h2 { margin: 0 0 18px; font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
-.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
-.ig-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.ig-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-block: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.ig-categories a {
+  padding: 10px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.ig-categories a:hover { color: var(--text); border-color: var(--accent); }
+.ig-sections { display: grid; gap: 44px; min-width: 0; }
+.ig-section { scroll-margin-top: 90px; }
+.ig-section header { margin-bottom: 16px; }
+.ig-section header p { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.ig-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
 .ig-card:hover { border-color: var(--line-strong); }
-.ig-tile { height: 132px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--muted); }
-.ig-tile svg { width: 44px; height: 44px; stroke-width: 1.25; }
-.ig-body { display: flex; flex-direction: column; gap: 18px; padding: 18px; flex: 1; }
-.ig-body p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-2); }
-.ig-body p strong { color: var(--text); font-weight: 600; }
-.ig-body code { font-family: var(--font-mono-face, monospace); font-size: 12.5px; color: var(--text); }
+.ig-card-heading { display: flex; align-items: center; gap: 10px; }
+.ig-card-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ig-tile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ig-logo, .ig-tile svg { width: 26px; height: 26px; object-fit: contain; }
+.ig-card p { color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.ig-card code { font-size: .9em; color: var(--text); }
 .ig-action { margin-top: auto; align-self: flex-start; min-height: 36px; font-size: 13px; }
-.ig-rail { position: sticky; top: 24px; display: grid; gap: 2px; border-left: 1px solid var(--line); padding-left: 16px; }
-.ig-rail a { padding: 6px 8px; margin-left: -17px; padding-left: 16px; font-size: 14px; color: var(--muted); text-decoration: none; border-left: 2px solid transparent; }
-.ig-rail a:hover { color: var(--text); }
-.ig-rail a[aria-current="true"] { color: var(--text); font-weight: 550; border-left-color: var(--accent); }
-@media (max-width: 1024px) {
-  .ig-layout { grid-template-columns: minmax(0, 1fr); }
-  .ig-rail { display: none; }
-}
-@media (max-width: 640px) {
-  .ig-grid { grid-template-columns: 1fr; }
-  .ig-tile { height: 104px; }
+@media (max-width: 540px) {
   .ig-suggest { width: 100%; justify-content: center; }
+  .ig-action { min-height: 40px; }
 }
+
+.ig-status {
+  align-self: flex-start;
+  margin-top: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ig-tile:has(img:is([src$="/vercel.png"], [src$="/render.png"])) { background: #fff; }

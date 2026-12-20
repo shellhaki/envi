@@ -52,8 +52,63 @@
 }
 
 .product-shell .nav-pending {width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:currentColor;border-radius:50%;margin-inline-start:auto}
-.product-shell :is(.button,.sidebar-nav a):active:not(:disabled) {opacity:.8}
+.product-shell .button:active:not(:disabled) {opacity:.8}
 @media(prefers-reduced-motion:no-preference){
-  .product-shell .nav-pending,.product-shell .panel-tools button[aria-busy=true] svg {animation:envi-wait .7s linear infinite}
+  .product-shell .panel-tools button[aria-busy=true] svg {animation:envi-wait .7s linear infinite}
   @keyframes envi-wait {to{transform:rotate(1turn)}}
+}
+
+.product-shell :is(.sidebar-nav, .project-tabs) {
+  position: relative;
+  isolation: isolate;
+}
+.nav-indicator {
+  display: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: -1;
+}
+[data-tracking] > .nav-indicator { display: block; }
+.sidebar-nav > .nav-indicator {
+  border-radius: 10px;
+  background: var(--accent-weak);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.sidebar-nav > .nav-indicator::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 3px);
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+html[data-sidebar=collapsed] .sidebar-nav > .nav-indicator::after,
+.product-shell .sidebar-nav[data-tracking] a.active::after { display: none; }
+.product-shell .sidebar-nav[data-tracking] a.active {
+  background: transparent;
+  box-shadow: none;
+}
+.project-tabs > .nav-indicator { border-bottom: 2px solid var(--accent); }
+.product-shell .project-tabs[data-tracking] a.active { border-bottom-color: transparent; }
+
+/* Short navigations should never flash a progress wheel. */
+.product-shell .nav-pending {
+  position: absolute;
+  right: 8px;
+  opacity: 0;
+  animation: pending-visible 0s 260ms forwards;
+}
+@keyframes pending-visible { to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .product-shell .nav-pending { animation: pending-visible 0s 260ms forwards, envi-wait .7s linear infinite; }
+  .product-shell .sidebar-nav a { transition: color 120ms ease, background-color 120ms ease; }
+  .sidebar-nav > .nav-indicator { transition: transform 210ms cubic-bezier(.2,.8,.2,1); }
+  .project-tabs > .nav-indicator { transition: transform 180ms ease-out, width 180ms ease-out; }
+  .product-main main > :is(.plain-section, .panel, .stat-cards, .library-bar, .project-grid) {
+    animation: panel-arrive 145ms ease-out;
+  }
+  @keyframes panel-arrive { from { opacity: .82; translate: 0 2px; } }
 }

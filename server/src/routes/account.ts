@@ -15,7 +15,8 @@ export async function me(c: Ctx) {
               u.password_set_at IS NOT NULL AS "PasswordSet",
               u.password_is_default AS "DefaultPassword",
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
-              u.remember_devices AS "RememberDevices"
+              u.remember_devices AS "RememberDevices",
+              u.auto_approve_agent_tasks AS "AutoApproveAgentTasks"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
@@ -88,6 +89,16 @@ export async function disableTotp(c: Ctx) {
   } catch (err) {
     return keyFailure(c, err);
   }
+  return c.body(null, 204);
+}
+
+// PUT /me/agent-tasks applies only to newly filled requests.
+export async function agentTasks(c: Ctx) {
+  const user = c.get("userId");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const body = await readBody(c, { enabled: "boolean" });
+  if (!body) return fail(c, 400, "invalid_request", "enabled required");
+  await c.env.deps.db.exec("UPDATE users SET auto_approve_agent_tasks=$2 WHERE id=$1", [user, body.enabled]);
   return c.body(null, 204);
 }
 

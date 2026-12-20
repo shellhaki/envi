@@ -1,0 +1,40 @@
+:global(html):has(.dialog[open]) { overflow: hidden; }
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 80px #0004;
+  overscroll-behavior: contain;
+}
+.dialog::backdrop { background: rgb(0 0 0 / 48%); backdrop-filter: blur(4px); }
+.content { padding: 24px; overflow-wrap: anywhere; }
+.mark, .close { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
+.mark { color: var(--danger); background: var(--danger-weak); }
+.dialog[data-tone="warning"] .mark { color: var(--warning); background: var(--accent-weak); }
+.dialog[data-tone="normal"] .mark { color: var(--success); background: var(--success-weak); }
+.mark svg { width: 21px; height: 21px; }
+.close { position: absolute; top: 12px; right: 12px; color: var(--muted); cursor: pointer; }
+.close:hover { background: var(--surface-2); color: var(--text); }
+.close svg { width: 16px; height: 16px; }
+.content h2 { margin: 18px 0 8px; font-size: 20px; font-weight: 620; letter-spacing: -.03em; line-height: 1.25; }
+.content p { font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.actions button { min-height: 40px; }
+:global(html[data-theme=dark]) .dialog .actions button:global(.danger) { color: #250808; }
+@media (max-width: 420px) {
+  .content { padding: 20px; }
+  .actions { flex-direction: column-reverse; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation: appear 160ms ease-out; }
+  .dialog[open]::backdrop { animation: fade 140ms ease-out; }
+}
+@keyframes appear { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes fade { from { opacity: 0; } }

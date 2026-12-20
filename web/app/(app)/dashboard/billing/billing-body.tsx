@@ -1,4 +1,6 @@
-import { CircleAlert, CreditCard, ExternalLink } from "@/components/icons";
+import PageLoader from "@/components/page-loader";
+import Toast from "@/components/toast";
+import { CreditCard, ExternalLink } from "@/components/icons";
 import { money } from "@/lib/money";
 
 /*
@@ -103,6 +105,7 @@ export function BillingBody({
   loading = false,
   error = "",
   payError = "",
+  onDismissPayError,
   payingId = null,
   onRetry,
   onPay,
@@ -113,6 +116,7 @@ export function BillingBody({
   loading?: boolean;
   error?: string;
   payError?: string;
+  onDismissPayError?: () => void;
   payingId?: string | null;
   onRetry?: () => void;
   onPay?: (invoice: Invoice) => void;
@@ -123,24 +127,12 @@ export function BillingBody({
     return (
       <>
         <PageHeader />
-        <section className="panel billing-skeleton-panel" aria-busy="true">
-          <span className="sr-only">Loading billing</span>
-          <span className="skeleton billing-skeleton-label" />
-          <span className="skeleton billing-skeleton-title" />
-          <span className="skeleton billing-skeleton-line" />
-          <span className="skeleton billing-skeleton-button" />
+        <section className="panel">
+          <PageLoader label="Loading billing" />
         </section>
-        <section className="panel billing-skeleton-panel" aria-busy="true">
-          <span className="skeleton billing-skeleton-label" />
-          <span className="skeleton billing-skeleton-line" />
-        </section>
-        <section className="panel" aria-busy="true">
+        <section className="panel">
           <div className="panel-head"><h2>Invoice history</h2></div>
-          <div className="skeleton-list">
-            {[0, 1, 2].map((i) => (
-              <div className="skeleton-row" key={i}><span className="skeleton" /><span className="skeleton" /></div>
-            ))}
-          </div>
+          <PageLoader label="Loading invoices" />
         </section>
       </>
     );
@@ -227,12 +219,7 @@ export function BillingBody({
         </section>
       ) : null}
 
-      {payError ? (
-        <div className="billing-alert" role="alert">
-          <CircleAlert aria-hidden="true" />
-          <span>{payError}</span>
-        </div>
-      ) : null}
+      {payError && <Toast kind="error" message={payError} onClose={onDismissPayError ?? (() => {})} />}
       {error ? (
         <section className="panel">
           <div className="billing-load-error">

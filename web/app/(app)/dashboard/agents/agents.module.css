@@ -1,7 +1,7 @@
 .page {
-  max-width: 1040px;
+  max-width: 1180px;
   margin: auto;
-  padding: clamp(16px, 4vw, 48px);
+  padding: var(--workspace-inset);
   font-size: 14px;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -40,13 +40,12 @@
 .page section {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   padding: 20px;
   min-width: 0;
 }
 .page fieldset,
-.page form,
-.grid {
+.page form {
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -55,9 +54,6 @@
 .page form,
 .page section h2:not(:first-child) {
   margin-top: 20px;
-}
-.grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
 }
 .page label {
   display: flex;
@@ -86,7 +82,6 @@
 }
 .page button:global(.button) {
   justify-self: start;
-  text-transform: capitalize;
 }
 .page [role="alert"],
 .page [role="status"] {
@@ -129,110 +124,25 @@
   height: 17px;
   vertical-align: middle;
 }
-.page .flow {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr auto 1fr;
-  align-items: center;
-  gap: 20px;
-  padding: 28px;
-  margin: 22px 0;
-  border-radius: 12px;
-  background:
-    radial-gradient(#ffffff18 1px, transparent 1px) 0 0/14px 14px,
-    #151515;
-  color: white;
-}
-.flow div {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.flow strong {
-  font-size: 22px;
-  letter-spacing: -0.035em;
-}
-.flow small,
-.flow a {
-  color: #ffb278;
-}
-.flow small {
-  font: 11px monospace;
-  letter-spacing: 0.08em;
-}
-.flow span,
-.flow svg {
-  color: #bbb;
-}
-.page .connect {
-  background: var(--surface-2);
-  border-radius: 10px;
-  padding: 18px;
-}
-.page .connect :global(.select-trigger) {
-  background: var(--surface);
-}
 .page .checks label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   background: var(--surface);
   padding: 8px 12px;
   border-radius: 7px;
   border: 1px solid var(--line-strong);
 }
 .page input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
   accent-color: var(--text);
 }
 .page .checks label:has(:checked) {
   border-color: var(--accent-line);
   background: var(--accent-weak);
 }
-@media (max-width: 720px) {
-  .page .flow {
-    grid-template-columns: 1fr;
-    gap: 14px;
-    padding: 18px;
-  }
-  .flow svg {
-    display: none;
-  }
-  .flow div {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-  }
-  .flow small {
-    grid-column: 1/-1;
-  }
-  .flow strong {
-    font-size: 17px;
-  }
-  .page .connect {
-    padding: 12px;
-  }
-}
-.loading {
-  display: grid;
-  gap: 16px;
-  margin-top: 24px;
-}
-.loading i {
-  display: block;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  height: 68px;
-}
-.loading i:nth-child(2) {
-  height: 270px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .loading i {
-    animation: agent-pulse 1.2s ease-in-out infinite alternate;
-  }
-  @keyframes agent-pulse {
-    to {
-      background: var(--surface-3);
-    }
-  }
-}
-
 .picker {
   display: grid;
   min-width: 0;
@@ -263,4 +173,207 @@
 }
 @media (max-width: 600px) {
   .page header > :global(.select) { width: 100%; }
+}
+
+.lifetime {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 500;
+}
+.lifetime small { color: var(--muted); }
+
+.access { display: grid; gap: 8px; min-width: 0; }
+.access p { font-size: 13px; }
+.projectList { max-height: 320px; overflow-y: auto; }
+.projectChoice { border: 1px solid var(--line); border-radius: 10px; }
+.projectChoice + .projectChoice { margin-top: 6px; }
+.projectChoice > label { padding: 12px; cursor: pointer; }
+.projectChoice:has(> label input:checked) { border-color: var(--accent-line); }
+.projectChoice .checks { padding: 0 12px 12px; gap: 8px; }
+.projectChoice:not(:has(> label input:checked)) .checks { display: none; }
+
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  background: var(--surface-2);
+  padding: 12px 16px;
+  border-radius: var(--r);
+  margin: 20px 0 28px;
+}
+.page .setup details { padding: 0; border: 0; background: transparent; }
+.page .setup summary { min-height: 36px; }
+.page .setup summary::after { margin-left: 0; color: var(--muted); }
+.setup details[open] { grid-column: 1 / -1; }
+.setup details[open] + button { justify-self: start; }
+@media (max-width: 390px) {
+  .setup { grid-template-columns: minmax(0, 1fr); }
+}
+
+.setup pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; user-select: all; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.page .permissionForm {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 0;
+}
+.permissionForm p { font-size: 13px; }
+
+.agentActions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.connectionActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.page .agentActions button,
+.page .connectionActions button {
+  min-height: 40px;
+  text-transform: none;
+}
+
+.page .deleteAgent {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+  background: var(--danger-weak);
+  color: var(--danger);
+}
+
+.page .deleteAgent:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 17%, var(--surface));
+  color: var(--danger);
+}
+
+@media (max-width: 600px) {
+  .agentActions > .actions { flex: 1 1 100%; }
+  .agentActions button { flex: 1 1 135px; }
+}
+
+.connectionHeading,
+.pickerHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.page .connectionHeading h2 { margin: 0; }
+.connectionHeading p { margin-top: 3px; }
+.page .connectDialog { width: min(460px, calc(100vw - 32px)); }
+.connectContent { padding: clamp(16px, 5vw, 24px); }
+.page .connectContent h2 { margin: 0 0 4px; font-size: 20px; }
+.connectContent form { gap: 16px; }
+.permissionList {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.page .permissionList label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.permissionList label + label { border-top: 1px solid var(--line); }
+.permissionList small { display: block; margin-top: 2px; color: var(--text-2); font-weight: 400; }
+.connectFooter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.connectionList {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.page .connectionCard {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.page .connectionCard > :first-child { margin-right: 0; }
+.connectionDetails {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.connectionIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+}
+.connectionDetails h3 { font-size: 15px; font-weight: 650; }
+.connectionPermissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.connectionPermissions li {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.connectionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 8px 16px;
+  border-top: 1px solid var(--line);
+}
+.connectionSecrets {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.connectionSecrets:hover { color: var(--text); text-decoration: underline; }
+.page .connectionSecrets svg { width: 14px; height: 14px; }
+.page .connectionCard .permissionForm {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+}
+@media (max-width: 600px) {
+  .connectionFooter .connectionActions { flex: 1 1 100%; }
+  .connectionActions button { flex: 1 1 auto; }
 }

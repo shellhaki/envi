@@ -90,18 +90,7 @@
    the section's bottom padding. */
 .load-error { margin-bottom: 16px; }
 
-/* Project skeleton cards hold the real card height (icon row + title +
-   two meta lines + padding) so the grid does not jump when projects land. */
-.project-grid .skeleton-card {
-  min-height: 144px;
-}
-
 @media (max-width: 640px) {
-  /* Skeleton rows must not force horizontal overflow inside a padded
-     section at phone width: let both bars shrink. */
-  .skeleton-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  }
   .empty {
     min-height: 180px;
     padding: 24px 16px;

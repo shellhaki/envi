@@ -1,3 +1,4 @@
+import { agentInstructions } from "./agent-instructions";
 import { connections } from "./connections";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
@@ -50,7 +51,7 @@ export async function dashboard(c: Ctx) {
     `SELECT id,name FROM organizations WHERE id IN (${adminOrgs})`,
   );
   const agents = await list(
-    `SELECT id,org_id,name,state,expires_at,last_used_at FROM agents WHERE org_id IN (${adminOrgs}) ORDER BY name`,
+    `SELECT id,org_id,name,state,NULLIF(expires_at,'infinity') AS expires_at,last_used_at FROM agents WHERE org_id IN (${adminOrgs}) ORDER BY name`,
   );
   const roles = await list(
     `SELECT * FROM agent_roles WHERE org_id IN (${adminOrgs})`,
@@ -73,7 +74,7 @@ export async function dashboard(c: Ctx) {
       `SELECT id,name,org_id FROM projects WHERE org_id IN (${adminOrgs}) AND kind='cloud'`,
     ),
     connections: await list(
-      `SELECT ac.*, (SELECT h.environment_id FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id)) ORDER BY (s.id IS NULL) DESC,h.created_at LIMIT 1) pending_env, (SELECT count(*) FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND s.id IS NULL)::int missing FROM agent_connections ac WHERE ac.agent_id IN (${owned})`,
+      `SELECT ac.*, (SELECT h.environment_id FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id)) ORDER BY h.optional,(s.id IS NULL) DESC,h.created_at LIMIT 1) pending_env, (SELECT count(*) FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND NOT h.optional AND s.id IS NULL)::int missing FROM agent_connections ac WHERE ac.agent_id IN (${owned})`,
     ),
     endpoints: c.env.deps.config.agentEndpoints ?? [],
     orgs,
@@ -174,25 +175,47 @@ export async function manage(c: Ctx) {
       if (action === "create" || action === "rotate") {
         const key = "envi_agent_" + randomToken();
         const days = b.days ?? 30;
-        if (!Number.isInteger(days) || days < 1 || days > 365)
+        if (days !== "never" && (!Number.isInteger(days) || days < 1 || days > 365))
           return invalid(c);
         const args = [
           org,
           await hashToken(key),
           Buffer.from(publicKeyOf(privateKey(key))),
-          days,
+          days === "never" ? null : days,
         ];
         let row;
         if (action === "create") {
           if (!label(name)) return invalid(c);
+          const projects = b.projects === undefined ? [] : b.projects;
+          if (!Array.isArray(projects) || projects.some((p) =>
+            !uuid(p?.project) || ["production", "runtime", "create_env"].some(
+              (flag) => p[flag] !== undefined && typeof p[flag] !== "boolean",
+            )
+          )) return invalid(c);
+          if (projects.length) {
+            // Validate the entire selection before writing anything. Duplicate
+            // IDs, local projects and projects outside this workspace fail closed.
+            const allowed = await tx.query(
+              "SELECT id FROM projects WHERE org_id=$1 AND kind='cloud' AND id=ANY($2::uuid[]) FOR SHARE",
+              [org, projects.map((p) => p.project)],
+            );
+            if (allowed.length !== projects.length) return invalid(c);
+          }
           row = await tx.one(
-            "INSERT INTO agents(org_id,key_hash,public_key,expires_at,name) VALUES($1,$2,$3,now()+$4::integer*interval '1 day',$5) RETURNING id",
+            "INSERT INTO agents(org_id,key_hash,public_key,expires_at,name) VALUES($1,$2,$3,COALESCE(now()+$4::integer*interval '1 day','infinity'::timestamptz),$5) RETURNING id",
             [...args, name],
           );
+          for (const project of projects) {
+            await tx.exec(
+              "INSERT INTO agent_connections(agent_id,project_id,production,create_env,runtime) VALUES($1,$2,$3,$4,$5)",
+              [row!.id, project.project, project.production === true, project.create_env === true, project.runtime === true],
+            );
+            await event(tx, row!.id, "connect", project.project, user);
+          }
         } else {
           if (!uuid(b.agent)) return invalid(c);
           row = await tx.one(
-            "UPDATE agents SET key_hash=$2,public_key=$3,expires_at=now()+$4::integer*interval '1 day' WHERE org_id=$1 AND id=$5 AND state!='revoked' RETURNING id",
+            "UPDATE agents SET key_hash=$2,public_key=$3,expires_at=COALESCE(now()+$4::integer*interval '1 day','infinity'::timestamptz) WHERE org_id=$1 AND id=$5 AND state!='revoked' RETURNING id",
             [...args, b.agent],
           );
           if (!row) return denied(c);
@@ -209,13 +232,40 @@ export async function manage(c: Ctx) {
       }
       if (!uuid(b.agent)) return invalid(c);
       const agent = await tx.one(
-        "SELECT * FROM agents WHERE org_id=$1 AND id=$2 AND state!='revoked' FOR UPDATE",
-        [org, b.agent],
+        "SELECT * FROM agents WHERE org_id=$1 AND id=$2 AND (state!='revoked' OR $3 IN ('edit_agent','delete_agent')) FOR UPDATE",
+        [org, b.agent, action],
       );
       if (!agent) return denied(c);
       const id = agent.id;
       let target = "identity";
-      if (action === "connect" && uuid(b.project)) {
+      if (action === "edit_agent") {
+        if (!label(name)) return invalid(c);
+        await tx.exec("UPDATE agents SET name=$2 WHERE id=$1", [id, name]);
+      } else if (action === "delete_agent") {
+        await tx.exec("DELETE FROM agents WHERE id=$1", [id]);
+        return c.json({ ok: true });
+      } else if (action === "edit_connection" && uuid(b.connection)) {
+        const { production, create_env, runtime } = b;
+        if ([production, create_env, runtime].some((flag) => typeof flag !== "boolean"))
+          return invalid(c);
+        const connection = await tx.one(
+          "UPDATE agent_connections SET production=$3,create_env=$4,runtime=$5 WHERE id=$1 AND agent_id=$2 RETURNING project_id",
+          [b.connection, id, production, create_env, runtime],
+        );
+        if (!connection) return denied(c);
+        if (!production || !runtime) {
+          // Keep the request and session recipient. Require fresh approval
+          // for values that go out of scope and are later allowed again.
+          await tx.exec(
+            `UPDATE agent_placeholders h SET sealed_value=NULL,version_id=NULL
+             FROM environments e WHERE h.connection_id=$1 AND e.id=h.environment_id
+             AND (NOT $2::boolean OR (e.is_production AND NOT $3::boolean))
+             AND (h.sealed_value IS NOT NULL OR h.version_id IS NOT NULL)`,
+            [b.connection, runtime, production],
+          );
+        }
+        target = connection.project_id;
+      } else if (action === "connect" && uuid(b.project)) {
         if (
           !(await tx.exec(
             "INSERT INTO agent_connections(agent_id,project_id,production,create_env,runtime) SELECT $1,id,$3,$4,$5 FROM projects WHERE id=$2 AND org_id=$6 AND kind='cloud' ON CONFLICT DO NOTHING",
@@ -432,7 +482,7 @@ export async function invoke(c: Ctx) {
   try {
     return await deps.db.transaction(async (tx) => {
       const a = await tx.one(
-        "UPDATE agents SET last_used_at=now() WHERE key_hash=$1 AND state='active' AND expires_at>now() RETURNING id,name,org_id,expires_at",
+        "UPDATE agents SET last_used_at=now() WHERE key_hash=$1 AND state='active' AND expires_at>now() RETURNING id,name,org_id,NULLIF(expires_at,'infinity') AS expires_at",
         [await hashToken(key)],
       );
       if (!a) return denied(c);
@@ -456,6 +506,15 @@ export async function invoke(c: Ctx) {
       if (action === "whoami" || action === "discover")
         return c.json({
           agent: a,
+          ...(action === "whoami" ? {
+            mcp: agentInstructions(b.mcp_revision),
+            access: {
+              named_grants: grants.length
+                ? "Use envi_discover for grant IDs and permissions. envi_use needs a grant with use permission."
+                : "No named grants assigned. envi_request can ask the owner to assign one.",
+              project_tasks: "Project connections are separate from named grants. Choose an environment with envi_connections, then check envi_task list or preview for task availability.",
+            },
+          } : {}),
           grants: grants.map((g) => ({
             ...g,
             secret_name: g.permissions.includes("discover")

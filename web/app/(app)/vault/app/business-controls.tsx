@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import Sheet from "@/components/sheet";
@@ -7,7 +8,7 @@ import Sheet from "@/components/sheet";
 export function useBusinessAction(onSuccess: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const pending = useRef(false);
 
   async function send<T>(path: string, method: string, body: object | undefined, message: string, done?: (value: T) => void) {
@@ -15,11 +16,10 @@ export function useBusinessAction(onSuccess: () => void) {
     pending.current = true;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       const response = await api<T>(path, { method, body: body && JSON.stringify(body) });
       done?.(response);
-      setNotice(message);
+      notify(message);
       onSuccess();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save the change.");
@@ -28,13 +28,12 @@ export function useBusinessAction(onSuccess: () => void) {
       setBusy(false);
     }
   }
-  return { send, busy, error, notice, clear: () => { setError(""); setNotice(""); } };
+  return { send, busy, error, clear: () => { setError(""); } };
 }
 
-export function BusinessFeedback({ error, notice }: { error?: string; notice?: string }) {
+export function BusinessFeedback({ error }: { error?: string }) {
   return <>
     {error && <p role="alert" className="form-error">{error}</p>}
-    <div className="vb-notice" role="status">{notice}</div>
   </>;
 }
 

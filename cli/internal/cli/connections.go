@@ -9,6 +9,8 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -21,9 +23,20 @@ type envCreate struct {
 	Production bool   `json:"production,omitempty"`
 }
 type requestedName struct {
+	Optional    bool   `json:"optional,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	HowToGet    string `json:"how_to_get,omitempty"`
 }
+
+func (key *requestedName) UnmarshalJSON(data []byte) error {
+	if len(data) > 0 && data[0] == '"' {
+		return json.Unmarshal(data, &key.Name)
+	}
+	type plain requestedName
+	return json.Unmarshal(data, (*plain)(key))
+}
+
 type placeholderInput struct {
 	Environment string          `json:"environment"`
 	Keys        []requestedName `json:"keys"`
@@ -33,8 +46,8 @@ type checkInput struct {
 }
 type taskInput struct {
 	Environment string `json:"environment"`
-	Task        string `json:"task"`
-	Action      string `json:"action" jsonschema:"start, status or stop"`
+	Task        string `json:"task,omitempty"`
+	Action      string `json:"action" jsonschema:"list, preview, start, status or stop"`
 }
 type taskState struct {
 	cmd    *exec.Cmd
@@ -53,31 +66,96 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	}
 	agentTool[struct{}](s, client, "connections", "List connected projects, environment IDs and setup permissions")
 	agentTool[envCreate](s, client, "environment", "Create an environment on a connected project")
-	request := func(ctx context.Context, action, env string, keys []requestedName) (*mcp.CallToolResult, any, error) {
+	names := make([]string, 0, len(tasks))
+	for name, argv := range tasks {
+		if strings.TrimSpace(name) == "" || len(argv) == 0 || strings.TrimSpace(argv[0]) == "" {
+			return errors.New("ENVI_AGENT_TASKS entries need a name and a non-empty command array")
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	readiness := func(ctx context.Context, action, env string, keys []requestedName) (map[string]any, error) {
 		data, err := client.call(ctx, action, map[string]any{"environment": env, "keys": keys, "recipient": recipient})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		var state map[string]any
 		if err := json.Unmarshal(data, &state); err != nil {
-			return nil, nil, err
-		}
-		names := []string{}
-		for name := range tasks {
-			names = append(names, name)
+			return nil, err
 		}
 		state["tasks"] = names
-		return nil, state, nil
+		if len(names) == 0 {
+			state["task_setup"] = "No local tasks configured. Ask the developer to set ENVI_AGENT_TASKS in the MCP client."
+		}
+		return state, nil
 	}
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_placeholders", Description: "Declare required secret names in Secrets. Never include values."}, func(ctx context.Context, _ *mcp.CallToolRequest, in placeholderInput) (*mcp.CallToolResult, any, error) {
-		return request(ctx, "placeholders", in.Environment, in.Keys)
-	})
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_readiness", Description: "Check missing names, runtime approval and local task names"}, func(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp.CallToolResult, any, error) {
-		return request(ctx, "readiness", in.Environment, nil)
+	registerInventory := func(name, description string) {
+		mcp.AddTool(s, &mcp.Tool{Name: name, Description: description}, func(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp.CallToolResult, any, error) {
+			state, err := readiness(ctx, "readiness", in.Environment, nil)
+			return nil, state, err
+		})
+	}
+	registerInventory("envi_expected", "List this agent's declared secret names in an environment, including unfilled requests, setup guidance and available version metadata. An empty inventory means no requests were declared. Inspect app config to find undeclared requirements.")
+	registerInventory("envi_readiness", "Check declared secrets, required missing names and session task approvals. Does not test services or infrastructure.")
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "envi_placeholders",
+		Description: `Declare secret names. Example: {"environment":"<id>","keys":[{"name":"DATABASE_URL","description":"Application database","how_to_get":"Ask the project owner"}]}. Strings such as "DATABASE_URL" are accepted as shorthand. Use optional:true only when the app can run without the key. Never include credential values.`,
+		InputSchema: json.RawMessage(`{"type":"object","required":["environment","keys"],"properties":{"environment":{"type":"string"},"keys":{"type":"array","items":{"anyOf":[{"type":"string"},{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"how_to_get":{"type":"string"},"optional":{"type":"boolean"}}}]}}}}`),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in placeholderInput) (*mcp.CallToolResult, any, error) {
+		state, err := readiness(ctx, "placeholders", in.Environment, in.Keys)
+		return nil, state, err
 	})
 	var mu sync.Mutex
 	running := map[[2]string]*taskState{}
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "Start, stop or inspect a developer-configured local task. No logs or credentials returned."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "List local tasks or preview a task for an environment. Use start, status or stop for execution. Preview reveals variable names only and never runs the task."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
+		if in.Action == "list" || in.Action == "preview" {
+			state, err := readiness(ctx, "readiness", in.Environment, nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			allowed, _ := state["runtime_allowed"].(bool)
+			ready, _ := state["runtime_ready"].(bool)
+			result := map[string]any{
+				"tasks": names, "runtime_allowed": allowed, "runtime_ready": ready,
+				"missing_required": state["missing_required"], "blocked_required": state["blocked_required"],
+				"inventory": state["inventory"],
+			}
+			if len(names) == 0 {
+				result["task_setup"] = state["task_setup"]
+			}
+			if in.Action == "preview" {
+				argv := tasks[in.Task]
+				if len(argv) == 0 {
+					return nil, nil, errors.New("Task is not configured. Use envi_task with action list")
+				}
+				var keys []struct {
+					Name     string
+					Runnable bool
+				}
+				encoded, err := json.Marshal(state["keys"])
+				if err != nil || json.Unmarshal(encoded, &keys) != nil {
+					return nil, nil, errors.New("Invalid Envi environment inventory")
+				}
+				variables := []string{}
+				for _, key := range keys {
+					if !key.Runnable {
+						continue
+					}
+					if strings.HasPrefix(strings.ToUpper(key.Name), "ENVI_") {
+						ready = false
+						result["reserved_variable"] = key.Name
+						continue
+					}
+					variables = append(variables, key.Name)
+				}
+				result["task"] = in.Task
+				result["executable"] = filepath.Base(argv[0])
+				result["argument_count"] = len(argv) - 1
+				result["secret_variables"] = variables
+				result["runtime_ready"] = ready
+			}
+			return nil, result, nil
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		id := [2]string{in.Environment, in.Task}
@@ -100,7 +178,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			return nil, nil, err
 		}
 		var result struct{ Boxes []struct{ Name, Box string } }
-		if json.Unmarshal(data, &result) != nil || len(result.Boxes) == 0 {
+		if json.Unmarshal(data, &result) != nil || result.Boxes == nil {
 			return nil, nil, errors.New("missing runtime approvals")
 		}
 		cmd := exec.CommandContext(session, argv[0], argv[1:]...)

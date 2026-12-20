@@ -1,0 +1,26 @@
+.loader {
+  display: grid;
+  place-items: center;
+  min-height: 144px;
+  color: var(--text);
+}
+.loader svg[aria-hidden] { width: 44px; height: 44px; }
+.loader[data-compact] { min-height: 28px; margin-top: 10px; justify-items: start; }
+.loader[data-compact] svg { width: 28px; height: 28px; }
+
+/* Workspace routes already render their own data placeholders. */
+.loader:has(~ main:global(.product-page)) { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .loader svg { animation: appear 140ms ease-out 90ms backwards; }
+  .loader circle { animation: pulse 1s ease-in-out infinite; }
+  .loader circle:nth-of-type(2) { animation-delay: 120ms; }
+  .loader circle:nth-of-type(3) { animation-delay: 240ms; }
+}
+@keyframes appear {
+  from { opacity: 0; transform: translateY(3px); }
+}
+@keyframes pulse {
+  0%, 60%, 100% { opacity: .65; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-32px); }
+}

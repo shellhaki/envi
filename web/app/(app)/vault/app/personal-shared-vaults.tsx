@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, FileText, FolderLock, KeyRound, LockKeyhole, MailPlus, Plus } from "@/components/icons";
 import Sheet from "@/components/sheet";
@@ -21,18 +22,17 @@ const displayRole = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 function useAction(onRefresh?: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const saving = useRef(false);
   async function run<T>(path: string, method: string, body: object | undefined, done: (result: T) => void, success = "") {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       const result = await api<T>(path, { method, body: body && JSON.stringify(body) });
       done(result);
-      setNotice(success);
+      notify(success);
       onRefresh?.();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not save the change.");
@@ -41,7 +41,7 @@ function useAction(onRefresh?: () => void) {
       setBusy(false);
     }
   }
-  return { busy, error, notice, run, clear: () => { setError(""); setNotice(""); } };
+  return { busy, error, run, clear: () => { setError(""); } };
 }
 
 type LoadError = { message: string; code?: number };
@@ -77,10 +77,9 @@ function LoadMessage({ failure, retry, id }: { failure?: LoadError; retry: () =>
   </>;
 }
 
-function Feedback({ error, notice }: { error: string; notice: string }) {
+function Feedback({ error }: { error: string }) {
   return <>
     {error && <p role="alert" className="form-error">{error}</p>}
-    <div className="vp-feedback" role="status">{notice}</div>
   </>;
 }
 
@@ -109,7 +108,7 @@ function VaultIndex() {
         void action.run<Vault>(root, "POST", { name }, vault => window.location.assign(url(vault.id)));
       }}>
         <label>Vault name<input name="name" required maxLength={80} placeholder="Household" autoFocus /></label>
-        <Feedback error={action.error} notice={action.notice} />
+        <Feedback error={action.error} />
         <button className="button accent" disabled={action.busy}>{action.busy ? "Creating…" : "Create vault"}</button>
       </form>
     </Sheet>}
@@ -126,7 +125,7 @@ function InvitationForm({ invitation, resource, reload }: { invitation: Invitati
       void action.run(resource + "/accept", "POST", { code: new FormData(event.currentTarget).get("code") }, () => {});
     }}>
       <label>Email invitation code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} required /></label>
-      <Feedback error={action.error} notice={action.notice} />
+      <Feedback error={action.error} />
       <button className="button accent" disabled={action.busy}>{action.busy ? "Checking…" : "Accept invitation"}</button>
     </form>
   </>;
@@ -157,7 +156,7 @@ function SharedContents({ data, resource, reload }: { data: Exclude<Detail, { in
         {editable && <button type="button" className="button accent" onClick={() => { action.clear(); showShare(true); }}><Plus aria-hidden="true" />Share a sample</button>}
       </div>
     </div>
-    <Feedback error={action.error} notice={action.notice} />
+    <Feedback error={action.error} />
     <div className="vw-panel vp-browser" data-detail={Boolean(item)}>
       <section className="vp-list" aria-labelledby="vp-shared-items">
         <div className="vp-list-tools"><h2 id="vp-shared-items">Shared items</h2></div>
@@ -196,7 +195,7 @@ function SharedContents({ data, resource, reload }: { data: Exclude<Detail, { in
         <label>Email address<input type="email" name="email" required maxLength={254} autoFocus /></label>
         <label>Role<select name="role" defaultValue="viewer"><option value="viewer">Viewer</option><option value="editor">Editor</option></select></label>
         <p>Viewers can read shared samples. Editors can also add or remove shared copies.</p>
-        <Feedback error={action.error} notice="" />
+        <Feedback error={action.error} />
         <button className="button accent" disabled={action.busy}>{action.busy ? "Sending…" : "Send invitation"}</button>
       </form>
     </Sheet>}
@@ -209,14 +208,14 @@ function SharedContents({ data, resource, reload }: { data: Exclude<Detail, { in
             {choices.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </label> : <p>{privateItems.data ? "No unshared samples are available." : "Loading My Vault…"}</p>}
-        <Feedback error={action.error || privateItems.failure?.message || ""} notice="" />
+        <Feedback error={action.error || privateItems.failure?.message || ""} />
         <button className="button accent" disabled={action.busy || !choices.length}>{action.busy ? "Sharing…" : "Share copy"}</button>
       </form>
     </Sheet>}
     {revoke && <Sheet title="Revoke vault access" busy={action.busy} onClose={() => confirmRevoke(undefined)}>
       <div className="vw-editor">
         <p>{revoke.email} will lose access to {vault.name}. Any samples they previously copied stay with them.</p>
-        <Feedback error={action.error} notice="" />
+        <Feedback error={action.error} />
         <button type="button" className="button secondary" disabled={action.busy} onClick={() =>
           void action.run(resource + "/invites/" + revoke.id, "DELETE", undefined, () => confirmRevoke(undefined), "Vault access revoked.")}>Confirm revoke</button>
       </div>

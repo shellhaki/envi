@@ -5,7 +5,6 @@
 
 /* Clipboard failure is announced (sr-only live region in install-tabs.tsx)
    and shown here, inside the dark code window it belongs to. */
-.code-copy-error { margin: 0; padding: 10px 22px; border-bottom: 1px solid var(--line); background: var(--danger-weak); color: var(--danger); font-size: 13px; line-height: 1.5; }
 
 /* The OS Select is labelled below; the row keeps the space-between
    layout from globals.css (label left, control right). */

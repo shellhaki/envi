@@ -1,115 +1,90 @@
-"use client";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Cloud, Container, Globe, MessageSquarePlus, Route, Send, Server, Triangle, Workflow } from "@/components/icons";
-
-/*
-  Integrations gallery, styled after Neon's console page: sections with big
-  icon tiles and a scroll-spy rail. Only real paths are listed — managed sync
-  has not shipped, so every card points at the guide for doing it today
-  (the workers CLI, service tokens in CI, envi run in Docker, or Copy all
-  pasted into a platform's environment screen). No connected accounts are
-  invented here.
-*/
+import { MessageSquarePlus } from "@/components/icons";
 
 type Card = {
   id: string;
   name: string;
-  icon: typeof Cloud;
+  available?: boolean;
   blurb: ReactNode;
   action: { label: string; href: string; external?: boolean };
 };
 
 const DOCS = "https://docs.envisecrets.com";
 
-const SECTIONS: { id: string; title: string; cards: Card[] }[] = [
+const SECTIONS: { id: string; title: string; description: string; cards: Card[] }[] = [
   {
-    id: "featured",
-    title: "Featured",
+    id: "deployment-platforms",
+    title: "Deployment platforms",
+    description: "Set up environment variables on the platform that hosts your app.",
     cards: [
+      {
+        id: "vercel",
+        name: "Vercel",
+        blurb: <>Copy secrets from Envi and add them to the corresponding Vercel environment.</>,
+        action: { label: "Manual setup guide", href: DOCS + "/web-dashboard", external: true },
+      },
       {
         id: "cloudflare-workers",
         name: "Cloudflare Workers",
-        icon: Cloud,
         blurb: <>Send this environment’s secrets straight to your Worker with <code>envi workers push</code>, through your own wrangler.</>,
         action: { label: "Read guide", href: DOCS + "/cloudflare-workers", external: true },
       },
       {
+        id: "netlify",
+        name: "Netlify",
+        blurb: <>Copy the whole environment from the Secrets page and paste it into Netlify’s environment variables.</>,
+        action: { label: "Manual setup guide", href: DOCS + "/web-dashboard", external: true },
+      },
+      {
+        id: "render",
+        name: "Render",
+        blurb: <>Copy the whole environment from the Secrets page and paste it into Render’s environment variables.</>,
+        action: { label: "Manual setup guide", href: DOCS + "/web-dashboard", external: true },
+      },
+      {
+        id: "railway",
+        name: "Railway",
+        blurb: <>Copy the whole environment from the Secrets page and paste it into Railway’s variables.</>,
+        action: { label: "Manual setup guide", href: DOCS + "/web-dashboard", external: true },
+      },
+      {
+        id: "fly",
+        name: "Fly.io",
+        blurb: <>Copy the whole environment from the Secrets page and paste it into Fly’s secrets.</>,
+        action: { label: "Manual setup guide", href: DOCS + "/web-dashboard", external: true },
+      },
+      {
+        id: "pxxl",
+        name: "Pxxl",
+        blurb: <>Manage environment variables for your apps on Pxxl.</>,
+        action: { label: "Visit Pxxl", href: "https://pxxl.app", external: true },
+      },
+    ],
+  },
+  {
+    id: "workflows",
+    title: "Workflows",
+    description: "Run CI builds and containers with Envi secrets.",
+    cards: [
+      {
         id: "github-actions",
         name: "GitHub Actions",
-        icon: Workflow,
         blurb: <>Run your build with a scoped service token: <code>envi run</code> injects the secrets and nothing is written to disk.</>,
         action: { label: "Read guide", href: DOCS + "/ci-service-tokens", external: true },
       },
       {
         id: "docker",
         name: "Docker",
-        icon: Container,
         blurb: <>The same image in every environment: one <code>ENVI_TOKEN</code> variable, no .env baked into a layer.</>,
         action: { label: "Read guide", href: DOCS + "/docker", external: true },
-      },
-    ],
-  },
-  {
-    id: "deploy",
-    title: "Deploy",
-    cards: [
-      {
-        id: "vercel",
-        name: "Vercel",
-        icon: Triangle,
-        blurb: <>Copy the whole environment from the Secrets page and paste it into Vercel’s environment variables.</>,
-        action: { label: "How Copy all works", href: DOCS + "/web-dashboard", external: true },
-      },
-      {
-        id: "netlify",
-        name: "Netlify",
-        icon: Globe,
-        blurb: <>Copy the whole environment from the Secrets page and paste it into Netlify’s environment variables.</>,
-        action: { label: "How Copy all works", href: DOCS + "/web-dashboard", external: true },
-      },
-      {
-        id: "render",
-        name: "Render",
-        icon: Server,
-        blurb: <>Copy the whole environment from the Secrets page and paste it into Render’s environment variables.</>,
-        action: { label: "How Copy all works", href: DOCS + "/web-dashboard", external: true },
-      },
-      {
-        id: "railway",
-        name: "Railway",
-        icon: Route,
-        blurb: <>Copy the whole environment from the Secrets page and paste it into Railway’s variables.</>,
-        action: { label: "How Copy all works", href: DOCS + "/web-dashboard", external: true },
-      },
-      {
-        id: "fly",
-        name: "Fly.io",
-        icon: Send,
-        blurb: <>Copy the whole environment from the Secrets page and paste it into Fly’s secrets.</>,
-        action: { label: "How Copy all works", href: DOCS + "/web-dashboard", external: true },
       },
     ],
   },
 ];
 
 export default function IntegrationsPage() {
-  const [active, setActive] = useState(SECTIONS[0]?.id ?? "");
-
-  useEffect(() => {
-    const observed = SECTIONS.map((s) => document.getElementById("ig-" + s.id)).filter((el): el is HTMLElement => el !== null);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) setActive(entry.target.id.replace(/^ig-/, ""));
-        }
-      },
-      { rootMargin: "-30% 0px -60% 0px" },
-    );
-    observed.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <main className="ig-page" id="main-content" tabIndex={-1}>
       <div className="ig-head">
@@ -131,42 +106,41 @@ export default function IntegrationsPage() {
         </a>
       </div>
 
-      <div className="ig-layout">
-        <div className="ig-sections">
-          {SECTIONS.map((section) => (
-            <section key={section.id} id={"ig-" + section.id} className="ig-section" aria-labelledby={"ig-title-" + section.id}>
-              <h2 id={"ig-title-" + section.id}>{section.title}</h2>
-              <div className="ig-grid">
-                {section.cards.map((card) => {
-                  const Icon = card.icon;
-                  return (
-                    <article key={card.id} className="ig-card">
-                      <div className="ig-tile" aria-hidden="true"><Icon /></div>
-                      <div className="ig-body">
-                        <p><strong>{card.name}.</strong> {card.blurb}</p>
-                        <a
-                          className="button secondary ig-action"
-                          href={card.action.href}
-                          {...(card.action.external ? { target: "_blank", rel: "noreferrer" } : {})}
-                        >
-                          {card.action.label}
-                        </a>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+      <nav className="ig-categories" aria-label="Integration categories">
+        {SECTIONS.map((section) => (
+          <a key={section.id} href={"#ig-" + section.id}>{section.title}</a>
+        ))}
+      </nav>
 
-        <nav className="ig-rail" aria-label="Integration categories">
-          {SECTIONS.map((section) => (
-            <a key={section.id} href={"#ig-" + section.id} aria-current={active === section.id ? "true" : undefined}>
-              {section.title}
-            </a>
-          ))}
-        </nav>
+      <div className="ig-sections">
+        {SECTIONS.map((section) => (
+          <section key={section.id} id={"ig-" + section.id} className="ig-section" aria-labelledby={"ig-title-" + section.id}>
+            <header>
+              <h2 id={"ig-title-" + section.id}>{section.title}</h2>
+              <p>{section.description}</p>
+            </header>
+            <div className="ig-grid">
+              {section.cards.map(({ id, name, blurb, action, available }) => (
+                <article key={id} className="ig-card">
+                  <div className="ig-card-heading">
+                    <div className="ig-tile" aria-hidden="true">
+                      <Image src={`/integrations/${id}.png`} alt="" width={28} height={28} className="ig-logo" unoptimized />
+                    </div>
+                    <h3>{name}</h3>
+                  </div>
+                  <p>{blurb}</p>
+                  {available ? (
+                    <a className="button secondary ig-action" href={action.href}
+                      aria-label={`${action.label} for ${name}`}
+                      {...(action.external ? { target: "_blank", rel: "noreferrer" } : {})}>
+                      {action.label}
+                    </a>
+                  ) : <span className="ig-status">Coming soon</span>}
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </main>
   );

@@ -94,8 +94,6 @@
   .settings-page .button {
     min-height: 44px;
   }
-  /* ThemeToggle (.icon-button) and the sign-out button are not .button, so
-     raise them to the same 44px floor explicitly. */
   .settings-page .icon-button,
   .settings-signout button {
     min-height: 44px;
@@ -106,3 +104,35 @@
     height: 44px;
   }
 }
+
+.theme-options {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.theme-options button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.theme-options button[aria-pressed=true] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line-strong);
+}
+@media (max-width: 640px) {
+  .theme-options { grid-column: 1 / -1; width: 100%; }
+}
+
+/* Keep the track compact while giving touch users a 44px target. */
+.settings-page .switch { width: 44px; min-height: 24px; height: 24px; }
+.settings-page .switch::before { content: ""; position: absolute; inset: -11px 0; }
+.settings-page .switch span { top: 3px; left: 3px; }
+.settings-page .switch[aria-checked=true] span { transform: translateX(20px); }

@@ -29,9 +29,6 @@
 .sheet-dialog .dialog-body > .dialog-actions:last-child { margin-top: auto; flex: none; }
 .sheet-dialog .dialog-body > .button:last-child { min-height: 44px; }
 
-/* Toast: a 40px dismiss target in --muted, negative margins keep the toast's
-   11px/10px padding alignment. */
-.toast .toast-close { width: 40px; height: 40px; margin: -9px -8px -9px 0; color: var(--muted); }
 
 /* Loader: the label is visible (not sr-only), so the wait reads as loading
    even when reduced motion stops the bar/dots animation. */

@@ -38,7 +38,9 @@ export function proxy(request: NextRequest) {
   }
   if (pathname === "/docs" || pathname.startsWith("/docs/")) {
     // On envisecrets.com and Envi Cloud the docs are docs.envisecrets.com; elsewhere, docs. in front of the host.
-    const url = new URL(host.split(":")[0].endsWith("envisecrets.com") ? DOCS_URL : `${request.nextUrl.protocol}//docs.${host}`);
+    // A numeric loopback address cannot have a docs subdomain.
+    if (bareHost === "127.0.0.1") return NextResponse.next();
+    const url = new URL(bareHost.endsWith("envisecrets.com") ? DOCS_URL : `${request.nextUrl.protocol}//docs.${host}`);
     url.pathname = pathname.slice("/docs".length) || "/";
     url.search = search;
     return NextResponse.redirect(url);

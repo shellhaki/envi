@@ -34,7 +34,9 @@ sign-in page, sidebar and settings. When you change one mode's flow, check the o
 ## Running it
 
 ```sh
-make dev-api      # API on :8080
+make dev          # hot reload, local data and the envii CLI
+make dev-cli      # rebuild ~/.local/bin/envii only
+make dev-api      # API on :8080 with isolated PostgreSQL and Redis
 make dev-web      # site on localhost:3000, docs on docs.localhost:3000
 make test         # every test; the API's run on a throwaway local database
 make help         # every target

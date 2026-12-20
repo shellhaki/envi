@@ -1,0 +1,23 @@
+.content {
+  width: min(calc(100% - 32px), 720px);
+  margin-inline: auto;
+  padding-block: 48px 72px;
+  line-height: 1.65;
+}
+.content nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.content a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.content h1 {
+  font-size: clamp(28px, 5vw, 42px);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  margin-bottom: 16px;
+}
+.content h2 { margin: 28px 0 6px; font-size: 18px; font-weight: 600; }
+.content p { margin: 8px 0; color: var(--text-2); }

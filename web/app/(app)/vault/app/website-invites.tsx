@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, MailPlus } from "@/components/icons";
 import { api } from "@/lib/api";
@@ -11,7 +12,7 @@ export default function WebsiteInvites({ id }: { id: string }) {
   const resource = `/vault/websites/${encodeURIComponent(id)}/invites`;
   const [records, setRecords] = useState<Invite[]>();
   const [reason, setReason] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [revoke, setRevoke] = useState<Invite>();
   const active = useRef(false);
@@ -35,11 +36,11 @@ export default function WebsiteInvites({ id }: { id: string }) {
     const current = link.current?.value ?? url;
     try {
       await navigator.clipboard.writeText(current);
-      setFeedback("Portal link copied.");
+      notify("Portal link copied.");
     } catch {
       link.current?.focus();
       link.current?.select();
-      setFeedback("Select and copy the portal link.");
+      notify("Select and copy the portal link.", "error");
     }
   }
 
@@ -48,20 +49,19 @@ export default function WebsiteInvites({ id }: { id: string }) {
     active.current = true;
     setBusy(true);
     setReason("");
-    setFeedback("");
     let ok = false;
     try {
       if (method === "POST") {
         await api<Invite>(resource, { method, body: JSON.stringify({ email: value }) });
-        setFeedback("Invitation emailed.");
+        notify("Invitation emailed.");
       } else {
         await api(resource + "/" + encodeURIComponent(value), { method });
-        setFeedback("Client access revoked.");
+        notify("Client access revoked.");
         setRevoke(undefined);
       }
       ok = true;
     } catch (error) {
-      setReason(error instanceof Error ? error.message : "Could not update the invitation.");
+      notify(error instanceof Error ? error.message : "Could not update the invitation.", "error");
     } finally {
       try {
         setRecords(await api<Invite[]>(resource, { cache: "no-store" }));
@@ -98,7 +98,6 @@ export default function WebsiteInvites({ id }: { id: string }) {
         </div>
       </form>
       {reason && <p className="form-error" role="alert">{reason}</p>}
-      <div role="status" className="vw-website-notice">{feedback}</div>
       <h3>Invited contacts</h3>
       {!records ? (reason ? null : <p role="status">Loading invitations…</p>) : records.length ? <ul className="vw-invite-list">
         {records.map(record => <li key={record.id}>

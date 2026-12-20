@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, Eye, EyeOff, KeyRound } from "lucide-react";
 
@@ -20,7 +21,7 @@ function SharedLoginRow({ login, resource }: { login: SharedLogin; resource: str
   const [challenge, setChallenge] = useState<Challenge>();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const codeInput = useRef<HTMLInputElement>(null);
   const locked = useRef(false);
@@ -39,7 +40,6 @@ function SharedLoginRow({ login, resource }: { login: SharedLogin; resource: str
     setPassword("");
     setChallenge(undefined);
     setError("");
-    setNotice("");
     try {
       const data = await send<{ challenge: string }>(resource, { action: "login-code", login: login.id, purpose });
       setChallenge({ challenge: data.challenge, purpose });
@@ -81,7 +81,7 @@ function SharedLoginRow({ login, resource }: { login: SharedLogin; resource: str
         if (!document.hidden) setPassword(data.password);
       } else {
         if (!await clipboard) await navigator.clipboard.writeText(data.password);
-        setNotice("Sample password copied.");
+        notify("Sample password copied.");
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not complete that action. Try again.");
@@ -112,7 +112,6 @@ function SharedLoginRow({ login, resource }: { login: SharedLogin; resource: str
       </div>
     </form>}
     {error && <p className="handoff-error" role="alert">{error}</p>}
-    <div className="handoff-copy-status" role="status">{notice}</div>
   </li>;
 }
 

@@ -44,6 +44,15 @@ func agentTool[T any](server *mcp.Server, client agentToolClient, action, descri
 }
 
 func (client agentToolClient) call(ctx context.Context, action string, input any) ([]byte, error) {
+	if client.key == "" {
+		return nil, errors.New("ENVI_AGENT_KEY is missing. Add the agent key to the MCP client's secure environment and reconnect")
+	}
+	if !strings.HasPrefix(client.key, "envi_agent_") {
+		return nil, errors.New("ENVI_AGENT_KEY has the wrong format. Use the key issued for this Envi agent and reconnect")
+	}
+	if action == "whoami" {
+		input = map[string]int{"mcp_revision": agentMCPRevision}
+	}
 	body, err := json.Marshal(input)
 	if err != nil {
 		return nil, err
@@ -63,11 +72,46 @@ func (client agentToolClient) call(ctx context.Context, action string, input any
 	if err != nil || !json.Valid(data) {
 		return nil, errors.New("invalid Envi response")
 	}
+	if res.StatusCode == http.StatusForbidden {
+		switch action {
+		case "whoami":
+			return nil, errors.New("Envi rejected the agent key. Check the API URL and whether the agent is active or expired")
+		case "readiness", "placeholders":
+			return nil, errors.New("Environment unavailable to this agent. Check its ID and permissions with envi_connections")
+		case "runtime":
+			return nil, errors.New("Task access is unavailable. Check project task permissions and required approvals with envi_readiness")
+		}
+	}
+	if res.StatusCode == http.StatusBadRequest && action == "placeholders" {
+		return nil, errors.New(`Use 1–100 valid environment variable names, for example keys: ["DATABASE_URL"] or keys: [{"name":"DATABASE_URL"}]. Check environment ID, description (240 characters), how_to_get (480 characters) and optional (boolean)`)
+	}
 	if res.StatusCode >= 300 {
 		return nil, fmt.Errorf("Envi request failed (%d)", res.StatusCode)
 	}
 	return data, nil
 }
+
+// This is the Envi tool contract, independent of the MCP wire protocol and
+// the CLI release string (local builds always use dev-envii).
+const agentMCPRevision = 2
+
+const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
+
+func (client agentToolClient) instructions() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	data, err := client.call(ctx, "whoami", struct{}{})
+	var info struct {
+		MCP struct {
+			Instructions string `json:"instructions"`
+		} `json:"mcp"`
+	}
+	if err != nil || json.Unmarshal(data, &info) != nil || strings.TrimSpace(info.MCP.Instructions) == "" {
+		return fallbackInstructions
+	}
+	return info.MCP.Instructions
+}
+
 func (a App) agentMCP() int {
 	key := os.Getenv("ENVI_AGENT_KEY")
 	base := strings.TrimRight(os.Getenv("ENVI_API_URL"), "/")
@@ -75,18 +119,18 @@ func (a App) agentMCP() int {
 		base = DefaultAPIURL
 	}
 	u, err := url.Parse(base)
-	if !strings.HasPrefix(key, "envi_agent_") || err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1")) {
-		fmt.Fprintln(a.Err, "Set ENVI_AGENT_KEY and use an HTTPS ENVI_API_URL or localhost.")
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1")) {
+		fmt.Fprintln(a.Err, "ENVI_API_URL must be a valid HTTPS API origin or a loopback HTTP URL.")
 		return ExitConfig
 	}
 	client := agentToolClient{base, key, &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("redirect refused") }}}
-	s := mcp.NewServer(&mcp.Implementation{Name: "envi", Version: a.Version}, nil)
-	agentTool[struct{}](s, client, "whoami", "Show this agent and current scopes")
+	s := mcp.NewServer(&mcp.Implementation{Name: "envi", Version: a.Version}, &mcp.ServerOptions{Instructions: client.instructions()})
+	agentTool[struct{}](s, client, "whoami", "Verify identity, check mcp.update_available and follow mcp.instructions for this session")
 	agentTool[struct{}](s, client, "discover", "List grants, projects, environments, operations and permitted names")
-	agentTool[requestArgs](s, client, "request", "Ask the workspace owner for access")
+	agentTool[requestArgs](s, client, "request", "Send a short access request to the workspace owner. The owner must assign a named grant separately.")
 	agentTool[struct{}](s, client, "requests", "Check request decisions")
 	agentTool[grantArgs](s, client, "activity", "List recent actions for one grant")
-	agentTool[grantArgs](s, client, "use", "Check the configured service status without returning the credential")
+	agentTool[grantArgs](s, client, "use", "Check the configured service status using a grant ID with use permission from envi_discover")
 	agentTool[grantArgs](s, client, "read", "Reveal a raw value only when explicitly requested and authorized")
 	agentTool[grantArgs](s, client, "delete", "Delete the granted secret")
 	agentTool[writeArgs](s, client, "create", "Create a missing secret")

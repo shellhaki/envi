@@ -154,10 +154,25 @@ Full reference, including flags and exit codes: [docs.envisecrets.com/cli](https
 
 ## Development
 
-Postgres and Redis running locally, then:
+Install Go, Bun, Node.js, Python 3, PostgreSQL (including its server tools) and Redis on your PATH.
+Run `bun install` in both `server/` and `web/` once. Then run `make dev` from the repository root.
+
+Open [the local dashboard](http://localhost:3000/dashboard) and sign in as `dev@example.test`.
+The initial password is `DEV_PASSWORD` in the generated, git-ignored `.envi/dev/.dev.vars`.
+Use `envii auth` in a second terminal. The binary lives in `~/.local/bin`, uses its own session
+directory and always connects to the local API. Run `make dev-cli` again after editing Go code.
+
+The dashboard and API reload on save. Ctrl+C stops the stack. PostgreSQL on port 55432 keeps
+its data under `.envi/dev/`. New databases use `migrations/schema.sql` and later starts apply
+new numbered migrations. Redis on port 56379 is temporary. Keep the generated keys with the
+database. To enable agent endpoints, add `ENVI_AGENT_ENDPOINTS` to the dev vars file and restart.
+The local self-hosted profile uses password login with billing and external email off.
+It does not need the root `.env`, Worker credentials or a running database service.
 
 ```bash
-make dev-api      # API on :8080
+make dev          # hot reload, local data and the envii CLI
+make dev-cli      # rebuild ~/.local/bin/envii only
+make dev-api      # API on :8080 with isolated PostgreSQL and Redis
 make dev-web      # site on localhost:3000, docs on docs.localhost:3000
 make test         # every test; the API's run on a throwaway local database
 make cli          # build the CLI

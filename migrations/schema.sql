@@ -26,6 +26,7 @@ CREATE TABLE users (
   -- the account key (which a passwordless session does not hold).
   totp_login_sealed   bytea,
   -- Whether a device that passed every sign-in step may skip the authenticator code for 30 days.
+  auto_approve_agent_tasks boolean NOT NULL DEFAULT true,
   remember_devices    boolean NOT NULL DEFAULT false
 );
 
@@ -774,6 +775,8 @@ CREATE TABLE agent_placeholders (
  environment_id uuid NOT NULL REFERENCES environments(id) ON DELETE CASCADE,
  key_name text NOT NULL,
  description text NOT NULL,
+ optional boolean NOT NULL DEFAULT false,
+ how_to_get text NOT NULL DEFAULT '',
  recipient bytea,
  sealed_value bytea,
  version_id uuid REFERENCES secret_versions(id) ON DELETE SET NULL,

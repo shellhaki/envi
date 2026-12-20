@@ -3,18 +3,30 @@ CLI_PKG    = shellhaki/envi/internal/cli
 CLI_ENV    ?= $(if $(CI),file,envi)
 CLI_ORIGIN ?= cli
 
-.PHONY: help dev-api dev-ui dev-worker test test-api test-install test-web test-cli \
+.PHONY: help dev dev-api dev-web dev-ui dev-cli envii dev-worker test test-api test-install test-web test-cli \
 	secrets deploy deploy-api deploy-install deploy-web logs cli cli-env cli-ldflags db db-migrate diagram \
 	release-patch release-minor release-major release-tag
 
 help: ## List every target
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-dev-api: ## Run the API on Bun with secrets from Envi
-	cd server && envi run -- bun run dev
+dev: dev-cli ## Build envii and start the local dashboard, API, PostgreSQL and Redis
+	@python3 scripts/dev.py all
 
-dev-web: ## Run the site: localhost:3000, docs on docs.localhost:3000
-	cd web && envi run -- bun run dev
+dev-api: ## Start the API with local dev data and hot reload
+	@python3 scripts/dev.py api
+
+dev-web: ## Start the local dashboard with hot reload
+	@python3 scripts/dev.py web
+
+dev-ui: dev-web
+
+dev-cli: ## Build the isolated local CLI at ~/.local/bin/envii
+	@mkdir -p "$(HOME)/.local/bin"
+	@cd cli && go build -ldflags "-X main.version=dev-envii" -o "$(HOME)/.local/bin/envii" ./cmd/envi
+	@echo "Built ~/.local/bin/envii (local API)"
+
+envii: dev-cli
 
 dev-worker: ## Run the API Worker locally against stand-ins for Neon and Upstash
 	docker compose -f server/test/worker/compose.yml up -d

@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/toast";
 import { Check, Copy, KeyRound, ShieldCheck } from "@/components/icons";
 import { useState } from "react";
 
@@ -15,6 +16,7 @@ const STEPS = (name: string) => [
 ];
 
 function CommandRow({ command }: { command: string }) {
+  const notify = useNotify();
   const [copied, setCopied] = useState(false);
   return (
     <div className="lp-row">
@@ -25,10 +27,11 @@ function CommandRow({ command }: { command: string }) {
         aria-label={"Copy: " + command}
         title="Copy command"
         onClick={() => {
-          void navigator.clipboard?.writeText(command).then(() => {
+          void Promise.resolve().then(() => navigator.clipboard.writeText(command)).then(() => {
             setCopied(true);
+            notify("Command copied");
             setTimeout(() => setCopied(false), 1600);
-          }).catch(() => {});
+          }).catch(() => notify("Could not copy the command.", "error"));
         }}
       >
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

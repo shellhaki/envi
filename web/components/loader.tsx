@@ -6,11 +6,6 @@ import { memo, useId } from "react";
  * yet and the wait deserves a centrepiece. It is the Envi mark itself: the
  * black bar draws once, then the three ember dots keep time until the content
  * lands. Static when the OS asks for reduced motion.
- *
- * Lists use skeletons instead (see Skeleton in the dashboard): a shape that
- * matches the content holds the layout still, so nothing jumps when the data
- * lands. Buttons use the small CSS `.spinner`, because this animation needs
- * room to read as anything but a smudge.
  */
 const DOT_DELAYS = ["0.15s", "0.3s", "0.45s"] as const;
 

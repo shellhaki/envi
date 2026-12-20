@@ -73,12 +73,15 @@ export async function connections(
       !b.keys.every(
         (k: Row) =>
           typeof k?.name === "string" &&
+          (k.optional === undefined || typeof k.optional === "boolean") &&
           /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(k.name) &&
           typeof (k.description ?? "") === "string" &&
-          (k.description ?? "").length <= 240,
+          (k.description ?? "").length <= 240 &&
+          (k.how_to_get === undefined ||
+            (typeof k.how_to_get === "string" && k.how_to_get.length <= 480)),
       )
     )
-      return invalid(c);
+      return fail(c, 400, "invalid", 'Send 1–100 keys as objects, for example {"name":"DATABASE_URL"}. Names must be environment variable identifiers. Optional fields are description (240 characters), how_to_get (480 characters), and optional (boolean).');
     const recipient =
       conn.runtime && typeof b.recipient === "string"
         ? Buffer.from(b.recipient, "base64")
@@ -86,18 +89,48 @@ export async function connections(
     if (recipient && recipient.length !== 32) return invalid(c);
     for (const k of b.keys)
       await tx.exec(
-        `INSERT INTO agent_placeholders(connection_id,environment_id,key_name,description,recipient) VALUES($1,$2,$3,$4,$5) ON CONFLICT(connection_id,environment_id,key_name) DO UPDATE SET id=gen_random_uuid(),recipient=excluded.recipient,sealed_value=NULL,version_id=NULL WHERE excluded.recipient IS NOT NULL AND agent_placeholders.recipient IS DISTINCT FROM excluded.recipient`,
-        [conn.id, env, k.name, k.description ?? "", recipient],
+        `INSERT INTO agent_placeholders AS h
+           (connection_id,environment_id,key_name,description,recipient,optional,how_to_get)
+         VALUES($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT(connection_id,environment_id,key_name) DO UPDATE SET
+           optional=excluded.optional,
+           description=coalesce(nullif(excluded.description,''),h.description),
+           how_to_get=coalesce(nullif(excluded.how_to_get,''),h.how_to_get),
+           recipient=coalesce(excluded.recipient,h.recipient),
+           id=CASE WHEN excluded.recipient IS NOT NULL AND h.recipient IS DISTINCT FROM excluded.recipient
+                   THEN gen_random_uuid() ELSE h.id END,
+           sealed_value=CASE WHEN excluded.recipient IS NOT NULL AND h.recipient IS DISTINCT FROM excluded.recipient
+                             THEN NULL ELSE h.sealed_value END,
+           version_id=CASE WHEN excluded.recipient IS NOT NULL AND h.recipient IS DISTINCT FROM excluded.recipient
+                           THEN NULL ELSE h.version_id END`,
+        [conn.id, env, k.name, k.description?.trim() ?? "", recipient, k.optional ?? false, k.how_to_get?.trim() ?? ""],
       );
     await audit(env);
   }
   const rows = await tx.query(
-    `SELECT h.key_name name,s.id IS NOT NULL filled,h.sealed_value,h.recipient,h.version_id=s.current_version_id current_version FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=$1 AND h.environment_id=$2 ORDER BY h.key_name`,
+    `SELECT h.key_name name,h.optional,h.description,h.how_to_get,
+            s.id IS NOT NULL filled,h.sealed_value,h.recipient,
+            h.version_id=s.current_version_id current_version,
+            v.created_at last_set_at,v.created_by last_set_by,s.rotated_at last_rotated_at,
+            CASE WHEN s.rotate_enabled THEN s.rotate_interval_days END rotation_interval_days
+       FROM agent_placeholders h
+       LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
+       LEFT JOIN secret_versions v ON v.id=s.current_version_id
+       WHERE h.connection_id=$1 AND h.environment_id=$2 ORDER BY h.key_name`,
     [conn.id, env],
   );
   const keys = rows.map((r) => ({
     name: r.name,
+    optional: r.optional,
     filled: r.filled,
+    description: r.description,
+    how_to_get: r.how_to_get,
+    metadata: r.filled ? {
+      last_set_at: r.last_set_at,
+      last_set_by: r.last_set_by,
+      last_rotated_at: r.last_rotated_at,
+      rotation_interval_days: r.rotation_interval_days,
+    } : null,
     runnable: !!(
       conn.runtime &&
       r.current_version &&
@@ -106,11 +139,11 @@ export async function connections(
     ),
   }));
   if (action === "runtime") {
-    if (!conn.runtime || !keys.length || keys.some((k) => !k.runnable))
+    if (!conn.runtime || !keys.length || keys.some((k) => !k.optional && !k.runnable))
       return denied(c);
     await audit(env);
     return c.json({
-      boxes: rows.map((r) => ({
+      boxes: rows.filter((_, i) => keys[i].runnable).map((r) => ({
         name: r.name,
         box: r.sealed_value.toString("base64"),
       })),
@@ -118,7 +151,12 @@ export async function connections(
   }
   return c.json({
     keys,
-    ready: keys.length > 0 && keys.every((k) => k.filled),
+    ready: keys.length > 0 && keys.every((k) => k.optional || k.filled),
+    runtime_allowed: conn.runtime,
+    runtime_ready: conn.runtime && keys.length > 0 && keys.every((k) => k.optional || k.runnable),
+    missing_required: keys.filter((k) => !k.optional && !k.filled).map((k) => k.name),
+    blocked_required: keys.filter((k) => !k.optional && !k.runnable).map((k) => k.name),
+    inventory: keys.length ? "agent_requests" : "no_requests_declared",
   });
 }
 
@@ -133,11 +171,11 @@ export async function pending(c: Ctx) {
     return denied(c);
   }
   const rows = await deps.db.query(
-    `SELECT h.id,h.key_name,h.description,a.name agent,ac.runtime AND h.recipient IS NOT NULL runtime,s.id IS NOT NULL filled,
+    `SELECT h.id,h.key_name,h.description,h.how_to_get,h.optional,a.name agent,ac.runtime AND h.recipient IS NOT NULL runtime,s.id IS NOT NULL filled,
  coalesce(h.version_id=s.current_version_id AND h.sealed_value IS NOT NULL,false) authorized
  FROM agent_placeholders h JOIN agent_connections ac ON ac.id=h.connection_id JOIN agents a ON a.id=ac.agent_id JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
  LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
- WHERE e.id=$1 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) ORDER BY h.created_at`,
+ WHERE e.id=$1 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) ORDER BY h.optional,h.created_at`,
     [env],
   );
   return c.json(rows);
@@ -167,7 +205,7 @@ export async function fill(c: Ctx) {
     );
     return await deps.db.transaction(async (tx) => {
       const h = await tx.one(
-        `SELECT h.*,a.id agent,ac.runtime,e.encryption,e.key_version FROM agent_placeholders h JOIN agent_connections ac ON ac.id=h.connection_id JOIN agents a ON a.id=ac.agent_id JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id WHERE h.id=$1 AND e.id=$2 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) FOR UPDATE OF a,e,h`,
+        `SELECT h.*,a.id agent,ac.runtime,e.encryption,e.key_version FROM agent_placeholders h JOIN agent_connections ac ON ac.id=h.connection_id JOIN agents a ON a.id=ac.agent_id JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id WHERE h.id=$1 AND e.id=$2 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) FOR UPDATE OF a,ac,e,h`,
         [b.id, env],
       );
       if (
@@ -200,8 +238,11 @@ export async function fill(c: Ctx) {
         );
         await writeVersion(tx, cipher, user, env, h.key_name, value);
       }
+      // Never infer consent for an existing value or a replacement session.
+      const autoApprove = !current && b.runtime === "default" && h.runtime && h.recipient &&
+        (await tx.one("SELECT auto_approve_agent_tasks FROM users WHERE id=$1", [user]))?.auto_approve_agent_tasks;
       const box =
-        b.runtime === true
+        b.runtime === true || autoApprove
           ? Buffer.from(
               await seal(
                 h.recipient,

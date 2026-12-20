@@ -1,4 +1,6 @@
 "use client";
+import { useConfirmation } from "@/components/confirmation";
+import { useNotify } from "@/components/toast";
 import { useRouter } from "next/navigation";
 import { FormEvent, useRef, useState } from "react";
 import { Plus, Trash2, X } from "@/components/icons";
@@ -57,7 +59,8 @@ export default function Expenses({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState("");
+  const ask = useConfirmation();
+  const notify = useNotify();
   // One idempotency key per opening of the form, minted when it opens and
   // reused only by retries of that same submission (mirroring announce.tsx),
   // so a lost response cannot turn a retry into a second identical expense.
@@ -119,13 +122,16 @@ export default function Expenses({
   }
 
   async function remove(id: string, label: string) {
-    if (!confirm(`Delete the ${label} expense?`)) return;
+    if (!await ask({
+      title: `Delete the ${label} expense?`,
+      description: "This removes the expense from your records and changes the reported total.",
+      action: "Delete expense",
+    })) return;
     setDeletingId(id);
-    setDeleteError("");
     const response = await fetch(`/api/envi/admin/expenses/${id}`, { method: "DELETE" }).catch(() => null);
     setDeletingId(null);
     if (!response?.ok) {
-      setDeleteError("Could not delete that expense. Try again.");
+      notify("Could not delete that expense. Try again.", "error");
       return;
     }
     router.refresh();
@@ -212,7 +218,6 @@ export default function Expenses({
         </div>
       )}
 
-      {deleteError && <p role="alert" className="form-error admin-delete-error">{deleteError}</p>}
 
       {recent.length > 0 && (
         <table className="data-table admin-expense-table">

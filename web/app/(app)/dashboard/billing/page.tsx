@@ -95,6 +95,7 @@ export default function BillingPage() {
         loading={loading}
         error={error}
         payError={payError}
+        onDismissPayError={() => setPayError("")}
         payingId={payingId}
         onRetry={() => void load()}
         onPay={(invoice) => void pay(invoice)}

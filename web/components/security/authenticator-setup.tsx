@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "@/components/icons";
 import { renderSVG } from "uqr";
@@ -20,7 +21,8 @@ export default function AuthenticatorSetup({ onDone, start, confirm }: {
   const submittingRef = useRef(false);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false); const [copyFailed, setCopyFailed] = useState(false);
+  const notify = useNotify();
+  const [copied, setCopied] = useState(false);
 
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
@@ -49,13 +51,13 @@ export default function AuthenticatorSetup({ onDone, start, confirm }: {
     if (!setup) return;
     try {
       await navigator.clipboard.writeText(setup.secret);
-      setCopyFailed(false);
       setCopied(true);
+      notify("Setup key copied");
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
-      setCopyFailed(true);
+      notify("Copy failed. Select the text and copy it manually.", "error");
     }
   }
 
@@ -86,9 +88,8 @@ export default function AuthenticatorSetup({ onDone, start, confirm }: {
     </div>
     <div className="setup-key">
       <code>{key}</code>
-      <button type="button" className="button ghost" onClick={copyKey}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}<span aria-live="polite">{copied ? "Copied" : copyFailed ? "Copy failed" : "Copy key"}</span></button>
+      <button type="button" className="button ghost" onClick={copyKey}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}<span aria-live="polite">{copied ? "Copied" : "Copy key"}</span></button>
     </div>
-    {copyFailed && <p className="form-error" role="alert">Select the key above and press Cmd/Ctrl+C.</p>}
     <CodeInput value={code} onChange={setCode} onComplete={confirmCode} disabled={busy} errorId="code-error" invalid={!!error} />
     {error && <p className="form-error" role="alert" id="code-error">{error}</p>}
     <button type="button" className="button primary large" disabled={busy || code.length !== 6} onClick={() => confirmCode(code)}>{busy ? "Checking..." : "Turn on two-step sign-in"}{busy && <span className="spinner" />}</button>

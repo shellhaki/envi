@@ -1,17 +1,19 @@
 "use client";
+import { useConfirmation } from "@/components/confirmation";
+import NavIndicator from "@/components/nav-indicator";
+import PageLoader from "@/components/page-loader";
 import RefreshButton from "@/components/refresh-button";
 import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "@/components/icons";
 import { ClipboardEvent, FormEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Brand from "@/components/brand";
-import ThemeToggle from "@/components/theme-toggle";
 import SecretRequests from "./secret-requests";
 import Palette, { type PaletteSource } from "./palette";
 import Overview from "./overview";
 import LocalProjectPanel from "./local-project";
 import Select from "@/components/select";
-import Toast from "@/components/toast";
+import Toast, { useNotify } from "@/components/toast";
 import { leave } from "@/lib/sheet";
 import { shouldOpenPalette } from "@/lib/shortcuts";
 import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
@@ -118,13 +120,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
   const [events, setEvents] = useState<Event[]>([]);
   // Overview-only data: org-wide recent activity, and secret totals counted
   // from each project's key names (never values).
-  const [overviewEvents, setOverviewEvents] = useState<Event[]>([]);
+  const [overviewEvents, setOverviewEvents] = useState<Event[] | null>(null);
   const [overviewSecretCount, setOverviewSecretCount] = useState<number | null>(null);
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   // Open access requests on every project you manage, not only the selected one.
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const ask = useConfirmation();
+  const notify = useNotify();
   const [query, setQuery] = useState("");
   // Overview library: finding a project by name.
   const [projectQuery, setProjectQuery] = useState("");
@@ -357,7 +360,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     const seq = ++secretsSeqRef.current;
     const isCurrent = () => seq === secretsSeqRef.current && isCurrentContext(envId, projectId);
     setLoadingSecrets(true);
-    // Clear the previous environment's snapshot up front: the skeleton covers
+    // Clear the previous environment's snapshot up front: the loader covers
     // the load, and a failure must never leave the old env's keys (or a
     // copyable "all") sitting under the new env's name.
     setSnap({ values: {}, revision: 0 });
@@ -479,18 +482,22 @@ export default function Workspace({ name, instance = false, admin = false, navig
       if (!isCurrentContext(envId, projectId)) return;
       setRotations((prev) => ({ ...prev, [k]: next }));
       setRotationFailed((prev) => prev.filter((f) => f !== k));
-      setNotice(next.enabled ? `Rotation on for ${k}, every ${next.interval_days} days.` : `Rotation off for ${k}.`);
+      notify(next.enabled ? `Rotation on for ${k}, every ${next.interval_days} days.` : `Rotation off for ${k}.`);
     } catch (e) {
       rotationCacheRef.current.set(envId + "\0" + k, current);
       if (!isCurrentContext(envId, projectId)) return;
       setRotations((prev) => ({ ...prev, [k]: current }));
       setError((e as Error).message);
     } finally { markRotationBusy(k, false); }
-  }, [isCurrentContext, markRotationBusy]);
+  }, [isCurrentContext, markRotationBusy, notify]);
   const rotateNow = useCallback(async (k: string) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
-    if (!confirm(`Replace ${k} with a fresh random value now?`)) return;
+    if (!await ask({
+      title: `Rotate ${k}?`,
+      description: `A new random value will replace this secret in ${envObj.Name}. Services using the old value may need updating.`,
+      action: "Rotate secret", tone: "warning",
+    }) || envRef.current?.ID !== envObj.ID) return;
     const envId = envObj.ID;
     const projectId = projectRef.current?.ID;
     markRotationBusy(k, true);
@@ -500,9 +507,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
       const fresh = await api<Snap>(`/environments/${envId}/secrets/snapshot`);
       if (!isCurrentContext(envId, projectId)) return;
       setSnap({ values: fresh?.values ?? {}, revision: x.revision });
-      setNotice(`Rotated ${k}.`);
+      notify(`Rotated ${k}.`);
     } catch (e) { if (isCurrentContext(envId, projectId)) setError((e as Error).message); } finally { markRotationBusy(k, false); }
-  }, [isCurrentContext, markRotationBusy]);
+  }, [ask, isCurrentContext, markRotationBusy, notify]);
 
   const loadEvents = useCallback(() => {
     if (!project) { eventsSeqRef.current++; setEvents([]); setLoadingEvents(false); return; }
@@ -566,7 +573,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     try {
       await api(`/access-requests/${r.id}/${approve ? "approve" : "deny"}`, { method: "POST", body: JSON.stringify(approve ? { permission } : {}) });
       setRequests((prev) => prev.filter((x) => x.id !== r.id));
-      setNotice(approve ? `${r.email} has ${permission} access to ${r.project_name}.` : `Declined ${r.email}'s request.`);
+      notify(approve ? `${r.email} has ${permission} access to ${r.project_name}.` : `Declined ${r.email}'s request.`);
       if (approve && project?.ID === r.project_id) loadCollaborators();
     } catch (e) { setError((e as Error).message); }
   }
@@ -585,7 +592,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     if (myOrg) {
       api<Event[]>("/orgs/" + myOrg + "/audit-events?limit=8")
         .then((x) => { if (live) setOverviewEvents(x); })
-        .catch(() => {});
+        .catch(() => { if (live) setOverviewEvents([]); });
     }
     return () => { live = false; };
   }, [page, myOrg, ownRoute]);
@@ -615,7 +622,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
   async function deleteEnvironment(e: Env) {
     await api(`/environments/${e.ID}`, { method: "DELETE" });
     setDeletingEnv(undefined);
-    setNotice(`Deleted environment ${e.Name}.`);
+    notify(`Deleted environment ${e.Name}.`);
     // Fall back to the default (first created) environment.
     setEnv(undefined);
     await loadEnv();
@@ -624,17 +631,25 @@ export default function Workspace({ name, instance = false, admin = false, navig
   async function deleteProject(p: Project) {
     await api(`/projects/${p.ID}`, { method: "DELETE" });
     setDeleting(undefined);
-    setNotice(`Deleted ${p.Name}.`);
+    notify(`Deleted ${p.Name}.`);
     await loadProjects();
   }
 
   async function revokeCollaborator(c: Collaborator) {
-    if (!project || !confirm(c.status === "pending" ? `Cancel the invitation to ${c.email}?` : `Remove ${c.email}'s access?`)) return;
+    if (!project || !await ask(c.status === "pending" ? {
+      title: "Cancel invitation?",
+      description: `${c.email} will no longer be able to use this invitation to join ${project.Name}.`,
+      action: "Cancel invitation",
+    } : {
+      title: "Remove access?",
+      description: `Remove this access grant for ${c.email} in ${project.Name}.`,
+      action: "Remove access",
+    })) return;
     try {
       const path = c.status === "pending" ? `/projects/${project.ID}/invitations/${c.id}` : `/projects/${project.ID}/collaborators/${c.id}`;
       await api(path, { method: "DELETE" });
       setCollaborators((prev) => prev.filter((x) => x.id !== c.id));
-      setNotice(c.status === "pending" ? `Cancelled the invitation to ${c.email}.` : `Removed ${c.email}'s access.`);
+      notify(c.status === "pending" ? `Cancelled the invitation to ${c.email}.` : `Removed ${c.email}'s access.`);
     } catch (e) { setError((e as Error).message); }
   }
 
@@ -681,7 +696,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
         setProject(created);
         router.push("/dashboard/secrets");
       }
-      setNotice(`Created project ${data.name}.`);
+      notify(`Created project ${data.name}.`);
     }
     if (type === "secret" && env) {
       const envId = env.ID;
@@ -691,7 +706,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       const x = await api<{ revision: number }>(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
       if (!isCurrentContext(envId, projectId)) return;
       setSnap({ values, revision: x.revision });
-      setNotice(`${existed ? "Updated" : "Added"} ${data.key}.`);
+      notify(`${existed ? "Updated" : "Added"} ${data.key}.`);
     }
     if (type === "environment" && project) {
       const pid = project.ID;
@@ -699,7 +714,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       await loadEnv();
       if (!isCurrentContext(undefined, pid)) return;
       setEnv(created);
-      setNotice(`Created environment ${created.Name}.`);
+      notify(`Created environment ${created.Name}.`);
     }
     if (type === "share") {
       // No environment loaded means nowhere to invite into: say so in the
@@ -721,7 +736,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       if (!isCurrentContext(envId, projectId)) return;
       loadCollaborators();
       if (failed.length) throw new Error(sent.length ? `Invitation sent to ${sent.join(", ")}; failed for ${failed.join(", ")}` : `Failed for ${failed.join(", ")}`);
-      setNotice(emails.length > 1 ? `Invitations sent to ${emails.length} addresses.` : `Invitation sent to ${emails[0]}. They can accept it even without an existing account.`);
+      notify(emails.length > 1 ? `Invitations sent to ${emails.length} addresses.` : `Invitation sent to ${emails[0]}. They can accept it even without an existing account.`);
     }
     leave(() => { setModal(undefined); })();
   }
@@ -738,7 +753,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     const x = await api<{ revision: number }>(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
     if (!isCurrentContext(envId, projectId)) return;
     setSnap({ values, revision: x.revision });
-    setNotice(`${verb} ${count} secret${count > 1 ? "s" : ""} in ${project?.Name ?? "project"}.`);
+    notify(`${verb} ${count} secret${count > 1 ? "s" : ""} in ${project?.Name ?? "project"}.`);
   }
   // saveToEnvs writes the same secrets to every selected environment, one
   // snapshot at a time. It names where it stopped when one fails halfway, so
@@ -760,7 +775,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       }
     }
     if (startEnvId && envIds.includes(startEnvId) && isCurrentContext(startEnvId, startProjectId)) void loadSecrets();
-    setNotice(`Saved ${count} secret${count > 1 ? "s" : ""} to ${saved.join(", ")}.`);
+    notify(`Saved ${count} secret${count > 1 ? "s" : ""} to ${saved.join(", ")}.`);
   }
   async function onDrop(e: React.DragEvent) {
     e.preventDefault();
@@ -797,7 +812,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       const x = await api<{ revision: number }>(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: previous.revision }) });
       if (!isCurrentContext(envId, projectId)) return;
       setSnap({ values, revision: x.revision });
-      setNotice(`Updated ${k}.`);
+      notify(`Updated ${k}.`);
     } catch (e) {
       if (!isCurrentContext(envId, projectId)) return;
       // A 409 means the snapshot moved under us: resync to the fresh revision
@@ -807,7 +822,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       else setSnap(previous);
       setInlineKey(k); setError((e as Error).message); return;
     } finally { savingInlineRef.current = false; }
-  }, [isCurrentContext, loadSecrets]);
+  }, [isCurrentContext, loadSecrets, notify]);
   // quickAdd saves the quick-add row; pasting several .env lines opens the
   // import panel with them prefilled instead.
   async function quickAdd() {
@@ -825,7 +840,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       const x = await api<{ revision: number }>(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision }) });
       if (!isCurrentContext(envId, projectId)) return;
       setSnap({ values, revision: x.revision });
-      setNotice(`Added ${key}.`);
+      notify(`Added ${key}.`);
       setQuickKey(""); setQuickValue("");
     } catch (e) {
       if (!isCurrentContext(envId, projectId)) return;
@@ -868,7 +883,8 @@ export default function Workspace({ name, instance = false, admin = false, navig
       return;
     }
     if (!isCurrentContext(envId, projectId)) return;
-  }, [isCurrentContext]);
+    notify("Secret value copied");
+  }, [isCurrentContext, notify]);
 
   // copyAll puts the whole environment on the clipboard as .env text, which is
   // the format Vercel, Netlify, Render and Fly all accept pasted in bulk. It
@@ -885,7 +901,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     try {
       await navigator.clipboard.writeText(formatDotenv(values) + "\n");
       if (!isCurrentContext(envId, projectId)) return;
-      setNotice(`Copied ${count} secret${count > 1 ? "s" : ""} as .env. Paste them into your deployment platform.`);
+      notify(`Copied ${count} secret${count > 1 ? "s" : ""} as .env. Paste them into your deployment platform.`);
     } catch {
       if (copiedAllTimerRef.current) clearTimeout(copiedAllTimerRef.current);
       if (isCurrentContext(envId, projectId)) { setCopiedAll(false); setError("Your browser blocked the clipboard. Copy the values one at a time instead."); }
@@ -907,10 +923,15 @@ export default function Workspace({ name, instance = false, admin = false, navig
       return;
     }
     if (!isCurrentContext(envId, projectId)) return;
-  }, [isCurrentContext]);
+    notify("Secret name copied");
+  }, [isCurrentContext, notify]);
   const removeKey = useCallback(async (k: string) => {
     const envObj = envRef.current;
-    if (!envObj || !confirm(`Delete ${k}?`)) return;
+    if (!envObj || !await ask({
+      title: `Delete ${k}?`,
+      description: `This removes the secret from ${envObj.Name}. Apps that depend on it may stop working.`,
+      action: "Delete secret",
+    }) || envRef.current?.ID !== envObj.ID) return;
     const envId = envObj.ID;
     const projectId = projectRef.current?.ID;
     const previous = snapRef.current;
@@ -922,14 +943,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
     try {
       await api(`/environments/${envId}/secrets/${encodeURIComponent(k)}`, { method: "DELETE" });
       if (!isCurrentContext(envId, projectId)) return;
-      loadSecrets(); setNotice(`Deleted ${k}.`);
+      loadSecrets(); notify(`Deleted ${k}.`);
     } catch (e) {
       if (!isCurrentContext(envId, projectId)) return;
       if ((e as Error & { status?: number }).status === 409) loadSecrets();
       else setSnap(previous);
       setError((e as Error).message);
     }
-  }, [isCurrentContext, loadSecrets]);
+  }, [ask, isCurrentContext, loadSecrets, notify]);
 
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const onPaletteGo = useCallback((path: string) => router.push(path), [router]);
@@ -971,7 +992,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
       <Search /><span>Quick search</span><kbd aria-hidden="true">⌘ / Ctrl K</kbd>
     </button>}
-    <ThemeToggle />
+
   </header>;
 
   if (ownRoute) return <>{header}{children}</>;
@@ -1015,15 +1036,13 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </>}
 
     {inProject && project && <nav className="project-tabs" aria-label="Project sections">
+      <NavIndicator />
       {PROJECT_TABS.map((t) => <Link key={t.path} href={t.path} className={page === t.page ? "active" : undefined} aria-current={page === t.page ? "page" : undefined}>{t.label}</Link>)}
     </nav>}
 
-    <div className="toast-stack">
-      {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
-      {notice && <Toast key={"n" + notice} kind="notice" message={notice} onClose={() => setNotice("")} />}
-    </div>
+    {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
 
-    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={overviewSecretCount} events={overviewEvents} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }} />}
+    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={overviewSecretCount} events={myOrg ? overviewEvents : []} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }} />}
     {!inProject && page === "projects" && <>
       <div className="library-bar">
         <div className="library-heading">
@@ -1038,7 +1057,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
           <button className="icon-button" aria-label="List view" title="List view" aria-pressed={listView} onClick={() => setListView(true)}><List /></button>
         </div>
       </div>
-      {loadingProjects ? <div className="project-grid">{[0, 1, 2].map((i) => <div key={i} className="project-card skeleton-card"><span className="skeleton" /><span className="skeleton" /></div>)}</div>
+      {loadingProjects ? <PageLoader label="Loading projects" />
         : visibleProjects.length ? <>{projectsError && <StaleError title="Couldn't load projects" message={projectsError} onRetry={() => void loadProjects()} />}<div className={listView ? "project-grid project-list" : "project-grid"}>
           {visibleProjects.map((p) => {
             const deletable = p.OrgID === myOrg;
@@ -1096,7 +1115,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
         </div>
       </div>
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
-      {contextLoading || loadingSecrets ? <Skeleton rows={6} label="Loading secrets" /> : keys.length ? <div className="data-table secrets-table">
+      {contextLoading || loadingSecrets ? <PageLoader label="Loading secrets" /> : keys.length ? <div className="data-table secrets-table">
         <div className="thead"><span>Key</span><span>Value</span><span>Rotation</span><span /></div>
         {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onRotate={rotateNow} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
         {keys.length > visibleSecrets && <div className="trow show-more-row"><span>{keys.length - visibleSecrets} more key{keys.length - visibleSecrets === 1 ? "" : "s"}</span><span><button className="button secondary" onClick={() => setVisibleSecrets((n) => n + 100)}>Show more</button></span><span /><span /></div>}
@@ -1129,7 +1148,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </section>}
 
     {page === "sharing" && <section className="plain-section">
-      {contextLoading || loadingCollaborators ? <Skeleton rows={3} label="Loading collaborators" /> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ? <div className="data-table access-table">
+      {contextLoading || loadingCollaborators ? <PageLoader label="Loading collaborators" /> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ? <div className="data-table access-table">
         <div className="thead"><span>Collaborator</span><span>Role</span><span>Project access</span><span /></div>
         {collaborators.map((c) => <div className="trow" key={c.id}>
           <span>{c.email}</span>
@@ -1151,7 +1170,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </section>}
 
     {page === "activity" && <section className="panel">
-      {eventsPending ? <Skeleton rows={6} label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+      {eventsPending ? <PageLoader label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
     </section>}
 
     {page === "insights" && <>
@@ -1168,7 +1187,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       </div>
       <section className="panel">
         <div className="panel-head"><h2>Recent changes</h2><Link className="button ghost" href="/dashboard/activity">Audit log<ArrowRight /></Link></div>
-        {eventsPending ? <Skeleton rows={4} label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+        {eventsPending ? <PageLoader label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
       </section>
     </>}
 
@@ -1284,15 +1303,8 @@ function Empty({ icon, title, text, action }: { icon: React.ReactNode; title: st
 
 // Placeholder rows shaped like the content they stand in for, so the page
 // reads as "arriving" rather than stalled, and nothing shifts when it lands.
-function Skeleton({ rows, label }: { rows: number; label: string }) {
-  return <div className="skeleton-list" role="status" aria-live="polite">
-    <span className="sr-only">{label}</span>
-    {Array.from({ length: rows }, (_, i) => <div className="skeleton-row" key={i}><span className="skeleton" /><span className="skeleton" /></div>)}
-  </div>;
-}
-
 function Stat({ icon, label, value, loading, action }: { icon: React.ReactNode; label: string; value: React.ReactNode; loading: boolean; action?: React.ReactNode }) {
-  return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <span className="skeleton stat-skeleton" /> : <><strong>{value}</strong>{action}</>}</div>;
+  return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <PageLoader compact label={`Loading ${label}`} /> : <><strong>{value}</strong>{action}</>}</div>;
 }
 
 function Timeline({ events }: { events: Event[] }) {
@@ -1477,9 +1489,14 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   async function readDroppedFile(file?: File | null) { if (!file) return; setFileName(file.name); setFileText(await file.text()); }
   function remove(k: string) { setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
   function edit(k: string) { setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
-  function tryClose() {
+  const confirmDiscard = useConfirmation();
+  async function tryClose() {
     if (busy) return;
-    if ((count || typed) && !window.confirm("Discard the secrets you haven't saved?")) return;
+    if ((count || typed) && !await confirmDiscard({
+      title: "Discard unsaved secrets?",
+      description: "Your draft will be lost. Saved secrets will stay unchanged.",
+      action: "Discard draft",
+    })) return;
     close();
   }
   const onDialogKeyDown = useDialogA11y(formRef, tryClose);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Copy, Eye, EyeOff, FileText, KeyRound, LockKeyhole, Trash2 } from "@/components/icons";
 import { api } from "@/lib/api";
@@ -11,8 +12,7 @@ export default function PersonalItem({ item, onBack, onRemove, itemsUrl = person
   const [detail, setDetail] = useState<PersonalDetail>();
   const [password, setPassword] = useState("");
   const [loadError, setLoadError] = useState(false);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -40,8 +40,6 @@ export default function PersonalItem({ item, onBack, onRemove, itemsUrl = person
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setError("");
-    setStatus("");
     const result = api<{ password: string }>(path + "/reveal", { method: "POST", signal: controller.signal });
     let clipboard: Promise<boolean> | null = null;
     // Start the clipboard write in the user gesture on browsers that support a deferred item.
@@ -64,12 +62,12 @@ export default function PersonalItem({ item, onBack, onRemove, itemsUrl = person
         if (!document.hidden) setPassword(value.password);
       } else {
         if (!await clipboard && !controller.signal.aborted) await navigator.clipboard.writeText(value.password);
-        if (!controller.signal.aborted) setStatus("Sample password copied.");
+        if (!controller.signal.aborted) notify("Sample password copied.");
       }
     } catch {
-      if (!controller.signal.aborted) setError(action === "copy"
+      if (!controller.signal.aborted) notify(action === "copy"
         ? "Could not copy the sample password. Reveal it to copy manually."
-        : "Could not reveal the sample password.");
+        : "Could not reveal the sample password.", "error");
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -81,12 +79,11 @@ export default function PersonalItem({ item, onBack, onRemove, itemsUrl = person
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
-    setError("");
     try {
       await api(path, { method: "DELETE", signal: controller.signal });
       if (!controller.signal.aborted) onRemove?.(item.id);
     } catch {
-      if (!controller.signal.aborted) setError("Could not remove the sample.");
+      if (!controller.signal.aborted) notify("Could not remove the sample.", "error");
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -130,7 +127,5 @@ export default function PersonalItem({ item, onBack, onRemove, itemsUrl = person
         </> : <button type="button" className="button ghost" onClick={() => setConfirmRemove(true)} disabled={busy}><Trash2 aria-hidden="true" />Remove</button>}
       </footer>}
     </> : <p role="status">Opening sample…</p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="vp-feedback" role="status">{status}</div>
   </section>;
 }

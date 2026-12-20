@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, Plus, Trash2 } from "@/components/icons";
 import Select from "@/components/select";
 import Sheet from "@/components/sheet";
-import Toast from "@/components/toast";
+import Toast, { useNotify } from "@/components/toast";
 import { api } from "@/lib/api";
 import { leave } from "@/lib/sheet";
 
@@ -53,7 +53,7 @@ export default function ApiKeys() {
   const [permission, setPermission] = useState("read");
   const [days, setDays] = useState("90");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const [loadError, setLoadError] = useState("");
   const [pendingRevoke, setPendingRevoke] = useState<ApiKey>();
   const revealRef = useRef<HTMLDivElement>(null);
@@ -145,7 +145,7 @@ export default function ApiKeys() {
       // load() below unmounts this key's Revoke button, so Sheet cannot
       // restore focus to it; land on the stable New API key button instead.
       requestAnimationFrame(() => newKeyRef.current?.focus());
-      setNotice(`Revoked ${key.name}. Anything signed in with it is signed out.`);
+      notify(`Revoked ${key.name}. Anything signed in with it is signed out.`);
       load();
     } catch (e) {
       setPendingRevoke(undefined);
@@ -158,6 +158,7 @@ export default function ApiKeys() {
   async function copy(secret: string) {
     try {
       await navigator.clipboard.writeText(secret);
+      notify("API key copied");
       setCopied(true);
       if (copyTimer.current) clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(false), 1600);
@@ -294,10 +295,7 @@ export default function ApiKeys() {
         </Sheet>
       )}
 
-      <div className="toast-stack">
-        {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
-        {notice && <Toast key={"n" + notice} kind="notice" message={notice} onClose={() => setNotice("")} />}
-      </div>
+      {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
     </>
   );
 }

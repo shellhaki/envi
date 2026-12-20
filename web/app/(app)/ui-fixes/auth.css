@@ -10,7 +10,6 @@
 .auth-body>small{color:var(--muted);font-size:12px}
 .auth-body>h1+.form-error{margin:-12px 0 16px;text-align:center}
 .auth-split-solo{grid-template-columns:minmax(0,580px);justify-content:center}
-.copy-command-error{margin:0;padding:10px 14px}
 /* Snappy auth feedback. The error slot always reserves one line, so the submit button
    never jumps when an error lands (the only visible delta: the button sits one line
    lower than before). The spinner stays on transform only, and the focus ring

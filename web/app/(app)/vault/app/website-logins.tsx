@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotify } from "@/components/toast";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Plus } from "@/components/icons";
 import { api } from "@/lib/api";
@@ -13,7 +14,7 @@ export default function WebsiteLogins({ id, published }: { id: string; published
   const [invites, setInvites] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const notify = useNotify();
   const locked = useRef(false);
 
   useEffect(() => {
@@ -35,15 +36,14 @@ export default function WebsiteLogins({ id, published }: { id: string; published
     if (locked.current) return false;
     locked.current = true;
     setBusy(true);
-    setNotice("");
     setError("");
     try {
       await api(base + path, { method, body: body && JSON.stringify(body) });
       setLogins(await api<Login[]>(base + "/logins", { cache: "no-store" }));
-      setNotice(success);
+      notify(success);
       return true;
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not update the sample login.");
+      notify(error instanceof Error ? error.message : "Could not update the sample login.", "error");
       return false;
     } finally {
       locked.current = false;
@@ -75,7 +75,6 @@ export default function WebsiteLogins({ id, published }: { id: string; published
       </div>
     </form>
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="vw-website-notice" role="status">{notice}</div>
     {!logins ? (!error && <p role="status">Loading sample logins…</p>) : logins.length === 0 ? <p>No sample logins yet.</p> :
       <ul className="vw-sample-list">
         {logins.map(login => {

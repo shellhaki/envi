@@ -1,5 +1,8 @@
+import { ConfirmationProvider } from "@/components/confirmation";
+import "@/components/toast.css";
+import { ToastProvider } from "@/components/toast";
 import type { Metadata } from "next";
-import Script from "next/script";
+import ThemeHead from "@/components/theme-head";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import "./ui-fixes/index.css";
@@ -26,7 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col"><Script id="theme" strategy="beforeInteractive">{`try{document.documentElement.dataset.theme=localStorage.getItem('envi_theme')||((matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light');document.documentElement.dataset.sidebar=localStorage.getItem('envi_sidebar')||'expanded'}catch(e){}`}</Script>{children}</body>
+      <head><ThemeHead /></head>
+      <body className="min-h-full flex flex-col">
+        <ToastProvider><ConfirmationProvider>{children}</ConfirmationProvider></ToastProvider>
+      </body>
     </html>
   );
 }

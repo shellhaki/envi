@@ -1,5 +1,7 @@
+import "@/components/toast.css";
+import { ToastProvider } from "@/components/toast";
 import type { Metadata } from "next";
-import Script from "next/script";
+import ThemeHead from "@/components/theme-head";
 import { Inter } from "next/font/google";
 import DocsShell from "@/components/docs/docs-shell";
 import "./docs.css";
@@ -22,11 +24,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={`${inter.variable}`}>
+      <head><ThemeHead /></head>
       <body>
-        <Script id="theme" strategy="beforeInteractive">
-          {`try{var v=null;try{v=localStorage.getItem('envi_theme')}catch(e){}document.documentElement.dataset.theme=(v==='dark'||v==='light')?v:((matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light')}catch(e){}`}
-        </Script>
-        <DocsShell>{children}</DocsShell>
+        <ToastProvider><DocsShell>{children}</DocsShell></ToastProvider>
       </body>
     </html>
   );

@@ -9,15 +9,15 @@
    a cool-slate gray is what makes an interface read as generic SaaS.
    ========================================================================== */
 :root {
-  --bg: #fafafa;
+  --bg: #f6f6f4;
   --surface: #ffffff;
-  --surface-2: #f5f5f5;
+  --surface-2: #f2f2ef;
   --surface-3: #ebebeb;
-  --line: #e8e8e8;
-  --line-strong: #d6d6d6;
-  --text: #000000;
+  --line: #deded9;
+  --line-strong: #c9c9c3;
+  --text: #1b1b19;
   --text-2: #404040;
-  --muted: #737373;
+  --muted: #646460;
   --faint: #a3a3a3;
 
   --accent: #ff9b3d;
@@ -45,8 +45,8 @@
 
   --r-sm: 6px;
   --r: 8px;
-  --r-lg: 12px;
-  --r-xl: 16px;
+  --r-lg: 10px;
+  --r-xl: 14px;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04);
   --shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .04);
@@ -65,12 +65,12 @@
   --tracking-tighter: -.032em;
 }
 html[data-theme=dark] {
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
-  --surface-3: #1f1f1f;
-  --line: #222222;
-  --line-strong: #333333;
+  --bg: #101011;
+  --surface: #19191b;
+  --surface-2: #212123;
+  --surface-3: #2b2b2e;
+  --line: #313134;
+  --line-strong: #48484d;
   --text: #fafafa;
   --text-2: #d4d4d4;
   --muted: #a3a3a3;
@@ -108,7 +108,8 @@ html[data-theme=dark] {
    Base
    ========================================================================== */
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background: var(--bg); color-scheme: light; }
+html[data-theme=dark] { color-scheme: dark; }
 body {
   margin: 0;
   background: var(--bg);
@@ -630,7 +631,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   background: radial-gradient(700px 380px at 70% 105%, rgba(255, 155, 61, .14), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1.2px, transparent 1.4px) 0 0 / 28px 28px, #0d0d0f; }
 .auth-aside-inner { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 64px clamp(40px, 7vw, 110px); }
 .auth-aside h2 { margin: 0; font-size: clamp(36px, 3.6vw, 56px); font-weight: 600; line-height: 1.12; letter-spacing: -.035em; }
-.auth-aside h2 span { display: block; color: #737373; }
+.auth-aside h2 span { display: block; color: var(--accent-soft); }
 .auth-works .label { font-family: var(--font-inter), system-ui, sans-serif; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #a3a3a3; }
 .auth-works ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 500; color: #d4d4d4; }
 /* The install box sits on the always-dark side panel, so it keeps dark colours in both themes. */
@@ -824,29 +825,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .cookie-consent p { flex: 1 1 240px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .cookie-consent .button { flex-shrink: 0; margin-left: auto; }
 
-/* ---- Toasts: the cookie notice's shape, smaller and self-dismissing ------ */
-.toast-stack {
-  position: fixed; z-index: 60; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-  margin-inline: auto; max-width: 420px; display: grid; gap: 8px; pointer-events: none;
-}
-.toast {
-  display: flex; align-items: flex-start; gap: 10px; padding: 11px 10px 11px 14px; pointer-events: auto;
-  border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg);
-  animation: toast-in .38s cubic-bezier(.16, 1, .3, 1);
-}
-.toast.leaving { opacity: 0; transform: translateY(6px) scale(.98); transition: opacity .2s ease, transform .2s ease; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
-.toast-icon { flex: none; width: 17px; height: 17px; margin-top: 1px; }
-.toast.notice .toast-icon { color: var(--success); }
-.toast.error .toast-icon { color: var(--danger); }
-.toast p { flex: 1; margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
-.toast-close { flex: none; width: 24px; height: 24px; margin: -2px 0; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--faint); cursor: pointer; transition: background .12s ease, color .12s ease; }
-.toast-close:hover { background: var(--surface-2); color: var(--text); }
-.toast-close svg { width: 14px; }
-@media (prefers-reduced-motion: reduce) {
-  .toast { animation: none; }
-  .toast.leaving { transform: none; }
-}
+
 
 /* auto-fill (not a fixed column count) so 2 cards sit at their natural width
    instead of stretching to fill a 3-column row with an empty gap. */
@@ -886,17 +865,6 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 /* ---- Skeletons ----------------------------------------------------------- */
 .skeleton { display: block; height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
 @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
-.skeleton-list { display: grid; }
-.skeleton-row { min-height: 52px; padding: 0 16px; display: grid; grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.5fr); align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
-.skeleton-row:last-child { border-bottom: 0; }
-.skeleton-row .skeleton:first-child { width: 70%; }
-.skeleton-row:nth-child(3n) .skeleton:first-child { width: 50%; }
-.skeleton-row .skeleton:last-child { width: 45%; opacity: .7; }
-/* Same box as the number it stands in for, so the card height holds. */
-.stat-skeleton { width: 56px; height: 28px; margin: 10px 0 0; border-radius: var(--r-sm); }
-.skeleton-card { display: grid; align-content: end; gap: 10px; min-height: 120px; padding: 18px; }
-.skeleton-card .skeleton:first-child { width: 60%; height: 12px; }
-.skeleton-card .skeleton:last-child { width: 35%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
@@ -1498,7 +1466,6 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 .admin-announce-form button { align-self: flex-start; }
 .admin-announce-warn { display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 14px; border: 1px solid var(--warning); border-radius: var(--r-sm); background: var(--warning-weak); font-size: 13px; color: var(--warning); }
 .admin-announce-warn svg { width: 15px; flex-shrink: 0; }
-.admin-announce-note { margin: 0; font-size: 13px; color: var(--success); }
 .admin-announce-table .thead, .admin-announce-table .trow { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 130px 110px; }
 .admin-fail { color: var(--danger); }
 
@@ -1522,9 +1489,6 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 .billing-off > svg { width: 18px; color: var(--success); margin-top: 2px; }
 .billing-off p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
 
-.billing-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--danger); border-radius: var(--r); background: var(--danger-weak); color: var(--danger); font-size: 13.5px; }
-.billing-alert > svg { width: 16px; flex-shrink: 0; }
-.billing-alert > span { flex: 1 1 280px; }
 
 .billing-current { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; padding: 20px; }
 .billing-current-main strong { display: block; margin: 6px 0 4px; font-size: 24px; font-weight: 600; letter-spacing: var(--tracking-tighter); }
@@ -1723,3 +1687,21 @@ button.refresh-button { flex: none; }
   .refresh-button:enabled:hover svg { transform: rotate(30deg); }
   .refresh-button[aria-busy="true"] svg { animation: spin 800ms linear infinite; }
 }
+
+/* Shared form and keyboard feedback across account, workspace and public pages. */
+:where(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--warning);
+  outline-offset: 3px;
+}
+input:is([type=checkbox], [type=radio]) { accent-color: var(--warning); }
+.button.secondary { box-shadow: var(--shadow-sm); }
+:where(.auth-box,.auth-body,.settings-content,.dialog) input:not([type=checkbox],[type=radio]) {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.auth-split .auth-body { max-width: 400px; margin-inline: auto; }
+.auth-split .auth-aside {
+  background: radial-gradient(ellipse at 90% 0%, #422512, transparent 65%), #161617;
+  color: #fafafa;
+}
+.auth-split .auth-aside :is(p,li,small) { color: #deded9; }

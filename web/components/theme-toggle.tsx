@@ -8,18 +8,40 @@ import { Moon, Sun } from "@/components/icons";
 // flipping after mount.
 function subscribeTheme(onChange: () => void) {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-preference"] });
   return () => observer.disconnect();
 }
 const getThemeSnapshot = () => document.documentElement.dataset.theme === "dark";
 const getServerThemeSnapshot = () => false;
 
+const preference = () => document.documentElement.dataset.preference || "system";
+function setTheme(value: string) {
+  const root = document.documentElement;
+  root.dataset.preference = value;
+  root.dataset.theme = value === "system"
+    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    : value;
+  try {
+    if (value === "system") localStorage.removeItem("envi_theme");
+    else localStorage.setItem("envi_theme", value);
+  } catch { /* The current tab still follows the selected mode. */ }
+}
+
+export function ThemePreference() {
+  const selected = useSyncExternalStore(subscribeTheme, preference, () => "system");
+  return <div role="group" aria-label="Theme" className="theme-options">
+    {["System", "Light", "Dark"].map(label => (
+      <button key={label} type="button" aria-pressed={selected === label.toLowerCase()}
+        onClick={() => setTheme(label.toLowerCase())}>{label}</button>
+    ))}
+  </div>;
+}
+
 export default function ThemeToggle() {
   const dark = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
   function toggle() {
     const next = document.documentElement.dataset.theme !== "dark";
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    try { localStorage.setItem("envi_theme", next ? "dark" : "light"); } catch {}
+    setTheme(next ? "dark" : "light");
   }
   return <button type="button" className="icon-button theme-toggle" onClick={toggle} aria-pressed={dark} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}><Moon className="moon" aria-hidden="true" /><Sun className="sun" aria-hidden="true" /></button>;
 }

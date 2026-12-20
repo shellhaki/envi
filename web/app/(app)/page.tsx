@@ -264,7 +264,7 @@ export default async function Home() {
         <footer className="home-end" data-reveal>
           <Brand />
           <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link href="/download">Desktop</Link><a href="#install">Self-host</a></nav>
-          <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link></nav>
+          <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><Link href="/support">Support</Link></nav>
           <a className="story-link" href={GITHUB}>GitHub <ArrowUpRight /></a>
         </footer>
       </ScrollStory>

@@ -1,4 +1,6 @@
 "use client";
+import { useConfirmation } from "@/components/confirmation";
+import { useNotify } from "@/components/toast";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Megaphone, Plus, Shield, Trash2, X } from "@/components/icons";
@@ -23,7 +25,8 @@ export default function Operators({ operators, currentEmail }: { operators: Oper
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState("");
+  const ask = useConfirmation();
+  const notify = useNotify();
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,13 +52,16 @@ export default function Operators({ operators, currentEmail }: { operators: Oper
   }
 
   async function remove(operator: Operator) {
-    if (!confirm(`Remove ${operator.name} (${operator.email})?`)) return;
+    if (!await ask({
+      title: `Remove ${operator.name} as an operator?`,
+      description: `${operator.email} will lose access to instance administration.`,
+      action: "Remove operator",
+    })) return;
     setDeletingId(operator.id);
-    setDeleteError("");
     const response = await fetch(`/api/envi/admin/operators/${operator.id}`, { method: "DELETE" }).catch(() => null);
     setDeletingId(null);
     if (!response?.ok) {
-      setDeleteError("Could not remove that operator. Try again.");
+      notify("Could not remove that operator. Try again.", "error");
       return;
     }
     router.refresh();
@@ -92,7 +98,6 @@ export default function Operators({ operators, currentEmail }: { operators: Oper
         </form>
       )}
 
-      {deleteError && <p role="alert" className="form-error admin-delete-error">{deleteError}</p>}
 
       {operators.length ? (
         <table className="data-table admin-operator-table">

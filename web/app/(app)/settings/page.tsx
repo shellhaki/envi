@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, LogOut, Mail, Palette } from "@/components/icons";
+import { ArrowLeft, LogOut, Mail, Palette, UserCog } from "@/components/icons";
 import ApiKeys from "@/components/api-keys";
 import Brand from "@/components/brand";
 import ChangePassword from "@/components/change-password";
 import LogoutButton from "@/components/logout-button";
 import SecuritySettings from "@/components/security/security-settings";
-import ThemeToggle from "@/components/theme-toggle";
+import AgentTaskPreference from "@/components/security/agent-task-preference";
+import { ThemePreference } from "@/components/theme-toggle";
 import { needsSecuring } from "@/lib/secure-account";
 import { account, instance } from "@/lib/server-api";
 
@@ -18,7 +19,7 @@ export default async function SettingsPage() {
   if (!user.Onboarded) redirect("/welcome");
   if (needsSecuring(user, server)) redirect("/secure-account");
   const selfHosted = server.sign_in === "password";
-  const sections = [["account", "Account"], ["security", "Security"], ["api-keys", "API keys"], ["appearance", "Appearance"], ["device", "This device"]];
+  const sections = [["account", "Account"], ["security", "Security"], ["api-keys", "API keys"], ["agents", "Agents"], ["appearance", "Appearance"], ["device", "This device"]];
   return (
     <div className="settings-page">
       <header>
@@ -58,13 +59,26 @@ export default async function SettingsPage() {
             <div className="settings-card-body"><ApiKeys /></div>
           </section>
 
+          <section id="agents" className="settings-card">
+            <div className="settings-card-head"><h2>Agents</h2></div>
+            <div className="settings-rows">
+              <div className="settings-row">
+                <span className="settings-row-icon"><UserCog /></span>
+                <span className="settings-row-text"><strong>Allow tasks to use new secrets</strong>
+                  <small id="agent-task-note">When you fill a request, the agent’s current session can use the value in tasks allowed by the project. Turn this off to approve each value separately. Existing approvals stay unchanged.</small>
+                </span>
+                <span className="settings-row-action"><AgentTaskPreference initial={user.AutoApproveAgentTasks} /></span>
+              </div>
+            </div>
+          </section>
+
           <section id="appearance" className="settings-card">
             <div className="settings-card-head"><h2>Appearance</h2></div>
             <div className="settings-rows">
               <div className="settings-row">
                 <span className="settings-row-icon"><Palette /></span>
-                <span className="settings-row-text"><strong>Theme</strong><small>Light or dark. Saved on this device.</small></span>
-                <span className="settings-row-action"><ThemeToggle /></span>
+                <span className="settings-row-text"><strong>Theme</strong><small>System follows your device. Your choice is saved in this browser.</small></span>
+                <ThemePreference />
               </div>
             </div>
           </section>

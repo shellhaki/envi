@@ -8,13 +8,17 @@ Install the Envi CLI and configure a local stdio server. Make sure the MCP clien
 {"mcpServers":{"envi":{"command":"envi","args":["mcp"]}}}
 ```
 
-Install the [Envi agent skill](https://github.com/shellhaki/envi/tree/main/skills/envi-agents) in your client's skills directory. Ask it to run `envi_whoami`. A new identity has no grants.
+Copy the connection prompt from Dashboard → Agents once. On each startup the MCP server fetches operating instructions from the configured Envi API. Clients that skip handshake instructions can read them from `envi_whoami` under `mcp.instructions`. The [agent skill](https://github.com/shellhaki/envi/tree/main/skills/envi-agents) is optional.
+
+If `mcp.update_available` is true, update the CLI or run `make dev-cli` for a local build. Restart the MCP connection to load new tools. This checks the Envi tool revision, independently of the CLI release number. The binary never updates itself. Restarting starts a new task session and may require fresh approvals.
 
 ## Set up an application
 
 In Agents, choose the project under Project connections. Enable environment creation and optionally production access. An agent can now create environments and request names in the normal Secrets tab without receiving existing values. A placeholder is a request and never appears as a blank value in a snapshot or export.
 
-For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment and fill each request. The agent can check readiness while you work.
+For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment and fill each request. Use `envi_expected` to list names the agent has already requested, including unfilled names and setup notes. An empty inventory means the agent has yet to declare names for that environment. For a new app, derive them from its configuration. Filled requests show the current version author ID, set time, and rotation information when available. Envi has no general per-secret expiry field.
+
+`envi_readiness` distinguishes filled values from session approvals. It does not probe external services or provision infrastructure.
 
 ## Run development or deployment tasks
 
@@ -24,7 +28,7 @@ Enable tasks on the project connection. Start the MCP client in the trusted proj
 {"dev":["npm","run","dev"],"deploy":["npm","run","deploy"]}
 ```
 
-Each configured command is available to this MCP session. Only allow code you trust with the credentials. The process can read, persist or transmit its environment. The agent may modify project scripts. Leave deployment commands out until you intend to allow them.
+Call `envi_task` with `action: "list"` and an environment ID to see the local task names and whether the project permits tasks. Use `action: "preview"` with a task name to see the executable, argument count, approved variable names and readiness without starting the command. Arguments and secret values are masked. Only allow code you trust with the credentials. The process can read, persist or transmit its environment. The agent may modify project scripts. Leave deployment commands out until you intend to allow them.
 
 Approve runtime access separately when filling each value or on an existing request. The MCP server opens approved values only for the current session and returns task status without stdout or stderr. Changed values require fresh approval. Restarting MCP requires requesting the names again and reapproving them. Disconnecting stops future launches. Stop running processes separately. Rotation removes project connections and grants.
 

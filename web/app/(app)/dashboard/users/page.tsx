@@ -1,8 +1,10 @@
 "use client";
+import { useConfirmation } from "@/components/confirmation";
+import PageLoader from "@/components/page-loader";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
 import Select from "@/components/select";
-import Toast from "@/components/toast";
+import Toast, { useNotify } from "@/components/toast";
 import { leave } from "@/lib/sheet";
 import { api } from "@/lib/api";
 
@@ -30,7 +32,8 @@ export default function UsersPage() {
   const [granting, setGranting] = useState<Member>();
   const [revealed, setRevealed] = useState<Revealed>();
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const ask = useConfirmation();
+  const notify = useNotify();
   const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {
@@ -49,25 +52,37 @@ export default function UsersPage() {
   }, [load]);
 
   async function resetPassword(m: Member) {
-    if (!confirm(`Give ${m.email} a new password? Their current one stops working.`)) return;
+    if (!await ask({
+      title: `Reset the password for ${m.email}?`,
+      description: "The current password will stop working. Share the new password privately.",
+      action: "Reset password", tone: "warning",
+    })) return;
     try {
       const reply = await api<{ email: string; password: string }>(`/instance/users/${m.id}/password`, { method: "POST" });
       setRevealed({ email: reply.email, password: reply.password, isNew: false });
     } catch (e) { setError((e as Error).message); }
   }
   async function remove(m: Member) {
-    if (!confirm(`Remove ${m.email}? They are signed out everywhere and lose every project.`)) return;
+    if (!await ask({
+      title: `Remove ${m.email}?`,
+      description: "They will be signed out on every device and lose access to all projects.",
+      action: "Remove user",
+    })) return;
     try {
       await api(`/instance/users/${m.id}`, { method: "DELETE" });
-      setNotice(`Removed ${m.email}.`);
+      notify(`Removed ${m.email}.`);
       await load();
     } catch (e) { setError((e as Error).message); }
   }
   async function revoke(m: Member, g: Grant) {
-    if (!confirm(`Take ${g.project_name}${g.environment_name ? ` / ${g.environment_name}` : ""} away from ${m.email}?`)) return;
+    if (!await ask({
+      title: "Remove access?",
+      description: `${m.email} will lose this grant for ${g.project_name}${g.environment_name ? " / " + g.environment_name : ""}.`,
+      action: "Remove access",
+    })) return;
     try {
       await api(`/projects/${g.project_id}/collaborators/${g.id}`, { method: "DELETE" });
-      setNotice(`${m.email} no longer has ${g.project_name}${g.environment_name ? ` / ${g.environment_name}` : ""}.`);
+      notify(`${m.email} no longer has ${g.project_name}${g.environment_name ? ` / ${g.environment_name}` : ""}.`);
       await load();
     } catch (e) { setError((e as Error).message); }
   }
@@ -83,7 +98,7 @@ export default function UsersPage() {
     </div>
 
     <section className="plain-section">
-      {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <div className="skeleton-list" role="status"><span className="sr-only">Loading users</span>{[0, 1, 2].map((i) => <div className="skeleton-row" key={i}><span className="skeleton" /><span className="skeleton" /></div>)}</div>)
+      {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <PageLoader label="Loading users" />)
         : members.length === 0 ? <div className="data-table users-table"><div className="empty"><strong>No users yet</strong><p>Add the first person to give them sign-in access to this instance.</p><button type="button" className="button secondary" onClick={() => setAdding(true)}><UserPlus />Add person</button></div></div>
         : <div className="data-table users-table">
           <div className="thead"><span>Person</span><span>Projects</span><span /></div>
@@ -108,10 +123,9 @@ export default function UsersPage() {
 
     {adding && <AddPerson close={leave(() => setAdding(false))} onAdded={async (reply) => { setAdding(false); setRevealed({ ...reply, isNew: true }); await load(); }} />}
     {granting && <GiveAccess member={granting} projects={projects} close={leave(() => setGranting(undefined))}
-      onGranted={async (g) => { setGranting(undefined); setNotice(`${granting.email} now has ${g.project_name}.`); await load(); }} />}
+      onGranted={async (g) => { setGranting(undefined); notify(`${granting.email} now has ${g.project_name}.`); await load(); }} />}
     {revealed && <PasswordReveal {...revealed} close={leave(() => setRevealed(undefined))} />}
     {error && <Toast kind="error" message={error} onClose={() => setError("")} />}
-    {notice && <Toast kind="notice" message={notice} onClose={() => setNotice("")} />}
   </main>;
 }
 
@@ -256,7 +270,7 @@ function GiveAccess({ member, projects, close, onGranted }: {
 
 function PasswordReveal({ email, password, isNew, close }: Revealed & { close: () => void }) {
   const [copied, setCopied] = useState(false);
-  const [copyFailed, setCopyFailed] = useState(false);
+  const notify = useNotify();
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useDialogReturnFocus();
   const handleClose = () => { restoreFocus(); close(); };
@@ -273,12 +287,10 @@ function PasswordReveal({ email, password, isNew, close }: Revealed & { close: (
         <KeyRound />
         <code>{password}</code>
         <button type="button" className="icon-btn" title="Copy" aria-label={copied ? "Password copied" : "Copy password"} onClick={async () => {
-          try { await navigator.clipboard.writeText(password); setCopied(true); setCopyFailed(false); }
-          catch { setCopyFailed(true); }
+          try { await navigator.clipboard.writeText(password); setCopied(true); notify("Password copied"); }
+          catch { setCopied(false); notify("Copy failed. Select the password and copy it manually.", "error"); }
         }}>{copied ? <Check /> : <Clipboard />}</button>
-        <span role="status" className="sr-only">{copied ? "Password copied" : ""}</span>
       </div>
-      {copyFailed && <p className="dialog-sub" role="alert">Copy failed — select the password and copy it manually.</p>}
       <p className="dialog-sub">They sign in at <strong>{typeof window === "undefined" ? "" : window.location.origin}/auth</strong> and can change it in Settings. From the CLI: <code>envi set-url</code> with this instance&rsquo;s API URL, then <code>envi auth</code>.</p>
       <button type="button" autoFocus className="button primary" onClick={handleClose}>Done</button>
     </div>

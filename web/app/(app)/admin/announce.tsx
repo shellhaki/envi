@@ -1,4 +1,5 @@
 "use client";
+import { useNotify } from "@/components/toast";
 import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ export default function Announce({
   // can never turn into a second mass-mail.
   const [pending, setPending] = useState<{ subject: string; body: string; form: HTMLFormElement; idempotencyKey: string } | null>(null);
   const [error, setError] = useState("");
-  const [note, setNote] = useState("");
+  const notify = useNotify();
   const people = `${recipients.toLocaleString("en")} ${recipients === 1 ? "person" : "people"}`;
 
   // Submitting only opens the confirmation; the dialog does the sending.
@@ -40,7 +41,6 @@ export default function Announce({
     const form = event.currentTarget;
     const data = new FormData(form);
     setError("");
-    setNote("");
     const subject = String(data.get("subject") ?? "").trim();
     const body = String(data.get("body") ?? "").trim();
     if (!subject) { setError("Write a subject first."); return; }
@@ -72,7 +72,7 @@ export default function Announce({
     }
     pending.form.reset();
     setPending(null);
-    setNote(`Sending to ${people}. Delivery runs in the background.`);
+    notify(`Sending to ${people}. Delivery runs in the background.`);
     router.refresh();
   }
 
@@ -102,7 +102,6 @@ export default function Announce({
         </p>
 
         {error && <p role="alert" className="form-error">{error}</p>}
-        {note && <p className="admin-announce-note">{note}</p>}
 
         <button className="button primary" disabled={recipients === 0}>
           <Send />{`Send to ${recipients.toLocaleString("en")}`}

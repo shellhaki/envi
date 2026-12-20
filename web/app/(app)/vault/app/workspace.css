@@ -112,8 +112,6 @@
 .vw-website-fields dt { color: var(--text-2); }
 .vw-website-fields dd { margin: 0; overflow-wrap: anywhere; }
 .vw-website-fields a { text-decoration: underline; text-underline-offset: 3px; }
-.vw-website-notice { font-size: 14px; margin: 0 0 10px; }
-.vw-website-notice:empty { margin: 0; }
 .vw-handoff-controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 650px;
   justify-content: space-between; margin-bottom: 14px;
@@ -144,7 +142,7 @@
 .vw-revoke span { font-size: 13px; }
 .vw-invite-actions .button, .vw-revoke .button { min-height: 44px; }
 @media (max-width: 360px) { .vw-link-row { flex-wrap: wrap; } }
-.vw-sample-logins > p, .vw-sample-logins > .vw-website-notice:not(:empty), .vw-sample-form { margin: 0 16px 14px; }
+.vw-sample-logins > p, .vw-sample-form { margin: 0 16px 14px; }
 .vw-sample-logins p, .vw-sample-grant { font-size: 14px; }
 .vw-sample-logins label { display: block; font-size: 13px; font-weight: 550; margin-bottom: 6px; }
 .vw-sample-list > li { padding: 14px 16px; border-top: 1px solid var(--line); }
