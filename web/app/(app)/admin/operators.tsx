@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Megaphone, Plus, Shield, Trash2, X } from "lucide-react";
+import { Megaphone, Plus, Shield, Trash2, X } from "@/components/icons";
 
 /*
   Who may act on the instance.

@@ -1,6 +1,6 @@
 // The main window: a sidebar of pages, the chosen page, and the command menu.
 import { listen } from "@tauri-apps/api/event";
-import { Activity, ArrowLeftRight, Check, ChevronsUpDown, CreditCard, FolderPlus, Gauge, KeyRound, LayoutGrid, Search, Settings, Shield, Ticket, Users } from "lucide-react";
+import { Activity, ArrowLeftRight, Check, ChevronsUpDown, CreditCard, FolderPlus, Gauge, KeyRound, LayoutGrid, Search, Settings, Shield, Ticket, Users } from "./icons";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppProvider, Page, useApp, useIntent } from "./app";
 import Palette from "./Palette";

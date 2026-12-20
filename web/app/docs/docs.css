@@ -177,7 +177,6 @@ html[data-theme=dark] .theme-toggle .sun { display: block; }
 }
 .docs-nav a:hover { background: var(--surface-2); color: var(--text); }
 .docs-nav a.active { background: var(--surface-2); color: var(--text); font-weight: 550; }
-.docs-nav a.active::before { content: ""; position: absolute; left: 0; top: 50%; margin-top: -8px; width: 2px; height: 16px; border-radius: 0 2px 2px 0; background: var(--accent); }
 
 .docs-main { min-width: 0; padding: 36px 0 80px; }
 .docs-toc { position: sticky; top: 60px; align-self: start; display: grid; gap: 1px; align-content: start; padding: 36px 0; }
@@ -294,7 +293,6 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
    scroll-following TOC, and copy buttons on code blocks. Brand stays Envi:
    square corners, ember square labels, Inter. */
 .doc-crumb { margin: 0 0 6px; font-family: var(--font-inter), system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.doc-crumb::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; vertical-align: 1px; background: var(--accent-grad-diag); }
 
 .docs-search { position: relative; display: flex; align-items: center; margin-bottom: 4px; }
 .docs-search > svg { position: absolute; left: 10px; width: 14px; color: var(--faint); pointer-events: none; }
@@ -328,13 +326,16 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 
 .docs-toc a.active { color: var(--text); font-weight: 550; }
 
-.doc-body pre.has-copy { position: relative; padding-right: 76px; }
+.doc-body pre.has-copy { position: relative; padding-right: 56px; }
 .doc-copy-btn {
   position: absolute; top: 8px; right: 8px; padding: 4px 10px;
   border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface);
   color: var(--muted); font-size: 11px; font-weight: 500; cursor: pointer;
   transition: color .12s ease, border-color .12s ease;
 }
+.doc-body pre > code { display: block; overflow-x: auto; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+.doc-copy-btn { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+.doc-copy-btn svg { width: 16px; height: 16px; }
 .doc-copy-btn:hover { color: var(--text); border-color: var(--faint); }
 
 /* ============================================================================
@@ -372,7 +373,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   .button { min-height: 40px; }
   .docs-search input { height: 40px; }
   .docs-search-clear { min-width: 40px; height: 40px; }
-  .doc-copy-btn { min-height: 40px; padding: 10px 12px; }
+  .doc-copy-btn { width: 40px; height: 40px; top: 5px; }
   .doc-tab-list button { padding: 11px 12px; }
   .docs-nav a { padding: 10px; }
   .docs-nav-toggle { min-height: 40px; align-items: center; }
@@ -385,15 +386,48 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   * { scroll-behavior: auto !important; transition: none !important; }
 }
 
-/* ============================================================================
-   Match the homepage's grid style: square buttons and badges, the ember
-   gradient on the one accent button, code-font section labels after an ember
-   square, and regular-weight headings. See docs/DESIGN.md, "The homepage".
-   ========================================================================== */
-.button, .icon-button, .docs-badge, .doc-card, .doc-card-icon, .doc-pager-link, .doc-callout, .doc-tabs, .doc-accordion, .doc-diagram, .doc-body pre, .docs-search input, .doc-tab-list button { border-radius: 0; }
-.button.accent { border: 0; background: var(--accent-grad); color: var(--accent-on); }
-.button.accent:hover { background: var(--accent-grad-hover); }
-.docs-nav-label { display: flex; align-items: center; gap: 8px; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 500; letter-spacing: .08em; }
-.docs-nav-label::before { content: ""; width: 6px; height: 6px; flex: none; background: var(--accent-grad-diag); }
-.doc-header h1 { font-weight: 500; letter-spacing: -.035em; color: var(--text); }
-.doc-body h2 { font-weight: 500; letter-spacing: -.02em; }
+/* Workspace typography and topic navigation */
+.docs-page { background: var(--surface); letter-spacing: -.012em; }
+.docs-topbar .brand-logo { width: 76px; height: auto; }
+.docs-badge { color: var(--text); background: transparent; border: 0; padding: 0; font-size: 19px; font-weight: 500; letter-spacing: -.045em; }
+.docs-topbar-left { gap: 9px; }
+.docs-topbar .button, .docs-menu-button, .icon-button, .docs-search input, .doc-copy-btn { border-radius: 9px; }
+.docs-topbar .button.accent { background: var(--accent); box-shadow: inset 0 0 0 1px #0001, 0 2px 3px #0001; }
+.docs-topbar .button.accent:hover { background: #ffad60; }
+.docs-sidebar { background: var(--surface-2); }
+.docs-nav { gap: 18px; }
+.docs-nav-group { gap: 3px; }
+.docs-nav-label, .doc-crumb { font-size: 12px; font-weight: 550; text-transform: none; letter-spacing: 0; }
+.docs-nav a { display: flex; gap: 10px; align-items: center; color: var(--text-2); min-height: 38px; border-radius: 10px; line-height: 1.35; }
+.docs-nav a svg { width: 17px; height: 17px; flex: none; }
+.docs-nav a:hover { background: var(--surface-3); }
+.docs-nav a.active { background: var(--surface); box-shadow: 0 1px 3px #0000000a, 0 0 0 1px var(--line); }
+.docs-nav a.active::after { content: ""; margin-left: auto; width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
+.docs-search input { height: 42px; background: var(--surface); }
+.doc-header h1 { font-size: clamp(28px, 3vw, 38px); letter-spacing: -.046em; font-weight: 620; overflow-wrap: anywhere; }
+.doc-body h2 { letter-spacing: -.03em; }
+.doc-body :is(pre,code,kbd) { letter-spacing: normal; }
+.doc-card, .doc-pager-link, .doc-body pre, .doc-callout, .doc-tabs, .doc-accordion, .doc-diagram { border-radius: 15px; }
+.doc-card { padding: 20px; }
+.doc-card-icon { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; margin-bottom: 7px; }
+.doc-card-icon svg { width: 19px; height: 19px; color: var(--text); }
+.doc-card:is(:hover,:focus-visible) .doc-card-icon { background: var(--accent-weak); border-color: var(--accent-line); }
+@media (min-width: 761px) {
+  .docs-shell { padding-left: 0; }
+  .docs-sidebar { height: calc(100dvh - 60px); padding: 22px 14px 42px; border-right: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  html:has(.docs-sidebar.open) { overflow: hidden; }
+  .docs-scrim { position: fixed; inset: 56px 0 0; z-index: 38; background: rgb(0 0 0 / 42%); }
+  .docs-sidebar { width: min(320px, 88vw); height: calc(100dvh - 56px); overscroll-behavior: contain; }
+  .docs-nav a { min-height: 44px; }
+  .docs-topbar { padding-inline: 10px; }
+  .docs-topbar-right { gap: 6px; }
+  .docs-topbar .button { padding-inline: 10px; }
+  .docs-menu-button { border: 0; background: transparent; }
+  .docs-menu-button svg { width: 20px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .docs-sidebar.open { animation: docs-enter 180ms ease-out; }
+  @keyframes docs-enter { from { transform: translateX(-100%); } }
+}

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Check, Eye, EyeOff, X } from "lucide-react";
+import { Check, Eye, EyeOff, X } from "@/components/icons";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 
 const STRENGTH_KINDS = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/];
@@ -48,7 +48,7 @@ export default function PasswordFields({ value, repeat, onChange, onRepeat, auto
       <span className="input-with-button">
         <input required minLength={MIN_PASSWORD_LENGTH} type={shown ? "text" : "password"} autoComplete="new-password" value={repeat} aria-invalid={mismatched ? true : undefined} aria-describedby="repeat-hint" onChange={(e) => onRepeat(e.target.value)} onBlur={() => setRepeatBlurred(true)} />
         {matches && <span className="input-button ok" role="img" aria-label="Passwords match"><Check aria-hidden="true" /></span>}
-        {mismatched && <span className="input-button mismatch" role="img" aria-label="Passwords do not match yet"><X size={16} aria-hidden="true" /></span>}
+        {mismatched && <span className="input-button mismatch" role="img" aria-label="Passwords do not match yet"><X width={16} height={16} aria-hidden="true" /></span>}
       </span>
     </label>
     <span id="repeat-hint" className={matches ? "repeat-hint ok" : "repeat-hint"} role="status">{matches ? "Passwords match" : mismatched ? "Passwords don't match yet" : ""}</span>

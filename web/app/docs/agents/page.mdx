@@ -1,0 +1,45 @@
+Create an agent in **Dashboard → Agents** as an owner or administrator. Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
+
+## Connect the client
+
+Install the Envi CLI and configure a local stdio server. Make sure the MCP client passes the environment variables to the process.
+
+```json
+{"mcpServers":{"envi":{"command":"envi","args":["mcp"]}}}
+```
+
+Install the [Envi agent skill](https://github.com/shellhaki/envi/tree/main/skills/envi-agents) in your client's skills directory. Ask it to run `envi_whoami`. A new identity has no grants.
+
+## Set up an application
+
+In Agents, choose the project under Project connections. Enable environment creation and optionally production access. An agent can now create environments and request names in the normal Secrets tab without receiving existing values. A placeholder is a request and never appears as a blank value in a snapshot or export.
+
+For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment and fill each request. The agent can check readiness while you work.
+
+## Run development or deployment tasks
+
+Enable tasks on the project connection. Start the MCP client in the trusted project directory and set ENVI_AGENT_TASKS in its process environment to a JSON string containing only commands you authorize, for example:
+
+```json
+{"dev":["npm","run","dev"],"deploy":["npm","run","deploy"]}
+```
+
+Each configured command is available to this MCP session. Only allow code you trust with the credentials. The process can read, persist or transmit its environment. The agent may modify project scripts. Leave deployment commands out until you intend to allow them.
+
+Approve runtime access separately when filling each value or on an existing request. The MCP server opens approved values only for the current session and returns task status without stdout or stderr. Changed values require fresh approval. Restarting MCP requires requesting the names again and reapproving them. Disconnecting stops future launches. Stop running processes separately. Rotation removes project connections and grants.
+
+## Individual secret grants
+
+Save a GitHub token under Secrets. Create a role with Discover and Use. Select a project environment, enter the exact secret name and GitHub repository, then assign the role. Ask the agent to check the latest workflow run. Envi returns a status only. Local encrypted files stay on your machine and cannot be used by this service.
+
+Discover lists names. Read explicitly reveals the raw value to the client, which can retain a copy. Create, Update and Delete are separate permissions. Activity lists recent operations for a grant. Roles are reusable. To change access, assign another role to the same name and environment.
+
+## Approvals and keys
+
+With approval enabled, Use, Read, Create, Update and Delete each require a new decision. Retry a write with exactly the same value and the approved request ID. Refresh Agents to review pending actions. Decisions expire after one hour. For a general access request, assign the requested grant before approving the request.
+
+Suspend to pause an agent, resume to restore it or revoke permanently. Rotation invalidates the previous key and removes grants. Save the replacement and reassign each scope. When an environment changes encryption keys, renew its grant.
+
+## Operator-approved endpoints
+
+An instance operator can set `ENVI_AGENT_ENDPOINTS` to a comma-separated list of exact trusted HTTPS URLs without query strings, login information or fragments. Leave it empty to support only the built-in GitHub action. Configure network egress restrictions before enabling additional URLs. Each selected endpoint receives the named credential as a bearer token in a GET request. Choose endpoints that you control and trust with that credential. Redirects are refused. The agent sees only success or failure. Removing the endpoint from the API configuration disables the binding.

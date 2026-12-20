@@ -19,7 +19,6 @@
     "@tauri-apps/plugin-positioner": "^2.4.0",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "lucide-react": "^1.88.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

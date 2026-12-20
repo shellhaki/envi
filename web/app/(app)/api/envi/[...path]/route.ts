@@ -70,7 +70,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     return Response.json(rest, { status: response.status });
   }
   const responseHeaders = new Headers({ "Content-Type": response.headers.get("content-type") || "application/json" });
-  if (path === "/vault/activity" || path.startsWith("/vault/personal/") || path.startsWith("/vault/business/")) responseHeaders.set("Cache-Control", "no-store");
+  if (path === "/agents" || path === "/vault/activity" || path.startsWith("/vault/personal/") || path.startsWith("/vault/business/")) responseHeaders.set("Cache-Control", "no-store");
   return new Response(response.body, { status: response.status, headers: responseHeaders });
 }
 export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle; export const DELETE = handle;

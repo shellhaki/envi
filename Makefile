@@ -29,7 +29,7 @@ test-install: ## Install Worker tests and typecheck
 	cd install && bun test && bun run typecheck
 
 test-web: ## Site tests and lint
-	cd web && bun test && bun run lint
+	cd web && bun test && bun run typecheck && bun run lint
 
 test-cli: ## CLI vet and tests
 	cd cli && go vet ./... && go test ./...

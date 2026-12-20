@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight, Eye, Folder, Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronRight, Eye, Folder, Layers, Pencil, Plus, Trash2 } from "@/components/icons";
 import Link from "next/link";
 import Greeting from "@/components/greeting";
 import { relativeTime } from "@/lib/utils";

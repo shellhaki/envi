@@ -1,6 +1,6 @@
 "use client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Check, Clipboard, Container, Monitor, Server, Terminal, Workflow } from "lucide-react";
+import { Check, Clipboard, Container, Monitor, Server, Terminal, Workflow } from "@/components/icons";
 
 // Getting started, one tab per place Envi runs. Each tab is the real commands, copyable in one go.
 

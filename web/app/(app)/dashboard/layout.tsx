@@ -20,6 +20,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (needsSecuring(user, server)) redirect("/secure-account");
   const admin = user.Role === "admin";
   const operator = <OperatorLink />;
+  const footer = <div className="sidebar-foot">
+    <Link className="user-chip" href="/settings" title={user.Email}>
+      <span className="avatar">{initials(user.Email)}</span>
+      <span className="user-meta"><strong>{firstName(user.Email)}</strong><small>{user.Email}</small></span>
+    </Link>
+    <LogoutButton />
+  </div>;
   return (
     <div className="product-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -31,13 +38,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <SidebarNav billing={server.billing} admin={admin}>
           {operator}
         </SidebarNav>
-        <div className="sidebar-foot">
-          <Link className="user-chip" href="/settings" title={user.Email}>
-            <span className="avatar">{initials(user.Email)}</span>
-            <span className="user-meta"><strong>{firstName(user.Email)}</strong><small>{user.Email}</small></span>
-          </Link>
-          <LogoutButton />
-        </div>
+        {footer}
         <SidebarToggle />
       </aside>
       <div className="product-main">
@@ -46,11 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             their own — exactly one main per route. Pages render nothing;
             Workspace reads the path and persists across them. */}
         <Workspace name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
-          navigation={<SidebarNav mobile billing={server.billing} admin={admin}>{operator}</SidebarNav>}
-          accountControls={<span className="topbar-account">
-            <Link className="user-chip" href="/settings" title={user.Email} aria-label="Account settings"><span className="avatar" aria-hidden="true">{initials(user.Email)}</span></Link>
-            <LogoutButton />
-          </span>}>
+          navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
           {children}
         </Workspace>
       </div>

@@ -1,4 +1,4 @@
-import { CircleAlert, CreditCard, ExternalLink } from "lucide-react";
+import { CircleAlert, CreditCard, ExternalLink } from "@/components/icons";
 import { money } from "@/lib/money";
 
 /*

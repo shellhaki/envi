@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "@/components/icons";
 import Sheet from "@/components/sheet";
 import { api } from "@/lib/api";
 import type { AgencyClient, AgencyWebsite, WebsiteDraft } from "./client-data";

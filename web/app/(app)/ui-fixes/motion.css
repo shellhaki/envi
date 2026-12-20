@@ -50,3 +50,10 @@
   .success-mark, .dialog, .palette, .dialog-backdrop, .palette-backdrop, .logo-loader-dot { animation: none; }
   .rotation-switch .rotation-knob { transition: none; }
 }
+
+.product-shell .nav-pending {width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:currentColor;border-radius:50%;margin-inline-start:auto}
+.product-shell :is(.button,.sidebar-nav a):active:not(:disabled) {opacity:.8}
+@media(prefers-reduced-motion:no-preference){
+  .product-shell .nav-pending,.product-shell .panel-tools button[aria-busy=true] svg {animation:envi-wait .7s linear infinite}
+  @keyframes envi-wait {to{transform:rotate(1turn)}}
+}

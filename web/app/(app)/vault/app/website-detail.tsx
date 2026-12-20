@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Globe2 } from "lucide-react";
+import { ArrowLeft, Globe2 } from "@/components/icons";
 import { api } from "@/lib/api";
 import type { HandoffFields, WebsiteDraft } from "./client-data";
 import ClientEditor from "./client-editor";

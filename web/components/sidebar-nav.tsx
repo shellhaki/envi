@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { Fragment, memo, useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { MobileMenu } from "./theme-toggle";
-import { Menu, Activity, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, ScrollText, UserCog, Users } from "lucide-react";
+import MobileSidebar from "./mobile-sidebar";
+import { Activity, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, ScrollText, UserCog, Users } from "@/components/icons";
 
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -12,11 +12,17 @@ const items = [
   { href: "/dashboard/sharing", label: "Access", icon: Users },
   { href: "/dashboard/activity", label: "Audit log", icon: ScrollText },
   { href: "/dashboard/insights", label: "Insights", icon: Activity },
+  { href: "/dashboard/agents", label: "Agents", icon: UserCog },
   { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
+
+function PendingLink() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="nav-pending" role="status" aria-label="Opening page" /> : null;
+}
 
 // Memoized so a route change re-renders only the rows whose active flag
 // flips; the item objects are stable across renders (see `shown` below).
@@ -25,13 +31,13 @@ const NavRow = memo(function NavRow({ item, active }: { item: NavItem; active: b
   return (
     <Link href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} title={label} aria-label={label}>
       <Icon aria-hidden="true" />
-      <span className="nav-label">{label}</span>
+      <span className="nav-label">{label}</span><PendingLink />
     </Link>
   );
 });
 
 // billing is false on a server with no billing; admin adds the Users page of a self-hosted instance.
-export default function SidebarNav({ billing = true, admin = false, mobile = false, children }: { mobile?: boolean; billing?: boolean; admin?: boolean; children?: React.ReactNode }) {
+export default function SidebarNav({ billing = true, admin = false, mobile = false, footer, children }: { mobile?: boolean; footer?: React.ReactNode; billing?: boolean; admin?: boolean; children?: React.ReactNode }) {
   const pathname = usePathname();
   const shown = useMemo(
     () => [
@@ -57,9 +63,7 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
       {children}
     </>
   );
-  if (mobile) return <MobileMenu className="workspace-menu" label="Open navigation" panelId="workspace-navigation" panelLabel="Workspace" trigger={<Menu aria-hidden="true" />}>
-    {links}
-  </MobileMenu>;
+  if (mobile) return <MobileSidebar><nav aria-label="Workspace">{links}</nav>{footer}</MobileSidebar>;
   return <nav className="sidebar-nav" aria-label="Workspace">{links}</nav>;
 }
 

@@ -1,5 +1,5 @@
 // A project at a glance: numbers, recent activity, environments, and the common next steps.
-import { Activity, ArrowRight, FolderPlus, KeyRound, Layers, Plus, Terminal, Ticket, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import { Activity, ArrowRight, FolderPlus, KeyRound, Layers, Plus, Terminal, Ticket, Trash2, Upload, UserPlus, Users } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp } from "../app";

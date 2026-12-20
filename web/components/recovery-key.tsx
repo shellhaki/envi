@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download } from "@/components/icons";
 
 // RecoveryKey shows a recovery key once: grouped for reading, with copy, download and a box to tick
 // before going on. intro replaces the explanation (the set-password page shows a temporary password this way).

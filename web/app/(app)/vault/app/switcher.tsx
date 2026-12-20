@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, BriefcaseBusiness, LockKeyhole } from "@/components/icons";
 import { workspaces, workspaceHref, type Workspace } from "./workspaces";
+
+const icons = { Personal: LockKeyhole, Business: Building2, Agency: BriefcaseBusiness };
+
+function WorkspaceIcon({ workspace }: { workspace: Workspace }) {
+  const Icon = icons[workspace.type];
+  return <span className="vw-initial"><Icon aria-hidden="true" /></span>;
+}
 
 export default function WorkspaceSwitcher({ workspace }: { workspace: Workspace }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -20,19 +27,20 @@ export default function WorkspaceSwitcher({ workspace }: { workspace: Workspace 
 
   return <details className="vw-switcher" ref={disclosure} onKeyDown={event => {
     if (event.key === "Escape" && disclosure.current?.open) {
+      event.preventDefault();
       disclosure.current.open = false;
       trigger.current?.focus();
     }
   }}>
     <summary ref={trigger} aria-label={`Switch workspace, current workspace ${workspace.name} (${workspace.type})`}>
-      <span className="vw-initial">{workspace.initials}</span>
+      <WorkspaceIcon workspace={workspace} />
       <span><strong>{workspace.name}</strong><small>{workspace.type}</small></span>
       <ChevronsUpDown aria-hidden="true" />
     </summary>
     <nav className="vw-switcher-list" aria-label="Switch workspace">
       {workspaces.map(option => <a key={option.id} href={workspaceHref(option)}
         aria-current={option.id === workspace.id ? "true" : undefined}>
-        <span className="vw-initial">{option.initials}</span>
+        <WorkspaceIcon workspace={option} />
         <span><strong>{option.name}</strong><small>{option.type}</small></span>
         {option.id === workspace.id && <Check aria-hidden="true" />}
       </a>)}

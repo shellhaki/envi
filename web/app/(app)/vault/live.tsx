@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Fingerprint, Lock } from "lucide-react";
+import { Check, Fingerprint, Lock } from "@/components/icons";
 
 // Interactive demo pieces for the Envi Vault page: tabbed phone vault,
 // an autofill demo and scroll reveals.

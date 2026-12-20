@@ -152,7 +152,7 @@ text(0, 60, "WHO USES IT", 20, GREY)
 browser = box(0, 120, 240, 90, "Browser\ndevelopers, teammates", "#e7f5ff")
 ci = box(0, 330, 240, 90, "CI and servers\nenvi run + service token", "#e7f5ff")
 desk = box(0, 450, 240, 80, "Mac app\ndesktop/ (Tauri)", "#e7f5ff")
-term = box(0, 560, 240, 100, "Terminal\nenvi CLI", "#e7f5ff")
+term = box(0, 560, 240, 100, "Terminal or MCP client\nenvi CLI · envi mcp", "#e7f5ff")
 
 frame(340, 40, 560, 960, "Cloudflare Workers", "#fff4e6", size=20)
 frame(370, 100, 500, 300, "envi-web · Next.js on Workers (OpenNext)", "#d0ebff", size=20)
@@ -171,6 +171,8 @@ rd = box(985, 590, 270, 170, "Upstash Redis\nREST\nlogin codes,\nrate limits", s
 
 text(1360, 60, "OUTSIDE SERVICES", 20, GREY)
 paystack = box(1360, 120, 260, 100, "Paystack\npayments (USD / NGN)", "#e5dbff")
+agent_provider = box(1360, 990, 300, 90, "Agent operations\nGitHub Actions or approved\nHTTPS status endpoints", "#e5dbff")
+arrow([(874, 770), (910, 770), (910, 1035), (1356, 1035)], "scoped GET", start=api, end=agent_provider, color=PURPLE)
 resend = box(1360, 860, 260, 90, "Resend\nemail", "#e5dbff")
 gh = box(0, 1060, 520, 120, "GitHub\nActions: test, then deploy\nReleases: CLI binaries", "#e5dbff")
 

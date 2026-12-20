@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Eye, EyeOff, Globe2, KeyRound, LayoutDashboard, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Copy, Eye, EyeOff, Globe2, KeyRound, LayoutDashboard, Mail, ShieldCheck } from "@/components/icons";
 
 const invitedEmail = "owner@palmandflour.example";
 const samplePassword = "PalmFlour-Sample-2026!";

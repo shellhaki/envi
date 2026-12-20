@@ -1,7 +1,8 @@
 "use client";
+import RefreshButton from "@/components/refresh-button";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+
 
 /*
   Keeps the operator screen current.
@@ -94,9 +95,7 @@ export default function Live({ generatedAt }: { generatedAt: string }) {
       <span className={"admin-live-dot" + (paused ? " paused" : "")} />
       <span>{paused ? "Paused" : "Live"}</span>
       <span className="admin-dim">· {ago}</span>
-      <button className="button ghost" onClick={() => start(() => router.refresh())} disabled={pending}>
-        <RefreshCw />{pending ? "Refreshing" : "Refresh"}
-      </button>
+      <RefreshButton onClick={() => start(() => router.refresh())} busy={pending} />
     </div>
   );
 }

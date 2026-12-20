@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Cookie } from "lucide-react";
+import { Cookie } from "@/components/icons";
 
 const KEY = "envi_cookie_consent";
 

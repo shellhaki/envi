@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Building2, ChevronRight, FolderLock } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, FolderLock, Search } from "@/components/icons";
 import Sheet from "@/components/sheet";
 import { BusinessCreate, BusinessFeedback, BusinessLoading, useBusinessAction } from "./business-controls";
 import { businessHref, companiesUrl, permissions, useBusinessData, type Company, type CompanyDetail, type Person } from "./business-data";
@@ -12,21 +12,34 @@ import "./business.css";
 
 function CompanyIndex() {
   const { data, error, reload } = useBusinessData<Company[]>(companiesUrl);
+  const [query, setQuery] = useState("");
+  const companies = data?.filter(company => company.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
   return <>
     <div className="vw-page-head">
-      <div><h1>Business</h1><p className="vw-description">Company vaults and team access.</p></div>
+      <div><h1>Companies</h1><p className="vw-description">Company vaults and team access.</p></div>
       {data && <BusinessCreate button="New company" title="Create company" field="Company name" endpoint={companiesUrl}
         onSaved={company => window.location.assign(businessHref(company.id))} />}
     </div>
     {!data ? <BusinessLoading error={error} next={businessHref()} retry={reload} /> :
       <section className="vw-panel" aria-label="Companies">
-        {data.length ? <ul>{data.map(company => <li key={company.id}>
+        {data.length > 0 && <div className="vw-toolbar">
+          <div className="vw-search">
+            <Search aria-hidden="true" />
+            <input type="search" aria-label="Search companies" placeholder="Search companies" value={query}
+              onChange={event => setQuery(event.currentTarget.value)} />
+          </div>
+          <span role="status">{companies.length} {companies.length === 1 ? "company" : "companies"}</span>
+        </div>}
+        {companies.length ? <ul>{companies.map(company => <li key={company.id}>
           <a className="vw-client-row" href={businessHref(company.id)}>
             <span className="vb-icon"><Building2 aria-hidden="true" /></span>
             <span className="vw-client-name"><strong>{company.name}</strong></span>
             <span className="vw-status">{company.owner ? "Owner" : "Member"}</span><ChevronRight aria-hidden="true" />
           </a>
-        </li>)}</ul> : <div className="vw-empty"><h2>No companies yet</h2><p>Create a company to try vaults and group access.</p></div>}
+        </li>)}</ul> : data.length ? <div className="vw-empty">
+          <h2>No matching companies</h2>
+          <button type="button" className="button secondary" onClick={() => setQuery("")}>Clear search</button>
+        </div> : <div className="vw-empty"><h2>No companies yet</h2><p>Create a company to try vaults and group access.</p></div>}
       </section>}
   </>;
 }

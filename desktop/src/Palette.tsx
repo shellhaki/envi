@@ -1,5 +1,5 @@
 // The command menu (Command-K): jump to a page, project or environment, copy a secret, or run an action.
-import { ArrowRight, Copy, Folder, Layers, Zap } from "lucide-react";
+import { ArrowRight, Copy, Folder, Layers, Zap } from "./icons";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Page, useApp } from "./app";
 import { envi } from "./lib/envi";

@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy, KeyRound, ShieldCheck } from "lucide-react";
+import { Check, Copy, KeyRound, ShieldCheck } from "@/components/icons";
 import { useState } from "react";
 
 // The Secrets page for a 'local' project. There are no secret values in Envi

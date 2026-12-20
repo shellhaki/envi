@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -82,7 +81,7 @@ func decryptEnvBytes(key, data []byte, projectID string) ([]byte, error) {
 		}
 		b.WriteString(line)
 	}
-	box, err := base64.StdEncoding.DecodeString(b.String())
+	box, err := base64.StdEncoding.Strict().DecodeString(b.String())
 	if err != nil {
 		return nil, errors.New("encrypted file body is not valid base64")
 	}
@@ -95,7 +94,7 @@ func decryptEnvBytes(key, data []byte, projectID string) ([]byte, error) {
 
 // writeFileAtomic replaces path by rename, so an interrupted encrypt or
 // decrypt never leaves a half-written .env behind.
-func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+func writeFileAtomic(path string, data []byte, perm os.FileMode, replace bool) error {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".envi-*")
 	if err != nil {
@@ -113,6 +112,14 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 	}
 	if err := tmp.Close(); err != nil {
 		return err
+	}
+	if !replace {
+		// Publish a complete file without racing a separate existence check.
+		if err := os.Link(tmpName, path); os.IsExist(err) {
+			return fmt.Errorf("refusing to overwrite %s; pass --force to replace it", path)
+		} else {
+			return err
+		}
 	}
 	return os.Rename(tmpName, path)
 }
@@ -132,7 +139,7 @@ func fetchFileKey(ctx context.Context, c Client, projectID string) ([]byte, erro
 // EncryptFile encrypts in (default .env) under the project's file key. By
 // default it encrypts in place — the .env file itself becomes the encrypted,
 // commit-safe file; --out writes a separate file instead.
-func EncryptFile(ctx context.Context, c Client, dir, projectName, in, out string, w io.Writer) error {
+func EncryptFile(ctx context.Context, c Client, dir, projectName, in, out string, force bool, w io.Writer) error {
 	if in == "" {
 		in = ".env"
 	}
@@ -160,7 +167,7 @@ func EncryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 		return err
 	}
 	outPath := resolveEnvFile(dir, out)
-	if err := writeFileAtomic(outPath, ciphertext, 0o644); err != nil {
+	if err := writeFileAtomic(outPath, ciphertext, 0o644, force || filepath.Clean(inPath) == filepath.Clean(outPath)); err != nil {
 		return err
 	}
 	if filepath.Clean(inPath) == filepath.Clean(outPath) {
@@ -215,7 +222,7 @@ func DecryptFile(ctx context.Context, c Client, dir, projectName, in, out string
 	if err != nil {
 		return err
 	}
-	if err := writeFileAtomic(outPath, plain, 0o600); err != nil {
+	if err := writeFileAtomic(outPath, plain, 0o600, force || inPlace); err != nil {
 		return err
 	}
 	if inPlace {
@@ -266,97 +273,6 @@ func RunFile(ctx context.Context, c Client, dir, file string, preserve bool, arg
 	return execute(argv, env)
 }
 
-const hookScript = `#!/bin/sh
-# envi pre-commit hook (installed by: envi hooks install).
-# Keeps plaintext .env files out of git: a staged .env that is not already
-# Envi-encrypted stops the commit and offers to encrypt it in place (the
-# encrypted .env is then staged). Saying no always blocks the commit.
-files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env($|\.)' | grep -vE '\.example$|\.sample$' || true)
-[ -z "$files" ] && exit 0
-for f in $files; do
-  if head -n 1 "$f" 2>/dev/null | grep -q '^# envi-enc:v1'; then
-    continue
-  fi
-  if [ ! -r /dev/tty ]; then
-    echo "envi: plaintext .env files are staged ($files) and this commit has no terminal to ask on. Run: envi encrypt, git add <file>, then commit" >&2
-    exit 1
-  fi
-  printf 'envi: %s is staged to commit in plaintext. Encrypt it in place with Envi first? [y/N] ' "$f" > /dev/tty
-  read ans < /dev/tty
-  case "$ans" in
-    y|Y|yes|YES)
-      envi encrypt --in "$f" || exit 1
-      git add "$f"
-      echo "envi: encrypted $f in place (staged the encrypted file)" > /dev/tty ;;
-    *)
-      echo "envi: commit blocked - $f would be committed in plaintext. Encrypt it yourself (envi encrypt), or unstage it: git rm --cached $f" >&2
-      exit 1 ;;
-  esac
-done
-exit 0
-`
-const hookMarker = "envi pre-commit hook"
-
-func gitDir(dir string) (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--git-dir")
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		return "", errors.New("not a git repository (or git is unavailable); run this inside your repo")
-	}
-	d := strings.TrimSpace(string(out))
-	if !filepath.IsAbs(d) {
-		d = filepath.Join(dir, d)
-	}
-	return d, nil
-}
-
-// InstallHook writes the pre-commit hook. It refuses to overwrite an
-// existing hook that is not already Envi's.
-func InstallHook(dir string, w io.Writer) error {
-	gd, err := gitDir(dir)
-	if err != nil {
-		return err
-	}
-	hookPath := filepath.Join(gd, "hooks", "pre-commit")
-	if existing, err := os.ReadFile(hookPath); err == nil {
-		if strings.Contains(string(existing), hookMarker) {
-			fmt.Fprintf(w, "Envi hook already installed: %s\n", hookPath)
-			return nil
-		}
-		return errors.New("a pre-commit hook already exists at " + hookPath + "; Envi will not overwrite it — add the checks from `envi hooks install` output manually, or move your hook aside first")
-	}
-	if err := os.MkdirAll(filepath.Dir(hookPath), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(hookPath, []byte(hookScript), 0o755); err != nil {
-		return err
-	}
-	fmt.Fprintf(w, "Installed git pre-commit hook: %s\nPlaintext .env files staged for commit will now prompt to encrypt (or block the commit).\n", hookPath)
-	return nil
-}
-
-// UninstallHook removes the hook only if it is Envi's.
-func UninstallHook(dir string, w io.Writer) error {
-	gd, err := gitDir(dir)
-	if err != nil {
-		return err
-	}
-	hookPath := filepath.Join(gd, "hooks", "pre-commit")
-	existing, err := os.ReadFile(hookPath)
-	if err != nil {
-		return err
-	}
-	if !strings.Contains(string(existing), hookMarker) {
-		return errors.New("the pre-commit hook at " + hookPath + " is not Envi's; leaving it alone")
-	}
-	if err := os.Remove(hookPath); err != nil {
-		return err
-	}
-	fmt.Fprintf(w, "Removed Envi git pre-commit hook: %s\n", hookPath)
-	return nil
-}
-
 // envFileCmd is the dispatch behind `envi encrypt` and `envi decrypt`.
 func (a App) envFileCmd(args []string, encrypt bool) int {
 	name := "decrypt"
@@ -368,7 +284,7 @@ func (a App) envFileCmd(args []string, encrypt bool) int {
 	project := fs.String("project", "", "local project name (default: the linked project)")
 	in := fs.String("in", "", "input file")
 	outFile := fs.String("out", "", "output file")
-	force := fs.Bool("force", false, "decrypt: overwrite the output if it exists")
+	force := fs.Bool("force", false, "overwrite the output if it exists")
 	if e := fs.Parse(args); e != nil {
 		return ExitUsage
 	}
@@ -386,38 +302,8 @@ func (a App) envFileCmd(args []string, encrypt bool) int {
 			return e
 		}
 		if encrypt {
-			return EncryptFile(context.Background(), c, dir, *project, *in, *outFile, out)
+			return EncryptFile(context.Background(), c, dir, *project, *in, *outFile, *force, out)
 		}
 		return DecryptFile(context.Background(), c, dir, *project, *in, *outFile, *force, out)
 	})
-}
-
-// hooksCmd is the dispatch behind `envi hooks install|uninstall`.
-func (a App) hooksCmd(args []string) int {
-	sub := "install"
-	if len(args) > 0 {
-		sub = args[0]
-	}
-	dir, e := os.Getwd()
-	if e != nil {
-		fmt.Fprintln(a.Err, e)
-		return ExitConfig
-	}
-	switch sub {
-	case "install":
-		if e := InstallHook(dir, a.Out); e != nil {
-			fmt.Fprintln(a.Err, e)
-			return ExitCode(e)
-		}
-		return ExitOK
-	case "uninstall":
-		if e := UninstallHook(dir, a.Out); e != nil {
-			fmt.Fprintln(a.Err, e)
-			return ExitCode(e)
-		}
-		return ExitOK
-	default:
-		fmt.Fprintln(a.Err, "usage: envi hooks install|uninstall")
-		return ExitUsage
-	}
 }

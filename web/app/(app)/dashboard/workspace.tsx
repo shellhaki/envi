@@ -1,10 +1,12 @@
 "use client";
-import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users } from "lucide-react";
+import RefreshButton from "@/components/refresh-button";
+import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "@/components/icons";
 import { ClipboardEvent, FormEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Brand from "@/components/brand";
 import ThemeToggle from "@/components/theme-toggle";
+import SecretRequests from "./secret-requests";
 import Palette, { type PaletteSource } from "./palette";
 import Overview from "./overview";
 import LocalProjectPanel from "./local-project";
@@ -85,17 +87,17 @@ const PALETTE_PAGES: PaletteSource["pages"] = [
   { label: "Access", path: "/dashboard/sharing", keywords: "page collaborators members grants invite roles" },
   { label: "Audit log", path: "/dashboard/activity", keywords: "page audit log events free" },
   { label: "Insights", path: "/dashboard/insights", keywords: "page health rotation free" },
+  { label: "Agents", path: "/dashboard/agents", keywords: "mcp identities roles approvals" },
   { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync coming soon" },
 ];
 
 // instance is a self-hosted server with password sign-in, where only the admin creates projects
 // and people get access from the Users page rather than by email.
-export default function Workspace({ name, instance = false, admin = false, navigation, accountControls, children }: {
+export default function Workspace({ name, instance = false, admin = false, navigation, children }: {
   name: string;
   instance?: boolean;
   admin?: boolean;
   navigation: React.ReactNode;
-  accountControls: React.ReactNode;
   children: React.ReactNode;
 }) {
   const canCreate = !instance || admin;
@@ -104,7 +106,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
   // Pages with their own route render themselves; this component must not
   // also draw the overview under them, which is what the fallback above would
   // otherwise do for any path it does not know.
-  const ownRoute = path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
+  const ownRoute = path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project>();
   // A project has many environments — dev, prod, whatever you name them — each
@@ -280,7 +282,8 @@ export default function Workspace({ name, instance = false, admin = false, navig
       setProjectsError("");
       const list = x ?? [];
       setProjects(list);
-      setProject((p) => list.find((i) => i.ID === p?.ID) || list[0]);
+      const requested = new URLSearchParams(window.location.search).get("project");
+      setProject((p) => list.find(i=>i.ID===requested) || list.find((i) => i.ID === p?.ID) || list[0]);
       // Nothing to select means the env/secret fetches below never run, so
       // release their spinners here or they would hang forever.
       if (!list.length) { setLoadingEnv(false); setLoadingSecrets(false); }
@@ -327,7 +330,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
       if (!isCurrent()) return;
       setEnvError("");
       setEnvs(list);
-      setEnv((e) => list.find((i) => i.ID === e?.ID) || list[0]);
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("project") === pid ? params.get("environment") : null;
+      setEnv((e) => list.find(i=>i.ID===requested) || list.find((i) => i.ID === e?.ID) || list[0]);
     }).catch((e) => {
       if (!isCurrent()) return;
       // A failed env load is not "no environments": clear the stale selection
@@ -379,6 +384,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setSeenContext(contextKey);
     setSeenProjectId(project?.ID);
     setReveal(new Set());
+    setSnap({ values: {}, revision: 0 });
+    setLoadingSecrets(Boolean(env));
+    setQuery("");
     // Drafts and copied flags are keyed by name only, so they would otherwise
     // survive into the new environment and save/copy under its name.
     setInlineKey(undefined); setDraft("");
@@ -401,7 +409,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     const envId = env?.ID;
     const projectId = project?.ID;
     let live = true;
-    let flushRaf = 0;
+    const controller = new AbortController();
     const isCurrent = () => live && seq === rotationsSeqRef.current && isCurrentContext(envId, projectId);
     const run = () => {
       if (!envId || (page !== "secrets" && page !== "insights")) {
@@ -416,49 +424,30 @@ export default function Workspace({ name, instance = false, admin = false, navig
       for (const cachedKey of rotationCacheRef.current.keys()) {
         if (!cachedKey.startsWith(prefix) || !nameSet.has(cachedKey.slice(prefix.length))) rotationCacheRef.current.delete(cachedKey);
       }
-      const applyFromCache = (failed: string[], done = true) => {
-        const next: Record<string, Rotation> = {};
+      const applyFromCache = (failed: string[]) => {
+        const failedNames = new Set(failed);
+        const next: Record<string, Rotation> = Object.create(null);
         for (const k of names) { const r = rotationCacheRef.current.get(prefix + k); if (r) next[k] = r; }
         setRotations(next);
-        setRotationFailed(names.filter((k) => failed.includes(k)));
-        if (done) setLoadingRotations(false);
+        setRotationFailed(names.filter((k) => failedNames.has(k)));
+        setLoadingRotations(false);
       };
       if (!names.length) { if (isCurrent()) applyFromCache([]); return; }
       const missing = names.filter((k) => !rotationCacheRef.current.has(prefix + k));
       if (!missing.length) { if (isCurrent()) applyFromCache([]); return; }
       setLoadingRotations(true);
-      // Cap the fan-out: at most six schedule fetches in flight at once. A
-      // failed fetch is recorded by key rather than swallowed to null, so
-      // "unknown" stays distinct from "off".
-      const failed: string[] = [];
-      let cursor = 0;
-      // Land each schedule on its row as it arrives (one flush per frame)
-      // instead of holding every switch disabled until the slowest of the
-      // six workers finishes the whole list.
-      const scheduleFlush = () => {
-        if (flushRaf) return;
-        flushRaf = requestAnimationFrame(() => {
-          flushRaf = 0;
-          if (isCurrent()) applyFromCache(failed, false);
-        });
-      };
-      const worker = async () => {
-        while (cursor < missing.length) {
-          const k = missing[cursor++];
-          try {
-            const r = await api<Rotation>(`/environments/${envId}/secrets/${encodeURIComponent(k)}/rotation`);
-            rotationCacheRef.current.set(prefix + k, r);
-          } catch { failed.push(k); }
-          scheduleFlush();
-        }
-      };
-      void Promise.all(Array.from({ length: Math.min(6, missing.length) }, worker)).then(() => {
-        if (!isCurrent()) return;
-        applyFromCache(failed);
-      });
+      api<(Rotation & { name: string })[]>(`/environments/${envId}/rotations`, { signal: controller.signal })
+        .then((rows) => {
+          if (!isCurrent()) return;
+          for (const { name, ...policy } of rows) {
+            if (nameSet.has(name) && !rotationCacheRef.current.has(prefix + name)) rotationCacheRef.current.set(prefix + name, policy);
+          }
+          applyFromCache(missing.filter(k => !rotationCacheRef.current.has(prefix + k)));
+        })
+        .catch(() => { if (isCurrent()) applyFromCache(missing); });
     };
     const raf = requestAnimationFrame(run);
-    return () => { live = false; cancelAnimationFrame(raf); if (flushRaf) cancelAnimationFrame(flushRaf); };
+    return () => { live = false; cancelAnimationFrame(raf); controller.abort(); };
   }, [env?.ID, project?.ID, rotationNamesKey, page, rotationReload, isCurrentContext]);
 
   const markRotationBusy = useCallback((k: string, on: boolean) => {
@@ -591,13 +580,18 @@ export default function Workspace({ name, instance = false, admin = false, navig
   // only, via the same listing the secrets page uses; a project that fails
   // to answer simply contributes nothing to the total.
   useEffect(() => {
-    if (page !== "overview") return;
+    if (page !== "overview" || ownRoute) return;
     let live = true;
     if (myOrg) {
       api<Event[]>("/orgs/" + myOrg + "/audit-events?limit=8")
         .then((x) => { if (live) setOverviewEvents(x); })
         .catch(() => {});
     }
+    return () => { live = false; };
+  }, [page, myOrg, ownRoute]);
+  useEffect(() => {
+    if (page !== "overview" || ownRoute) return;
+    let live = true;
     if (projects.length) {
       Promise.all(projects.map((p) => api<{ Keys: string[] }[]>("/projects/" + p.ID + "/keys").catch(() => null)))
         .then((lists) => {
@@ -614,7 +608,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
         .catch(() => {});
     }
     return () => { live = false; };
-  }, [page, myOrg, projects]);
+  }, [page, projects, ownRoute]);
 
   const eventsPending = (contextLoading || loadingEvents) && !events.length;
 
@@ -644,6 +638,19 @@ export default function Workspace({ name, instance = false, admin = false, navig
     } catch (e) { setError((e as Error).message); }
   }
 
+  const filterInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (page !== "secrets" || modal || paletteOpen || deleting || deletingEnv) return;
+    const focusFilter = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select,[role=dialog]"))) return;
+      if (!filterInput.current) return;
+      event.preventDefault();
+      filterInput.current.select();
+    };
+    window.addEventListener("keydown", focusFilter);
+    return () => window.removeEventListener("keydown", focusFilter);
+  }, [page, modal, paletteOpen, deleting, deletingEnv]);
   const keys = useMemo(() => {
     const found = filterKeys(snap.values, query);
     return [...found].sort((a, b) => (sort === "az" ? a.localeCompare(b) : b.localeCompare(a)));
@@ -953,7 +960,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     : page === "sharing" ? (instance
       ? (admin ? <Link className="button primary" href="/dashboard/users"><UserPlus />Give access</Link> : null)
       : <button className="button primary" onClick={() => setModal("share")} disabled={!project || !env}><UserPlus />Invite</button>)
-    : page === "activity" ? <button className="button secondary" onClick={() => loadEvents()}><RefreshCw />Refresh</button>
+    : page === "activity" ? <RefreshButton onClick={loadEvents} busy={loadingEvents} />
     : null;
 
   const header = <header className="product-topbar">
@@ -964,7 +971,6 @@ export default function Workspace({ name, instance = false, admin = false, navig
       aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
       <Search /><span>Quick search</span><kbd aria-hidden="true">⌘ / Ctrl K</kbd>
     </button>}
-    {accountControls}
     <ThemeToggle />
   </header>;
 
@@ -1058,16 +1064,17 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </>}
 
     {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
+    {page === "secrets" && env && project?.Kind !== "local" && !contextLoading && <SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />}
     {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="panel-head">
-        <div className="panel-search"><Search /><input placeholder="Filter keys" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter keys" /></div>
+        <div className="panel-search"><Search /><input ref={filterInput} aria-keyshortcuts="/" placeholder="Filter keys   /" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter keys" type="search" onKeyDown={e => { if (e.key === "Escape") setQuery(""); }} /></div>
         <div className="panel-tools">
           <span className="badge">Rev {snap.revision}</span>
           <button className="button ghost" title={sort === "az" ? "Sorted A to Z" : "Sorted Z to A"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}><ArrowUpDown />{sort === "az" ? "A–Z" : "Z–A"}</button>
           {keys.length > 0 && <button className="button ghost" onClick={toggleAll}>{reveal.size === keys.length ? <EyeOff /> : <Eye />}{reveal.size === keys.length ? "Hide all" : "Show all"}</button>}
-          <button className="button ghost" title="Refresh" aria-label="Refresh" onClick={() => loadSecrets()}><RefreshCw /></button>
+          <RefreshButton onClick={() => loadSecrets()} busy={loadingSecrets} />
           {/* Disabled while loading as well as when empty: `snap` still holds
               the environment you just switched away from until the new one
               arrives, and copying those by mistake is how production secrets
@@ -1360,7 +1367,7 @@ function Dialog({ type, close, submit }: { type: "project" | "share" | "environm
       try { await submit(Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>); }
       catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
-      <header><h2 id={titleId}>{meta.title}</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog">×</button></header>
+      <header><h2 id={titleId}>{meta.title}</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       {meta.sub && <p className="dialog-sub">{meta.sub}</p>}
       {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label><div className="field"><span>Project type</span><Select name="kind" ariaLabel="Project type" value={kind} onChange={setKind} options={[{ value: "cloud", label: "Cloud — secrets stored in Envi" }, { value: "local", label: "Local .env files — Envi stores only the encryption key" }]} /></div></>}
       {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
@@ -1385,7 +1392,7 @@ function ConfirmDelete({ title, name, warning, close, onDelete }: { title: strin
       setBusy(true); setError("");
       try { await onDelete(); } catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
-      <header><h2 id={titleId}>{title}</h2><button type="button" onClick={close} disabled={busy} aria-label="Close dialog">×</button></header>
+      <header><h2 id={titleId}>{title}</h2><button type="button" onClick={close} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       <p className="dialog-sub">{warning}</p>
       <label>Type <strong>{name}</strong> to confirm<input autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
       {error && <p className="form-error">{error}</p>}
@@ -1488,7 +1495,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
 
   return <div className="dialog-backdrop" onMouseDown={tryClose}>
     <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown} onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); add(); }}>
-      <header><h2 id={titleId}>Add secrets</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog">×</button></header>
+      <header><h2 id={titleId}>Add secrets</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       <p className="dialog-sub">Add as many as you like, then save them together{targetNames ? ` to ${targetNames}` : ""}. Paste KEY=value lines to queue them at once.</p>
       {envs.length > 1 && <div className="field">
         <span>Environments</span>
@@ -1564,7 +1571,7 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
       setBusy(true); setError("");
       try { await onImport(parsed); close(); } catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
-      <header><h2 id={titleId}>Import .env</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog">×</button></header>
+      <header><h2 id={titleId}>Import .env</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       <p className="dialog-sub">Parsed keys are merged into {projectName || "the selected project"}; existing keys with the same name are overwritten.</p>
       <label className={"dropzone" + (dragging ? " dragging" : "")}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}

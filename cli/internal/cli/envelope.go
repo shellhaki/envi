@@ -102,7 +102,7 @@ func sealedOpen(privateKey, box, bound []byte) ([]byte, error) {
 	return aesOpen(key, box[32:], bound)
 }
 
-// sealedBox seals plaintext to a public key. Used in tests; the server does the sealing in production.
+// sealedBox seals plaintext to a public key. The CLI uses this to share environment keys.
 func sealedBox(publicKey, plain, bound []byte) ([]byte, error) {
 	ephemeral, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {

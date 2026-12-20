@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Copy, Eye, EyeOff, FileText, KeyRound, LockKeyhole, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Copy, Eye, EyeOff, FileText, KeyRound, LockKeyhole, Trash2 } from "@/components/icons";
 import { api } from "@/lib/api";
 import { personalItemsUrl, type PersonalDetail, type PersonalSummary } from "./personal-data";
 

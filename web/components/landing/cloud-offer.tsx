@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, X } from "@/components/icons";
 import { CLOUD_URL } from "@/lib/site";
 
 const dismissal = "envi-cloud-team-month-dismissed";

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { leave } from "@/lib/sheet";
 
 const FOCUSABLE_SELECTOR =
@@ -139,7 +139,7 @@ export default function Sheet({ title, sub, onClose, busy, children }: {
           <h2>{title}</h2>
           {sub && <p className="dialog-sub">{sub}</p>}
         </div>
-        <button ref={closeRef} type="button" className="sheet-close" aria-label={`Close ${title}`} onClick={close} disabled={busy}><X size={18} aria-hidden="true" /></button>
+        <button ref={closeRef} type="button" className="sheet-close" aria-label={`Close ${title}`} onClick={close} disabled={busy}><X width={18} height={18} aria-hidden="true" /></button>
       </header>
       <div className="dialog-body">{children}</div>
     </div>

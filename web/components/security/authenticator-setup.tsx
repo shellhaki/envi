@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons";
 import { renderSVG } from "uqr";
 import { api } from "@/lib/api";
 import CodeInput from "./code-input";

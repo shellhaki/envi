@@ -168,7 +168,7 @@
 - Staging workers are separately named and use an isolated Neon database, signing secret, and captured inbox. The staging API returns 404 for billing and uses no production credentials or routes.
 - Applied Vault migrations 025–034 to the isolated database. The staging web build passed. The isolated release passed 183 API tests and 65 web tests. The shared checkout also passed all 17 targeted Vault, route-contract, and diagram tests.
 - Agency email, Agency’s copied portal URL, Personal share email, and Business employee email each use the staging hostname. Mobile sign-in succeeded with a fictional example.com account and a captured code.
-- [Staging workspace](https://envi-vault-staging.apienvi.workers.dev/app). The temporary database expires December 22, 2026 at 17:33 UTC unless claimed.
+- [Staging workspace](https://envi-vault-staging.apienvi.workers.dev/app). The database was provisioned with a December 22 expiry. The persistence pass below removed it.
 - Hosted browser checks passed at phone and desktop widths. Agency covered stable links, forwarding, draft isolation, republishing, fresh codes for sample reveal and copy, revocation and Activity. Personal covered verified invitations, Viewer and Editor access, private originals and revocation. Business covered verified invitations, direct and group access, sample reveal, offboarding in active sessions and paginated owner-only Activity.
 - Production and billing were untouched. Staging captured all mail without external delivery.
 
@@ -176,9 +176,17 @@
 
 - [x] Back up the isolated staging database and verify recovery of all three workspaces and the test inbox.
 - [x] Give the staging Worker a dedicated database login and verify sign-in and inbox delivery.
-- [ ] Claim the existing staging project under a user-owned Neon organization and confirm the expiry is removed.
-- [ ] Verify all three hosted workspaces, existing fictional data, and the test inbox after the claim.
+- [x] Claim the existing staging project under a user-owned Neon organization and confirm the expiry is removed.
+- [x] Verify all three hosted workspaces, existing fictional data, and the test inbox after the claim.
 
 - Restored a private PostgreSQL snapshot into a disposable local database and checked Agency clients and publications, Personal items and shared vaults, Business companies and activity, and captured messages.
 - Switched only the staging API Worker to a dedicated PostgreSQL login. Verified fresh staging web sign-in, inbox delivery, and Agency, Personal and Business reads through the deployed web proxy. The staging billing route still returns 404.
-- Neon currently reports the project as unclaimed. The owner must complete the transfer in Neon before its December 22, 2026 expiry can be removed.
+- Neon confirmed the transfer of the original project into the owner’s organization. The owned project has no expiry. Neon rotated the database credential during transfer, and the staging API was rebound to the renewed runtime login.
+- Hosted browser checks passed after the transfer with fresh captured sign-in codes. The original Agency client and publication, Personal private sample and shared vault, and Business company and Activity all loaded. Production and billing were untouched.
+
+## Production rollout · 2026-12-20
+
+- Applied migrations 025–034 together and confirmed all 21 Vault tables. No staging data or staging credentials were transferred.
+- Published the isolated Vault build on the shared envi-web Worker, version `b102b2d8-6b8d-4dff-a931-4fef4c868b27`. Cloudflare reported 100% traffic. The API already exposed the required routes.
+- Verified https://vault.envisecrets.com/app for signed-out Agency, Business and Personal workspaces, the desktop sidebar, mobile drawer, and the Personal sign-in link. Protected list requests returned 401 without a session.
+- Authenticated production writes, invitations and mail delivery were not exercised. The sample credential flows remain limited to fictional entries. The separate staging installation was retained.

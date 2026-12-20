@@ -1,5 +1,5 @@
 // Self-hosted instances: everyone who can sign in, their passwords, and the projects each one has.
-import { FolderPlus, KeyRound, Shield, Trash2, UserPlus, X } from "lucide-react";
+import { FolderPlus, KeyRound, Shield, Trash2, UserPlus, X } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp, useIntent } from "../app";

@@ -709,3 +709,75 @@ CREATE TABLE vault_business_activity (
 );
 
 CREATE INDEX vault_business_activity_company_idx ON vault_business_activity(company_id, id DESC);
+CREATE TABLE agent_roles (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+ name text NOT NULL,
+ permissions text[] NOT NULL,
+ UNIQUE(org_id,name)
+);
+CREATE TABLE agents (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+ name text NOT NULL,
+ key_hash bytea UNIQUE,
+ public_key bytea NOT NULL,
+ state text NOT NULL DEFAULT 'active' CHECK(state IN ('active','suspended','revoked')),
+ expires_at timestamptz NOT NULL,
+ last_used_at timestamptz,
+ UNIQUE(org_id,name)
+);
+CREATE TABLE agent_grants (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+ environment_id uuid NOT NULL REFERENCES environments(id) ON DELETE CASCADE,
+ role_id uuid NOT NULL REFERENCES agent_roles(id) ON DELETE CASCADE,
+ secret_name text NOT NULL,
+ repository text NOT NULL,
+ approval boolean NOT NULL,
+ envelope bytea,
+ key_version integer NOT NULL,
+ UNIQUE(agent_id,environment_id,secret_name)
+);
+CREATE TABLE agent_requests (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+ grant_id uuid REFERENCES agent_grants(id) ON DELETE CASCADE,
+ action text NOT NULL,
+ reason text NOT NULL,
+ argument_tag text NOT NULL DEFAULT '',
+ status text NOT NULL DEFAULT 'pending',
+ expires_at timestamptz NOT NULL DEFAULT now()+interval '1 hour'
+);
+CREATE TABLE agent_events (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+ actor_id uuid REFERENCES users(id) ON DELETE SET NULL,
+ action text NOT NULL,
+ target text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS agent_events_recent ON agent_events(agent_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS agent_requests_actor ON agent_requests(agent_id,expires_at);
+CREATE TABLE agent_connections (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+ project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+ production boolean NOT NULL DEFAULT false,
+ create_env boolean NOT NULL DEFAULT false,
+ runtime boolean NOT NULL DEFAULT false,
+ UNIQUE(agent_id,project_id)
+);
+CREATE TABLE agent_placeholders (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ connection_id uuid NOT NULL REFERENCES agent_connections(id) ON DELETE CASCADE,
+ environment_id uuid NOT NULL REFERENCES environments(id) ON DELETE CASCADE,
+ key_name text NOT NULL,
+ description text NOT NULL,
+ recipient bytea,
+ sealed_value bytea,
+ version_id uuid REFERENCES secret_versions(id) ON DELETE SET NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(connection_id,environment_id,key_name)
+);
+CREATE INDEX IF NOT EXISTS agent_placeholders_env ON agent_placeholders(environment_id);

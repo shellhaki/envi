@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Lock, MonitorSmartphone, Smartphone } from "lucide-react";
+import { KeyRound, Lock, MonitorSmartphone, Smartphone } from "@/components/icons";
 import RecoveryKey from "@/components/recovery-key";
 import Sheet from "@/components/sheet";
 import { api } from "@/lib/api";

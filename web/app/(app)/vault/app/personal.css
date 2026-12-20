@@ -76,3 +76,8 @@
 .vp-people li strong { font-weight: 550; }
 .vp-people li small { display: block; color: var(--muted); font-size: 12px; }
 .vp-people li button { min-height: 44px; }
+
+/* Polish pass (2026-12-19): same restrained selected states as the sidebar. */
+.vp-filters [aria-pressed=true] { background: var(--surface-2); color: var(--text); border-color: var(--line-strong); }
+.vp-item-head h2 { font-weight: 500; letter-spacing: -0.02em; }
+.vp-list-tools h2 { font-weight: 500; }

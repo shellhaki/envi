@@ -1,9 +1,10 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowRight, ArrowUpRight, Check, ChevronRight, Clock, Cloud, Eye, Folder, History, KeyRound, Layers, LockKeyhole, Menu, MonitorCheck, Pencil, Server, Shield, Terminal, Trash2, Users, Workflow } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronRight, Clock, Cloud, Eye, Folder, History, KeyRound, Layers, LockKeyhole, BookOpen, CreditCard, FileText, Monitor, MonitorCheck, Pencil, Server, Shield, Terminal, Trash2, Users, Workflow } from "@/components/icons";
 import { GitHubMark } from "./auth/oauth-buttons";
 import Brand from "@/components/brand";
-import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
+import MobileSidebar from "@/components/mobile-sidebar";
+import ThemeToggle from "@/components/theme-toggle";
 import HeroHeadline from "@/components/hero-headline";
 import CookieConsent from "@/components/cookie-consent";
 import CloudOffer from "@/components/landing/cloud-offer";
@@ -92,6 +93,18 @@ export default async function Home() {
     <CloudOffer />
     <header className="site-header">
       <div className="site-header-inner">
+        <MobileSidebar>
+          <nav aria-label="Primary">
+            <a href="#install"><Server />Self-host</a>
+            <a href="#secrets"><Layers />Product</a>
+            <a href="#pricing"><CreditCard />Pricing</a>
+            <a href={DOCS}><BookOpen />Docs</a>
+            <Link href="/download"><Monitor />Desktop</Link>
+            <Link href="/blog"><FileText />Blog</Link>
+            <Link href="/changelog"><History />Changelog</Link>
+            <a href={CLOUD_URL}><Cloud />Envi Cloud</a>
+          </nav>
+        </MobileSidebar>
         <Brand />
         <nav aria-label="Primary"><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link href="/download">Desktop</Link><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link></nav>
         <div className="header-actions">
@@ -100,9 +113,7 @@ export default async function Home() {
           <a className="button ghost" href={CLOUD_URL}>Envi Cloud</a>
           <a className="button primary" href="#install"><ChevronRight />Install</a>
         </div>
-        <MobileMenu className="site-mobile-menu" label="Menu" panelId="site-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>
-          <a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link href="/download">Desktop</Link><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link>
-        </MobileMenu>
+
       </div>
     </header>
 
@@ -197,7 +208,7 @@ export default async function Home() {
                   strokeDashoffset={i * i / 8} opacity={1 - i / 37} />
               ))}
             </svg>
-            <LockKeyhole strokeWidth={1.35} />
+            <LockKeyhole />
           </div>
           <div data-reveal>
             <h2>How Envi protects<br />your secrets</h2>

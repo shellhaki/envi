@@ -2,7 +2,7 @@
 // offers a restart. Nothing installs without the person choosing to restart.
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, Update } from "@tauri-apps/plugin-updater";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "./icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "./lib/envi";
 

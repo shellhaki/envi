@@ -1,3 +1,5 @@
+import * as connections from "./routes/connections";
+import * as agents from "./routes/agents";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppEnv } from "./deps";
@@ -29,6 +31,12 @@ app.use(announceChanges);
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/instance", instance.about);
+
+app.get("/environments/:id/placeholders", signedIn, connections.pending);
+app.post("/environments/:id/placeholders", signedIn, connections.fill);
+app.get("/agents", signedIn, agents.dashboard);
+app.post("/agents", signedIn, agents.manage);
+app.post("/agent/:action", agents.invoke);
 
 // Sign-in
 app.post("/auth/start", auth.startLogin);
@@ -151,6 +159,7 @@ app.put("/environments/:id/secrets", signedIn, secrets.putSecrets);
 app.put("/environments/:id/secrets/snapshot", signedIn, secrets.putSnapshot);
 app.put("/environments/:id/secrets/client-snapshot", signedIn, secrets.putClientSnapshot);
 app.post("/environments/:id/secrets/:key/rotate", signedIn, secrets.rotateSecret);
+app.get("/environments/:id/rotations", signedIn, secrets.listRotations);
 app.get("/environments/:id/secrets/:key/rotation", signedIn, secrets.getRotation);
 app.put("/environments/:id/secrets/:key/rotation", signedIn, secrets.putRotation);
 app.get("/environments/:id/key-recipients", signedIn, keyRoutes.keyRecipients);

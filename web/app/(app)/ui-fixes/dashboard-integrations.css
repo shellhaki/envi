@@ -1,60 +1,35 @@
-/* dashboard-integrations: owned by the dashboard-integrations agent. Use design tokens only. */
-
-/* The dashboard layout mounts Workspace after the route's children, and
-   Workspace draws this page too (its own header + panel). Until Workspace
-   treats integrations as an own-route page like billing, hide its duplicate
-   main on this route so there is one Integrations heading. This matches
-   nothing once that guard exists. */
-.product-main:has(> .integrations-page) > main.product-page:not(.integrations-page) { display: none; }
-
-.integrations-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
-.integrations-breadcrumb li + li::before { content: "/"; margin: 0 8px; color: var(--faint); }
-.integrations-breadcrumb li[aria-current="page"] { color: var(--text-2); font-weight: 500; }
-
-.integrations-page .page-title h1 { margin-top: 0; }
-
-/* Multi-card rows on desktop, one column at phone width, no page overflow. */
-.integration-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
-
-.integrations-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
-.integrations-toolbar .field > span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); }
-.integrations-search-field { flex: 1 1 260px; min-width: 0; }
-.integrations-search input { width: 100%; }
-.integrations-filter-field { flex: 0 1 200px; min-width: 0; }
-.integrations-filter-field select { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
-
-.integrations-skeleton { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-2); }
-.integrations-skeleton .skeleton { background-image: linear-gradient(90deg, var(--surface-3) 0%, var(--surface) 50%, var(--surface-3) 100%); }
-
-.integrations-empty { margin: 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--surface); }
-
-.integrations-error { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 14px; margin: 16px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
-.integrations-error-icon { flex: none; margin-top: 1px; color: var(--danger); }
-.integrations-error-icon svg { width: 18px; }
-.integrations-error strong { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
-.integrations-error p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-.integrations-error .button { margin-left: auto; }
-
-.integrations-card h2 { margin: 0; }
-.integrations-card-title { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
-.integrations-card-title:hover { text-decoration: underline; text-underline-offset: 2px; }
-.integrations-card-title svg { width: 14px; flex: none; color: var(--muted); }
-.integrations-card-title:hover svg { color: var(--text); }
-.integrations-card-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 12.5px; }
-
-.integrations-sheet-status { margin: 0; }
-.integrations-sheet-body { display: grid; gap: 12px; color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
-.integrations-sheet-body p { margin: 0; }
-.integrations-sheet-body a { text-decoration: underline; text-underline-offset: 2px; }
-.integrations-sheet-body a:hover { color: var(--text); }
-.integrations-command { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
-.integrations-command .val { color: var(--text); font-weight: 500; }
-.integrations-sheet-close { display: grid; place-items: center; min-width: 36px; min-height: 36px; border-radius: var(--r-sm); }
-.integrations-sheet-close svg { width: 18px; height: 18px; }
-
+/* Integrations gallery (Neon-style sections + scroll-spy rail), Envi tokens. */
+.ig-page { display: grid; gap: 8px; }
+.ig-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ig-head h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; }
+.ig-crumb { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.ig-crumb a { color: var(--muted); text-decoration: none; }
+.ig-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.ig-suggest { flex: none; }
+.ig-layout { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 40px; align-items: start; margin-top: 20px; }
+.ig-sections { display: grid; gap: 48px; min-width: 0; }
+.ig-section { scroll-margin-top: 24px; }
+.ig-section h2 { margin: 0 0 18px; font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.ig-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.ig-card:hover { border-color: var(--line-strong); }
+.ig-tile { height: 132px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); border-bottom: 1px solid var(--line); color: var(--muted); }
+.ig-tile svg { width: 44px; height: 44px; stroke-width: 1.25; }
+.ig-body { display: flex; flex-direction: column; gap: 18px; padding: 18px; flex: 1; }
+.ig-body p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.ig-body p strong { color: var(--text); font-weight: 600; }
+.ig-body code { font-family: var(--font-mono-face, monospace); font-size: 12.5px; color: var(--text); }
+.ig-action { margin-top: auto; align-self: flex-start; min-height: 36px; font-size: 13px; }
+.ig-rail { position: sticky; top: 24px; display: grid; gap: 2px; border-left: 1px solid var(--line); padding-left: 16px; }
+.ig-rail a { padding: 6px 8px; margin-left: -17px; padding-left: 16px; font-size: 14px; color: var(--muted); text-decoration: none; border-left: 2px solid transparent; }
+.ig-rail a:hover { color: var(--text); }
+.ig-rail a[aria-current="true"] { color: var(--text); font-weight: 550; border-left-color: var(--accent); }
+@media (max-width: 1024px) {
+  .ig-layout { grid-template-columns: minmax(0, 1fr); }
+  .ig-rail { display: none; }
+}
 @media (max-width: 640px) {
-  .integrations-search-field,
-  .integrations-filter-field { flex: 1 1 100%; }
-  .integrations-page .button { min-height: 40px; }
-  .integrations-error .button { width: 100%; margin-left: 0; }
+  .ig-grid { grid-template-columns: 1fr; }
+  .ig-tile { height: 104px; }
+  .ig-suggest { width: 100%; justify-content: center; }
 }

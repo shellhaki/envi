@@ -36,6 +36,7 @@ export const docsNav: DocGroup[] = [
       { slug: "/web-dashboard", title: "Web Dashboard", description: "Manage projects and secrets visually." },
       { slug: "/cloudflare-workers", title: "Cloudflare Workers", description: "Push secrets to a Worker and run wrangler dev with them, no .dev.vars." },
       { slug: "/docker", title: "Docker", description: "Run your app in a container with no .env and one credential." },
+      { slug: "/agents", title: "Agents", description: "Give an MCP client scoped access to Envi." },
       { slug: "/ci-service-tokens", title: "Service Tokens & CI/CD", description: "Pull secrets in a pipeline without a human's session." },
       { slug: "/invitations", title: "Invitations", description: "Invite a collaborator, even if they don't have an account yet." },
     ],

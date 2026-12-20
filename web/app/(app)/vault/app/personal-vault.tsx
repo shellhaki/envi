@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronRight, FileText, KeyRound, LockKeyhole, Plus, Search } from "lucide-react";
+import { ChevronRight, FileText, KeyRound, LockKeyhole, Plus, Search } from "@/components/icons";
 import Sheet from "@/components/sheet";
 import { api } from "@/lib/api";
 import PersonalItem from "./personal-item";
@@ -84,11 +84,14 @@ export default function PersonalVault() {
       </button>}
     </div>
     {!records ? error ? <>
-      <p className="form-error" role="alert">{error.message}</p>
+      <div className="vw-empty vw-state-panel">
+      <h2>{error.signedOut ? "Sign in to continue" : "Couldn't load your vault"}</h2>
+      <p role="alert">{error.message}</p>
       {error.signedOut
         ? <a className="button accent" href="/auth?next=%2Fvault%2Fapp%3Fworkspace%3Dpersonal">Sign in to Envi</a>
         : <button type="button" className="button secondary" onClick={() => { setError(undefined); retry(n => n + 1); }}>Try again</button>}
-    </> : <p role="status">Opening My Vault…</p> :
+      </div>
+    </> : <div className="vw-empty vw-state-panel"><h2>Opening your vault</h2><p role="status">One moment…</p></div> :
       <div className="vw-panel vp-browser" data-detail={Boolean(item)}>
         <section className="vp-list" aria-labelledby="vp-items">
           <div className="vp-list-tools">

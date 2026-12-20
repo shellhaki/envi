@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { KeyRound, Plus } from "lucide-react";
+import { KeyRound, Plus } from "@/components/icons";
 import { api } from "@/lib/api";
 
 type Login = { id: string; label: string; username: string; shared_with: string[] };

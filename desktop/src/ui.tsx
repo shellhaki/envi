@@ -1,5 +1,5 @@
 // Small interface pieces used across the app: the mark, sheets, toasts, fields, menus and empty states.
-import { Check, Copy, MoreHorizontal } from "lucide-react";
+import { Check, Copy, MoreHorizontal } from "./icons";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { envi } from "./lib/envi";
 

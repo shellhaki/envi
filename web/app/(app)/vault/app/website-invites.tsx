@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, MailPlus } from "lucide-react";
+import { Copy, MailPlus } from "@/components/icons";
 import { api } from "@/lib/api";
 import { vaultOrigin } from "@/lib/vault-origin";
 

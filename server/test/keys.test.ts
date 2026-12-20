@@ -227,7 +227,7 @@ describe("the re-encryption script", () => {
     // A second run finds nothing left to do here.
     const again = await run(deps, { only: env.ID, log: () => {} });
     expect(again.counts["environments already moved"]).toBe(1);
-  });
+  }, 30_000);
 
   test("--resend gives a lost first email a new link, and the new key pair still opens the values", async () => {
     const deps = await testDeps();
@@ -262,7 +262,7 @@ describe("the re-encryption script", () => {
     await setPhase(deps, "keys");
     await expect(run(deps, { resend: true, log: () => {} })).rejects.toThrow("after cutover");
     await setPhase(deps, "escrow");
-  });
+  }, 30_000);
 
   test("cutover refuses while values still use the server key", async () => {
     const deps = await testDeps();

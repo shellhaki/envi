@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, Eye, EyeOff, FileText, KeyRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, FileText, KeyRound } from "@/components/icons";
 import Sheet from "@/components/sheet";
 import { BusinessFeedback, BusinessLoading, useBusinessAction } from "./business-controls";
 import { businessHref, permissions, useBusinessData, type CompanyDetail, type Item, type VaultDetail } from "./business-data";

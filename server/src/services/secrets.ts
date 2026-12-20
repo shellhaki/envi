@@ -298,7 +298,7 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
 }
 
 // writeVersion encrypts a value, stores it as the secret's next version, and records an audit event.
-async function writeVersion(tx: Queryable, cipher: Cipher, userId: string, envId: string, key: string, value: string) {
+export async function writeVersion(tx: Queryable, cipher: Cipher, userId: string, envId: string, key: string, value: string) {
   const sealed = await cipher.seal(value, secretBound(envId, key));
   const secret = await tx.one(
     `INSERT INTO secrets (environment_id, key_name) VALUES ($1, $2)
@@ -326,6 +326,15 @@ async function writeVersion(tx: Queryable, cipher: Cipher, userId: string, envId
 
 // RotationPolicy is a secret's own rotation schedule: off unless turned on, in days, last run.
 export type RotationPolicy = { enabled: boolean; intervalDays: number; rotatedAt: string | null };
+
+// The dashboard needs every visible schedule, without opening any secret values.
+export async function listRotations(db: Db, userId: string, envId: string) {
+  await allow(db, userId, envId, "read");
+  return db.query(
+    `SELECT key_name AS name, rotate_enabled AS enabled, rotate_interval_days AS interval_days, rotated_at
+       FROM secrets WHERE environment_id = $1 AND deleted_at IS NULL`, [envId],
+  );
+}
 
 // rotationPolicy reads a secret's rotation schedule. Readers may see it; only writers change it.
 export async function rotationPolicy(db: Db, userId: string, envId: string, key: string): Promise<RotationPolicy> {

@@ -1,6 +1,6 @@
 // Account, appearance, CLI sign-in approval, API keys, password and sign-out.
 import { getVersion } from "@tauri-apps/api/app";
-import { KeyRound, LogOut, Monitor, Moon, Plus, Sun, Terminal, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Monitor, Moon, Plus, Sun, Terminal, Trash2 } from "../icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp, useIntent } from "../app";
 import { ApiKey, envi, errorText } from "../lib/envi";

@@ -1,5 +1,5 @@
 // Who has access to the project, invitations still waiting, inviting someone new, and requests for access.
-import { Check, Clock, Eye, Pencil, Shield, Trash2, UserPlus } from "lucide-react";
+import { Check, Clock, Eye, Pencil, Shield, Trash2, UserPlus } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp, useIntent } from "../app";

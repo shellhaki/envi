@@ -219,6 +219,7 @@ Source: `secrets.ts`
 | POST | `/environments/:id/key-envelopes` | Auth | path `id`, body `{version, envelopes: [{user_id, sealed}]}` | Stores client-sealed DEK envelopes for readers; boxes for non-readers and boxes already stored are skipped and counted. Person-only. Boxes over 256 bytes are refused. A moved key answers 409 `stale_key`. Uploads are audited with stored and skipped counts. |
 | DELETE | `/environments/:id/secrets/:key` | Auth | path `id`, `key` | Deletes one secret and moves the environment's revision forward. |
 | POST | `/environments/:id/secrets/:key/rotate` | Auth | path `id`, `key` | Replaces the value with a fresh random one through the normal write path (master and dek scopes alike), audited as `secret.rotate`. Returns `{revision}`. A write service token may use it; a read token is refused. |
+| GET | `/environments/:id/rotations` | Auth | Environment ID, requires read access | List all active secret names and rotation schedules without values. |
 | GET | `/environments/:id/secrets/:key/rotation` | Auth | path `id`, `key` | The secret's rotation schedule as `{enabled, interval_days, rotated_at}`. Off and every 30 days unless set. |
 | PUT | `/environments/:id/secrets/:key/rotation` | Auth | path `id`, `key`, body `{enabled, interval_days}` | Turns per-secret rotation on or off with an interval of 1 to 3650 days (400 otherwise). A write service token may use it. |
 
@@ -331,3 +332,15 @@ Source: `admin.ts`
 - Error bodies use one shape: `{"code": "...", "error": "..."}`.
 - Common codes: 400 bad input, 401 bad or expired credential, 402 billing refused, 403 not allowed, 404 not found (also used to hide the admin area), 409 stale revision, 413 body too large (webhook), 429 rate limited (`rate_limited`).
 - Every reply carries the standard security headers (`hono/secure-headers`). There are no CORS headers: browsers reach the API through the web app's server-side proxy.
+
+## Workspace agents
+
+| Method | Path | Middleware | Input | Purpose |
+|---|---|---|---|---|
+| GET | `/agents` | Auth | human session | List administered scopes, roles, agents, requests and recent events. |
+| POST | `/agents` | Auth | org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings | Owner/admin manages identities, grants and decisions. Only create and rotate return a credential. |
+| POST | `/agent/:action` | none | Agent bearer verified by handler. Action is whoami, discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable. | Enforce current named grant and optional single-use approval. |
+| GET | `/environments/:id/placeholders` | Auth | human with write permission | Pending names, agent attribution and readiness without values. |
+| POST | `/environments/:id/placeholders` | Auth | manager session, id, value or existing, runtime or dismiss | Fill an absent name, approve the current version for a session or dismiss. |
+
+POST /agents also accepts connect (project, agent, production, create_env, runtime) and disconnect (agent, connection). POST /agent/:action supports connections, environment (connection, name, production), placeholders (environment, keys, session recipient), readiness and runtime (environment, recipient). Runtime returns only sealed values for the approved recipient.

@@ -47,3 +47,11 @@
   .billing-next-billing { text-align: left; }
   .billing-row-actions { justify-content: flex-end; }
 }
+
+.billing-page .billing-start-team {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 20px; background: var(--bg);
+}
+.billing-start-team .billing-copy { display: grid; gap: 6px; flex: 1 1 320px; min-width: 0; }
+.billing-start-team .billing-copy strong { font-size: 17px; letter-spacing: -.025em; }
+.billing-page .billing-label { font-size: 12px; text-transform: none; letter-spacing: 0; }

@@ -12,6 +12,7 @@ export GOCACHE="${GOCACHE:-/tmp/envi-go-cache}"
   cd web
   bun install --frozen-lockfile
   bun test
+  bun run typecheck
   bun run lint
   bun run build --webpack
 )

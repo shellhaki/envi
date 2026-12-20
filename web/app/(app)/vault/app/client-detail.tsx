@@ -1,4 +1,4 @@
-import { ArrowLeft, Globe2, Mail } from "lucide-react";
+import { ArrowLeft, Globe2, Mail } from "@/components/icons";
 import ClientEditor from "./client-editor";
 import type { AgencyClient, AgencyWebsite } from "./client-data";
 import { workspaceHref, type Workspace } from "./workspaces";

@@ -1,7 +1,8 @@
 "use client";
 import { Children, isValidElement, useId, useRef, useState, type ReactElement } from "react";
+import TopicIcon from "./topic-icon";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Info, Lightbulb } from "lucide-react";
+import { AlertTriangle, ChevronRight, Info, Lightbulb } from "@/components/icons";
 
 /* ---------------------------------------------------------------- cards -- */
 
@@ -12,7 +13,7 @@ export function CardGroup({ cols = 2, children }: { cols?: number; children: Rea
 export function Card({ title, href, icon, children }: { title: string; href?: string; icon?: React.ReactNode; children?: React.ReactNode }) {
   const body = (
     <>
-      {icon && <span className="doc-card-icon">{icon}</span>}
+      {(icon || href) && <span className="doc-card-icon">{icon ?? <TopicIcon href={href ?? "/"} />}</span>}
       <strong>{title}</strong>
       {children && <span className="doc-card-body">{children}</span>}
     </>

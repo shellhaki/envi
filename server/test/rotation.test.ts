@@ -9,6 +9,23 @@ const valuesOf = async (deps: TestDeps, token: string, envId: string) =>
   (await call(deps, `/environments/${envId}/secrets`, { token })).json as Record<string, string>;
 
 describe("secret rotation", () => {
+  test("bulk schedules are scoped, omit values and reflect individual settings", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const { env } = await newProject(deps, user);
+    const path = `/environments/${env.ID}`;
+    const token = user.token;
+    await call(deps, path + "/secrets", { token, method: "PUT", body: { A: "private", B: "other" } });
+    await call(deps, path + "/secrets/A/rotation", { token, method: "PUT", body: { enabled: true, interval_days: 7 } });
+    const result = await call(deps, path + "/rotations", { token });
+    await call(deps, path + "/secrets/A/rotation", { token, method: "PUT", body: { enabled: false } });
+    expect(result.status).toBe(200);
+    expect(result.json).toHaveLength(2);
+    expect(result.json).toContainEqual({ name: "A", enabled: true, interval_days: 7, rotated_at: null });
+    expect(result.text).not.toContain("private");
+    expect((await call(deps, path + "/rotations", { token: (await newUser(deps)).token })).status).toBe(403);
+  });
+
   test("manual rotate replaces the value, moves the revision and audits secret.rotate", async () => {
     const deps = await testDeps();
     const user = await newUser(deps);

@@ -1,6 +1,6 @@
 "use client";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/icons";
 
 export type SelectOption = { value: string; label: string };
 

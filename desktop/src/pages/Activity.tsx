@@ -1,5 +1,6 @@
+import { RefreshButton } from "../RefreshButton";
 // Who read or changed what, and when, across the organization that owns the project.
-import { Activity, Eye, Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Activity, Eye, Pencil, Search, Trash2 } from "../icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp } from "../app";
@@ -20,7 +21,7 @@ export function ActivityPage() {
 
   const load = useCallback(() => {
     if (!orgId) return;
-    envi.activity(orgId).then(setEvents).catch((e) => { setEvents([]); app.fail(e); });
+    return envi.activity(orgId).then(setEvents).catch((e) => { setEvents([]); app.fail(e); });
   }, [orgId, app.fail]);
   useEffect(() => { setEvents(null); load(); }, [load]);
   useChanged(load);
@@ -31,7 +32,7 @@ export function ActivityPage() {
   if (!app.project) return <NoProject />;
   return (
     <div className="page">
-      <PageHead title="Activity" sub="Every read, change and delete, newest first." actions={<button className="button secondary" onClick={load}><RefreshCw />Refresh</button>} />
+      <PageHead title="Activity" sub="Every read, change and delete, newest first." actions={<RefreshButton load={load} />} />
       <div className="content">
         <div className="toolbar">
           <Segmented label="Show" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "write", label: "Changes" }, { value: "read", label: "Reads" }, { value: "delete", label: "Deletes" }]} />

@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { FormEvent, useRef, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "@/components/icons";
 
 /*
   What the instance costs, and a form to add to it.

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { shouldToggleSidebar, toggleSidebarState } from "@/lib/shortcuts";
 
 /**

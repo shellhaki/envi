@@ -317,9 +317,13 @@ envi decrypt                    # decrypt .env back to plaintext, in place
 envi run --file .env -- npm start
 ```
 
-Flags: `--in`, `--out`, `--project` narrow or redirect the files; with no `--project` the linked project from `envi.toml` is used. The encrypted file starts with an `# envi-enc:v1` header naming its project, so `envi decrypt` needs no flag — it asks the server for that project's key. Both directions write atomically (temp file + rename), so an interrupted run never leaves a half-written `.env`. With a separate `--out`, decrypt refuses to overwrite an existing file unless `--force` is passed; decrypted output is owner-only (0600).
+Use `--in` and `--out` to choose files. Both commands require `--force` to replace a separate output file. Decrypted files are owner-only (0600). Encryption uses the linked project unless you pass `--project`. Decryption reads the project ID from the encrypted header.
 
-`envi hooks install` adds a git pre-commit hook: if a plaintext `.env` (but not `.env.example` or an already-encrypted `.env`) is staged, the commit stops and asks whether to encrypt it in place first. Yes encrypts the staged `.env` file itself and stages the encrypted version; no — or no terminal, as in CI — blocks the commit. `envi hooks uninstall` removes the hook (only if it is Envi's).
+Run `envi hooks install` after upgrading to refresh the pre-commit hook. It checks the staged contents of changed `.env` and `.env.*` files, except names ending in `.example` or `.sample`. This offline format check does not authenticate the contents. Decryption verifies them.
+
+If the working copy matches staged plaintext, you can approve encryption and restaging at the terminal. Otherwise the commit stops. Resolve partial edits first. Without a terminal, encrypt and stage the file yourself before retrying.
+
+For an existing hook or shared hook manager, add `envi hooks check || exit 1` before the hook returns success. Keep Envi on Git's PATH. Linked worktrees share the repository hook. Use `envi hooks uninstall` to remove an Envi-managed hook.
 
 ### `envi workers`
 

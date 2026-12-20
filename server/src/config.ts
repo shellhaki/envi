@@ -14,6 +14,7 @@ export type Config = {
   vaultUrl?: string;
   docsUrl: string;
   environment: string;
+  agentEndpoints?: string[];
   admins: string[];
   mode: Mode;
   // usersFile turns on password sign-in with the users kept in this file (a self-hosted instance).
@@ -59,6 +60,11 @@ export function loadConfig(env: Env): Config {
     vaultUrl: setting(env, "ENVI_VAULT_URL") || undefined,
     docsUrl: setting(env, "ENVI_DOCS_URL") || defaultDocsUrl(webUrl),
     environment: setting(env, "ENVIRONMENT"),
+    agentEndpoints: setting(env, "ENVI_AGENT_ENDPOINTS").split(",").map(s => s.trim()).filter(s => {
+      if (!URL.canParse(s)) return false;
+      const u = new URL(s);
+      return u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && !u.port;
+    }),
     admins: setting(env, "ENVI_ADMINS").split(",").map(normaliseEmail).filter(Boolean),
     mode,
     usersFile: setting(env, "ENVI_USERS_FILE"),

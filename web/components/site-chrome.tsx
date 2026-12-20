@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { Menu } from "@/components/icons";
 import Brand from "@/components/brand";
 import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
 import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";

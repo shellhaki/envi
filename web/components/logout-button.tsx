@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut } from "@/components/icons";
 import { useRouter } from "next/navigation";
 
 export default function LogoutButton() {

@@ -158,6 +158,15 @@ export async function rotateSecret(c: Ctx) {
   }
 }
 
+export async function listRotations(c: Ctx) {
+  try {
+    return c.json(await secrets.listRotations(c.env.deps.db, c.get("userId"), param(c, "id")));
+  } catch (e) {
+    if (e instanceof Forbidden) return forbidden(c);
+    return fail(c, 500, "internal", "rotation schedules unavailable");
+  }
+}
+
 // GET /environments/:id/secrets/:key/rotation reads the secret's rotation schedule.
 export async function getRotation(c: Ctx) {
   const { db } = c.env.deps;

@@ -1,5 +1,6 @@
+import { RefreshButton } from "../RefreshButton";
 // The plan for your own organization. Payment pages open in the browser; the rest happens here.
-import { CreditCard, ExternalLink, RefreshCw } from "lucide-react";
+import { CreditCard, ExternalLink } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp } from "../app";
@@ -28,9 +29,9 @@ export function BillingPage() {
   const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(() => {
-    call<Overview>("GET", "/billing").then((d) => { setData(d); if (d.account.plan === "payg") setCurrency(d.account.currency); }).catch((e) => app.fail(e));
+    return call<Overview>("GET", "/billing").then((d) => { setData(d); if (d.account.plan === "payg") setCurrency(d.account.currency); }).catch((e) => app.fail(e));
   }, [app.fail]);
-  useEffect(load, [load]);
+  useEffect(() => { void load(); }, [load]);
   useChanged(load);
 
   // Checkout and the card portal are payment pages, so they open in the browser.
@@ -51,7 +52,7 @@ export function BillingPage() {
 
   return (
     <div className="page">
-      <PageHead title="Billing" sub="For your own organization: the projects you created." actions={<button className="button secondary" onClick={load}><RefreshCw />Refresh</button>} />
+      <PageHead title="Billing" sub="For your own organization: the projects you created." actions={<RefreshButton load={load} />} />
       <div className="content">
         {data.past_due && <div className="alert">A payment failed. <button className="button small primary" onClick={() => act("retry", "/billing/retry")} disabled={!!busy}>Retry now</button></div>}
 

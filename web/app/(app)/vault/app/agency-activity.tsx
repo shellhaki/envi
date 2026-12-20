@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Ban, ChevronRight, Clipboard, Eye, Link2, Mail, Radio, Unlink } from "lucide-react";
+import { Ban, ChevronRight, Clipboard, Eye, Link2, Mail, Radio, Unlink } from "@/components/icons";
 import { api } from "@/lib/api";
 import { workspaceHref, type Workspace } from "./workspaces";
 

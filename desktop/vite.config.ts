@@ -7,6 +7,8 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  // Resolve the shared icon source with the desktop app’s own React installation.
+  resolve: { preserveSymlinks: true },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

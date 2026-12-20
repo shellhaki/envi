@@ -1,6 +1,7 @@
+import { RefreshButton } from "../RefreshButton";
 // The operator area: live numbers, money in and out, operators, and announcements to every user.
 // Announcers see only announcements; the rest needs the manage role.
-import { Gauge, Megaphone, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
+import { Gauge, Megaphone, Plus, Trash2, UserPlus } from "../icons";
 import { useCallback, useEffect, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp } from "../app";
@@ -48,8 +49,8 @@ export function AdminPage() {
 function useStats() {
   const app = useApp();
   const [stats, setStats] = useState<Stats | null>(null);
-  const load = useCallback(() => { call<Stats>("GET", "/admin/stats").then(setStats).catch(app.fail); }, [app.fail]);
-  useEffect(load, [load]);
+  const load = useCallback(() => { return call<Stats>("GET", "/admin/stats").then(setStats).catch(app.fail); }, [app.fail]);
+  useEffect(() => { void load(); }, [load]);
   useChanged(load);
   return [stats, load] as const;
 }
@@ -61,7 +62,7 @@ function Numbers() {
   const tiles: [string, number][] = [["Users", t.users], ["Projects", t.projects], ["Environments", t.environments], ["Secrets", t.secrets], ["Grants", t.grants], ["Service tokens", t.service_tokens], ["API keys", t.api_keys], ["Pending invites", t.pending_invites]];
   const recent = (r: Recent) => [["New users", r.new_users], ["New projects", r.new_projects], ["Secret writes", r.secret_writes], ["Secret reads", r.secret_reads], ["Active people", r.active_people]] as [string, number][];
   return <>
-    <div className="row end"><button className="button ghost small" onClick={load}><RefreshCw />Refresh</button></div>
+    <div className="row end"><RefreshButton load={load} /></div>
     <div className="stats">{tiles.map(([l, v]) => <div className="stat" key={l}><span className="stat-label">{l}</span><strong>{nf.format(v ?? 0)}</strong></div>)}</div>
     <div className="overview-grid even">
       {([["Last 7 days", s.last_7_days], ["Last 30 days", s.last_30_days]] as const).map(([title, r]) => (

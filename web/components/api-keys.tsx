@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Clipboard, Plus, Trash2 } from "lucide-react";
+import { Check, Clipboard, Plus, Trash2 } from "@/components/icons";
 import Select from "@/components/select";
 import Sheet from "@/components/sheet";
 import Toast from "@/components/toast";

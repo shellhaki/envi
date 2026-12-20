@@ -124,7 +124,7 @@ before it throws the input away.
 
 ### Icons
 
-`lucide-react` only. 15px inside buttons, 16-17px in icon buttons and nav, 1.5-2px stroke as shipped.
+Use `web/components/icons.tsx` on the landing page, docs, dashboard and Vault. Size icons at 15–17px in buttons and 17–18px in navigation.
 Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inline SVG.
 
 ## Motion
@@ -139,7 +139,7 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
 
 The homepage uses a framed column, centered headline and a masked dashboard preview.
 
-- Highlight “secrets” with the ember gradient. The dotted waves pause offscreen and stay static with reduced motion.
+- Highlight “secrets” with a flat ember fill. Use the dashboard button shapes, navigation icons and selected row in the product preview. The dotted waves pause offscreen and stay static with reduced motion.
 - Place the GitHub mark beside the theme toggle. The dismissible ember banner links to Envi Cloud at /billing. Compare self-hosting with Envi Cloud Individual, PayGo and Team.
 - The product index follows the illustrated environment, access and audit chapters. Security, installation and hosting follow.
 - The homepage reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
@@ -178,3 +178,22 @@ Logo files live in `web/public/` (`envi-logo-with-text-light-mode.png`, `-dark-m
 favicons, `apple-touch-icon.png`). Use `components/brand.tsx` to show the logo; it switches with the theme.
 Logo rules: the dots always sit under the bar, only the dots carry colour, and keep one dot's width of
 clear space around the mark.
+
+## Vault workspace
+
+The Vault app groups branding, theme and workspace selection in the sidebar. At 900px and below, Vault and the dashboard share MobileSidebar. Keep the Vault workspace switcher, navigation and utility links inside the drawer and the theme control in the top bar. Keep Inter for the interface, with 28–38px page titles at weight 620, 14px record names and 12–13px secondary details. Use tabular figures for counts. Ember marks primary actions and the current desktop destination. Agency client initials keep their tone when the list is filtered or sorted. On narrow screens the contact moves under the client name.
+
+Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid with solid faces, negative space, 1.9-unit rounded strokes and optional 22% secondary fills. Use currentColor so the glyph follows its control in both themes. Keep accessible names on the controls. The shared sheet, select, toast and theme controls use the same artwork.
+
+## Envi dashboard
+
+Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
+
+
+## Documentation navigation
+
+Use the topic mapping in `web/components/docs/topic-icon.tsx` for the sidebar and guide cards. Keep topic icons beside their labels, the active row raised with an ember dot, and the search input above the collapsible groups. Below 761px the topic list slides in from the left. Long commands scroll inside their code blocks so the copy control stays visible.
+
+## Mac app
+
+Desktop uses the shared SVG library through the relative link at `desktop/src/icons.tsx`. Vite preserves the link so the Mac build only needs the desktop dependencies. Keep the translucent sidebar, 28px window titles, 17px navigation icons, flat ember actions and the selection dot. Reserve space for the dot in the command menu and menu-bar panel so moving the selection keeps labels aligned.

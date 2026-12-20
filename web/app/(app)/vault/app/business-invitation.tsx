@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { BusinessFeedback, BusinessLoading, useBusinessAction } from "./business-controls";
 import { businessHref, companiesUrl, useBusinessData } from "./business-data";
 

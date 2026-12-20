@@ -1,0 +1,67 @@
+.requests {
+  border: 1px solid var(--accent-line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+  margin: 0 0 20px;
+  font-size: 14px;
+}
+.requests header,
+.requests form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+}
+.requests header {
+  background: linear-gradient(110deg, var(--accent-weak), var(--surface));
+  letter-spacing: -0.02em;
+}
+.requests strong {
+  font-size: 16px;
+  margin-right: auto;
+}
+.requests svg {
+  width: 17px;
+  height: 17px;
+}
+.requests progress {
+  width: 92px;
+  height: 6px;
+  accent-color: var(--accent-deep);
+}
+.requests form {
+  border-top: 1px solid var(--line);
+}
+.requests form div {
+  flex: 1 1 190px;
+  overflow-wrap: anywhere;
+}
+.requests code {
+  font-weight: 600;
+}
+.requests p,
+.requests span,
+.requests label {
+  font-size: 13px;
+  color: var(--text-2);
+}
+.requests input[type="password"] {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  max-width: 100%;
+  flex: 1 1 180px;
+}
+.requests label {
+  max-width: 200px;
+}
+@media (max-width: 640px) {
+  .requests form div,
+  .requests label {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}

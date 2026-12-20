@@ -3,7 +3,10 @@ import { createHmac } from "node:crypto";
 import { accessExpired, createSession, readSession, sessionOptions } from "./web-session";
 
 const original = process.env.ENVI_SESSION_SECRET;
-afterEach(() => { process.env.ENVI_SESSION_SECRET = original; });
+afterEach(() => {
+  if (original === undefined) delete process.env.ENVI_SESSION_SECRET;
+  else process.env.ENVI_SESSION_SECRET = original;
+});
 
 const secret = "01234567890123456789012345678901";
 

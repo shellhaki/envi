@@ -1716,3 +1716,10 @@ mark.hl { padding: 0 .1em; border-radius: 0; background: var(--accent-grad); col
   .lp-facts > div, .lp-facts > div + div, .lp-facts > div:nth-child(even) { padding: 28px 24px; border-left: 0; }
   .lp-facts > div + div { border-top: 1px solid color-mix(in srgb, var(--bg) 18%, transparent); }
 }
+
+button.refresh-button { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .refresh-button svg { transition: transform 160ms ease-out; }
+  .refresh-button:enabled:hover svg { transform: rotate(30deg); }
+  .refresh-button[aria-busy="true"] svg { animation: spin 800ms linear infinite; }
+}

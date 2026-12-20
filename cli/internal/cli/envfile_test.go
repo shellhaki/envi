@@ -48,21 +48,18 @@ func TestEnvFileRejectsWrongKeyAndProject(t *testing.T) {
 	if _, err := decryptEnvBytes(key, enc, "proj-2"); err == nil {
 		t.Fatal("wrong project decrypted")
 	}
-	tampered := append([]byte(nil), enc...)
-	tampered[len(tampered)-3] ^= 1
+	header, body, _ := strings.Cut(string(enc), "\n")
+	box, err := base64.StdEncoding.DecodeString(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box[len(box)-1] ^= 1
+	tampered := []byte(header + "\n" + base64.StdEncoding.EncodeToString(box) + "\n")
 	if _, err := decryptEnvBytes(key, tampered, "proj-1"); err == nil {
 		t.Fatal("tampered file decrypted")
 	}
 	if _, err := decryptEnvBytes(key, []byte("A=1\n"), "proj-1"); err == nil {
 		t.Fatal("plaintext accepted as encrypted")
-	}
-}
-
-func TestHookScriptGuardsPlaintextEnv(t *testing.T) {
-	for _, want := range []string{"git diff --cached", "/dev/tty", "Encrypt it in place", "envi-enc:v1", "envi encrypt"} {
-		if !strings.Contains(hookScript, want) {
-			t.Errorf("hook script missing %q", want)
-		}
 	}
 }
 
@@ -86,8 +83,21 @@ func TestEncryptDecryptFilesViaAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
+	other := filepath.Join(dir, "other")
+	if err := os.WriteFile(other, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if EncryptFile(context.Background(), c, dir, "acme", "", "other", false, &out) == nil {
+		t.Fatal("overwrote existing output")
+	}
+	if data, err := os.ReadFile(other); err != nil || string(data) != "keep" {
+		t.Fatal("existing output changed")
+	}
+	if err := EncryptFile(context.Background(), c, dir, "acme", "", "other", true, &out); err != nil {
+		t.Fatal(err)
+	}
 	// Default encrypt is in place: .env itself becomes the encrypted file.
-	if err := EncryptFile(context.Background(), c, dir, "acme", "", "", &out); err != nil {
+	if err := EncryptFile(context.Background(), c, dir, "acme", "", "", false, &out); err != nil {
 		t.Fatal(err)
 	}
 	enc, err := os.ReadFile(filepath.Join(dir, ".env"))
@@ -102,6 +112,20 @@ func TestEncryptDecryptFilesViaAPI(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".env.enc")); !os.IsNotExist(err) {
 		t.Fatal("encrypt created a separate .env.enc file")
+	}
+	t.Setenv("API_KEY", "parent")
+	for _, preserve := range []bool{true, false} {
+		want := "topsecret"
+		if preserve {
+			want = "parent"
+		}
+		code, err := RunFile(context.Background(), c, dir, ".env", preserve, []string{"sh", "-c", `test "$API_KEY" = "$1" && exit 17`, "sh", want}, &out, nil)
+		if err != nil || code != 17 {
+			t.Fatalf("run --file: %v, status %d", err, code)
+		}
+		if after, err := os.ReadFile(filepath.Join(dir, ".env")); err != nil || !bytes.Equal(enc, after) {
+			t.Fatal("run changed ciphertext")
+		}
 	}
 	// A separate --out still refuses to overwrite without force.
 	if err := os.WriteFile(filepath.Join(dir, "plain.env"), []byte("x"), 0o600); err != nil {

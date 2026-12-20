@@ -25,39 +25,8 @@
 .topbar-workspace { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .product-topbar > *:last-child { flex: none; }
 
-/* Account controls for narrow widths: globals.css hides .sidebar-foot at
-   <=900px, which would otherwise take Settings and Sign out with it. The
-   avatar link and the icon-only sign-out live here instead (rendered always,
-   shown only where the foot is gone); both names come from aria-labels, not
-   titles. Touch targets stay >= 40px. */
-.topbar-account { display: none; }
-@media (max-width: 900px) {
-  .topbar-account { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
-  .topbar-account .user-chip {
-    min-height: 40px; padding: 4px; display: flex; align-items: center;
-    border-radius: var(--r-sm);
-  }
-  .topbar-account .user-chip:hover { background: var(--surface-2); }
-  .topbar-account button {
-    width: 40px; height: 40px; flex: none; display: grid; place-items: center;
-    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer;
-  }
-  .topbar-account button:hover { background: var(--surface-2); color: var(--text); }
-  .topbar-account button svg { width: 16px; height: 16px; }
-  /* Icon-only here; the accessible name is the button's aria-label. */
-  .topbar-account .logout-label { display: none; }
-  /* Sign-out failure drops below the header instead of stretching the
-     fixed-height topbar. */
-  .topbar-account .logout-error {
-    position: absolute; right: 0; top: calc(100% + 10px); z-index: 30;
-    width: max-content; max-width: 240px; padding: 8px 10px;
-    border: 1px solid var(--line); border-radius: var(--r-sm);
-    background: var(--surface); box-shadow: var(--shadow-sm);
-  }
-}
-
 /* Sign-out pending/error feedback (components/logout-button.tsx). */
-.sidebar-foot button:disabled, .topbar-account button:disabled { opacity: .55; cursor: wait; }
+.sidebar-foot button:disabled { opacity: .55; cursor: wait; }
 .logout-error { font-size: 12px; line-height: 1.4; color: var(--danger); }
 .sidebar-foot .logout-error { padding: 2px 10px 6px; }
 
@@ -119,7 +88,6 @@
   margin-left: auto; padding: 2px 7px; border: 1px solid var(--line);
   border-radius: var(--r-sm); background: var(--surface-2); font: inherit; font-size: 12px;
 }
-.workspace-menu { display: none; }
 @media (min-width: 901px) {
   .product-sidebar .brand-logo { width: 92px; height: auto; }
   .product-sidebar .sidebar-head { padding-bottom: 12px; }
@@ -139,23 +107,9 @@
   .product-topbar .command-trigger { min-width: 44px; padding: 0; border-color: transparent; }
   .product-topbar .command-trigger :is(span, kbd) { display: none; }
   .product-topbar .command-trigger svg { width: 18px; }
-  .workspace-menu { display: block; }
-  .workspace-menu button, .product-topbar .button, .product-topbar .icon-button,
-  .product-topbar .user-chip, .product-topbar .topbar-account button {
+  .product-topbar .button, .product-topbar .icon-button {
     min-width: 44px; min-height: 44px; display: grid; place-items: center;
   }
-  .workspace-menu button { background: none; border: none; color: var(--text); cursor: pointer; }
-  .workspace-menu button svg { width: 20px; }
-  .workspace-menu nav {
-    position: absolute; left: 10px; top: calc(100% + 4px); width: min(304px, calc(100vw - 20px));
-    max-height: calc(100dvh - 78px); overflow-y: auto; padding: 8px;
-    border-radius: var(--r-lg); border: 1px solid var(--line-strong);
-    background: var(--surface); box-shadow: var(--shadow-lg);
-  }
-  .workspace-menu nav a { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--r); }
-  .workspace-menu nav svg { width: 17px; }
-  .workspace-menu nav .active { background: var(--accent-weak); font-weight: 600; }
-  .workspace-menu .sidebar-label { display: block; color: var(--text-2); font-size: 12px; text-transform: none; letter-spacing: 0; }
 }
 .product-topbar > .brand { display: none; }
 @media (max-width: 560px) {
@@ -165,4 +119,57 @@
 }
 @media (max-width: 360px) {
   .product-shell .product-topbar { gap: 2px; padding-inline: 5px; }
+}
+
+.product-shell, .settings-page, .admin-page { letter-spacing: -.012em; background: var(--surface); }
+.product-shell .product-sidebar { background: var(--surface-2); }
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a { border-radius: 10px; }
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a:hover { background: var(--surface-3); }
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a.active {
+  color: var(--text); background: var(--surface); font-weight: 560;
+  box-shadow: 0 1px 3px #0000000a, 0 0 0 1px var(--line);
+}
+.product-shell .sidebar-nav a.active::before { display: none; }
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a.active::after {
+  content: ""; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--accent);
+}
+@media (min-width: 901px) {
+  html[data-sidebar=collapsed] .product-shell .sidebar-nav a.active::after { display: none; }
+  .product-shell .sidebar-nav { padding: 2px; }
+  .product-shell .product-page, .product-shell .ig-page { padding: 42px clamp(28px, 4vw, 64px) 80px; max-width: 1180px; margin-inline: auto; }
+}
+@media (max-width: 900px) {
+  .product-shell .ig-page { padding: 26px 16px 60px; }
+}
+.product-shell .product-main :is(.page-title,.ov-head,.ig-head) h1,
+.settings-page .settings-title h1, .admin-page .page-title h1 {
+  margin: 0; font-size: clamp(28px, 2.6vw, 38px); line-height: 1.15; font-weight: 620; letter-spacing: -.046em;
+}
+.product-shell .page-title p { margin-top: 7px; font-size: 14px; }
+.product-shell .page-title .eyebrow { display: none; }
+:is(.product-shell,.settings-page,.admin-page) .button { border-radius: 9px; letter-spacing: -.01em; }
+:is(.product-shell,.settings-page,.admin-page) .button.accent { background: var(--accent); box-shadow: inset 0 0 0 1px #0001, 0 2px 3px #0001; }
+:is(.product-shell,.settings-page,.admin-page) .button.accent:hover { background: #ffad60; }
+.product-shell :is(.panel,.ov-panel,.context-bar,.stat-card,.project-card,.ig-card,.data-table) { border-radius: 15px; border-color: var(--line); }
+.product-shell :is(.context-bar,.panel-head,.ov-panel-head,.thead) { background: var(--bg); }
+.product-shell :is(.panel-head,.ov-panel-head) h2 { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+.product-shell :is(.panel-search,.command-trigger) { background: var(--bg); border-radius: 10px; border-color: var(--line); }
+.product-shell .ov-stats { background: var(--bg); border: 1px solid var(--line); border-radius: 15px; }
+.product-shell .ov-stats > div { padding: 18px; }
+.product-shell .ov-stats dt, .product-shell .thead { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 550; }
+.product-shell .ov-stats dd { letter-spacing: -.04em; font-weight: 590; }
+.product-shell .ig-section h2 { font-weight: 600; font-size: 21px; letter-spacing: -.035em; }
+.product-shell .ig-tile { color: var(--text); background: radial-gradient(var(--line-strong) .7px, transparent .9px) center / 14px 14px var(--bg); }
+.product-shell .ov-stats > div:first-child { padding-inline-start: 18px; }
+@media (max-width: 900px) {
+  .product-shell .product-page .project-tabs { display: none; }
+}
+@media (max-width: 640px) {
+  .product-shell .ov-stats { grid-template-columns: 1fr 1fr; }
+  .product-shell .ov-stats > div + div { border-top: 0; border-left: 1px solid var(--line); }
+  .product-shell .ov-stats > div:last-child {
+    grid-column: 1 / -1; border-top: 1px solid var(--line); border-left: 0;
+    display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
+  }
+  .product-shell .ov-stats dd.ov-stat-date { font-size: 15px; margin: 0 0 0 auto; padding: 0; }
 }

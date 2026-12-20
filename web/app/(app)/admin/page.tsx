@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Activity, Boxes, FolderGit2, GitBranch, KeyRound, Layers, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Activity, Boxes, FolderGit2, GitBranch, KeyRound, Layers, ShieldCheck, Users, Wallet } from "@/components/icons";
 import { upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
 import { relativeTime } from "@/lib/utils";

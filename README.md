@@ -24,6 +24,18 @@
 
   Full documentation: **[docs.envisecrets.com](https://docs.envisecrets.com)**
 
+## Products
+
+- **[Envi Cloud](https://cloud.envisecrets.com)** — encrypted secrets for developers: projects, environments, a CLI and API, scoped access and an audit trail. Team billing runs on Paystack.
+- **[Envi Vault](https://vault.envisecrets.com)** — Personal, Business and Agency workspaces for logins, clients and websites, with a client portal for handing work over. Free for individuals, sponsored by the paid products.
+- **Local encrypted .env files** — a CLI workflow for teams who want secret values in their repo, encrypted: Envi stores only the file key, and the `.env` itself becomes safe to commit (see below).
+
+## Envi Agents
+
+Create an identity in **Dashboard → Agents** and save its one-time key in your MCP client’s secret store as `ENVI_AGENT_KEY`. Create a role and assign it to an environment and exact secret name. Launch `envi mcp` over stdio. Self-hosted clients also need `ENVI_API_URL`.
+
+Use checks a configured service without returning the token. Read allows the client to retain the raw credential. Assign it only when needed. See the [setup guide](web/app/docs/agents/page.mdx) and [agent skill](skills/envi-agents/SKILL.md).
+
 ## Install the CLI
 
 ```bash
@@ -40,10 +52,11 @@ The script detects your OS and CPU architecture, verifies a SHA-256 checksum bef
 
 - **Encrypted at rest** — every secret is sealed with AES-256-GCM before it touches Postgres. Nothing is ever stored in plaintext, including in the version history kept for every change.
 - **Scoped access** — grant a collaborator `read`, `write`, or `manage` on a project or a single environment. Production doesn't get touched by accident.
-- **Passwordless auth** — sign in with a one-time email code or approve a device from your browser. No passwords exist anywhere in the system to leak.
+- **Passwordless auth on Envi Cloud** — sign in with a one-time email code or approve a device from your browser. No password to leak; self-hosted instances use admin-managed accounts instead.
 - **Service tokens** — long-lived, scoped credentials for CI/CD pipelines and deploy scripts, independent of any human's session.
 - **Multiple environments** — dev, staging, prod as separate sets of secrets in one project. `envi origin switch prod` repoints your working directory; `envi push .env origin prod` writes to one you aren't on.
 - **No `.env` on disk** — `envi run -- npm start` injects secrets into the process that needs them and exits with that process's own status. `envi mod` edits them in a terminal editor, and `envi push --clean` removes the file once it is up. Nothing plaintext has to stay on your filesystem.
+- **Commit-safe `.env` files (local projects)** — a project created with `envi project create <name> --local` stores only its encryption key in Envi, never the values. `envi encrypt` encrypts your `.env` **in place**, so the file itself is safe to commit; `envi decrypt` turns it back into plaintext on your machine; and `envi hooks install` adds a git pre-commit guard that checks staged files for Envi’s encrypted format and offers to encrypt matching working copies. Reinstall after upgrading or call `envi hooks check` from your existing hook. `envi run --file .env -- <command>` injects the values without decrypting anything to disk.
 - **Runs in a container** — `ENTRYPOINT ["envi", "run", "--"]` and one `ENVI_TOKEN` variable. No `.env` in the image, no environment id baked into a layer, same image in every environment.
 - **Key-value store** — a project-wide store your application reads and writes at runtime over HTTP, encrypted like everything else. Separate from your secrets: if your code writes it, it goes here; if you deploy it, it's a secret.
 - **Full audit trail** — every write and delete is logged against the org, the actor, and the exact secret touched. Reads are logged once per environment with the number of secrets they covered, so a command you run all day stays readable in the feed.
@@ -68,13 +81,15 @@ Point the CLI at it with `envi set-url https://api.your-domain && envi auth`. Th
 ```mermaid
 flowchart LR
     CLI["envi CLI"] -->|bearer token| API["API\nCloudflare Worker"]
-    Web["Next.js dashboard"] -->|session cookie| API
+    Web["Next.js dashboard + Vault"] -->|session cookie| API
     API --> PG[("Neon Postgres\nencrypted secrets\n+ key-value store")]
     API --> Redis[("Upstash Redis\nOTP codes")]
     API --> Mail["Resend\nemail delivery"]
 ```
 
 The CLI and the dashboard are two clients of the same API — neither one is a special case. Secrets are encrypted before they reach Postgres and decrypted only in memory, on demand, for a request that has already passed the access-grant check.
+
+See [Contributing](CONTRIBUTING.md), [Security reporting](SECURITY.md) and the [Code of conduct](CODE_OF_CONDUCT.md).
 
 ## Repository layout
 
@@ -84,7 +99,7 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 | `install/` | The install scripts (CLI and instance) and the Worker that serves them on install.envisecrets.com |
 | `selfhost/` | What an instance runs from: the Compose file, the pm2 config and the `envi-instance` command |
 | `cli/` | The CLI in Go (`cmd/envi`, `internal/cli`), released for macOS, Linux, Termux, and Windows |
-| `web/` | The Next.js app on Cloudflare Workers: the self-hosting site on envisecrets.com, the Envi Cloud dashboard on cloud.envisecrets.com, and the docs (`app/docs`) on docs.envisecrets.com |
+| `web/` | The Next.js app on Cloudflare Workers: the marketing site on envisecrets.com, the Envi Cloud dashboard on cloud.envisecrets.com, **Envi Vault on vault.envisecrets.com**, and the docs (`app/docs`) on docs.envisecrets.com |
 | `migrations/` | `schema.sql` for a fresh database, numbered files to catch one up |
 | `docs/` | `ENDPOINTS.md` (every route) and `excalidraw.json` (system diagram, data model), rebuilt with `make diagram` |
 
@@ -92,7 +107,7 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 
 - Secret values: AES-256-GCM, one key, sealed before every write.
 - Tokens: access, refresh, service, and invitation tokens are all stored as hashes — the plaintext exists only once, at issuance, in the response the caller already has.
-- Sessions: HMAC-signed, HTTP-only, `SameSite=Strict` cookies on the web; rotating refresh tokens everywhere.
+- Sessions: HMAC-signed, HTTP-only cookies on the web (`SameSite=Lax`, so returning from a hosted checkout works); rotating refresh tokens everywhere.
 - Rate limits: OTP requests and attempts are capped; invitations are capped per sender, so a compromised account can't be used to burn a sending domain's reputation.
 
 ## The CLI
@@ -110,6 +125,10 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 | `envi set KEY=value` | Add or update secrets; `envi set KEY` asks for the value so it stays out of shell history |
 | `envi delete KEY` | Delete secrets, after asking |
 | `envi run -- <command>` | Run a command with the secrets injected, without writing a `.env` |
+| `envi run --file .env -- <command>` | Run a command with an encrypted local `.env` file's values injected, decrypted in memory only |
+| `envi encrypt` | Encrypt a local project's `.env` in place, so the file itself is safe to commit |
+| `envi decrypt` | Decrypt an encrypted `.env` back to plaintext on your machine |
+| `envi hooks install` | Git pre-commit guard: stop plaintext `.env` commits, offer to encrypt in place (`hooks uninstall` removes it) |
 | `envi workers push` | Send the origin's secrets to a Cloudflare Worker through your own wrangler (also `status`, `delete`, `dev`, `deploy`) |
 | `envi mod` | Edit this origin's secrets in a terminal editor, nothing written to disk |
 | `envi clean` | Delete the local `.env` once the server already has it |
@@ -117,6 +136,7 @@ The CLI and the dashboard are two clients of the same API — neither one is a s
 | `envi copy <key>` | Copy one secret's value |
 | `envi copy --single` | Pick a secret from a list and copy it |
 | `envi project create <name>` | Create a project |
+| `envi project create <name> --local` | Create a local project: Envi stores only the encryption key; values stay in your encrypted `.env` |
 | `envi key create --name <name>` | Create a personal API key |
 | `envi auth --key <key>` | Sign in with an API key instead of the browser |
 | `envi origin list` | List the project's environments, marking the current one |
@@ -141,7 +161,14 @@ make dev-api      # API on :8080
 make dev-web      # site on localhost:3000, docs on docs.localhost:3000
 make test         # every test; the API's run on a throwaway local database
 make cli          # build the CLI
-make deploy       # both Workers
+make deploy       # every Worker (API, install, web)
+make db-migrate   # apply migrations/*.sql to DATABASE_URL
+make diagram      # rebuild docs/excalidraw.json after route/schema changes
+
+# CLI releases (tag vX.Y.Z, then the Release workflow builds binaries):
+make release-patch   # e.g. v1.11.1 -> v1.11.2
+make release-minor   # e.g. v1.11.1 -> v1.12.0
+make release-major   # e.g. v1.11.1 -> v2.0.0
 ```
 
 `make help` lists every target.

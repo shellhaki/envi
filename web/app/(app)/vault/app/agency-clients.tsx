@@ -36,13 +36,16 @@ function AgencyClientList({ workspace, clientId }: { workspace: Workspace; clien
   }, [attempt]);
 
   if (!result || "error" in result) return <>
-    <h1>Clients</h1>
-    {!result ? <p role="status">Loading clients…</p> : <>
-      <p role="alert">{result.error}</p>
-      {result.signIn
-        ? <a className="button accent" href={"/auth?next=" + encodeURIComponent("/vault/app" + workspaceHref(workspace, "clients", clientId))}>Sign in to Envi</a>
-        : <button type="button" className="button secondary" onClick={() => { setResult(undefined); retry(n => n + 1); }}>Try again</button>}
-    </>}
+    <div className="vw-page-head"><div><h1>Clients</h1><p className="vw-description">Find a client’s websites and contacts.</p></div></div>
+    <div className="vw-empty vw-state-panel">
+      <h2>{!result ? "Loading clients" : result.signIn ? "Sign in to continue" : "Couldn't load clients"}</h2>
+      {!result ? <p role="status">One moment…</p> : <>
+        <p role="alert">{result.error}</p>
+        {result.signIn
+          ? <a className="button accent" href={"/auth?next=" + encodeURIComponent("/vault/app" + workspaceHref(workspace, "clients", clientId))}>Sign in to Envi</a>
+          : <button type="button" className="button secondary" onClick={() => { setResult(undefined); retry(n => n + 1); }}>Try again</button>}
+      </>}
+    </div>
   </>;
 
   const client = result.clients.find(item => item.id === clientId);
@@ -53,9 +56,12 @@ function AgencyClientList({ workspace, clientId }: { workspace: Workspace; clien
   }} />;
 
   if (clientId) return <>
-    <h1>Client unavailable</h1>
-    <p>This client could not be found in your agency.</p>
-    <a className="button secondary" href={workspaceHref(workspace, "clients")}>Back to clients</a>
+    <div className="vw-page-head"><h1>Client unavailable</h1></div>
+    <div className="vw-empty vw-state-panel">
+      <h2>Not in this agency</h2>
+      <p>This client could not be found in your agency.</p>
+      <a className="button secondary" href={workspaceHref(workspace, "clients")}>Back to clients</a>
+    </div>
   </>;
 
   return <>

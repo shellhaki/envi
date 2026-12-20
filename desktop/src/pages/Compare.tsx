@@ -1,5 +1,6 @@
+import { RefreshButton } from "../RefreshButton";
 // Every environment of the project side by side: which names are missing where, and which values differ.
-import { ArrowLeftRight, Check, Eye, EyeOff, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowLeftRight, Check, Eye, EyeOff, Plus, Search } from "../icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useChanged } from "../shared";
 import { useApp } from "../app";
@@ -43,7 +44,7 @@ export function ComparePage() {
       <PageHead title="Compare environments" sub="Spot a name that is missing somewhere before it breaks a deploy."
         actions={<>
           <button className="button ghost" onClick={() => setReveal(!reveal)}>{reveal ? <EyeOff /> : <Eye />}{reveal ? "Hide values" : "Show values"}</button>
-          <button className="button secondary" onClick={load}><RefreshCw />Refresh</button>
+          <RefreshButton load={load} />
         </>} />
       <div className="content">
         {envs.length < 2 ? <Empty icon={<ArrowLeftRight />} title="Only one environment" text="Add a second environment to compare them." action={<button className="button primary" onClick={() => { app.go("secrets"); app.ask("new-environment"); }}><Plus />New environment</button>} />

@@ -1,6 +1,6 @@
 import EmberWaves from "./ember-waves";
 import Image from "next/image";
-import { ChevronDown, Clipboard, CreditCard, Download, Eye, Folder, KeyRound, LayoutDashboard, Pencil, Plus, ScrollText, Search, Users } from "lucide-react";
+import { ChevronDown, Clipboard, CreditCard, Download, Eye, Folder, KeyRound, LayoutDashboard, Pencil, Plus, ScrollText, Search, Users } from "@/components/icons";
 
 // A still of the Envi Cloud dashboard, built from markup rather than a screenshot so it stays sharp,
 // follows the theme, and changes when the dashboard does. It is decoration: inert and hidden from

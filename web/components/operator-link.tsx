@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { Gauge } from "lucide-react";
+import { Gauge } from "@/components/icons";
 import { OperatorNavLink } from "@/components/sidebar-nav";
 import { upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";

@@ -37,6 +37,8 @@ func (a App) Run(args []string) int {
 		return a.home()
 	}
 	switch args[0] {
+	case "mcp":
+		return a.agentMCP()
 	case "auth":
 		fs := flag.NewFlagSet("auth", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
@@ -697,6 +699,7 @@ func (a App) help() {
 Run envi on its own to sign in and see where this folder stands.
 
 Start
+  mcp        Start the agent MCP server on stdio (ENVI_AGENT_KEY)
   init       Connect this folder to a project and environment (writes envi.toml)
   project    Create a project (project create <name>)
   auth       Sign in again, or with --key <api-key> or --email <address>
@@ -708,6 +711,9 @@ Environments
 
 Secrets                    --env <name> works on another environment, envi.toml unchanged
   run        Run a command with the secrets, no .env on disk (run -- npm start)
+  encrypt    Encrypt .env in place or write --out <file> (--force to replace)
+  decrypt    Restore .env or write --out <file> (--force to replace)
+  hooks      Guard staged .env files (hooks install | check | uninstall)
   pull       Write the secrets to .env
   push       Send .env up (push [file] [--force] [--clean])
   diff       Compare .env with the server

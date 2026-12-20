@@ -2,7 +2,7 @@
 // Option-Command-E opens it from any app.
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow, Check, ChevronDown, Copy, Search, Terminal } from "lucide-react";
+import { AppWindow, Check, ChevronDown, Copy, Search, Terminal } from "./icons";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { filterKeys } from "./lib/dotenv";
 import { envi, errorText, Snapshot } from "./lib/envi";

@@ -1,4 +1,4 @@
-import { FileText, Mail, MessageSquare, NotebookText, StickyNote, TerminalSquare } from "lucide-react";
+import { FileText, Mail, MessageSquare, NotebookText, StickyNote, TerminalSquare } from "@/components/icons";
 
 // Where a team's secrets end up without Envi. Each tile floats at a spot on the
 // section (left and top in percent) with a label saying what is leaking there.

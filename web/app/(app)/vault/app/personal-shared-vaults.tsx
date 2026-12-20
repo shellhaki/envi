@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, FileText, FolderLock, KeyRound, LockKeyhole, MailPlus, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileText, FolderLock, KeyRound, LockKeyhole, MailPlus, Plus } from "@/components/icons";
 import Sheet from "@/components/sheet";
 import { api } from "@/lib/api";
 import { personalItemsUrl, type PersonalItems, type PersonalSummary } from "./personal-data";

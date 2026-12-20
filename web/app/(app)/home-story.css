@@ -165,7 +165,7 @@
   .home-story p { font-size: 15px; }
   .lock-print { max-width: 260px; margin: -20px auto 30px; }
   .setup .install-tab-row { border-bottom: 0; gap: 6px; }
-  .setup .install-tab-row button { border: 1px solid var(--line); flex: auto; min-height: 44px; gap: 6px; }
+  .setup .install-tab-row button { border-radius: 9px; border: 1px solid var(--line); flex: auto; min-height: 44px; gap: 6px; }
   .setup .install-tab-row button.active { background: var(--accent-weak); border-color: var(--accent-line); }
   .setup .code-window pre { font-size: 13px; min-height: 0; }
   .setup .code-line code { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -242,4 +242,33 @@
   .site-page:has(.home-story) :is(.site-header-inner, .header-actions) { gap: 5px; }
   .site-page:has(.home-story) .brand-logo { width: 78px; }
   .site-page:has(.home-story) .header-actions .primary { padding-inline: 8px; }
+}
+
+/* Match the working dashboard in both the page controls and its preview. */
+.site-page:has(.home-story) .button,
+.site-page:has(.home-story) .icon-button,
+.site-page .home-story .install-tab-icon { border-radius: 9px; letter-spacing: -.01em; }
+.site-page:has(.home-story) .button.accent {
+  background: var(--accent); color: var(--accent-on); box-shadow: inset 0 0 0 1px #0001, 0 2px 3px #0001;
+}
+.site-page:has(.home-story) .button.accent:hover { background: #ffad60; }
+.site-page .home-hero .lp-rotator { font-weight: 620; letter-spacing: -.052em; }
+.site-page .home-hero .lp-rotator mark.hl { background: var(--accent); border-radius: .14em; padding: 0 .09em .025em; }
+.home-story h2 { font-weight: 620; letter-spacing: -.046em; }
+.home-story h3 { font-weight: 600; }
+.site-page .home-hero .dp-window, .site-page .home-story .code-window,
+.home-story .tour-window, .home-story .hosting-options { border-radius: 15px; overflow: hidden; }
+.home-hero .dp-window .dp-side { background: var(--surface-2); }
+.home-hero .dp-window .dp-group span { border-radius: 9px; }
+.home-hero .dp-window .dp-group span.active {
+  background: var(--surface); color: var(--text); box-shadow: 0 1px 3px #0000000a, 0 0 0 1px var(--line);
+}
+.home-hero .dp-group span.active::after { content: ""; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.home-hero .dp-window .dp-group span.active svg { color: var(--text); }
+.site-header .workspace-drawer .drawer-body > nav { display: grid; gap: 4px; color: var(--text); font-size: 14px; }
+.site-header .workspace-drawer nav a { border-radius: 10px; }
+.site-header .workspace-drawer nav a:hover { background: var(--surface-3); }
+@media (max-width: 900px) {
+  .site-page:has(.home-story) .site-header-inner > nav { display: none; }
+  .site-page:has(.home-story) .site-header-inner > .brand { margin-right: auto; }
 }

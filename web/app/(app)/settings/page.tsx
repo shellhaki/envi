@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, LogOut, Mail, Palette } from "lucide-react";
+import { ArrowLeft, LogOut, Mail, Palette } from "@/components/icons";
 import ApiKeys from "@/components/api-keys";
 import Brand from "@/components/brand";
 import ChangePassword from "@/components/change-password";

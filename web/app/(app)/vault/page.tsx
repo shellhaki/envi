@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Fingerprint, KeyRound, Lock, Share2, ShieldCheck, Smartphone, Timer, WifiOff } from "lucide-react";
+import { ArrowRight, Check, Fingerprint, KeyRound, Lock, Share2, ShieldCheck, Smartphone, Timer, WifiOff } from "@/components/icons";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { AutofillDemo, Reveal, VaultPhoneTabs } from "./live";
 

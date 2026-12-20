@@ -1,7 +1,8 @@
 "use client";
+import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Send, X } from "lucide-react";
+import { AlertTriangle, Send, X } from "@/components/icons";
 import { leave } from "@/lib/sheet";
 
 /*
@@ -84,7 +85,7 @@ export default function Announce({
 
       <form className="admin-announce-form" onSubmit={review}>
         {/* Every announcement opens with this, so the writer sees what the reader will. */}
-        <img className="admin-announce-banner" src="/email/newsletter-banner.png" alt="The banner at the top of every announcement" width={1120} height={320} />
+        <Image unoptimized className="admin-announce-banner" src="/email/newsletter-banner.png" alt="The banner at the top of every announcement" width={1120} height={320} />
         <label>
           <span>Subject</span>
           <input name="subject" required maxLength={120} placeholder="What changed" />

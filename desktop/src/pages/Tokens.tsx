@@ -1,5 +1,5 @@
 // Service tokens: credentials for CI and servers, bound to one environment.
-import { Ban, Plus, Ticket } from "lucide-react";
+import { Ban, Plus, Ticket } from "../icons";
 import { useState } from "react";
 import { useApp, useIntent } from "../app";
 import { envi, errorText, ServiceToken } from "../lib/envi";

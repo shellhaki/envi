@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 
 // The beforeInteractive script in the docs layout sets data-theme before
 // first paint, so reading it as the client snapshot gives the correct

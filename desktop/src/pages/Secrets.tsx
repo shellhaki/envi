@@ -1,5 +1,5 @@
 // The secrets of one environment: search, reveal, copy, edit in place, add several, import, delete with undo.
-import { ClipboardList, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, Search, Settings2, Trash2, Upload } from "lucide-react";
+import { ClipboardList, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, Search, Settings2, Trash2, Upload } from "../icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useIntent } from "../app";
 import { filterKeys, formatDotenv, keyProblem, parseDotenv } from "../lib/dotenv";

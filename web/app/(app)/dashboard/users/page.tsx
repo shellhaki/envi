@@ -1,6 +1,6 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "lucide-react";
+import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
 import Select from "@/components/select";
 import Toast from "@/components/toast";
 import { leave } from "@/lib/sheet";
@@ -184,7 +184,7 @@ function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, o
         trapTab(e, formRef.current);
       }}
       onSubmit={(e: FormEvent) => { e.preventDefault(); void onSubmit(); }}>
-      <header><h2 id="dialog-title">{title}</h2><button type="button" aria-label="Close" onClick={handleClose} disabled={busy}>×</button></header>
+      <header><h2 id="dialog-title">{title}</h2><button type="button" aria-label="Close" onClick={handleClose} disabled={busy}><X width={18} height={18} /></button></header>
       <p className="dialog-sub">{sub}</p>
       {children}
       {error && <p className="form-error">{error}</p>}
@@ -267,7 +267,7 @@ function PasswordReveal({ email, password, isNew, close }: Revealed & { close: (
         if (e.key === "Escape") { e.preventDefault(); handleClose(); return; }
         trapTab(e, dialogRef.current);
       }}>
-      <header><h2 id="password-title">{isNew ? `${email} can sign in` : `New password for ${email}`}</h2><button type="button" aria-label="Close" onClick={handleClose}>×</button></header>
+      <header><h2 id="password-title">{isNew ? `${email} can sign in` : `New password for ${email}`}</h2><button type="button" aria-label="Close" onClick={handleClose}><X width={18} height={18} /></button></header>
       <p className="dialog-sub">Give them this password yourself. It is shown only now; if it&rsquo;s lost, reset it again.</p>
       <div className="password-reveal">
         <KeyRound />

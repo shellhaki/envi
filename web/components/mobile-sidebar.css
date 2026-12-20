@@ -1,0 +1,35 @@
+.mobile-sidebar { display: none; }
+@media (max-width: 900px) {
+  .mobile-sidebar { display: block; }
+  .mobile-sidebar > button {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    background: none; border: none; color: var(--text); cursor: pointer;
+  }
+  .mobile-sidebar > button svg { width: 20px; }
+}
+/* The native modal owns focus, Escape and background interaction. */
+html:has(.workspace-drawer[open]) { overflow: hidden; }
+.workspace-drawer {
+  position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0;
+  width: min(320px, 88vw); max-width: none; height: 100dvh; max-height: none;
+  color: var(--text); background: var(--surface-2); overscroll-behavior: contain;
+}
+.workspace-drawer::backdrop { background: rgb(0 0 0 / 42%); }
+.drawer-body {
+  min-height: 100%; display: flex; flex-direction: column; gap: 14px;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.drawer-head { display: flex; justify-content: space-between; align-items: center; }
+.drawer-head .brand-logo { width: 76px; height: auto; }
+.drawer-head button { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.drawer-head button svg { width: 18px; height: 18px; }
+.workspace-drawer .drawer-body > nav { display: grid; gap: 4px; }
+.workspace-drawer .drawer-body > nav a { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 12px; font-weight: 500; }
+.workspace-drawer .drawer-body > nav svg { width: 18px; height: 18px; }
+.workspace-drawer .sidebar-label { display: block; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.workspace-drawer .sidebar-foot { display: grid; margin-top: auto; }
+.workspace-drawer .sidebar-foot button { min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-drawer[open] { animation: drawer-enter 180ms ease-out; }
+  @keyframes drawer-enter { from { transform: translateX(-100%); } }
+}

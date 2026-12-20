@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronDown, Menu, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Menu, Search, X } from "@/components/icons";
 import Brand from "@/components/docs/brand";
+import TopicIcon from "./topic-icon";
 import ThemeToggle from "@/components/docs/theme-toggle";
 import { SITE_URL, docsNav, findDoc } from "@/lib/docs-nav";
 import { CLOUD_URL } from "@/lib/site";
@@ -56,6 +57,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   const tocRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const [copyMessage, setCopyMessage] = useState("");
+  const copyIcons = useRef<HTMLSpanElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const announceCopy = useCallback((message: string) => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -137,7 +139,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
     const cleanups: (() => void)[] = [];
     const timers = new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>();
     const setBtnLabel = (btn: HTMLButtonElement, label: string) => {
-      btn.textContent = label;
+      const icon = copyIcons.current?.querySelector('[data-copy-state="' + label + '"]');
+      btn.replaceChildren(icon?.cloneNode(true) ?? label);
+      btn.title = label === "Copy" ? "Copy code" : label;
       btn.setAttribute("aria-label", label === "Copy" ? "Copy code block" : label);
     };
     const restoreSoon = (btn: HTMLButtonElement, ms: number) => {
@@ -154,9 +158,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "doc-copy-btn";
-      btn.title = "Copy code";
-      btn.setAttribute("aria-label", "Copy code block");
-      btn.textContent = "Copy";
+      setBtnLabel(btn, "Copy");
       const onClick = async () => {
         const clone = pre.cloneNode(true) as HTMLElement;
         clone.querySelector(".doc-copy-btn")?.remove();
@@ -336,7 +338,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
               aria-current={page.slug === doc?.page.slug ? "page" : undefined}
               onClick={() => setNavOpen(false)}
             >
-              {page.title}
+              <TopicIcon href={page.slug} />{page.title}
             </Link>
           ))}
         </div>
@@ -347,6 +349,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="docs-page">
+      <span ref={copyIcons} hidden>
+        <Copy data-copy-state="Copy" /><Check data-copy-state="Copied" /><X data-copy-state="Failed" />
+      </span>
       <span className="docs-visually-hidden" role="status" aria-live="polite">{copyMessage}</span>
       <header ref={headerRef} className="docs-topbar">
         <div className="docs-topbar-left">
@@ -365,6 +370,10 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <div className="docs-shell">
+        {navOpen && <div className="docs-scrim" aria-hidden="true" onClick={() => {
+          setNavOpen(false);
+          menuButtonRef.current?.focus();
+        }} />}
         <aside ref={sidebarRef} id="docs-sidebar" className={`docs-sidebar${navOpen ? " open" : ""}`}>{sidebar}</aside>
 
         <main ref={mainRef} className="docs-main">

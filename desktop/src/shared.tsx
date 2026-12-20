@@ -1,7 +1,7 @@
 // State both the window and the menu bar panel use: the signed-in account, the chosen project and
 // environment, the theme, and the sign-in screen.
 import { listen } from "@tauri-apps/api/event";
-import { CloudOff, LogIn } from "lucide-react";
+import { CloudOff, LogIn } from "./icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeviceCode, Env, envi, errorText, Project, recheck, Status, syncState, SyncState, watchProject } from "./lib/envi";
 import { Mark } from "./ui";

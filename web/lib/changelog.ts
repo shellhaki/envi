@@ -11,6 +11,72 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-20",
+    title: "Faster secret lists",
+    summary: "Rotation schedules load together, and refreshing Secrets keeps unfinished agent requests in place.",
+    changes: ["Refresh buttons now use a compact icon across web and desktop.", "Press / to filter secret names and Escape to clear the filter.", "Agent actions now confirm when a change is saved."],
+  },
+  {
+    date: "2026-12-20",
+    title: "Project connections for agents",
+    summary: "Have an agent create environments and request missing keys directly in Secrets.",
+    changes: ["Fill placeholders without copying a dotenv file. Approve individual values for a session’s development or deployment tasks."],
+  },
+  {
+    date: "2026-12-20",
+    title: "Envi Agents",
+    summary: "Connect coding agents over MCP with a separate identity and named secret grants.",
+    changes: ["Create roles, approve operations, rotate keys and review activity under Dashboard → Agents.", "Run envi mcp with an agent key. Check GitHub workflow status without returning the token."],
+  },
+  {
+    date: "2026-12-20",
+    title: "A refreshed Mac interface",
+    summary: "The Mac app now shares the dashboard’s icons and typography.",
+    changes: [
+      "An ember dot marks the selection in the sidebar, command menu and menu-bar panel.",
+      "The overview rearranges its four figures into two rows in narrower windows.",
+    ],
+  },
+  {
+    date: "2026-12-20",
+    title: "Git checks the staged .env file",
+    summary: "The Envi hook checks what Git will commit and keeps unstaged edits out of the commit.",
+    changes: [
+      "Run envi hooks install again to update the hook. Existing hook managers can call envi hooks check.",
+      "Both encrypt and decrypt require --force to replace a separate output file.",
+    ],
+  },
+  {
+    date: "2026-12-20",
+    title: "New navigation for the homepage and docs",
+    summary: "The homepage and documentation now share the dashboard’s typography, controls and icons.",
+    changes: [
+      "Open the mobile navigation from the left on the homepage and in the docs.",
+      "Find the same topic icons in the docs sidebar and guide cards.",
+      "Scroll long commands without losing sight of the copy button.",
+    ],
+  },
+  {
+    date: "2026-12-20",
+    title: "A new sidebar for the dashboard and Vault",
+    summary: "On phones and tablets, open the left sidebar to switch pages, visit settings or sign out.",
+    changes: [
+      "Switch Vault workspaces and open Envi Cloud or Docs from the mobile sidebar.",
+      "The dashboard and Vault now share typography, buttons and custom icons.",
+      "Project navigation stays in the mobile sidebar so more of the page fits on screen.",
+    ],
+  },
+  {
+    date: "2026-12-20",
+    title: "A new layout for Envi Vault",
+    summary: "Vault brings workspace controls together and gives your records more room.",
+    changes: [
+      "New custom icons distinguish workspaces, item types and access controls.",
+      "Sort agency clients by name and search business companies.",
+      "Switch between compact tabs on phones and a sidebar on larger screens.",
+    ],
+  },
+  {
     date: "2026-12-19",
     version: "v1.11.1",
     title: "Encrypt .env files you can safely commit",

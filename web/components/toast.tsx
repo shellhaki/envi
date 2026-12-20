@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, X } from "lucide-react";
+import { CircleAlert, CircleCheck, X } from "@/components/icons";
 
 // Notices dismiss themselves. Errors stay until dismissed by hand: they
 // usually carry the only copy of why something failed, and a touch reader
