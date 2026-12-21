@@ -100,7 +100,7 @@ export async function snapshotForService(deps: Deps, who: Who, serviceId: string
   await db
     .exec(
       `INSERT INTO audit_events (org_id, action, target_type, target_id, metadata)
-       SELECT p.org_id, 'secret.read', 'service_identity', $1, jsonb_build_object('environment_id', $2::text)
+       SELECT p.org_id, 'secret.read', 'service_identity', $1, jsonb_build_object('environment_id', $2::uuid)
          FROM environments e JOIN projects p ON p.id = e.project_id
         WHERE e.id = $2`,
       [serviceId, envId],

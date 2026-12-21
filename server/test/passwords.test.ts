@@ -357,7 +357,7 @@ describe("set-password links", () => {
     }
     // The first link died with the new one's opening.
     expect((await call(deps, "/auth/password-setup", { method: "POST", body: { token: u.setupToken } })).status).toBe(401);
-  });
+  }, 30_000); // Two users complete setup and rotation with real password derivations.
 });
 
 describe("forgotten passwords", () => {

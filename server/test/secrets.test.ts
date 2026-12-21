@@ -225,6 +225,12 @@ describe("service tokens", () => {
 
     expect((await call(deps, `/environments/${env.ID}/secrets`, { token })).json).toEqual({ K: "v" });
     expect((await call(deps, `/environments/${env.ID}/secrets/snapshot`, { token })).json.values).toEqual({ K: "v" });
+    const reads = await deps.db.query(
+      `SELECT target_id FROM audit_events WHERE action = 'secret.read'
+       AND target_type = 'service_identity' AND metadata->>'environment_id' = $1`,
+      [env.ID],
+    );
+    expect(reads.length).toBe(2);
     expect((await call(deps, "/values", { token })).json).toMatchObject({ project: "svc", environment: "default", values: { K: "v" } });
     expect((await call(deps, "/values?project=other", { token })).status).toBe(403);
     expect((await call(deps, `/environments/${env.ID}/secrets`, { method: "PUT", token, body: { K: "x" } })).status).toBe(403);

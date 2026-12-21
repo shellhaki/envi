@@ -20,6 +20,15 @@ async function dekEnv(deps: TestDeps) {
   return { p, project, env };
 }
 
+async function fixtureCipher(deps: TestDeps, { p, env }: Awaited<ReturnType<typeof dekEnv>>) {
+  const userKey = await openUserKey(deps.db, p.userId, b64url(p.kek));
+  const envRow = await deps.db.one(`SELECT key_version FROM environments WHERE id = $1`, [env.ID]);
+  const dek = await open(userKey!, b64((await deps.db.one(
+    `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND user_id = $2`, [env.ID, p.userId],
+  ))!.sealed as unknown as string), `envelope|environment|${env.ID}|${envRow!.key_version}`);
+  return aesCipher(dek, true);
+}
+
 afterEach(async () => {
   const deps = await testDeps();
   await setPhase(deps, "master");
@@ -28,13 +37,9 @@ afterEach(async () => {
 describe("client-sealed writes", () => {
   test("a sealed write lands exactly what the client sealed, and is audited", async () => {
     const deps = await testDeps();
-    const { p, env } = await dekEnv(deps);
-    const userKey = await openUserKey(deps.db, p.userId, b64url(p.kek));
-    const envRow = await deps.db.one(`SELECT key_version FROM environments WHERE id = $1`, [env.ID]);
-    const dek = await open(userKey!, b64((await deps.db.one(
-      `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND user_id = $2`, [env.ID, p.userId],
-    ))!.sealed as unknown as string), `envelope|environment|${env.ID}|${envRow!.key_version}`);
-    const cipher = await aesCipher(dek, true);
+    const fixture = await dekEnv(deps);
+    const { p, env } = fixture;
+    const cipher = await fixtureCipher(deps, fixture);
     const box = Buffer.from(await cipher.seal("three", `secret|${env.ID}|C`)).toString("base64");
 
     const put = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, {
@@ -91,11 +96,14 @@ describe("client-sealed writes", () => {
 
   test("readers and read-only tokens cannot write sealed boxes, but write tokens can", async () => {
     const deps = await testDeps();
-    const { p, env } = await dekEnv(deps);
+    const fixture = await dekEnv(deps);
+    const { p, env } = fixture;
     const projectId = (await deps.db.one(`SELECT project_id FROM environments WHERE id = $1`, [env.ID]))!.project_id as string;
     const reader = await newUser(deps);
     await grant(deps, reader.userId, projectId, "read");
-    const good = Buffer.alloc(28).toString("base64");
+    // This write persists in the shared database scanned by migration verification.
+    const cipher = await fixtureCipher(deps, fixture);
+    const good = Buffer.from(await cipher.seal("updated", `secret|${env.ID}|A`)).toString("base64");
     const denied = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, {
       method: "PUT", token: reader.token, body: { values: { A: good }, expected_revision: 1 },
     });
@@ -117,17 +125,15 @@ describe("client-sealed writes", () => {
     });
     expect(ok.status).toBe(200);
     expect(ok.json.revision).toBe(2);
+    const read = await call(deps, `/environments/${env.ID}/secrets`, { token: p.token });
+    expect(read.json).toEqual({ A: "updated" });
   });
 
   test("a secret named __proto__ survives a sealed write and read", async () => {
     const deps = await testDeps();
-    const { p, env } = await dekEnv(deps);
-    const userKey = await openUserKey(deps.db, p.userId, b64url(p.kek));
-    const envRow = await deps.db.one(`SELECT key_version FROM environments WHERE id = $1`, [env.ID]);
-    const dek = await open(userKey!, b64((await deps.db.one(
-      `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND user_id = $2`, [env.ID, p.userId],
-    ))!.sealed as unknown as string), `envelope|environment|${env.ID}|${envRow!.key_version}`);
-    const cipher = await aesCipher(dek, true);
+    const fixture = await dekEnv(deps);
+    const { p, env } = fixture;
+    const cipher = await fixtureCipher(deps, fixture);
     const box = Buffer.from(await cipher.seal("sneaky", `secret|${env.ID}|__proto__`)).toString("base64");
 
     const put = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, {
