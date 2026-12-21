@@ -240,7 +240,7 @@ export async function fill(c: Ctx) {
       }
       // Never infer consent for an existing value or a replacement session.
       const autoApprove = !current && b.runtime === "default" && h.runtime && h.recipient &&
-        (await tx.one("SELECT auto_approve_agent_tasks FROM users WHERE id=$1", [user]))?.auto_approve_agent_tasks;
+        (await tx.one("SELECT (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS auto_approve_agent_tasks FROM users u WHERE id=$1", [user]))?.auto_approve_agent_tasks;
       const box =
         b.runtime === true || autoApprove
           ? Buffer.from(

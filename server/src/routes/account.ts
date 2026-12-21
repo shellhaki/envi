@@ -16,15 +16,24 @@ export async function me(c: Ctx) {
               u.password_is_default AS "DefaultPassword",
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
               u.remember_devices AS "RememberDevices",
-              u.auto_approve_agent_tasks AS "AutoApproveAgentTasks"
+              (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
         WHERE u.id = $1`,
       [c.get("userId") || null],
     )
-    .catch(() => undefined);
+    .catch((error: { code?: string }) => {
+      console.error("account lookup failed", /^[0-9A-Z]{5}$/.test(error?.code ?? "") ? error.code : "unknown");
+      return undefined;
+    });
   if (!row) return fail(c, 500, "internal", "account unavailable");
+  // Older databases may still be rolling out migration 040. Missing consent
+  // must disable automatic task access without blocking account lookup.
+  if (row.AutoApproveAgentTasks == null) {
+    console.warn("account: missing agent task preference (migration 040)");
+    row.AutoApproveAgentTasks = false;
+  }
   // KeyInSession: whether this session holds the user's key (signed in with a password), which opening
   // values under data keys needs.
   return c.json({ ...row, Role: await roleOf(c.env.deps, c.get("userId")), KeyInSession: Boolean(c.get("userKey")) });
