@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 import RecoveryKey from "@/components/recovery-key";
 import PasswordFields from "@/components/security/password-fields";
 import { derivePasswordKeys, fromBase64Url, MIN_PASSWORD_LENGTH, newPassword, postJson, toBase64Url, type Kdf } from "@/lib/password";
@@ -27,7 +27,6 @@ type Done = { signed_in?: boolean; next?: string; challenge?: string; two_factor
 // two-step sign-in before its first session exists. An existing address proves its inbox with an emailed
 // code, then its authenticator only when one is on.
 export default function EmailFirstForm({ next, initialEmail = "" }: { next?: string; initialEmail?: string }) {
-  const router = useRouter();
   const [step, setStep] = useState<Step>("email");
   const [isNew, setIsNew] = useState(false);
   const [email, setEmail] = useState(initialEmail);
@@ -54,8 +53,11 @@ export default function EmailFirstForm({ next, initialEmail = "" }: { next?: str
 
   function finish(reply: Done = {}) {
     // Stays busy through the navigation: codes are single-use, so a second submit would fail.
-    if (reply.used_recovery_code) { router.push("/secure-account"); router.refresh(); return; }
-    router.push(next || "/dashboard"); router.refresh();
+    // Start a fresh document after the cookie changes. A prefetched dashboard
+    // can still contain the signed-out redirect, even after a router refresh.
+    if (!reply.signed_in) throw new Error("Envi could not start a session. Please start again.");
+    if (reply.used_recovery_code) { window.location.replace("/secure-account"); return; }
+    window.location.replace(safeNext(next));
   }
 
   function reset() {
@@ -138,7 +140,8 @@ export default function EmailFirstForm({ next, initialEmail = "" }: { next?: str
             : "Something went wrong. Try again.";
       // One server text is safe and needed verbatim: it tells a legacy account to use its
       // recovery key (or this password path) instead of guessing codes.
-      const passthrough = err.message === "Couldn't reach Envi. Check your connection and try again."
+      const passthrough = err.message === "Envi could not start a session. Please start again."
+        || err.message === "Couldn't reach Envi. Check your connection and try again."
         || err.message.includes("predates passwordless sign-in");
       setError(passthrough ? err.message : generic);
       if (err.code === "expired" || err.code === "account_not_found") reset();

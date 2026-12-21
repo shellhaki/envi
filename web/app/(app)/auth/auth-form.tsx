@@ -2,9 +2,8 @@
 import { Challenge, Verification } from "./verification";
 import { FormEvent, useCallback, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 export default function AuthForm({ next }: { next?: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const submittingRef = useRef(false);
   const focusedField = useRef<HTMLInputElement | null>(null);
@@ -25,7 +24,7 @@ export default function AuthForm({ next }: { next?: string }) {
       // Deliberately stays busy through the navigation: re-enabling the button
       // here invites a second submit on a slow connection, and the code is
       // single-use, so the retry would fail with "invalid or expired".
-      if (sent) { router.push(next || "/dashboard"); router.refresh(); return; }
+      if (sent) { window.location.replace(safeNext(next)); return; }
       submittingRef.current = false; setSent(true); setBusy(false);
     } catch {
       // A throwing fetch (offline, DNS, timeout) would otherwise leave the

@@ -1,11 +1,10 @@
 "use client";
 import { FormEvent, useCallback, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 
 // Sign-in for a self-hosted instance: email and password, checked against the server's users file.
 export default function PasswordForm({ next }: { next?: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const submittingRef = useRef(false);
   const focusedField = useRef<HTMLInputElement | null>(null);
@@ -25,7 +24,7 @@ export default function PasswordForm({ next }: { next?: string }) {
       // Generic on purpose: the server's text can distinguish "no such user"
       // from "wrong password", which is an account-enumeration oracle.
       if (!response.ok) { submittingRef.current = false; setError("Email or password didn't work. Check both and try again."); setBusy(false); return; }
-      router.push(next || "/dashboard"); router.refresh();
+      window.location.replace(safeNext(next));
     } catch {
       submittingRef.current = false;
       setError("Couldn't reach Envi. Check your connection and try again.");

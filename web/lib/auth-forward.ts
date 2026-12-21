@@ -21,8 +21,12 @@ export async function signInStep(path: string, body: string) {
   const reply = await response.json().catch(() => ({}));
   if (!response.ok) return Response.json(reply, { status: response.status });
   const { access_token, refresh_token, expires_in, device_token, ...rest } = reply;
+  const signedIn = Boolean(access_token && refresh_token);
+  if (!signedIn && !(rest.next === "totp" && rest.challenge)) {
+    return Response.json({ code: "session_unavailable" }, { status: 502 });
+  }
   const store = await cookies();
   if (access_token && refresh_token) store.set(sessionCookie, createSession(access_token, refresh_token, expires_in), sessionOptions);
   if (device_token) store.set(deviceCookie, device_token, deviceOptions);
-  return Response.json({ ...rest, signed_in: Boolean(access_token) });
+  return Response.json({ ...rest, signed_in: signedIn }, { headers: { "Cache-Control": "no-store" } });
 }

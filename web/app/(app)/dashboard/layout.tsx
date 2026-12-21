@@ -7,13 +7,20 @@ import LogoutButton from "@/components/logout-button";
 import OperatorLink from "@/components/operator-link";
 import SidebarNav from "@/components/sidebar-nav";
 import SidebarToggle from "@/components/sidebar-toggle";
-import { account, firstName, instance } from "@/lib/server-api";
+import { accountStatus, firstName, instance } from "@/lib/server-api";
 import { needsSecuring } from "@/lib/secure-account";
 import { initials } from "@/lib/utils";
 import Workspace from "./workspace";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const [user, server] = await Promise.all([account(), instance()]);
+  const [user, server] = await Promise.all([accountStatus(), instance()]);
+  if (user === "unavailable") return (
+    <main className="auth-form" style={{ maxWidth: 440, margin: "18vh auto", padding: 24 }}>
+      <h1>Couldn’t load your account</h1>
+      <p role="alert">Envi couldn’t check your session. Retry without entering another code.</p>
+      <form method="get" action="/dashboard"><button className="button accent">Retry</button></form>
+    </main>
+  );
   if (!user) redirect("/auth");
   // New sign-ups finish the welcome screen (install the CLI) before they
   // see the workspace.
