@@ -1,4 +1,4 @@
-// leave wraps a dialog's close so the open sheet slides out before React removes it.
+// leave wraps a dialog's close so the dialog animates out before React removes it.
 // Single-flight: a second leave supersedes the pending one (timer cleared,
 // generation bumped), so done can never fire twice or after a newer sheet opens.
 let pendingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -18,4 +18,4 @@ export function leave(done: () => void): () => void {
 }
 
 // Matches the sheet-out animation in globals.css.
-export const LEAVE_MS = 220;
+export const LEAVE_MS = 140;

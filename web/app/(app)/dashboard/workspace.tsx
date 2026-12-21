@@ -1539,7 +1539,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   }
   const total = count + (typed && !(typed in pending) ? 1 : 0);
 
-  return <div className="dialog-backdrop" onMouseDown={tryClose}>
+  return <div className="dialog-backdrop secret-entry" onMouseDown={tryClose}>
     <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown} onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); add(); }}>
       <header><h2 id={titleId}>Add secrets</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       <p className="dialog-sub">Add as many as you like, then save them together{targetNames ? ` to ${targetNames}` : ""}. Paste KEY=value lines to queue them at once.</p>
@@ -1610,7 +1610,7 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
   async function readDroppedFile(file?: File | null) { if (!file) return; setFileName(file.name); setText(await file.text()); }
   const parsed = parseDotenv(text);
   const count = Object.keys(parsed).length;
-  return <div className="dialog-backdrop" onMouseDown={tryClose}>
+  return <div className="dialog-backdrop secret-entry" onMouseDown={tryClose}>
     <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown} onMouseDown={(e) => e.stopPropagation()} onSubmit={async (e) => {
       e.preventDefault();
       if (!count) { setError("No valid KEY=VALUE lines found."); return; }

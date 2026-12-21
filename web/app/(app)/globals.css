@@ -1092,18 +1092,25 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .select-option .select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Dialog */
-/* Dialogs open as a sheet that slides in from the right edge. */
-.dialog-backdrop { position: fixed; z-index: 60; inset: 0; display: flex; justify-content: flex-end; padding: 10px; background: rgba(0, 0, 0, .4); backdrop-filter: blur(2px); animation: sheet-fade .2s ease-out; }
-.dialog { width: min(100%, 480px); height: 100%; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg); animation: sheet-in .32s cubic-bezier(.32, .72, 0, 1); }
+/* Center forms by default. Secret entry needs the full-height editor. */
+.dialog-backdrop { position: fixed; z-index: 60; inset: 0; display: flex; justify-content: center; align-items: center; padding: 16px; background: rgba(0, 0, 0, .4); backdrop-filter: blur(2px); animation: sheet-fade .2s ease-out; }
+.dialog { width: min(100%, 480px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 24px; display: flex; flex-direction: column; gap: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-lg);  }
 /* The sheet's last row (its Save button or action row) sits at the bottom edge, so the sheet reads as full. */
-.dialog > .button:last-child, .dialog > .dialog-actions:last-child { margin-top: auto; flex: none; }
+.dialog > .button:last-child, .dialog > .dialog-actions:last-child { flex: none; }
 .dialog > .button:last-child { min-height: 44px; }
 .dialog > header { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.dialog-backdrop.secret-entry { justify-content: flex-end; padding: 10px; }
+.secret-entry > .dialog { height: 100%; }
+.secret-entry > .dialog > :last-child { margin-top: auto; }
+.dialog-backdrop:not(.secret-entry) .dialog-body { flex: 0 1 auto; }
+@keyframes form-pop { from { opacity: 0; transform: translateY(8px) scale(.975); } }
+@keyframes form-dismiss { to { opacity: 0; transform: translateY(4px) scale(.985); } }
 @keyframes sheet-in { from { transform: translateX(calc(100% + 20px)); } }
 @keyframes sheet-fade { from { opacity: 0; } }
 /* Leaving plays the entrance backwards, a little faster; lib/sheet.ts waits for it before unmounting. */
-.dialog-backdrop.leaving { animation: sheet-fade-out .22s ease-in forwards; pointer-events: none; }
-.dialog-backdrop.leaving .dialog { animation: sheet-out .22s cubic-bezier(.4, 0, 1, 1) forwards; }
+.dialog-backdrop.leaving { animation: sheet-fade-out .14s ease-in forwards; pointer-events: none; }
+.dialog-backdrop.leaving .dialog { animation: form-dismiss .14s ease-in forwards; }
+.dialog-backdrop.secret-entry.leaving .dialog { animation: sheet-out .14s cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes sheet-out { to { transform: translateX(calc(100% + 20px)); } }
 /* The command palette opens centred near the top, above sheets, and reads as
    one input over a grouped list. */
@@ -1125,8 +1132,8 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   .palette-backdrop, .palette { animation: none; }
 }
 @keyframes sheet-fade-out { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .dialog, .dialog-backdrop, .dialog-backdrop.leaving, .dialog-backdrop.leaving .dialog { animation: none; } }
-@media (max-width: 560px) { .dialog-backdrop { padding: 0; } .dialog { width: 100%; border-radius: 0; border: 0; } }
+@media (prefers-reduced-motion: reduce) { .dialog, .dialog-backdrop, .dialog-backdrop.leaving, .dialog-backdrop.leaving .dialog, .dialog-backdrop.secret-entry.leaving .dialog { animation: none !important; } }
+@media (max-width: 560px) { .dialog { padding: 18px; } .dialog-backdrop.secret-entry { padding: 0; } .secret-entry > .dialog { width: 100%; border-radius: 0; border: 0; } }
 .dialog header { display: flex; align-items: center; justify-content: space-between; }
 .dialog h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: var(--tracking-tight); }
 .dialog p.dialog-sub { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }

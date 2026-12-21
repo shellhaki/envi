@@ -22,7 +22,8 @@
 /* Enter pairs share the named durations so panel and backdrop finish
    together (sheet was .32s in globals.css; palette was .15s). The
    higher-specificity .leaving rules in globals.css are unaffected. */
-.dialog { animation: sheet-in var(--dur-enter) var(--ease-out); }
+.dialog { animation: form-pop 165ms var(--ease-out); }
+.secret-entry > .dialog { animation: sheet-in var(--dur-enter) var(--ease-out); }
 .palette { animation: palette-in var(--dur-micro) var(--ease-out); }
 
 /* Success pop: drop the overshoot curve (.34,1.56,.64,1) for the shared
