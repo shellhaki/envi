@@ -14,7 +14,7 @@ tag = "v1"
 new_sqlite_classes = ["ProjectLive"]
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "* * * * *"]
 
 # Secrets are set with `wrangler secret bulk <file.env>` (or `secret put NAME`), never written here:
 #   DATABASE_URL, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, ENVI_ENCRYPTION_KEY,

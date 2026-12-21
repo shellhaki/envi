@@ -8,12 +8,12 @@ import { readSession, sessionCookie } from "@/lib/web-session";
 // empty as unset; match it.
 const base = process.env.ENVI_API_URL || "http://127.0.0.1:8080";
 export async function upstream(path: string, init: RequestInit = {}) { return fetch(base + path, { ...init, cache: "no-store", headers: { "Content-Type": "application/json", ...init.headers } }); }
-export async function account() {
+export const account = cache(async () => {
   const session = readSession((await cookies()).get(sessionCookie)?.value);
   if (!session) return null;
   const response = await upstream("/me", { headers: { Authorization: `Bearer ${session.access}` } });
   return response.ok ? response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; AutoApproveAgentTasks: boolean; KeyInSession: boolean; Role: "" | "admin" | "contributor" }> : null;
-}
+});
 
 export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean; oauth?: string[] };
 

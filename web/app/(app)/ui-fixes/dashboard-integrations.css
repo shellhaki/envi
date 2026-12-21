@@ -2,25 +2,6 @@
 .ig-page { display: grid; gap: 8px; }
 .ig-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .ig-head h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; }
-.ig-crumb { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
-.ig-crumb a { color: var(--muted); text-decoration: none; }
-.ig-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.ig-suggest { flex: none; }
-.ig-categories {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-block: 12px 20px;
-  border-bottom: 1px solid var(--line);
-}
-.ig-categories a {
-  padding: 10px 2px;
-  border-bottom: 2px solid transparent;
-  color: var(--text-2);
-  font-size: 14px;
-}
-.ig-categories a:hover { color: var(--text); border-color: var(--accent); }
-.ig-sections { display: grid; gap: 44px; min-width: 0; }
 .ig-section { scroll-margin-top: 90px; }
 .ig-section header { margin-bottom: 16px; }
 .ig-section header p { margin-top: 4px; font-size: 14px; color: var(--muted); }
@@ -70,3 +51,23 @@
   line-height: 1.5;
 }
 .ig-tile:has(img:is([src$="/vercel.png"], [src$="/render.png"])) { background: #fff; }
+
+.ig-vercel-card { grid-column: 1 / -1; }
+.ig-vercel-panel, .ig-vercel-project { display: grid; gap: 12px; min-width: 0; }
+.ig-vercel-panel > button { justify-self: start; }
+.ig-vercel-connect, .ig-vercel-env { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.ig-vercel-connect .select { min-width: min(200px, 100%); }
+.ig-vercel-project { border: 1px solid var(--line); padding: 12px; border-radius: var(--r); }
+.ig-vercel-project h4 { overflow-wrap: anywhere; font-weight: 600; }
+.ig-vercel-env { border-top: 1px solid var(--line); padding-top: 10px; }
+.ig-vercel-env > div { flex: 1 1 160px; min-width: 0; }
+.ig-vercel-env a { text-decoration: underline; text-underline-offset: 3px; }
+.ig-vercel-env p, .ig-vercel-env label { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ig-vercel-env label { display: flex; align-items: center; gap: 6px; }
+
+.ig-links {display:flex;gap:14px;color:var(--text-2);font-size:13px}
+.ig-links a {text-decoration:underline;text-underline-offset:4px}
+.ig-card:not(.ig-vercel-card) {background:transparent;gap:10px}
+.ig-card:not(.ig-vercel-card) .ig-tile {width:32px;height:32px}
+.ig-card:not(.ig-vercel-card) img {width:20px;height:20px}
+.ig-page>[hidden] {display:none}

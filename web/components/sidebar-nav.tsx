@@ -1,20 +1,22 @@
 "use client";
+import { navigateWorkspace } from "@/lib/workspace-navigation";
 import NavIndicator from "@/components/nav-indicator";
 import Link, { useLinkStatus } from "next/link";
-import { Fragment, memo, useMemo } from "react";
+import { Fragment, useContext, memo, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import MobileSidebar from "./mobile-sidebar";
-import { Activity, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, ScrollText, UserCog, Users } from "@/components/icons";
+import { Activity, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, ScrollText, UserCog, Users } from "lucide-react";
+import { ProjectNavigation, ProjectSwitcher } from "./project-navigation";
 
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/projects", label: "Projects", icon: Folder },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
   { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
   { href: "/dashboard/sharing", label: "Access", icon: Users },
   { href: "/dashboard/activity", label: "Audit log", icon: ScrollText },
   { href: "/dashboard/insights", label: "Insights", icon: Activity },
   { href: "/dashboard/agents", label: "Agents", icon: UserCog },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
 ];
 
@@ -30,7 +32,7 @@ function PendingLink() {
 const NavRow = memo(function NavRow({ item, active }: { item: NavItem; active: boolean }) {
   const { href, label, icon: Icon } = item;
   return (
-    <Link href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} title={label} aria-label={label}>
+    <Link href={href} onNavigate={event => navigateWorkspace(href, event)} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} title={label} aria-label={label}>
       <Icon aria-hidden="true" />
       <span className="nav-label">{label}</span><PendingLink />
     </Link>
@@ -47,6 +49,7 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
     ],
     [billing, admin],
   );
+  const scope = useContext(ProjectNavigation);
   const links = (
     <>
       <span className="sidebar-label">Workspace</span>
@@ -54,9 +57,11 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
         // "/dashboard" must match exactly; the rest match their subtree.
         const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
         return <Fragment key={item.href}>
-          {item.href === "/dashboard/secrets" && <span className="sidebar-label">Project</span>}
+          {item.href === "/dashboard/secrets" && <><span className="sidebar-label">Project</span><ProjectSwitcher/></>}
           {(item.href === "/dashboard/billing" || (!billing && item.href === "/dashboard/users")) && <span className="sidebar-label">Administration</span>}
-          <NavRow item={item} active={active} />
+          {scope && (!scope.id || scope.error) && ["Secrets","Access","Audit log","Insights","Agents"].includes(item.label)
+            ? <Link href="/dashboard/projects" title="Select a project" aria-label={item.label + " — Select a project"}><item.icon aria-hidden="true"/><span className="nav-label">{item.label}</span></Link>
+            : <NavRow item={item} active={active} />}
         </Fragment>;
       })}
       {/* Server-rendered, and absent entirely for anyone who is not an

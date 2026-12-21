@@ -26,6 +26,10 @@ A link, the project name, the permission level being granted, and an expiry date
 
 An invitation is single-use: accepting it marks it `accepted`, and the same link won't work again. Past its expiry, the link stops working entirely — ask for a new one rather than trying to extend an old one.
 
+In **Dashboard → Access**, turn on **Access expiry** before sending an invitation to give the collaborator temporary access. The timer starts when they accept. Choose 30 minutes, 40 minutes, 1 hour, or enter a custom duration in minutes. The invitation link has a separate deadline.
+
+Use **Manage access** on a collaborator to change a grant's deadline or disable all their grants for that project. Re-enabling restores grants whose deadlines are still valid. Temporary grants cannot be used to grant access to someone else. If a collaborator already received a credential, rotate it to retire the old value.
+
 ## Rate limits
 
 Sending invitations is capped per inviter (20 per hour). This isn't about any one legitimate use hitting the limit — it's there so a compromised account, or a script gone wrong, can't be used to mass-invite addresses and damage the sending domain's reputation for everyone.

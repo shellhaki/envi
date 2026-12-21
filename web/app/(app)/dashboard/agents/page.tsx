@@ -1,8 +1,14 @@
 "use client";
 import { useConfirmation } from "@/components/confirmation";
-import PageLoader from "@/components/page-loader";
+import AccessExpiry, { accessMinutes } from "@/components/access-expiry";
+import { Retry, Skeleton } from "../resource";
+import { ProjectNavigation } from "@/components/project-navigation";
+import { AgentMark, deadline } from "./presence";
+import { relativeTime } from "@/lib/utils";
+import Thread from "./thread";
+import { Check, ChevronDown, TriangleAlert, Search } from "lucide-react";
 import RefreshButton from "@/components/refresh-button";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import Toast, { useNotify } from "@/components/toast";
 import Select from "@/components/select";
 import Link from "next/link";
@@ -18,69 +24,27 @@ import {
   Ban,
   Trash2,
   Plus,
-} from "@/components/icons";
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { setupPrompt } from "./setup-prompt";
 import styles from "./agents.module.css";
 import dialogStyles from "@/components/confirmation.module.css";
 
-type Item = { id: string; name: string; org_id: string };
-type Agent = Item & {
-  state: string;
-  expires_at: string | null;
-  last_used_at: string | null;
-};
-type Grant = {
-  id: string;
-  agent_id: string;
-  role_id: string;
-  environment_id: string;
-  secret_name: string;
-  repository: string;
-  approval: boolean;
-};
-type Dashboard = {
-  projects: Item[];
-  connections: {
-    id: string;
-    project_id: string;
-    agent_id: string;
-    production: boolean;
-    create_env: boolean;
-    runtime: boolean;
-    missing: number;
-    pending_env: string | null;
-  }[];
-  endpoints: string[];
-  orgs: Item[];
-  agents: Agent[];
-  roles: (Item & { permissions: string[] })[];
-  environments: (Item & { project: string; is_production: boolean })[];
-  grants: Grant[];
-  requests: {
-    id: string;
-    agent_id: string;
-    action: string;
-    reason: string;
-    expires_at: string;
-  }[];
-  events: {
-    id: string;
-    agent_id: string;
-    action: string;
-    target: string;
-    created_at: string;
-  }[];
-};
-const endpoint = "/api/envi/agents";
-async function load(): Promise<Dashboard> {
-  const res = await fetch(endpoint, { cache: "no-store" });
-  if (!res.ok)
-    throw Error("Could not load agents. Check your session and try again.");
-  return res.json();
-}
+import { load, type Dashboard } from "./model";
 
 export default function Agents() {
+  const scope = useContext(ProjectNavigation);
+  const [filter, setFilter] = useState("");
+  const [projectOnly, setProjectOnly] = useState(false);
+  const [tab, setTab] = useState("Activity");
+  const [requestId, setRequestId] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [copied, setCopied] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const [data, setData] = useState<Dashboard>();
   const [project, setProject] = useState("");
   const [addingAgent, setAddingAgent] = useState(false);
@@ -90,7 +54,6 @@ export default function Agents() {
   const [workspace, setWorkspace] = useState("");
   const [selected, select] = useState("");
   const [error, setError] = useState("");
-  const [lifetime, setLifetime] = useState("30");
   const [key, setKey] = useState("");
   const [editor, setEditor] = useState<{ agent: string; connection?: string }>();
   const [busy, setBusy] = useState(false);
@@ -106,20 +69,37 @@ export default function Agents() {
     };
   });
   useEffect(() => {
+    let initial = true;
     const refresh = () => {
       if (document.hidden) return;
       const current = beginRequest();
       load()
         .then((d) => {
-          if (current()) setData(d);
+          if (!current()) return;
+          setData(d);
+          setLoadError("");
+          if (initial) {
+            initial = false;
+            const params = new URLSearchParams(location.search);
+            const requested = d.agents.find((a) => a.id === params.get("agent"));
+            if (requested) {
+              select(requested.id);
+              setWorkspace(requested.org_id);
+            }
+            setAddingAgent(params.has("new"));
+            setRequestId(params.get("request") || "");
+            if (params.get("view") === "access") setTab("Project access");
+          }
         })
         .catch((e) => {
-          if (current()) setError(e.message);
+          if (current()) setLoadError(e.message);
         });
     };
     refresh();
+    const timer = setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      clearInterval(timer);
       beginRequest();
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -130,22 +110,30 @@ export default function Agents() {
     setError("");
     try {
       const next = await load();
-      if (current()) setData(next);
+      if (current()) {
+        setData(next);
+        setLoadError("");
+      }
     } catch (e) {
-      if (current()) setError((e as Error).message);
+      if (current()) setLoadError((e as Error).message);
     } finally {
       setRefreshing(false);
     }
   }
   const org = workspace || data?.orgs[0]?.id;
   const agents = data?.agents.filter((a) => a.org_id === org) ?? [];
+  const visibleAgents = agents.filter(
+    (a) =>
+      (!projectOnly || data?.connections.some((c) => c.agent_id === a.id && c.project_id === scope?.id)) &&
+      a.name.toLowerCase().includes(filter.toLowerCase()),
+  );
   const agent = agents.find((a) => a.id === selected) ?? agents[0];
   const prompt = agent && setupPrompt(window.location.hostname, agent.id);
   async function copyPrompt() {
     if (!prompt) return;
     try {
       await navigator.clipboard.writeText(prompt);
-      notify("Setup prompt copied");
+      setCopied("prompt");
     } catch {
       setError("Open MCP setup and select the prompt to copy it manually.");
     }
@@ -163,8 +151,6 @@ export default function Agents() {
   const projects = available.filter((p) => !links.some((l) => l.project_id === p.id));
   const projectId = projects.find((p) => p.id === project)?.id ?? "";
   const grants = data?.grants.filter((g) => g.agent_id === agent?.id) ?? [];
-  const pending =
-    data?.requests.filter((r) => agents.some((a) => a.id === r.agent_id)) ?? [];
   async function createConnectionProject(name: string) {
     if (busy || !org || !name) return;
     setBusy(true);
@@ -177,10 +163,14 @@ export default function Agents() {
       // Ignore a dashboard refresh that started before the new project existed.
       beginRequest();
       const item = { id: created.ID, name: created.Name, org_id: org };
-      setData((prev) => prev && {
-        ...prev,
-        projects: [...prev.projects.filter((project) => project.id !== item.id), item],
-      });
+      setData(
+        (prev) =>
+          prev && {
+            ...prev,
+            projects: [...prev.projects.filter((project) => project.id !== item.id), item],
+          },
+      );
+      scope?.refresh();
       setProject(item.id);
       setCreatingProject(false);
     } catch (error) {
@@ -195,27 +185,34 @@ export default function Agents() {
     const options = {
       suspend: {
         title: `Suspend ${agent.name}?`,
-        description: "This pauses the agent’s access and clears its requests. You can resume it later with the same key and permissions.",
-        action: "Suspend agent", tone: "warning",
+        description:
+          "This pauses the agent’s access and clears its requests. You can resume it later with the same key and permissions.",
+        action: "Suspend agent",
+        tone: "warning",
       },
       resume: {
         title: `Resume ${agent.name}?`,
-        description: "The agent can use its existing connections and permissions again if its key is still valid.",
-        action: "Resume agent", tone: "normal",
+        description:
+          "The agent can use its existing connections and permissions again if its key is still valid.",
+        action: "Resume agent",
+        tone: "normal",
       },
       rotate: {
         title: `Rotate the key for ${agent.name}?`,
-        description: "The old key will stop working. All connections, requests and grants will be removed. The new key expires in 30 days.",
+        description:
+          "The old key will stop working. All connections, requests and grants will be removed. The new key keeps the current expiry setting.",
         action: "Rotate key",
       },
       revoke: {
         title: `Revoke ${agent.name}?`,
-        description: "This permanently disables the key and removes all connections, requests and grants. The agent and its activity history remain visible.",
+        description:
+          "This permanently disables the key and removes all connections, requests and grants. The agent and its activity history remain visible.",
         action: "Revoke agent",
       },
       delete_agent: {
         title: `Delete ${agent.name}?`,
-        description: "This permanently removes the agent, its key, connections, requests, grants and activity history. Your projects and saved secrets stay in place.",
+        description:
+          "This permanently removes the agent, its key, connections, requests, grants and activity history. Your projects and saved secrets stay in place.",
         action: "Delete agent",
       },
     } as const;
@@ -227,16 +224,18 @@ export default function Agents() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(endpoint, {
+      const result = await api<{ id: string; key?: string }>("/agents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ org, agent: agent?.id, action, ...body }),
       });
-      const result = await res.json();
-      if (!res.ok) throw Error(result.error || "Request refused");
+
       if (result.key) {
         setKey(result.key);
-        setLifetime("30");
+        setTab("Activity");
+        setCopied("");
+        setFilter("");
+        setProjectOnly(false);
         setProject("");
         select(result.id);
       }
@@ -261,7 +260,7 @@ export default function Agents() {
             ungrant: "Access removed",
             suspend: "Agent suspended",
             resume: "Agent resumed",
-            edit_agent: "Agent name saved",
+            edit_agent: "Agent settings saved",
             edit_connection: "Project permissions saved",
             revoke: "Agent revoked",
             delete_agent: "Agent deleted",
@@ -271,26 +270,22 @@ export default function Agents() {
       await refreshAgents();
       return true;
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Check the result before retrying.",
-      );
+      setError(e instanceof Error ? e.message : "Check the result before retrying.");
     } finally {
       setBusy(false);
     }
   }
   return (
-    <main id="main-content" className={styles.page}>
+    <main id="main-content" className={styles.page + " product-page agent-page"}>
       <header>
         <div>
           <h1>Agents</h1>
-          <p>
-            Manage project access and approve requested values in Secrets.
-          </p>
+          <p>Review requests, permissions and key activity.</p>
         </div>
         {data && data.orgs.length > 1 && (
           <Select
             ariaLabel="Workspace"
-            disabled={busy}
+            disabled={busy || !!key}
             value={org}
             options={data.orgs.map((o) => ({ value: o.id, label: o.name }))}
             onChange={(value) => {
@@ -304,29 +299,37 @@ export default function Agents() {
           />
         )}
         {agent && (
-          <button type="button" className="button accent" aria-expanded={addingAgent}
-            aria-controls="create-agent" disabled={busy || !!key}
-            onClick={() => setAddingAgent(!addingAgent)}>
+          <button
+            type="button"
+            className="button secondary"
+            aria-expanded={addingAgent}
+            aria-controls="create-agent"
+            disabled={busy || !!key}
+            onClick={() => setAddingAgent(!addingAgent)}
+          >
             <UserCog /> {addingAgent ? "Cancel" : "New agent"}
           </button>
         )}
         <RefreshButton onClick={refreshAgents} busy={refreshing} disabled={busy} />
       </header>
-      {error && !connecting && (data
-        ? <Toast kind="error" message={error} onClose={() => setError("")} />
-        : <p role="alert">{error}</p>)}
-      {!data && !error && <PageLoader label="Loading agents" />}
-      {data && !org && (
-        <p>Only workspace owners and administrators can manage agents.</p>
-      )}
+      {error &&
+        !connecting &&
+        (data ? (
+          <Toast kind="error" message={error} onClose={() => setError("")} />
+        ) : (
+          <p role="alert">{error}</p>
+        ))}
+      {loadError && <Retry error={loadError} retry={refreshAgents} />}
+      {!data && !loadError && <Skeleton rows={6} />}
+      {data && !org && <p>Only workspace owners and administrators can manage agents.</p>}
       {data && org && (
         <fieldset disabled={busy} aria-busy={busy}>
           {key && (
             <section role="status">
               <h2>Save this key now</h2>
               <p>
-                Save this key separately as ENVI_AGENT_KEY in your agent’s secret settings. The setup prompt excludes it.
-                You won’t see it again.
+                Save this key separately as ENVI_AGENT_KEY in your agent’s secret settings. The setup prompt
+                excludes it. You won’t see it again.
               </p>
               <input
                 aria-label="One-time agent key"
@@ -340,425 +343,607 @@ export default function Agents() {
                 onClick={() =>
                   navigator.clipboard
                     .writeText(key)
-                    .then(() => notify("Agent key copied"))
-                    .catch(() =>
-                      setError("Select the key and copy it manually."),
-                    )
+                    .then(() => setCopied("key"))
+                    .catch(() => setError("Select the key and copy it manually."))
                 }
               >
-                Copy key
+                {copied === "key" ? "Copied" : "Copy key"}
               </button>
               <button className="button secondary" onClick={() => setKey("")}>
                 Done
               </button>
             </section>
           )}
-          {pending.length > 0 && (
-            <section>
-              <h2>Pending approvals</h2>
-              {pending.map((r) => (
-                <article key={r.id}>
-                  <div>
-                    <strong>
-                      {agents.find((a) => a.id === r.agent_id)?.name} ·{" "}
-                      {r.action}
-                    </strong>
-                    <p>
-                      {r.reason} · expires{" "}
-                      {new Date(r.expires_at).toLocaleString()}
-                    </p>
-                    {r.action === "access" && (
-                      <p>
-                        Approving a request does not grant access. Check the agent’s project connections first.
-                      </p>
-                    )}
-                  </div>
-                  {["approve", "deny"].map((a) => (
-                    <button
-                      key={a}
-                      className="button secondary"
-                      onClick={() =>
-                        send(a, { agent: r.agent_id, request: r.id })
-                      }
-                    >
-                      {a}
-                    </button>
-                  ))}
-                </article>
-              ))}
-            </section>
-          )}
           <section id="create-agent" key={org} hidden={!!agent && !addingAgent}>
-              <h2>New agent</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  const form = e.currentTarget;
-                  send("create", {
-                    projects: f.getAll("projects").map((id) => ({
-                      project: id,
-                      create_env: f.has("create_env-" + id),
-                      production: f.has("production-" + id),
-                      runtime: f.has("runtime-" + id),
-                    })),
-                    name: f.get("name"),
-                    days: lifetime === "never" ? "never" : Number(lifetime === "custom" ? f.get("days") : lifetime),
-                  }).then((saved) => {
-                    if (!saved) return;
-                    form.reset();
-                    setAddingAgent(false);
-                  });
-                }}
-              >
+            <h2>
+              <AgentMark id="new" size={24} /> New agent
+            </h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const form = e.currentTarget;
+                send("create", {
+                  projects: f.getAll("projects").map((id) => ({
+                    project: id,
+                    create_env: f.has("create_env-" + id),
+                    production: f.has("production-" + id),
+                    runtime: f.has("runtime-" + id),
+                  })),
+                  name: f.get("name"),
+                  expires_in_minutes: accessMinutes(f),
+                }).then((saved) => {
+                  if (!saved) return;
+                  form.reset();
+                  setAddingAgent(false);
+                });
+              }}
+            >
+              <label>
+                Name
+                <input required maxLength={80} name="name" placeholder="Build assistant" />
+              </label>
+              <AccessExpiry hint="The timer starts when you create the agent." />
+              <div className={styles.access} role="group" aria-label="Project access">
+                <strong>Project access</strong>
+                {available.length ? (
+                  <>
+                    <p>Select the projects this agent can work on. Leave all unchecked to grant no access.</p>
+                    <div className={styles.projectList}>
+                      {available.map((p) => (
+                        <div key={p.id} className={styles.projectChoice}>
+                          <label>
+                            <input type="checkbox" name="projects" value={p.id} />
+                            <Folder /> {p.name}
+                          </label>
+                          <div className={styles.checks}>
+                            <label>
+                              <input type="checkbox" name={"create_env-" + p.id} defaultChecked />
+                              Create environments
+                            </label>
+                            <label>
+                              <input type="checkbox" name={"production-" + p.id} />
+                              Include production
+                            </label>
+                            <label>
+                              <input type="checkbox" name={"runtime-" + p.id} />
+                              Allow approved tasks
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <p>When tasks are allowed, newly filled requests follow your Agents setting.</p>
+                  </>
+                ) : (
+                  <p>No cloud projects yet. You can connect projects later.</p>
+                )}
+              </div>
+              <button disabled={!!key} className="button primary">
+                Create agent
+              </button>
+            </form>
+          </section>
+          {agent && !addingAgent && (
+            <div className={styles.board}>
+              <div className={styles.rail}>
                 <label>
-                  Name
+                  <Search />
                   <input
-                    required
-                    maxLength={80}
-                    name="name"
-                    placeholder="Build assistant"
+                    type="search"
+                    placeholder="Find an agent"
+                    aria-label="Find an agent"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
                   />
                 </label>
-                <div className={styles.lifetime}>
-                  Key lifetime
-                  <Select
-                    ariaLabel="Key lifetime"
-                    value={lifetime}
-                    onChange={setLifetime}
-                    options={[
-                      { value: "7", label: "7 days" },
-                      { value: "30", label: "30 days (recommended)" },
-                      { value: "90", label: "90 days" },
-                      { value: "never", label: "Never" },
-                      { value: "custom", label: "Custom" },
-                    ]}
-                  />
-                  {lifetime === "custom" && (
-                    <label>
-                      Number of days
-                      <input required name="days" type="number" inputMode="numeric"
-                        min="1" max="365" step="1" placeholder="1–365" />
-                    </label>
-                  )}
-                  {lifetime === "never" && (
-                    <small>This key stays valid until you rotate or revoke it.</small>
-                  )}
-                </div>
-                <div className={styles.access} role="group" aria-label="Project access">
-                  <strong>Project access</strong>
-                  {available.length ? (
-                    <>
-                      <p>Select the projects this agent can work on. Leave all unchecked to grant no access.</p>
-                      <div className={styles.projectList}>
-                        {available.map((p) => (
-                          <div key={p.id} className={styles.projectChoice}>
-                            <label>
-                              <input type="checkbox" name="projects" value={p.id} />
-                              <Folder /> {p.name}
-                            </label>
-                            <div className={styles.checks}>
-                              <label><input type="checkbox" name={"create_env-" + p.id} defaultChecked />Create environments</label>
-                              <label><input type="checkbox" name={"production-" + p.id} />Include production</label>
-                              <label><input type="checkbox" name={"runtime-" + p.id} />Allow approved tasks</label>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p>When tasks are allowed, newly filled requests follow your Agents setting.</p>
-                    </>
-                  ) : <p>No cloud projects yet. You can connect projects later.</p>}
-                </div>
-                <button disabled={!!key} className="button primary">
-                  Create agent
-                </button>
-              </form>
-          </section>
-          {agent && (
-            <>
-              <section>
-                <header>
-                  <Select
-                    ariaLabel="Agent"
-                    value={agent.id}
-                    options={agents.map((a) => ({
-                      value: a.id,
-                      label: a.name + " · " + a.state,
-                    }))}
-                    onChange={(value) => {
-                      select(value);
-                      setEditor(undefined);
-                      setKey("");
-                      setProject("");
-                    }}
-                  />
-                  <p>
-                    {agent.expires_at ? `Expires ${new Date(agent.expires_at).toLocaleDateString()}` : "Never expires"} ·{" "}
-                    Last used{" "}
-                    {agent.last_used_at
-                      ? new Date(agent.last_used_at).toLocaleString()
-                      : "never"}
-                  </p>
-                </header>
-                <div className={styles.agentActions}>
-                  <div className={styles.actions} role="group" aria-label="Manage agent">
-                    <button type="button" className="button secondary" onClick={() => setEditor({ agent: agent.id })}>
-                      <Pencil /> Edit agent
-                    </button>
-                    {agent.state !== "revoked" && (
-                      <>
-                        <button type="button" className="button secondary"
-                          onClick={() => changeAgent(agent.state === "active" ? "suspend" : "resume")}>
-                          {agent.state === "active" ? <><Ban /> Suspend agent</> : <><ShieldCheck /> Resume agent</>}
-                        </button>
-                        <button type="button" className="button secondary" disabled={!!key} onClick={() => changeAgent("rotate")}>
-                          <RotateCw /> Rotate key
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  <div className={styles.actions} role="group" aria-label="Remove agent access">
-                    {agent.state !== "revoked" && (
-                      <button type="button" className="button secondary" onClick={() => changeAgent("revoke")}>
-                        Revoke key
+                {scope?.id && (
+                  <label className={styles.only}>
+                    <input
+                      type="checkbox"
+                      checked={projectOnly}
+                      onChange={(e) => setProjectOnly(e.target.checked)}
+                    />
+                    Only {scope.options.find((p) => p.value === scope.id)?.label}
+                  </label>
+                )}
+                <div className={styles.roster}>
+                  {visibleAgents.map((a) => {
+                    const n = data.requests.filter((r) => r.agent_id === a.id).length;
+                    return (
+                      <button
+                        key={a.id}
+                        disabled={!!key}
+                        aria-pressed={a.id === agent.id}
+                        onClick={() => {
+                          select(a.id);
+                          setEditor(undefined);
+                          setProject("");
+                          setTab("Activity");
+                          setCopied("");
+                          setRequestId("");
+                        }}
+                      >
+                        <AgentMark id={a.id} />
+                        <span>
+                          {a.name}
+                          <small>
+                            {a.access_status} · {a.last_used_at ? relativeTime(a.last_used_at) : "Never used"}
+                          </small>
+                        </span>
+                        {!!n && <strong aria-label={n + " pending requests"}>{n}</strong>}
                       </button>
-                    )}
-                    <button type="button" className={`button ${styles.deleteAgent}`} onClick={() => changeAgent("delete_agent")}>
-                      <Trash2 /> Delete agent
-                    </button>
-                  </div>
+                    );
+                  })}
+                  {!visibleAgents.length && <p>No matching agents</p>}
                 </div>
+              </div>
+              <section key={agent.id} className={styles.detail}>
+                <header>
+                  <div className={styles.identity}>
+                    <AgentMark id={agent.id} size={40} />
+                    <div>
+                      <h2>
+                        {agent.name} <span data-state={agent.access_status}>{agent.access_status} key</span>
+                      </h2>
+                      <small>
+                        {agent.last_used_at ? "Last used " + relativeTime(agent.last_used_at) : "Never used"}{" "}
+                        ·{" "}
+                        <span className={deadline(agent) ? "risk" : ""}>
+                          {agent.expires_at
+                            ? "Key expiry " + new Date(agent.expires_at).toLocaleString()
+                            : "No expiry"}
+                        </span>
+                      </small>
+                    </div>
+                  </div>
+                  <div className={styles.agentActions}>
+                    <div className={styles.actions} role="group" aria-label="Manage agent">
+                      <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => setEditor({ agent: agent.id })}
+                      >
+                        <Pencil /> Edit
+                      </button>
+                      {agent.state !== "revoked" && (
+                        <>
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() => changeAgent(agent.state === "active" ? "suspend" : "resume")}
+                          >
+                            {agent.state === "active" ? (
+                              <>
+                                <Ban /> Suspend
+                              </>
+                            ) : (
+                              <>
+                                <ShieldCheck /> Resume
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="button secondary"
+                            disabled={!!key}
+                            onClick={() => changeAgent("rotate")}
+                          >
+                            <RotateCw /> Rotate key
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </header>
                 {editor?.agent === agent.id && !editor.connection && (
-                  <form key={agent.id} onSubmit={(event) => {
-                    event.preventDefault();
-                    const fields = new FormData(event.currentTarget);
-                    void send("edit_agent", { name: fields.get("name") });
-                  }}>
-                    <label>Agent name<input name="name" required maxLength={80} defaultValue={agent.name} /></label>
+                  <form
+                    key={agent.id}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const fields = new FormData(event.currentTarget);
+                      void send("edit_agent", {
+                        name: fields.get("name"),
+                        expires_in_minutes: agent.state === "revoked" ? undefined : accessMinutes(fields),
+                      });
+                    }}
+                  >
+                    <label>
+                      Agent name
+                      <input name="name" required maxLength={80} defaultValue={agent.name} />
+                    </label>
+                    {agent.state !== "revoked" && (
+                      <AccessExpiry
+                        expiresAt={agent.expires_at}
+                        hint="Choose a duration to start a new timer when you save."
+                      />
+                    )}
                     <div className={styles.actions}>
-                      <button className="button primary">Save name</button>
-                      <button type="button" className="button secondary" onClick={() => setEditor(undefined)}>Cancel</button>
+                      <button className="button primary">Save changes</button>
+                      <button type="button" className="button secondary" onClick={() => setEditor(undefined)}>
+                        Cancel
+                      </button>
                     </div>
                   </form>
                 )}
-                {prompt && (
-                  <div className={styles.setup}>
-                    <details key={agent.id}>
-                      <summary>MCP setup</summary>
-                      <p>Paste this prompt into your agent’s chat to connect as <strong>{agent.name}</strong>. It contains no secret values.</p>
-                      <pre>{prompt}</pre>
-                    </details>
-                    <button type="button" className="button secondary" onClick={copyPrompt}>
-                      <Clipboard /> Copy prompt
+                <div className="studio-tabs" role="group" aria-label="Agent views">
+                  {["Activity", "Project access", "MCP setup"].map((t) => (
+                    <button
+                      key={t}
+                      aria-pressed={tab === t}
+                      aria-expanded={t === "MCP setup" ? tab === t : undefined}
+                      onClick={() => setTab(t === "MCP setup" && tab === t ? "Activity" : t)}
+                    >
+                      {t}
+                      {t === "MCP setup" && <ChevronDown />}
                     </button>
+                  ))}
+                </div>
+                {tab === "Activity" && (
+                  <>
+                    {!links.length && (
+                      <div className={styles.connectionHeading}>
+                        <p>No project connected</p>
+                        <button className="button secondary" onClick={() => setTab("Project access")}>
+                          Connect project
+                        </button>
+                      </div>
+                    )}
+                    <Thread
+                      data={data}
+                      agent={agent}
+                      blocked={!!loadError}
+                      send={send}
+                      requestId={requestId}
+                    />
+                  </>
+                )}
+                {tab === "MCP setup" && prompt && (
+                  <div className={styles.setup}>
+                    <div>
+                      <h3>Connect {agent.name}</h3>
+                      <p>
+                        1. Save its key as <code>ENVI_AGENT_KEY</code> in the agent’s secret settings.
+                      </p>
+                      <p>2. Give your agent this prompt. It contains no secret values.</p>
+                    </div>
+                    <button type="button" className="button secondary" onClick={copyPrompt}>
+                      <Clipboard />
+                      {copied === "prompt" ? "Copied" : "Copy prompt"}
+                    </button>
+                    <pre>{prompt}</pre>
                   </div>
                 )}
-                <div className={styles.connectionHeading}>
-                  <div>
-                    <h2>Project connections</h2>
-                    {!links.length && <p>No project connected</p>}
+                <div hidden={tab !== "Project access"}>
+                  <div className={styles.connectionHeading}>
+                    <div>
+                      <h2>Project connections</h2>
+                      {!links.length && <p>No project connected</p>}
+                    </div>
+                    {agent.state !== "revoked" && (
+                      <button
+                        type="button"
+                        className="button secondary"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          setProject("");
+                          setError("");
+                          connectDialog.current?.querySelector("form")?.reset();
+                          setCreatingProject(projects.length === 0);
+                          setConnecting(true);
+                          connectDialog.current?.showModal();
+                        }}
+                      >
+                        <Plus /> {available.length ? "Connect project" : "Create project"}
+                      </button>
+                    )}
                   </div>
-                  {agent.state !== "revoked" && (
-                    <button type="button" className="button secondary" aria-haspopup="dialog"
-                      onClick={() => {
-                        setProject("");
-                        setError("");
-                        connectDialog.current?.querySelector("form")?.reset();
-                        setCreatingProject(projects.length === 0);
-                        setConnecting(true);
-                        connectDialog.current?.showModal();
-                      }}>
-                      <Plus /> {available.length ? "Connect project" : "Create project"}
-                    </button>
-                  )}
-                </div>
-                {links.length > 0 && <div className={styles.connectionList}>
-                  {links.map((l) => (
-                    <article key={l.id} className={styles.connectionCard}>
-                      <div className={styles.connectionDetails}>
-                        <span className={styles.connectionIcon}><Folder /></span>
-                        <div>
-                          <h3>{data.projects.find((p) => p.id === l.project_id)?.name ?? "Connected project"}</h3>
-                          <ul className={styles.connectionPermissions} aria-label="Enabled project permissions">
-                            <li>{l.production ? "Includes production" : "Non-production"}</li>
-                            <li>{l.create_env ? "Create environments" : "Existing environments"}</li>
-                            <li>{l.runtime ? "Tasks allowed" : "Setup only"}</li>
-                          </ul>
-                        </div>
-                      </div>
-                      <div className={styles.connectionFooter}>
-                        <Link className={styles.connectionSecrets} href={secretsLink(l)}>
-                          {l.missing === 0 ? "No missing secrets" : `${l.missing} missing secret${l.missing === 1 ? "" : "s"}`} <ArrowRight />
-                        </Link>
-                        <div className={styles.connectionActions}>
-                          <button type="button" className="button secondary"
-                            onClick={() => setEditor({ agent: agent.id, connection: l.id })}>
-                            <Pencil /> Edit permissions
-                          </button>
-                          <button type="button" className="button danger-text"
-                            onClick={async () => {
-                              if (await ask({
-                                title: `Disconnect ${data.projects.find((p) => p.id === l.project_id)?.name ?? "project"}?`,
-                                description: `This removes ${agent.name}’s connection and its requests. Saved secrets stay in the project.`,
-                                action: "Disconnect",
-                              })) await send("disconnect", { connection: l.id });
-                            }}>
-                            Disconnect
-                          </button>
-                        </div>
-                      </div>
-                      {editor?.agent === agent.id && editor.connection === l.id && (
-                        <form className={styles.permissionForm} onSubmit={(event) => {
-                          event.preventDefault();
-                          const fields = new FormData(event.currentTarget);
-                          void send("edit_connection", {
-                            connection: l.id,
-                            create_env: fields.has("create_env"),
-                            production: fields.has("production"),
-                            runtime: fields.has("runtime"),
-                          });
-                        }}>
-                          <div className={styles.checks} role="group" aria-label="Project permissions">
-                            <label><input type="checkbox" name="create_env" defaultChecked={l.create_env} />Create environments</label>
-                            <label><input type="checkbox" name="production" defaultChecked={l.production} />Include production</label>
-                            <label><input type="checkbox" name="runtime" defaultChecked={l.runtime} />Allow approved tasks</label>
+                  {links.length > 0 && (
+                    <div className={styles.connectionList}>
+                      {links.map((l) => (
+                        <article key={l.id} className={styles.connectionCard}>
+                          <div className={styles.connectionDetails}>
+                            <span className={styles.connectionIcon}>
+                              <Folder />
+                            </span>
+                            <div>
+                              <h3>
+                                {data.projects.find((p) => p.id === l.project_id)?.name ??
+                                  "Connected project"}
+                              </h3>
+                              <ul
+                                className={styles.connectionPermissions}
+                                aria-label="Enabled project permissions"
+                              >
+                                <li
+                                  title="Whether this connection can include production environments"
+                                  className={l.production ? "risk" : ""}
+                                >
+                                  {l.production && <TriangleAlert />}{" "}
+                                  {l.production ? "Includes production" : "Non-production"}
+                                </li>
+                                <li title="Whether the agent can create new environments">
+                                  {l.create_env ? "Create environments" : "Existing environments"}
+                                </li>
+                                <li title="Whether approved tasks can receive secret values">
+                                  {l.runtime ? "Tasks allowed" : "Setup only"}
+                                </li>
+                              </ul>
+                            </div>
                           </div>
-                          <p>Turning off task or production access clears affected approvals. Approve those values again in Secrets if access is restored.</p>
-                          <div className={styles.actions}>
-                            <button className="button primary">Save permissions</button>
-                            <button type="button" className="button secondary" onClick={() => setEditor(undefined)}>Cancel</button>
+                          <div className={styles.connectionFooter}>
+                            {l.missing === 0 && !l.pending_env ? (
+                              <span className={styles.ready}>
+                                <Check /> All required values filled
+                              </span>
+                            ) : (
+                              <Link className={styles.connectionSecrets} href={secretsLink(l)}>
+                                {l.missing ? "Fill missing values (" + l.missing + ")" : "Review requests"}{" "}
+                                <ArrowRight />
+                              </Link>
+                            )}
+                            <div className={styles.connectionActions}>
+                              <button
+                                type="button"
+                                className="button secondary"
+                                onClick={() => setEditor({ agent: agent.id, connection: l.id })}
+                              >
+                                <Pencil /> Edit permissions
+                              </button>
+                              <button
+                                type="button"
+                                className="button danger-text"
+                                onClick={async () => {
+                                  if (
+                                    await ask({
+                                      title: `Disconnect ${data.projects.find((p) => p.id === l.project_id)?.name ?? "project"}?`,
+                                      description: `This removes ${agent.name}’s connection and its requests. Saved secrets stay in the project.`,
+                                      action: "Disconnect",
+                                    })
+                                  )
+                                    await send("disconnect", { connection: l.id });
+                                }}
+                              >
+                                Disconnect
+                              </button>
+                            </div>
+                          </div>
+                          {editor?.agent === agent.id && editor.connection === l.id && (
+                            <form
+                              className={styles.permissionForm}
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                const fields = new FormData(event.currentTarget);
+                                void send("edit_connection", {
+                                  connection: l.id,
+                                  create_env: fields.has("create_env"),
+                                  production: fields.has("production"),
+                                  runtime: fields.has("runtime"),
+                                });
+                              }}
+                            >
+                              <div className={styles.checks} role="group" aria-label="Project permissions">
+                                <label>
+                                  <input type="checkbox" name="create_env" defaultChecked={l.create_env} />
+                                  Create environments
+                                </label>
+                                <label>
+                                  <input type="checkbox" name="production" defaultChecked={l.production} />
+                                  Include production
+                                </label>
+                                <label>
+                                  <input type="checkbox" name="runtime" defaultChecked={l.runtime} />
+                                  Allow approved tasks
+                                </label>
+                              </div>
+                              <p>
+                                Turning off task or production access clears affected approvals. Approve those
+                                values again in Secrets if access is restored.
+                              </p>
+                              <div className={styles.actions}>
+                                <button className="button primary">Save permissions</button>
+                                <button
+                                  type="button"
+                                  className="button secondary"
+                                  onClick={() => setEditor(undefined)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  {agent.state !== "revoked" && (
+                    <dialog
+                      key={agent.id}
+                      ref={connectDialog}
+                      className={`${dialogStyles.dialog} ${styles.connectDialog}`}
+                      aria-labelledby="connect-project-title"
+                      aria-describedby="connect-project-description"
+                      onCancel={(event) => {
+                        if (busy) event.preventDefault();
+                      }}
+                      onClose={() => {
+                        setConnecting(false);
+                        setError("");
+                      }}
+                    >
+                      <div className={styles.connectContent}>
+                        <div>
+                          <h2 id="connect-project-title">
+                            {creatingProject ? "Create project" : "Connect project"}
+                          </h2>
+                          <p id="connect-project-description">
+                            {creatingProject
+                              ? "Create a cloud project, then choose the agent’s access."
+                              : `Choose what ${agent.name} can do in the project.`}
+                          </p>
+                        </div>
+                        <form
+                          key={String(creatingProject)}
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const fields = new FormData(event.currentTarget);
+                            if (creatingProject) {
+                              void createConnectionProject(String(fields.get("name") ?? "").trim());
+                            } else if (projectId) {
+                              void send("connect", {
+                                project: projectId,
+                                create_env: fields.has("create_env"),
+                                production: fields.has("production"),
+                                runtime: fields.has("runtime"),
+                              });
+                            }
+                          }}
+                        >
+                          {creatingProject ? (
+                            <label>
+                              Project name
+                              <input name="name" required maxLength={80} placeholder="e.g. Waitlist" />
+                            </label>
+                          ) : (
+                            <>
+                              <div className={styles.picker}>
+                                <div className={styles.pickerHeading}>
+                                  <span>Project</span>
+                                  <button
+                                    type="button"
+                                    className="link-button"
+                                    onClick={() => {
+                                      setError("");
+                                      setCreatingProject(true);
+                                    }}
+                                  >
+                                    New project
+                                  </button>
+                                </div>
+                                <Select
+                                  ariaLabel="Project"
+                                  value={projectId}
+                                  onChange={setProject}
+                                  placeholder="Choose a project"
+                                  options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                                />
+                              </div>
+                              <div
+                                className={styles.permissionList}
+                                role="group"
+                                aria-label="Project permissions"
+                              >
+                                <label>
+                                  <input type="checkbox" name="create_env" defaultChecked />
+                                  Create environments
+                                </label>
+                                <label>
+                                  <input type="checkbox" name="production" />
+                                  Include production
+                                </label>
+                                <label>
+                                  <input type="checkbox" name="runtime" />
+                                  <span>
+                                    Allow approved tasks
+                                    <small>
+                                      New requests follow your Agents setting. Existing values require
+                                      approval.
+                                    </small>
+                                  </span>
+                                </label>
+                              </div>
+                            </>
+                          )}
+                          {connecting && error && <p role="alert">{error}</p>}
+                          <div className={styles.connectFooter}>
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() => {
+                                if (creatingProject && projects.length) {
+                                  setError("");
+                                  setCreatingProject(false);
+                                } else connectDialog.current?.close();
+                              }}
+                            >
+                              {creatingProject && projects.length ? "Back" : "Cancel"}
+                            </button>
+                            <button disabled={!creatingProject && !projectId} className="button primary">
+                              {creatingProject
+                                ? busy
+                                  ? "Creating…"
+                                  : "Create project"
+                                : busy
+                                  ? "Connecting…"
+                                  : "Connect project"}
+                            </button>
                           </div>
                         </form>
-                      )}
-                    </article>
-                  ))}
-                </div>}
-                {agent.state !== "revoked" && (
-                  <dialog key={agent.id} ref={connectDialog} className={`${dialogStyles.dialog} ${styles.connectDialog}`}
-                    aria-labelledby="connect-project-title" aria-describedby="connect-project-description"
-                    onCancel={(event) => { if (busy) event.preventDefault(); }}
-                    onClose={() => {
-                      setConnecting(false);
-                      setError("");
-                    }}>
-                    <div className={styles.connectContent}>
-                      <div>
-                        <h2 id="connect-project-title">{creatingProject ? "Create project" : "Connect project"}</h2>
-                        <p id="connect-project-description">
-                          {creatingProject ? "Create a cloud project, then choose the agent’s access." : `Choose what ${agent.name} can do in the project.`}
-                        </p>
                       </div>
-                      <form key={String(creatingProject)} onSubmit={(event) => {
-                        event.preventDefault();
-                        const fields = new FormData(event.currentTarget);
-                        if (creatingProject) {
-                          void createConnectionProject(String(fields.get("name") ?? "").trim());
-                        } else if (projectId) {
-                          void send("connect", {
-                            project: projectId,
-                            create_env: fields.has("create_env"),
-                            production: fields.has("production"),
-                            runtime: fields.has("runtime"),
-                          });
-                        }
-                      }}>
-                        {creatingProject ? (
-                          <label>
-                            Project name
-                            <input name="name" required maxLength={80} placeholder="e.g. Waitlist" />
-                          </label>
-                        ) : (
-                          <>
-                            <div className={styles.picker}>
-                              <div className={styles.pickerHeading}>
-                                <span>Project</span>
-                                <button type="button" className="link-button" onClick={() => {
-                                  setError("");
-                                  setCreatingProject(true);
-                                }}>New project</button>
-                              </div>
-                              <Select
-                                ariaLabel="Project"
-                                value={projectId}
-                                onChange={setProject}
-                                placeholder="Choose a project"
-                                options={projects.map((p) => ({ value: p.id, label: p.name }))}
-                              />
+                    </dialog>
+                  )}
+                  {grants.length > 0 && (
+                    <details>
+                      <summary>
+                        <KeyRound /> Existing secret grants ({grants.length})
+                      </summary>
+                      {grants.map((g) => {
+                        const e = environments.find((v) => v.id === g.environment_id);
+                        return (
+                          <article key={g.id}>
+                            <div>
+                              <strong>
+                                {e?.project} / {e?.name} / {g.secret_name}
+                              </strong>
+                              <p>
+                                {roles.find((r) => r.id === g.role_id)?.name} · {g.repository}{" "}
+                                {g.approval ? "Approval required" : ""}
+                              </p>
                             </div>
-                            <div className={styles.permissionList} role="group" aria-label="Project permissions">
-                              <label><input type="checkbox" name="create_env" defaultChecked />Create environments</label>
-                              <label><input type="checkbox" name="production" />Include production</label>
-                              <label>
-                                <input type="checkbox" name="runtime" />
-                                <span>Allow approved tasks<small>New requests follow your Agents setting. Existing values require approval.</small></span>
-                              </label>
-                            </div>
-                          </>
-                        )}
-                        {connecting && error && <p role="alert">{error}</p>}
-                        <div className={styles.connectFooter}>
-                          <button type="button" className="button secondary" onClick={() => {
-                            if (creatingProject && projects.length) {
-                              setError("");
-                              setCreatingProject(false);
-                            } else connectDialog.current?.close();
-                          }}>{creatingProject && projects.length ? "Back" : "Cancel"}</button>
-                          <button disabled={!creatingProject && !projectId} className="button primary">
-                            {creatingProject ? (busy ? "Creating…" : "Create project") : (busy ? "Connecting…" : "Connect project")}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  </dialog>
-                )}
-              </section>
-              {grants.length > 0 && <details>
-                <summary>
-                  <KeyRound /> Existing secret grants (
-                  {grants.length})
-                </summary>
-                {grants.map((g) => {
-                  const e = environments.find((v) => v.id === g.environment_id);
-                  return (
-                    <article key={g.id}>
-                      <div>
-                        <strong>
-                          {e?.project} / {e?.name} / {g.secret_name}
-                        </strong>
-                        <p>
-                          {roles.find((r) => r.id === g.role_id)?.name} ·{" "}
-                          {g.repository} {g.approval ? "Approval required" : ""}
-                        </p>
-                      </div>
+                            <button
+                              className="button secondary"
+                              onClick={async () => {
+                                if (
+                                  await ask({
+                                    title: "Remove access for " + agent.name + "?",
+                                    description: "The agent will lose this grant for " + g.secret_name + ".",
+                                    action: "Remove grant",
+                                  })
+                                )
+                                  await send("ungrant", { grant: g.id });
+                              }}
+                            >
+                              Remove
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </details>
+                  )}
+                </div>
+                <details className={styles.danger}>
+                  <summary>Danger zone</summary>
+                  <div className={styles.actions} role="group" aria-label="Remove agent access">
+                    {agent.state !== "revoked" && (
                       <button
+                        type="button"
                         className="button secondary"
-                        onClick={() => send("ungrant", { grant: g.id })}
+                        onClick={() => changeAgent("revoke")}
                       >
-                        Remove
+                        Revoke key
                       </button>
-                    </article>
-                  );
-                })}
-              </details>}
-            </>
-          )}
-          {agent && (
-            <section>
-              <h2>Recent activity · {agent.name}</h2>
-              {data.events
-                .filter((e) => e.agent_id === agent.id)
-                .map((e) => (
-                  <article key={e.id}>
-                    <strong>{e.action}</strong>
-                    <span>
-                      {environments.find((env) => env.id === e.target)?.name ??
-                        data.projects.find((p) => p.id === e.target)?.name ??
-                        e.target}
-                    </span>
-                    <time>{new Date(e.created_at).toLocaleString()}</time>
-                  </article>
-                ))}
-            </section>
+                    )}
+                    <button
+                      type="button"
+                      className={`button ${styles.deleteAgent}`}
+                      onClick={() => changeAgent("delete_agent")}
+                    >
+                      <Trash2 /> Delete agent
+                    </button>
+                  </div>
+                </details>
+              </section>
+            </div>
           )}
         </fieldset>
       )}

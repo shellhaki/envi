@@ -75,18 +75,6 @@
   background: var(--accent-weak);
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
-.sidebar-nav > .nav-indicator::after {
-  content: "";
-  position: absolute;
-  top: calc(50% - 3px);
-  right: 10px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-html[data-sidebar=collapsed] .sidebar-nav > .nav-indicator::after,
-.product-shell .sidebar-nav[data-tracking] a.active::after { display: none; }
 .product-shell .sidebar-nav[data-tracking] a.active {
   background: transparent;
   box-shadow: none;

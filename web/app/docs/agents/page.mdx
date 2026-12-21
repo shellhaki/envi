@@ -1,5 +1,13 @@
 Create an agent in **Dashboard → Agents** as an owner or administrator. Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
 
+Turn on **Access expiry** to set a deadline for new MCP requests. Choose 30 minutes, 40 minutes, 1 hour, or a custom duration in minutes. To extend or clear the deadline, use **Edit**. **Suspend** pauses access immediately, and **Resume** restores it while the deadline is still valid.
+
+## Review requests
+
+Open **Overview → Needs attention** and select **Review**. Check the agent, project, environment, secret name and expiration. **Allow one read** lets the agent retrieve a raw value once. It can retain a copy. To supply a missing value instead, open **Secrets** for the requested environment.
+
+Compare connected agents in **Access**. In **Agents**, select an agent and open **Project access** to change its permissions. **Danger zone** contains key revocation and agent deletion.
+
 ## Connect the client
 
 Install the Envi CLI and configure a local stdio server. Make sure the MCP client passes the environment variables to the process.

@@ -32,6 +32,10 @@ export async function createProject(c: Ctx) {
 // GET /projects
 export async function listProjects(c: Ctx) {
   try {
+    if (c.req.query("summary") === "counts") {
+      c.header("Cache-Control", "no-store");
+      return c.json({ secrets: await projects.visibleSecretCount(c.env.deps.db, c.get("userId")) });
+    }
     return c.json(await projects.listProjects(c.env.deps.db, c.get("userId")));
   } catch {
     return fail(c, 500, "internal", "projects unavailable");

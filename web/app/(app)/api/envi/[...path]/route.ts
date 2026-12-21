@@ -47,7 +47,9 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   const path = "/" + (await params).path.join("/");
   // Vault activity uses a cursor. Keep query forwarding scoped to this route.
   const businessActivity = /^\/vault\/business\/companies\/[\da-f-]+\/activity$/i.test(path);
-  const query = path === "/vault/activity" || businessActivity ? new URL(request.url).search : "";
+  const query = path === "/projects" && request.method === "GET" && new URL(request.url).searchParams.get("summary") === "counts"
+    ? "?summary=counts"
+    : path === "/vault/activity" || businessActivity ? new URL(request.url).search : "";
   const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
   const send = (token?: string) => upstream(path + query, { method: request.method, body, headers: token ? { Authorization: `Bearer ${token}` } : {} });
   let response = await send(session?.access);

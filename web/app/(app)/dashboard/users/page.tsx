@@ -1,5 +1,6 @@
 "use client";
 import { useConfirmation } from "@/components/confirmation";
+import AccessExpiry, { accessMinutes } from "@/components/access-expiry";
 import PageLoader from "@/components/page-loader";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
@@ -182,7 +183,7 @@ function trapTab(e: React.KeyboardEvent, container: HTMLElement | null) {
 
 function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, onSubmit, children }: {
   title: string; sub: string; close: () => void; busy: boolean; error: string; submitLabel: string; submitDisabled?: boolean;
-  onSubmit: () => Promise<void>; children: React.ReactNode;
+  onSubmit: (form: FormData) => Promise<void>; children: React.ReactNode;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const restoreFocus = useDialogReturnFocus();
@@ -197,7 +198,7 @@ function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, o
         if (e.key === "Escape" && !busy && !formRef.current?.querySelector(".select-menu")) { e.preventDefault(); handleClose(); return; }
         trapTab(e, formRef.current);
       }}
-      onSubmit={(e: FormEvent) => { e.preventDefault(); void onSubmit(); }}>
+      onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(new FormData(e.currentTarget)); }}>
       <header><h2 id="dialog-title">{title}</h2><button type="button" aria-label="Close" onClick={handleClose} disabled={busy}><X width={18} height={18} /></button></header>
       <p className="dialog-sub">{sub}</p>
       {children}
@@ -251,11 +252,13 @@ function GiveAccess({ member, projects, close, onGranted }: {
 
   return <Dialog title={`Give ${member.email} a project`} sub="All non-production environments, or one environment, production included."
     close={close} busy={busy} error={error} submitLabel="Give access" submitDisabled={envLoading || !!envError}
-    onSubmit={async () => {
+    onSubmit={async (form) => {
       if (envLoading || envError) return;
       setBusy(true); setError("");
       try {
-        const grant = await api<Grant>(`/projects/${projectId}/collaborators`, { method: "POST", body: JSON.stringify({ user_id: member.id, permission, environment_id: envId }) });
+        const grant = await api<Grant>(`/projects/${projectId}/collaborators`, {
+          method: "POST", body: JSON.stringify({ user_id: member.id, permission, environment_id: envId, access_minutes: accessMinutes(form) }),
+        });
         await onGranted(grant);
       } catch (e) { setBusy(false); setError((e as Error).message); }
     }}>
@@ -265,6 +268,7 @@ function GiveAccess({ member, projects, close, onGranted }: {
     {envLoading && <p className="dialog-sub" role="status">Loading environments…</p>}
     {envError && <div className="env-load-error"><p className="form-error" role="alert">{envError}</p><button type="button" className="button secondary" onClick={() => { setEnvError(""); setEnvLoading(true); setEnvRetryKey((k) => k + 1); }}>Retry</button></div>}
     <div className="field"><span>Permission</span><Select ariaLabel="Permission" value={permission} onChange={setPermission} options={PERMISSIONS} /></div>
+    <AccessExpiry hint="The timer starts when you give access." />
   </Dialog>;
 }
 

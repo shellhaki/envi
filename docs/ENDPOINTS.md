@@ -194,7 +194,7 @@ Source: `projects.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/projects` | Auth | body `{org_id, name, description?, kind?}` | Creates a project with one default environment. The optional description defaults to empty. `kind: "local"` makes an encrypted-.env project: Envi stores only a sealed file-encryption key (no secret values), which the CLI fetches to encrypt/decrypt `.env` files locally. On a self-hosted instance with a users file, only the admin may. |
-| GET | `/projects` | Auth | none | Projects you own or were invited to, each with its description and environment count. |
+| GET | `/projects` | Auth | optional query `summary=counts` | With summary, returns only `{secrets: number}` for visible cloud environments, excluding deleted secrets. Otherwise, Projects you own or were invited to, each with its description and environment count. |
 | DELETE | `/projects/:id` | Auth | path `id` | Deletes a project and everything in it. Owner only. |
 | POST | `/projects/:id/environments` | Auth | path `id`, body `{name, is_production}` | Adds an environment. |
 | GET | `/projects/:id/environments` | Auth | path `id` | Lists the environments you can see in the project. |
@@ -260,10 +260,11 @@ Source: `sharing.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | GET | `/invitations/:token` | none | path `token` | Preview of an invitation (project, inviter, environment) for the accept page. |
-| POST | `/projects/:id/invitations` | Auth | path `id`, body `{email, environment_id, permission, ttl_seconds}` | Invites someone by email to one environment. Returns 402 if billing refuses the extra member. |
+| POST | `/projects/:id/invitations` | Auth | path `id`, body `{email, environment_id, permission, ttl_seconds, access_minutes?}` | Invites someone by email. The optional access timer starts on acceptance. Returns 402 if billing refuses the extra member. |
 | POST | `/invitations/accept` | Auth | body `{token}` | Accepts an invitation and creates the access grant. Can also return 402. |
-| GET | `/projects/:id/collaborators` | Auth | path `id` | People with access to the project, and pending invitations. |
-| POST | `/projects/:id/collaborators` | Auth | path `id`, body `{user_id, permission, environment_id}` | Self-hosted only: gives a user of this instance the project (or one environment of it) at `read`, `write` or `manage`, replacing what they had there. Needs manage on the project. 404 on an email-sign-in server. |
+| GET | `/projects/:id/collaborators` | Auth | path `id` | Lists grants with their deadlines and active, disabled or expired status, plus pending invitations. |
+| POST | `/projects/:id/collaborators` | Auth | path `id`, body `{user_id, permission, environment_id, access_minutes?}` | Self-hosted only. Grants or replaces scoped access, optionally with an immediate timer. 404 on an email-sign-in server. |
+| PATCH | `/projects/:id/collaborators/:grantID` | Auth | path `id`, `grantID`, body `{enabled?, expires_in_minutes?}` | Workspace owner/admin only. `enabled` pauses or resumes all the person’s collaborator grants for this project. `expires_in_minutes` sets this grant’s deadline (1–525600 minutes from now, or null to clear it). Omitted fields stay unchanged. |
 | DELETE | `/projects/:id/invitations/:invitationID` | Auth | path `id`, `invitationID` | Cancels a pending invitation. |
 | DELETE | `/projects/:id/collaborators/:grantID` | Auth | path `id`, `grantID` | Removes someone's access. |
 
@@ -277,7 +278,7 @@ Source: `sharing.ts`
 |---|---|---|---|---|
 | POST | `/projects/:id/access-requests` | Auth | path `id`, body `{environment_id}` (optional) | Asks for access to the project. 201 and an email to its owners, admins and managers for a new request; 200 with the open one when asked again (no email). 404 for no such project, 409 `already_has_access`, 429 after 10 an hour or within a day of a denial. |
 | GET | `/access-requests` | Auth | none | Open requests on every project the caller manages: `[{id, project_id, project_name, environment_id, environment_name, email, created_at}]`. |
-| POST | `/access-requests/:requestID/approve` | Auth | path `requestID`, body `{permission, environment_id}` | Gives the requester a grant at `read` (default), `write` or `manage`: on `environment_id`, else the environment they asked about, else every non-production environment. Emails them. Needs manage on the project; 402 when the plan doesn't allow another person; 404 when the request isn't open. |
+| POST | `/access-requests/:requestID/approve` | Auth | path `requestID`, body `{permission, environment_id, access_minutes?}` | Approves the requested scope with an optional timer starting immediately. Needs permanent manage access or workspace admin. Emails the requester. Returns 402 if billing refuses the extra member. |
 | POST | `/access-requests/:requestID/deny` | Auth | path `requestID` | Declines the request. They can't ask for that project again for a day. |
 
 ## Instance users (self-hosted)
@@ -339,9 +340,16 @@ Source: `admin.ts`
 | Method | Path | Middleware | Input | Purpose |
 |---|---|---|---|---|
 | GET | `/agents` | Auth | human session | List administered scopes, roles, agents, requests and recent events. |
-| POST | `/agents` | Auth | org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings | Owner/admin manages identities, grants and decisions. Only create and rotate return a credential. Create optionally accepts `projects: [{project, create_env, production, runtime}]`. Each project must be a distinct cloud project in the workspace. Flags default to false. Creation and connections commit together. Both accept `days` as 1–365 whole days (default 30) or `"never"` for no expiry (`expires_at: null`). |
+| POST | `/agents` | Auth | org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings | Owner/admin manages identities, grants and decisions. Only create and rotate return a credential. Create can attach distinct cloud projects with `projects: [{project, create_env, production, runtime}]`. Create, rotate and edit support `expires_in_minutes` (1–525600 or null to clear). New agents default to no expiry. Rotation and edits keep the deadline when omitted. Create and rotate still support legacy `days` values. |
 | POST | `/agent/:action` | none | Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable. | Enforce current named grant and optional single-use approval. |
 | GET | `/environments/:id/placeholders` | Auth | human with write permission | Pending names, description, how_to_get, optional flag, agent attribution and readiness without values. |
 | POST | `/environments/:id/placeholders` | Auth | manager session, id, value or existing, runtime (boolean or "default" for the account preference on a new value) or dismiss | Fill an absent name, approve the current version for a session or dismiss. |
 
 POST /agents also accepts `edit_agent` (agent, name), `delete_agent` (agent), and `edit_connection` (agent, connection, production, create_env, runtime). Permission edits retain the connection and clear runtime approvals that go out of scope. Deleting an agent removes its access and activity history. POST /agents also accepts connect (project, agent, production, create_env, runtime) and disconnect (agent, connection). POST /agent/:action supports connections, environment (connection, name, production), placeholders (environment, keys, session recipient), readiness and runtime (environment, recipient). Each placeholder key accepts name, description (purpose, up to 240 characters), how_to_get (plain-text setup steps, up to 480 characters) and optional (boolean, default false). Readiness lists the agent’s requests with purpose, setup guidance, missing required names, and task approval status. Filled requests include current version author ID, set time and rotation metadata where available. It excludes undeclared keys and secret values. Runtime returns only sealed values for the approved recipient, omitting unavailable optional keys and denying unavailable required keys.
+
+### Vercel integration
+
+| Method | Path | Middleware | Input | Behavior |
+| --- | --- | --- | --- | --- |
+| GET | `/integrations/vercel` | Auth | Human session | List workspace owner/admin installation settings and environment sync state. |
+| POST | `/integrations/vercel` | Auth | Human session. `start` with org, `callback` with attempt, code, state and optional next URL, `connect` with attempt, `configure` with mapping, enabled and redeploy, `retry` with mapping, or `disconnect` with installation | Requires workspace owner/admin access. Install and import selected projects and their standard environments, manage sync settings, retry a pending sync, or disconnect. |

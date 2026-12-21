@@ -86,12 +86,32 @@ export async function listProjects(db: Db, userId: string): Promise<Project[]> {
        FROM projects p
        LEFT JOIN environments e ON e.project_id = p.id
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $1
-       LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $1
+       LEFT JOIN active_access_grants g ON g.project_id = p.id AND g.subject_user_id = $1
       WHERE m.id IS NOT NULL OR g.id IS NOT NULL
       GROUP BY p.id, p.org_id, p.name, p.description, p.kind
       ORDER BY "Name"`,
     [userId],
   );
+}
+
+// Count only cloud secrets visible under the same scope as listKeyNames.
+// EXISTS avoids counting a key twice when both membership and a grant apply.
+export async function visibleSecretCount(db: Db, userId: string): Promise<number> {
+  const row = await db.one<{ total: number }>(
+    `SELECT count(*)::int AS total
+       FROM projects p
+       JOIN environments e ON e.project_id = p.id
+       JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
+      WHERE p.kind = 'cloud' AND (
+        EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $1
+          AND (NOT e.is_production OR m.role IN ('owner','admin')))
+        OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1
+          AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production)))
+      )`,
+    [userId],
+  );
+  if (!row) throw new Error("Secret count unavailable");
+  return row.total;
 }
 
 // deleteProject removes the project and everything in it. Only an org owner or admin may.
@@ -122,7 +142,7 @@ export async function listEnvironments(db: Db, userId: string, projectId: string
        FROM environments e
        JOIN projects p ON p.id = e.project_id
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
-       LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
+       LEFT JOIN active_access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
             AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
       WHERE p.id = $1 AND (g.id IS NOT NULL OR (m.id IS NOT NULL AND (NOT e.is_production OR m.role IN ('owner', 'admin'))))
       ORDER BY e.created_at, "Name"`,
@@ -140,7 +160,7 @@ export async function listKeyNames(db: Db, userId: string, projectId: string): P
        FROM environments e
        JOIN projects p ON p.id = e.project_id
        LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
-       LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
+       LEFT JOIN active_access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
             AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))
        LEFT JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
       WHERE p.id = $1 AND (g.id IS NOT NULL OR (m.id IS NOT NULL AND (NOT e.is_production OR m.role IN ('owner', 'admin'))))
@@ -226,7 +246,7 @@ export function canView(db: Db, userId: string, projectId: string) {
     `SELECT EXISTS (
        SELECT 1 FROM projects p
          LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
-         LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
+         LEFT JOIN active_access_grants g ON g.project_id = p.id AND g.subject_user_id = $2
         WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
      ) AS ok`, [projectId, userId]);
 }
@@ -237,7 +257,7 @@ export function canWrite(db: Db, userId: string, projectId: string) {
     `SELECT EXISTS (
        SELECT 1 FROM projects p
          LEFT JOIN memberships m ON m.org_id = p.org_id AND m.user_id = $2
-         LEFT JOIN access_grants g ON g.project_id = p.id AND g.subject_user_id = $2 AND g.permission IN ('write', 'manage')
+         LEFT JOIN active_access_grants g ON g.project_id = p.id AND g.subject_user_id = $2 AND g.permission IN ('write', 'manage')
         WHERE p.id = $1 AND (m.id IS NOT NULL OR g.id IS NOT NULL)
      ) AS ok`, [projectId, userId]);
 }
@@ -253,7 +273,7 @@ export function canManage(db: Db, userId: string, projectId: string, envId = "")
        SELECT 1 FROM projects p
          WHERE p.id = $1
            AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
-             OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+             OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
                    AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
                    AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
            AND (NULLIF($3::text, '') IS NULL

@@ -1,4 +1,5 @@
 "use client";
+import { Retry, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
 import { useNotify } from "@/components/toast";
 import { useState, useEffect, useRef } from "react";
@@ -25,6 +26,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const ask = useConfirmation();
   const notify = useNotify();
   const [rows, setRows] = useState<Request[]>([]);
+  const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   const [guide, setGuide] = useState("");
   const [busy, setBusy] = useState("");
@@ -42,18 +44,16 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
       api<Request[]>(url)
         .then((data) => {
           if (active) {
-            setRows(data);
+            setRows(list(data));
             const ids = new Set(data.map((r) => r.id));
             setSelected((old) => data.length > 1 ? old.filter((id) => ids.has(id)) : []);
             setEntered((old) => old.filter((id) => data.some((r) => r.id === id && !r.filled)));
-            setError((old) =>
-              old === "Could not refresh agent requests." ? "" : old,
-            );
+            setError("");
           }
         })
         .catch((e) => {
           if (active && e.status !== 403)
-            setError("Could not refresh agent requests.");
+            setError(e.message || "Could not refresh agent requests.");
         })
         .finally(() => {
           pending = false;
@@ -67,7 +67,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [api, url, revision, busy]);
+  }, [api, url, revision, busy, attempt]);
 
   const checked = rows.filter((r) => selected.includes(r.id));
   const drafts = (checked.length ? checked : rows).filter((r) => !r.filled && entered.includes(r.id));
@@ -175,7 +175,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           </button>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <Retry error={error} retry={()=>retry(n=>n+1)}/>}
       {rows.map((r) => (
         <form
           key={r.id}

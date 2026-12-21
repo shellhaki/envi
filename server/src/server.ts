@@ -1,6 +1,7 @@
 // The Bun entry: a long-running server, for local development and self-hosting.
 
 import pg from "pg";
+import { syncVercelEnvironments, vercelSettings } from "./services/vercel";
 import { app } from "./app";
 import { readConfig } from "./config";
 import { makeDb, useTypes } from "./db";
@@ -27,12 +28,17 @@ console.log(`mode: ${config.mode} (billing ${deps.paystack ? "on" : "off"}), ENV
 const server = Bun.serve({ port: config.port, hostname: config.host, fetch: (request) => app.fetch(request, { deps }) });
 console.log(`API listening on :${server.port}`);
 
+const vercelTimer = vercelSettings(config) ? setInterval(() => {
+  void syncVercelEnvironments(deps).catch(() => console.error("Vercel sync worker failed"));
+}, 10_000) : undefined;
+
 const hourly = setInterval(() => billingPass(deps).catch((err) => console.error(`billing pass: ${err.message}`)), 60 * 60 * 1000);
 void billingPass(deps).catch((err) => console.error(`billing pass: ${err.message}`));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
     clearInterval(hourly);
+    clearInterval(vercelTimer);
     await server.stop();
     await db.end();
     process.exit(0);

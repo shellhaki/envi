@@ -10,6 +10,7 @@ import { makeDb, useTypes } from "./db";
 import { durableLive, ProjectLive } from "./live";
 import { upstashRedis } from "./redis";
 import { billingPass } from "./services/billing";
+import { syncVercelEnvironments } from "./services/vercel";
 import { rotateDueSecrets } from "./services/secrets";
 import { makeDeps } from "./setup";
 
@@ -51,11 +52,15 @@ export default {
 
   // Runs hourly (see wrangler.toml): counts people, closes finished months, retries failed charges,
   // and rotates the secret values past their rotation interval.
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const { deps, db } = await depsFor(env, ctx);
     try {
-      await billingPass(deps);
-      await rotateDueSecrets(deps);
+      if (event.cron === "* * * * *") {
+        await syncVercelEnvironments(deps);
+      } else {
+        await billingPass(deps);
+        await rotateDueSecrets(deps);
+      }
     } finally {
       await db.end();
     }

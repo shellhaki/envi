@@ -378,14 +378,14 @@ function readersSql(scope: Scope) {
   return scope.kind === "environment"
     ? `SELECT uk.user_id, uk.public_key FROM user_keys uk, environments e
         WHERE e.id = $1 AND (
-          EXISTS (SELECT 1 FROM access_grants g WHERE g.subject_user_id = uk.user_id AND g.project_id = e.project_id
+          EXISTS (SELECT 1 FROM active_access_grants g WHERE g.subject_user_id = uk.user_id AND g.project_id = e.project_id
                      AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production)))
           OR EXISTS (SELECT 1 FROM projects p JOIN memberships m ON m.org_id = p.org_id
                       WHERE p.id = e.project_id AND m.user_id = uk.user_id AND (NOT e.is_production OR m.role IN ('owner', 'admin'))))`
     : `SELECT uk.user_id, uk.public_key FROM user_keys uk, projects p
         WHERE p.id = $1 AND (
           EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = uk.user_id)
-          OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = uk.user_id))`;
+          OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = uk.user_id))`;
 }
 
 export async function shareDataKey(db: Queryable, scope: Scope, version: number, dek: Uint8Array): Promise<number> {

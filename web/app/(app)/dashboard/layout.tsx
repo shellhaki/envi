@@ -1,3 +1,4 @@
+import "./studio.css";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -28,9 +29,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <LogoutButton />
   </div>;
   return (
-    <div className="product-shell">
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <aside className="product-sidebar">
+    <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
+      sidebar={<aside className="product-sidebar">
         <div className="sidebar-head">
           <Brand />
           <Image className="brand-mark" src="/envi-icon.png" alt="" width={30} height={30} />
@@ -40,17 +40,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </SidebarNav>
         {footer}
         <SidebarToggle />
-      </aside>
-      <div className="product-main">
-        {/* No main here: Workspace renders the single main landmark (and
-            carries #main-content) on its routes, and billing/users render
-            their own — exactly one main per route. Pages render nothing;
-            Workspace reads the path and persists across them. */}
-        <Workspace name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
-          navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
-          {children}
-        </Workspace>
-      </div>
-    </div>
+      </aside>}
+      navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
+      {children}
+    </Workspace>
   );
 }

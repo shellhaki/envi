@@ -1,0 +1,620 @@
+.resource-loading {
+  display: grid;
+  gap: 16px;
+  padding: 12px;
+  width: 100%;
+}
+.resource-loading .skeleton {
+  display: block;
+  width: 76%;
+  height: 16px;
+  background: var(--surface-3);
+  border-radius: 3px;
+}
+.resource-loading .skeleton:nth-child(even) {
+  width: 56%;
+}
+.resource-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  color: var(--danger);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.project-switch {
+  margin: 3px 4px 8px;
+  min-width: 0;
+}
+.project-switch .select-trigger {
+  width: 100%;
+  height: 36px;
+}
+.product-shell .sidebar-foot {
+  padding: 12px 4px max(16px, env(safe-area-inset-bottom));
+}
+.product-shell .sidebar-foot button {
+  width: 100%;
+  min-height: 38px;
+}
+.product-shell :is(a, button, input, select, summary, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+@media (min-width: 901px) {
+  html[data-sidebar="collapsed"] .project-switch {
+    display: none;
+  }
+}
+.dashboard-sub,
+.studio-stats small,
+.review-line small,
+.matrix small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.studio-actions,
+.review-line,
+.review-line b,
+.review-line > span:last-child,
+.matrix-row b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.studio-stats {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--r-lg);
+}
+.product-shell .studio-stats .ov-stats {
+  border: 0;
+  box-shadow: none;
+}
+
+.product-shell .studio-stats .ov-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.product-shell .studio-stats .ov-stats > div {
+  display: block;
+  grid-column: auto;
+  padding: 18px 22px;
+}
+.product-shell .studio-stats .ov-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.ov-stats dt svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.product-shell .studio-stats .ov-stats dd {
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+  line-height: 1.25;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.product-shell .studio-stats .ov-stats small {
+  font-size: 12px;
+}
+.find-project,
+.event-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.find-project {
+  padding: 10px 18px;
+  gap: 10px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.find-project input {
+  width: 100%;
+  font-size: 13px;
+}
+.event-filter button {
+  font-weight: 520;
+  font-size: 12px;
+  padding: 5px 9px;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.event-filter button:hover,
+.event-filter button[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.audit-chart {
+  padding: 12px 20px 18px;
+}
+.audit-chart strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.audit-chart small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bins {
+  position: relative;
+  display: flex;
+  height: 108px;
+  margin: 12px 0 8px;
+  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 27px);
+}
+.bins span {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.bins i {
+  width: 68%;
+  max-width: 24px;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+.bins:has([data-active="true"]) span[data-active="false"] i {
+  opacity: 0.48;
+}
+.bins span[data-active="true"] {
+  background: var(--accent-weak);
+}
+.bins input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 100%;
+}
+.bins:focus-within {
+  outline: 2px solid var(--text);
+}
+.audit-chart footer {
+  display: flex;
+  justify-content: space-between;
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--muted);
+  gap: 8px;
+}
+.product-shell .ov-panel-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.product-shell .ov-panel .ov-row .ov-meta {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .product-shell .studio-stats .ov-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .product-shell .studio-stats .ov-stats > div {
+    padding: 14px;
+    border: 0;
+  }
+  .product-shell .studio-stats .ov-stats dd {
+    font-size: 21px;
+  }
+  .product-shell .studio-stats .ov-stats dt {
+    font-size: 12px;
+    gap: 5px;
+  }
+}
+.review-line,
+.matrix-row {
+  padding: 16px 18px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.review-line > span:first-of-type {
+  flex: 1;
+  min-width: 110px;
+}
+.review-line > svg,
+.risk {
+  color: var(--warning);
+}
+.review-line > span:last-child {
+  font-weight: 550;
+  gap: 4px;
+}
+.review-line > span:last-child svg {
+  width: 14px;
+}
+.review-line:hover,
+.matrix-row:hover {
+  background: var(--surface-2);
+}
+.attention-list {
+  max-height: 350px;
+  overflow: auto;
+}
+.matrix-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.matrix-row:last-child,
+.review-line:last-child {
+  border: 0;
+}
+.product-shell svg.agent-mark {
+  flex: none;
+  fill: currentColor;
+}
+@media (max-width: 760px) {
+  .matrix-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-actions {
+    width: 100%;
+  }
+}
+.studio-tabs {
+  display: flex;
+  gap: 24px;
+  margin: 18px 0 22px;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  max-width: 100%;
+}
+.studio-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 530;
+  color: var(--muted);
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.studio-tabs button:is([aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.studio-tabs button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.studio-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 520px) {
+  .studio-tabs {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .studio-tabs button {
+    font-size: 13px;
+  }
+}
+
+/* Dashboard controls share a compact, square profile with a firm edge. */
+.product-shell {
+  --r: 4px;
+  --r-lg: 8px;
+  --faint: var(--muted);
+  --workspace-inset: 28px clamp(24px, 3vw, 40px) 64px;
+}
+html:not([data-theme="dark"]) .product-shell {
+  --muted: #595957;
+  --warning: #934008;
+  --danger: #b51e25;
+  --success: #116834;
+}
+.product-shell .product-main :is(.product-page, .ig-page) {
+  width: 100%;
+  max-width: 1240px;
+  min-width: 0;
+  padding: var(--workspace-inset);
+  margin-inline: auto;
+}
+.product-shell .product-main :is(.page-title, .ov-head, .ig-head, .agent-page > header) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.product-shell .product-main :is(.page-title, .ov-head, .ig-head, .agent-page > header) h1 {
+  font-size: clamp(26px, 2.2vw, 30px);
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.032em;
+}
+.product-shell .product-main :is(.page-title, .ov-head, .ig-head, .agent-page > header) p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 5px 0 0;
+}
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a,
+.product-shell .sidebar-nav > .nav-indicator {
+  border-radius: 5px;
+}
+.product-shell :is(.sidebar-nav, .workspace-drawer nav) a {
+  min-height: 36px;
+  gap: 12px;
+}
+.product-shell .product-main .button,
+.product-shell .icon-btn,
+.product-shell .icon-button {
+  border-radius: 2px;
+  min-height: 36px;
+  height: auto;
+  line-height: 1.35;
+  padding: 8px 14px;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.005em;
+  box-shadow: none;
+  max-width: 100%;
+  white-space: normal;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s;
+}
+.product-shell .product-main :is(.icon-btn, .icon-button) {
+  padding: 0;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+.product-shell .product-main .button:is(.primary, .accent):not(:disabled) {
+  color: var(--accent-on);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 620;
+}
+.product-shell .product-main .button:is(.primary, .accent):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 84%, white);
+}
+.product-shell .product-main .button.secondary {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.product-shell .product-main .button:is(.secondary, .ghost):hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--muted);
+}
+.product-shell .product-main .button:is(.danger, .danger-text) {
+  background: var(--danger-weak);
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  color: var(--danger);
+}
+.product-shell .product-main .button:is(.danger, .danger-text):hover {
+  border-color: var(--danger);
+}
+.product-shell .product-main .button svg,
+.product-shell .icon-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.product-shell .product-main .command-trigger {
+  justify-content: flex-start;
+  min-width: 216px;
+  color: var(--muted);
+  font-weight: 450;
+  border-radius: 5px;
+}
+.product-shell .command-trigger kbd {
+  margin-left: auto;
+}
+.product-shell :is(.panel, .ov-panel, .context-bar, .stat-card, .project-card, .ig-card, .data-table) {
+  box-shadow: none;
+}
+.product-shell .product-main .ov-grid {
+  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.product-shell .ov-panel-head {
+  background: var(--surface);
+  padding: 15px 18px;
+}
+.product-shell .ov-panel .ov-row {
+  padding: 11px 18px;
+  min-height: 54px;
+}
+.product-shell .ov-panel .ov-feed-row {
+  padding-block: 9px;
+}
+.product-shell .ov-stats .resource-loading {
+  padding: 8px 0;
+}
+.product-shell .ov-panel a:not(.review-line, .matrix-row):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.product-shell .ov-stats > div {
+  min-width: 0;
+}
+.product-shell .product-main .project-card:has(button:hover) {
+  border-color: var(--muted);
+  background: var(--surface-2);
+}
+.product-shell .product-main .project-tabs a {
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+.product-shell .project-tabs {
+  gap: 18px;
+}
+.product-shell .product-main .project-tabs a.active {
+  background: none;
+  box-shadow: none;
+}
+.product-shell .agent-page .studio-tabs button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.product-shell .studio-actions {
+  row-gap: 10px;
+}
+.product-shell .studio-actions .button {
+  min-height: 36px;
+}
+.product-shell .agent-page :is([data-state="revoked"], [data-state="expired"]) {
+  color: var(--danger);
+}
+@media (max-width: 1000px) {
+  .product-shell .product-main .ov-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .product-shell {
+    --workspace-inset: 24px 16px 60px;
+  }
+  .product-shell .product-main .command-trigger {
+    min-width: 40px;
+    justify-content: center;
+    display: flex;
+    padding: 8px;
+  }
+  .product-shell .product-main .button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 560px) {
+  .product-shell .product-main .studio-actions .button {
+    flex: 1 1 auto;
+  }
+  .product-shell .product-main .ov-stats > div:last-child {
+    display: grid;
+    gap: 4px;
+  }
+  .product-shell .ov-stats dd.ov-stat-date {
+    margin: 0;
+  }
+  .product-shell .product-main .ov-stats > div {
+    padding: 14px;
+  }
+  .product-shell .product-main .ov-panel .ov-row {
+    padding: 12px;
+  }
+  .product-shell .product-main .ov-head .studio-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .product-shell .ov-head .studio-actions .button.ghost {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .product-shell .studio-actions .button {
+    padding-inline: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-shell *,
+  .product-shell *::before,
+  .product-shell *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Interface text uses proportional spacing. Only changing quantities align on a fixed width. */
+.product-shell {
+  --dash-body: 400 14px/1.5 var(--font-inter), system-ui, sans-serif;
+  --dash-caption: 420 13px/1.4 var(--font-inter), system-ui, sans-serif;
+  --dash-code: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --dash-ember: var(--warning);
+  font: var(--dash-body);
+  letter-spacing: normal;
+  font-optical-sizing: auto;
+}
+html[data-theme=dark] .product-shell {--dash-ember:var(--accent)}
+.product-shell :is(.ov-panel-head,.panel-head,.ig-section) h2,
+.product-shell .agent-page h3 {
+  font-size:16px;
+  line-height:1.4;
+  letter-spacing:-.018em;
+  font-weight:610;
+}
+.product-shell .sidebar-nav a {font-weight:480;letter-spacing:-.008em}
+.product-shell .sidebar-nav a.active {font-weight:610}
+.product-shell .product-main :is(.ov-row-main strong,.review-line b,.matrix-row b,.ig-card-heading h3) {
+  font-size:14px;
+  line-height:1.45;
+  letter-spacing:-.008em;
+  font-weight:570;
+}
+.product-shell :is(.ov-row-main small,.review-line small,.matrix-row small,.ov-when,.dashboard-sub,.ig-vercel-env p) {
+  font:var(--dash-caption);
+  color:var(--muted);
+  letter-spacing:normal;
+}
+.product-shell .product-main :is(time,.ov-meta,.badge,.stat-card,.ov-stats dd,.audit-chart strong) {
+  font-variant-numeric:tabular-nums;
+}
+.product-shell .product-main :is(code,pre,.val) {
+  font-family:var(--dash-code);
+  font-variant-numeric:slashed-zero;
+  letter-spacing:normal;
+}
+.product-shell .product-main .ov-row-main code {font-size:12px}
+.product-shell .product-main .ov-stats dd {letter-spacing:-.03em;font-weight:600}
+.product-shell .studio-tabs button {letter-spacing:-.005em;font-weight:480}
+.product-shell .studio-tabs button:is([aria-pressed=true],[aria-selected=true]) {font-weight:600}
+
+.scope-path,.scope-project,.scope-actions,.scope-strip,.env-choices,.env-choices button,.jump-toggle,.jump-list a {
+ display:flex;align-items:center;gap:10px;min-width:0;
+}
+.scope-path {font-size:13px;color:var(--muted)}
+.scope-path b {font-weight:550;color:var(--text);text-transform:capitalize}
+.scope-path a {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scope-path a:hover {color:var(--text);text-decoration:underline}
+.scope-strip {padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);flex-wrap:wrap;gap:12px}
+.scope-divider {color:var(--muted)}
+.scope-project strong,.env-choices button,.jump-list span {overflow-wrap:anywhere}
+.scope-project svg {flex:none;color:var(--muted)}
+.scope-actions{margin-left:auto;gap:4px}
+.scope-strip .select {width:min(240px,100%)}
+.env-choices {gap:3px;flex-wrap:wrap}
+.env-choices button,.jump-toggle {padding:8px 11px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text-2);border-radius:4px}
+.env-choices button:hover,.jump-toggle:hover,.jump-list a:hover {background:var(--surface-2)}
+.env-choices button[aria-pressed=true] {background:var(--accent-weak);color:var(--text);font-weight:620}
+.prod-mark,.jump-list strong {color:var(--warning);font-weight:600;font-size:11px}
+.jump-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-right:10px}
+.jump-row+.jump-row {border-top:1px solid var(--line)}
+.product-shell .jump-row .ov-row {border:0;min-width:0}
+.jump-toggle {gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.jump-toggle[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.jump-list {grid-column:1/-1;padding:0 0 8px 50px;font-size:13px}
+.jump-list a,.jump-list p {padding:9px 12px;border-left:1px solid var(--line-strong)}
+.jump-list svg {margin-left:auto;flex:none;color:var(--muted)}
+.product-shell .project-grid .project-card.active {border-color:var(--line);box-shadow:none}
+.product-shell .project-grid .active .proj-icon {background:var(--accent-weak);color:var(--dash-ember)}
+.product-shell .project-grid .active .proj-icon svg {fill:none}
+.product-shell .project-grid .badge.selected {background:none;color:var(--warning);font-size:12px;text-transform:none}
+@media(max-width:700px){
+ .scope-divider,.jump-toggle svg:first-child {display:none}
+ .scope-project {width:100%}
+ .scope-actions {margin:0;justify-content:space-between;width:100%}
+ .env-choices button {min-height:40px}
+ .jump-list {padding-left:18px}
+}
+@media(max-width:560px){.product-shell .scope-path{display:none}}

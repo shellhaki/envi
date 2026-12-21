@@ -46,7 +46,7 @@
   /* Row 3, not the generic .val row 2: keeps DOM order (role before
      project) when the row stacks, so the project/environment scope stays
      visible below the permission cell. */
-  .access-table .trow .val { display: block; grid-column: 1; grid-row: 3; }
+  .access-table .trow .access-cell { grid-column: 1; grid-row: 3; }
   .access-table .cell-actions { grid-column: 2; grid-row: 1 / 4; }
 }
 

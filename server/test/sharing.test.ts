@@ -85,7 +85,7 @@ describe("invitations", () => {
 
     const list = await call(deps, `/projects/${project.ID}/collaborators`, { token: owner.token });
     expect(list.json).toEqual([
-      { id: expect.any(String), email: guest.email, permission: "read", status: "active" },
+      { id: expect.any(String), email: guest.email, permission: "read", status: "active", can_edit_access: true },
       { id: pending.json.ID, email: "later@example.com", permission: "read", status: "pending", expires_at: expect.any(String) },
     ]);
     expect((await call(deps, `/projects/${project.ID}/collaborators`, { token: guest.token })).status).toBe(403);

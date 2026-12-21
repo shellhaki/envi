@@ -1,4 +1,5 @@
 "use client";
+import { Challenge, Verification } from "./verification";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -162,9 +163,9 @@ export default function EmailFirstForm({ next, initialEmail = "" }: { next?: str
     <button type="button" className="link-button" onClick={reset}>Start again</button>
   </div>;
 
-  if (step === "totp" && isNew && secret) return <div className="auth-form">
+  if (step === "totp" && isNew && secret) return <Verification title="Set up your authenticator" email={email} authenticator busy={!!busy} cancel={reset}>
+    <div className="auth-form">
     <p role="status" className="sr-only">Step 4 of 4: Turn on two-step sign-in</p>
-    <header className="auth-step-head"><h2 ref={headRef} tabIndex={-1}>Turn on two-step sign-in</h2><p>After the emailed code, Envi asks for a code from your phone. A stolen password and a stolen inbox are then still not enough.</p></header>
     <AuthenticatorSetup
       start={() => Promise.resolve(secret)}
       confirm={async (value) => {
@@ -174,23 +175,21 @@ export default function EmailFirstForm({ next, initialEmail = "" }: { next?: str
       onDone={() => {}}
     />
     <button type="button" className="link-button" onClick={reset}>Start again</button>
-  </div>;
+    </div>
+  </Verification>;
 
   const label = STEP_LABELS[step];
 
-  return <form className="auth-form" onSubmit={submit}>
+  const form = <form className="auth-form" onSubmit={submit}>
     {step === "password" && <p role="status" className="sr-only">Step 1 of 4: Choose a password</p>}
     {step === "code" && isNew && <p role="status" className="sr-only">Step 2 of 4: Verify your email</p>}
-    {step !== "email" && step !== "password" && <p className="auth-email">{email}</p>}
     {step === "email" && <label>Email address<input ref={focusOnMount} required type="email" inputMode="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined} /></label>}
     {step === "password" && <>
       <label>Email address<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined} /></label>
       <PasswordFields value={password} repeat={repeat} onChange={setPassword} onRepeat={setRepeat} />
     </>}
-    {step === "code" && <label>Code from your email<input ref={focusOnMount} required type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined} /></label>}
-    {step === "code" && <small>We sent a code to {email} to make sure it&apos;s you.</small>}
+    {(step === "code" || step === "totp") && <Challenge value={code} change={setCode} busy={!!busy} error={error} authenticator={step === "totp"}/>}
     {step === "totp" && <>
-      <label>Code from your authenticator app<input ref={focusOnMount} required type="text" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456, or your recovery key" aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined} /></label>
       <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember this browser for 30 days (if you allow it in Settings)</label>
       {!isNew && pwParams && <button type="button" className="link-button" onClick={() => { setError(""); setBridgePassword(""); setStep("bridge"); }}>Use your password instead</button>}
     </>}
@@ -200,4 +199,7 @@ export default function EmailFirstForm({ next, initialEmail = "" }: { next?: str
     {step === "email" && <small>New here? Type your address: you&apos;ll choose a password and set up two-step sign-in. Forgot your password? <Link className="link-button" href="/recover">Reset it</Link>.</small>}
     {step !== "email" && <button type="button" className="link-button" onClick={reset}>Start again</button>}
   </form>;
+  if (step !== "code" && step !== "totp") return form;
+  return <Verification key={step} title={step === "code" ? "Check your email" : "Two-step verification"}
+    email={email} authenticator={step === "totp"} busy={!!busy} cancel={reset}>{form}</Verification>;
 }

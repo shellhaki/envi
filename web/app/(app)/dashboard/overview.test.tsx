@@ -36,3 +36,13 @@ describe("overview", () => {
     expect(html).toContain("New project");
   });
 });
+
+test("a failed project list never invites setup or shows a zero total", () => {
+  const html = renderToStaticMarkup(<Overview name="Ada" canCreate loading={false}
+    projectError="projects unavailable" retryProjects={noop} projects={[]} secretCount={null}
+    events={null} onNewProject={noop} onOpenProject={noop}/>);
+  expect(html).toContain("projects unavailable");
+  expect(html).toContain("Retry");
+  expect(html).not.toContain("No projects yet");
+  expect(html).not.toContain("<dd>0");
+});

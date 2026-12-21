@@ -5,6 +5,7 @@ import type { Deps } from "../deps";
 import { accessApprovedEmail, accessRequestEmail } from "../emails/accessRequest";
 import { Conflict, Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import * as billing from "./billing";
+import { validAccessMinutes } from "./access";
 import { canManage, orgOf } from "./invitations";
 
 const REQUESTS_PER_HOUR = 10;
@@ -39,7 +40,7 @@ export async function requestAccess(deps: Deps, userId: string, projectId: strin
   let hasAccess: boolean;
   if (env) {
     const access = await db.one(
-      `SELECT (EXISTS (SELECT 1 FROM access_grants g WHERE g.subject_user_id = $3 AND g.project_id = $2 AND (g.environment_id = $4 OR (g.environment_id IS NULL AND NOT $5::boolean)))
+      `SELECT (EXISTS (SELECT 1 FROM active_access_grants g WHERE g.subject_user_id = $3 AND g.project_id = $2 AND (g.environment_id = $4 OR (g.environment_id IS NULL AND NOT $5::boolean)))
             OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = $1 AND m.user_id = $3 AND (NOT $5::boolean OR m.role IN ('owner', 'admin')))) AS ok`,
       [project.org_id, projectId, userId, env.id, env.is_production],
     );
@@ -47,7 +48,7 @@ export async function requestAccess(deps: Deps, userId: string, projectId: strin
   } else {
     const access = await db.one(
       `SELECT (EXISTS (SELECT 1 FROM memberships WHERE org_id = $1 AND user_id = $3)
-            OR EXISTS (SELECT 1 FROM access_grants WHERE project_id = $2 AND subject_user_id = $3)) AS ok`,
+            OR EXISTS (SELECT 1 FROM active_access_grants WHERE project_id = $2 AND subject_user_id = $3)) AS ok`,
       [project.org_id, projectId, userId],
     );
     hasAccess = Boolean(access!.ok);
@@ -93,7 +94,7 @@ export async function listRequests(deps: Deps, userId: string): Promise<AccessRe
        LEFT JOIN environments e ON e.id = r.environment_id
       WHERE r.status = 'pending'
         AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $1 AND m.role IN ('owner', 'admin'))
-          OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = r.environment_id)))
+          OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = r.environment_id)))
       ORDER BY r.created_at`,
     [userId],
   );
@@ -101,21 +102,39 @@ export async function listRequests(deps: Deps, userId: string): Promise<AccessRe
 
 // approveRequest gives the requester a grant: on the environment chosen, else the one they asked about,
 // else every non-production environment.
-export async function approveRequest(deps: Deps, userId: string, requestId: string, permission: string, envId: string): Promise<void> {
+export async function approveRequest(
+  deps: Deps, userId: string, requestId: string, permission: string, envId: string, accessMinutes: number | null = null,
+): Promise<void> {
   if (!["read", "write", "manage"].includes(permission)) throw new Invalid("invalid permission");
+  if (!validAccessMinutes(accessMinutes)) throw new Invalid("access_minutes must be 1–525600 whole minutes or null");
   const decided = await decide(deps, userId, requestId, "approved", async (tx, r) => {
     const target = envId || r.environment_id || "";
-    if (!(await canManage(tx, r.project_id, userId, target))) throw new Forbidden();
+    if (!(await canManage(tx, r.project_id, userId, target, true))) throw new Forbidden();
+    const paused = await tx.one(
+      "SELECT 1 FROM project_collaborator_pauses WHERE project_id = $1 AND user_id = $2",
+      [r.project_id, r.user_id],
+    );
+    if (paused) throw new Invalid("resume this collaborator’s project access before approving");
     let orgId = "";
     if (deps.paystack) {
       orgId = await orgOf(tx, r.project_id);
       await billing.allowNewPerson(deps, orgId, r.email);
     }
-    await tx.exec(
-      `INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission)
-       VALUES ($1, $2, NULLIF($3, '')::uuid, $4) ON CONFLICT DO NOTHING`,
-      [r.user_id, r.project_id, target, permission],
+    const params = [r.user_id, r.project_id, target, permission, accessMinutes];
+    const renewed = await tx.exec(
+      `UPDATE access_grants SET expires_at = statement_timestamp() + make_interval(mins => $5::integer)
+        WHERE subject_user_id = $1 AND project_id = $2 AND environment_id IS NOT DISTINCT FROM NULLIF($3, '')::uuid
+          AND permission = $4 AND expires_at <= statement_timestamp()`,
+      params,
     );
+    if (!renewed) {
+      await tx.exec(
+        `INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission, expires_at)
+         VALUES ($1, $2, NULLIF($3, '')::uuid, $4, statement_timestamp() + make_interval(mins => $5::integer))
+         ON CONFLICT DO NOTHING`,
+        params,
+      );
+    }
     return orgId;
   });
   if (deps.paystack) {
@@ -171,7 +190,7 @@ async function notifyManagers(deps: Deps, requestId: string) {
   const managers = await deps.db.query(
     `SELECT DISTINCT u.email FROM users u
       WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id = m.org_id WHERE p.id = $1 AND m.role IN ('owner', 'admin')
-                     UNION SELECT g.subject_user_id FROM access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = NULLIF($2::text, '')::uuid))`,
+                     UNION SELECT g.subject_user_id FROM active_access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = NULLIF($2::text, '')::uuid))`,
     [r!.project_id, r!.environment_id ?? ""],
   );
   const failed = await deps.mailer

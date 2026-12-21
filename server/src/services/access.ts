@@ -3,6 +3,10 @@
 import type { Queryable } from "../db";
 import { Forbidden } from "../errors";
 
+export function validAccessMinutes(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 525600);
+}
+
 // allow throws Forbidden unless the user has `need` ("read", "write" or "manage") on the environment.
 // Access comes from any of:
 //   - an access grant on this environment, or on the whole project for non-production environments
@@ -13,7 +17,7 @@ export async function allow(db: Queryable, userId: string, envId: string, need: 
     .one(
       `SELECT
          EXISTS (
-           SELECT 1 FROM access_grants g
+           SELECT 1 FROM active_access_grants g
             WHERE g.subject_user_id = $1
               AND g.project_id = e.project_id
               AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production))

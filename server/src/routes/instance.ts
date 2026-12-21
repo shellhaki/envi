@@ -98,11 +98,11 @@ export async function removeUser(c: Ctx) {
 // POST /projects/:id/collaborators {user_id, permission, environment_id} gives a user of this instance a project.
 export async function grantAccess(c: Ctx) {
   if (!c.env.deps.users) return fail(c, 404, "not_found", "on this instance, people are invited by email");
-  const body = await readBody(c, { user_id: "string", permission: "string", environment_id: "string" });
+  const body = await readBody(c, { user_id: "string", permission: "string", environment_id: "string", access_minutes: "number?" });
   if (!body?.user_id) return fail(c, 400, "invalid_request", "user_id required");
   try {
     const grant = await members.grantAccess(
-      c.env.deps, c.get("userId"), param(c, "id"), body.user_id, body.permission || "read", body.environment_id,
+      c.env.deps, c.get("userId"), param(c, "id"), body.user_id, body.permission || "read", body.environment_id, body.access_minutes,
     );
     return c.json(grant, 201);
   } catch (err) {

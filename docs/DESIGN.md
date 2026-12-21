@@ -203,3 +203,9 @@ Desktop uses the shared SVG library through the relative link at `desktop/src/ic
 Default to System and follow OS changes live. Only the homepage and docs header show
 the quick theme switch. Settings → Appearance offers System, Light and Dark. Store
 explicit choices per origin in this browser. Returning to System clears the override.
+
+## Dashboard controls
+
+Within the dashboard use 2px button corners, 36px minimum height (40px on narrow screens), 4px field corners and 8px panels. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
+
+Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Selected agents have a heavier name and an ember mark. Only keyboard focus gets an outline.

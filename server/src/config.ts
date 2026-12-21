@@ -28,6 +28,7 @@ export type Config = {
   paystack: { secretKey: string; webhookSecret: string; returnUrl: string };
   // github turns on "Continue with GitHub" when both are set. The callback is always webUrl + /auth/callback.
   github: { clientId: string; secret: string };
+  vercel?: { clientId: string; secret: string; slug: string; syncKey: string; dashboardTeam: string; redirectUrl?: string };
 };
 
 type Env = Record<string, string | undefined>;
@@ -75,6 +76,14 @@ export function loadConfig(env: Env): Config {
       secretKey: setting(env, "PAYSTACK_SECRET_KEY"),
       webhookSecret: setting(env, "PAYSTACK_WEBHOOK_SECRET"),
       returnUrl: setting(env, "PAYSTACK_RETURN_URL"),
+    },
+    vercel: {
+      clientId: setting(env, "VERCEL_CLIENT_ID"),
+      secret: setting(env, "VERCEL_CLIENT_SECRET"),
+      slug: setting(env, "VERCEL_INTEGRATION_SLUG"),
+      syncKey: setting(env, "ENVI_VERCEL_SYNC_KEY"),
+      dashboardTeam: setting(env, "VERCEL_DASHBOARD_TEAM"),
+      redirectUrl: setting(env, "VERCEL_REDIRECT_URL") || undefined,
     },
     github: {
       clientId: setting(env, "GITHUB_CLIENT_ID"),

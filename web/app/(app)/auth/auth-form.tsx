@@ -1,4 +1,5 @@
 "use client";
+import { Challenge, Verification } from "./verification";
 import { FormEvent, useCallback, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -34,10 +35,13 @@ export default function AuthForm({ next }: { next?: string }) {
       setBusy(false);
     }
   }
-  return <form className="auth-form" onSubmit={submit}>
-    <label>{sent ? "One-time code" : "Email address"}<input ref={focusOnMount} required type={sent ? "text" : "email"} inputMode={sent ? "numeric" : "email"} autoComplete={sent ? "one-time-code" : "email"} value={sent ? code : email} onChange={(e) => sent ? setCode(e.target.value) : setEmail(e.target.value)} placeholder={sent ? "123456" : "you@company.com"} aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined} /></label>
+  const form = <form className="auth-form" onSubmit={submit}>
+    {sent ? <Challenge value={code} change={setCode} busy={busy} error={error}/> :
+      <label>Email address<input ref={focusOnMount} required type="email" inputMode="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" aria-invalid={Boolean(error)} aria-describedby={error ? "auth-error" : undefined}/></label>}
     <p id={error ? "auth-error" : undefined} role={error ? "alert" : undefined} className="form-error auth-error-slot">{error}</p>
     <button className="button accent large" disabled={busy} aria-busy={busy}>{busy ? "Working..." : sent ? "Verify and continue" : "Send login code"}{busy ? <span className="spinner" /> : <ArrowRight />}</button>
     {sent && <button type="button" className="link-button" onClick={() => { setSent(false); setCode(""); }}>Use another email</button>}
   </form>;
+  return sent ? <Verification title="Check your email" email={email} busy={busy}
+    cancel={() => { setSent(false); setCode(""); setError(""); }}>{form}</Verification> : form;
 }

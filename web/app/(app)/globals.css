@@ -1003,6 +1003,11 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 /* ---- Secrets table with its rotation column; access keeps its own grid. -- */
 .secrets-table .thead, .secrets-table .trow { grid-template-columns: minmax(140px, 1fr) minmax(160px, 1.5fr) minmax(110px, .8fr) auto; }
 .access-table .thead, .access-table .trow { grid-template-columns: minmax(140px, 1.2fr) minmax(120px, 1fr) minmax(120px, 1fr) auto; }
+.access-table .access-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0; }
+.access-table .access-cell small { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+.request-access-form { display: grid; gap: 8px; min-width: 0; }
+.request-access-form summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.request-access-form details[open] summary { margin-bottom: 8px; }
 .rotation-cell { display: flex; align-items: center; gap: 4px; }
 .rotation-switch { position: relative; width: 36px; height: 21px; flex: none; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-3); cursor: pointer; transition: background .15s ease, border-color .15s ease; }
 /* Knob travel is transform-based (left stays 2px); owned by ui-fixes/motion.css. */
@@ -1705,3 +1710,20 @@ input:is([type=checkbox], [type=radio]) { accent-color: var(--warning); }
   color: #fafafa;
 }
 .auth-split .auth-aside :is(p,li,small) { color: #deded9; }
+
+dialog.verification {
+  margin: auto; width: min(416px, calc(100vw - 32px)); padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface);
+  color: var(--text); text-align: center; box-shadow: 0 20px 80px #0004;
+}
+.verification::backdrop { background: rgb(0 0 0 / 55%); backdrop-filter: blur(6px); }
+.verification h2 { font-size: 22px; letter-spacing: -.035em; margin: 14px 0 6px; }
+.verification > p { color: var(--text-2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; margin: 0 0 22px; }
+.verification .verify-close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.verification .auth-form .code-input input { padding: 0; min-width: 0; font-size: 20px; }
+.verification .check { text-align: left; }
+.verification .auth-error-slot:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .verification[open] { animation: verify-in .18s ease-out; }
+  @keyframes verify-in { from { opacity: 0; transform: translateY(5px) scale(.985); } }
+}

@@ -4,8 +4,9 @@ import { hashToken, randomToken } from "../crypto";
 import type { Deps } from "../deps";
 import type { Queryable, Row } from "../db";
 import { invitationEmail } from "../emails/invitation";
-import { Forbidden, Invalid, RateLimited } from "../errors";
+import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
 import * as billing from "./billing";
+import { validAccessMinutes } from "./access";
 
 const INVITATIONS_PER_HOUR = 20;
 const DEFAULT_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -28,19 +29,23 @@ export type Collaborator = {
   email: string;
   permission: string;
   environment_id?: string;
-  status: "active" | "pending";
+  status: "active" | "pending" | "disabled" | "expired";
   expires_at?: Date;
+  access_minutes?: number;
+  can_edit_access?: boolean;
 };
 
 // createInvitation invites an email to a project (or one environment of it) and emails the link.
 export async function createInvitation(
   deps: Deps, userId: string, projectId: string, envId: string, rawEmail: string, permission: string, ttlSeconds: number,
+  accessMinutes: number | null = null,
 ): Promise<Invitation> {
   const { db } = deps;
   const email = rawEmail.trim().toLowerCase();
   if (!email || !email.includes("@")) throw new Invalid("valid email required");
   if (!["read", "write", "manage"].includes(permission)) throw new Invalid("invalid permission");
-  if (!(await canManage(db, projectId, userId, envId))) throw new Forbidden();
+  if (!validAccessMinutes(accessMinutes)) throw new Invalid("access_minutes must be 1–525600 whole minutes or null");
+  if (!(await canManage(db, projectId, userId, envId, true))) throw new Forbidden();
 
   const invitation: Invitation = await db.transaction(async (tx) => {
     // Lock the inviter, then the project, so concurrent creates serialize through the hourly-count
@@ -48,6 +53,7 @@ export async function createInvitation(
     // duplicates even from different inviters, can no longer both pass.
     await tx.one(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     await tx.one(`SELECT 1 FROM projects WHERE id = $1 FOR UPDATE`, [projectId]);
+    if (!(await canManage(tx, projectId, userId, envId, true))) throw new Forbidden();
 
     const sent = await tx.one(
       `SELECT count(*) AS n FROM invitations WHERE invited_by = $1 AND created_at > now() - interval '1 hour'`,
@@ -86,10 +92,10 @@ export async function createInvitation(
     const token = randomToken();
     const ttl = ttlSeconds > 0 ? ttlSeconds : DEFAULT_TTL_SECONDS;
     const row = await tx.one(
-      `INSERT INTO invitations (project_id, environment_id, email, permission, token_hash, invited_by, expires_at)
-       VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5, $6, now() + make_interval(secs => $7))
+      `INSERT INTO invitations (project_id, environment_id, email, permission, token_hash, invited_by, expires_at, access_minutes)
+       VALUES ($1, NULLIF($2, '')::uuid, $3, $4, $5, $6, now() + make_interval(secs => $7), $8)
        RETURNING id, expires_at`,
-      [projectId, envId, email, permission, await hashToken(token), userId, ttl],
+      [projectId, envId, email, permission, await hashToken(token), userId, ttl, accessMinutes],
     );
     return {
       ID: row!.id, Token: token, Email: email, ProjectID: projectId, EnvironmentID: envId, Permission: permission, ExpiresAt: row!.expires_at,
@@ -119,13 +125,14 @@ export async function acceptInvitation(deps: Deps, userId: string, token: string
   const hash = await hashToken(token);
   const org = await deps.db.transaction(async (tx) => {
     const invitation = await tx.one(
-      `SELECT i.id, i.project_id, i.environment_id, i.permission
+      `SELECT i.id, i.project_id, i.environment_id, i.permission, i.access_minutes, i.invited_by
          FROM invitations i JOIN users u ON lower(u.email) = lower(i.email)
         WHERE i.token_hash = $1 AND u.id = $2 AND i.status = 'pending' AND i.expires_at > now()
           FOR UPDATE OF i`,
       [hash, userId],
     );
     if (!invitation) throw new Forbidden();
+    if (!(await canManage(tx, invitation.project_id, invitation.invited_by, invitation.environment_id ?? "", true))) throw new Forbidden();
 
     // Checked again here, or several invitations sent below the limit could all be accepted past it.
     let orgId = "";
@@ -138,9 +145,9 @@ export async function acceptInvitation(deps: Deps, userId: string, token: string
       await billing.allowNewPerson(deps, orgId, user!.email);
     }
     await tx.exec(
-      `INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission)
-       VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
-      [userId, invitation.project_id, invitation.environment_id, invitation.permission],
+      `INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission, expires_at)
+       VALUES ($1, $2, $3, $4, statement_timestamp() + make_interval(mins => $5::integer)) ON CONFLICT DO NOTHING`,
+      [userId, invitation.project_id, invitation.environment_id, invitation.permission, invitation.access_minutes],
     );
     await tx.exec(`UPDATE invitations SET status = 'accepted' WHERE id = $1`, [invitation.id]);
     return orgId;
@@ -157,23 +164,52 @@ export async function acceptInvitation(deps: Deps, userId: string, token: string
 export async function listCollaborators(deps: Deps, userId: string, projectId: string): Promise<Collaborator[]> {
   if (!(await canManage(deps.db, projectId, userId, ""))) throw new Forbidden();
   const grants = await deps.db.query(
-    `SELECT g.id::text AS id, u.email, g.permission, COALESCE(g.environment_id::text, '') AS environment_id
-       FROM access_grants g JOIN users u ON u.id = g.subject_user_id
+    `SELECT g.id::text AS id, u.email, g.permission, COALESCE(g.environment_id::text, '') AS environment_id, g.expires_at,
+            CASE WHEN pause.paused_at IS NOT NULL THEN 'disabled' WHEN g.expires_at <= statement_timestamp() THEN 'expired' ELSE 'active' END AS status,
+            EXISTS (SELECT 1 FROM memberships WHERE org_id = p.org_id AND user_id = $2 AND role IN ('owner','admin')) AS can_edit_access
+       FROM access_grants g JOIN users u ON u.id = g.subject_user_id JOIN projects p ON p.id = g.project_id
+       LEFT JOIN project_collaborator_pauses pause ON pause.project_id = g.project_id AND pause.user_id = g.subject_user_id
       WHERE g.project_id = $1
       ORDER BY g.created_at DESC`,
-    [projectId],
+    [projectId, userId],
   );
   const pending = await deps.db.query(
-    `SELECT id::text AS id, email, permission, COALESCE(environment_id::text, '') AS environment_id, expires_at
+    `SELECT id::text AS id, email, permission, COALESCE(environment_id::text, '') AS environment_id, expires_at, access_minutes
        FROM invitations
       WHERE project_id = $1 AND status = 'pending' AND expires_at > now()
       ORDER BY created_at DESC`,
     [projectId],
   );
   return [
-    ...grants.map((g) => collaborator(g, "active")),
+    ...grants.map((g) => collaborator(g, g.status)),
     ...pending.map((p) => collaborator(p, "pending")),
   ];
+}
+
+export async function updateCollaborator(
+  deps: Deps, userId: string, projectId: string, grantId: string,
+  settings: { enabled?: boolean; expiresInMinutes?: number | null },
+): Promise<void> {
+  await deps.db.transaction(async (tx) => {
+    const grant = await tx.one(
+      `SELECT g.subject_user_id FROM access_grants g JOIN projects p ON p.id = g.project_id
+        JOIN memberships m ON m.org_id = p.org_id
+        WHERE g.id = $1 AND g.project_id = $2 AND m.user_id = $3 AND m.role IN ('owner','admin')
+        FOR UPDATE OF g`,
+      [grantId, projectId, userId],
+    );
+    if (!grant) throw new NotFound("collaborator is unavailable");
+    if (settings.enabled === true) {
+      await tx.exec("DELETE FROM project_collaborator_pauses WHERE project_id = $1 AND user_id = $2", [projectId, grant.subject_user_id]);
+    } else if (settings.enabled === false) {
+      await tx.exec(`INSERT INTO project_collaborator_pauses (project_id, user_id) VALUES ($1, $2)
+                     ON CONFLICT DO NOTHING`, [projectId, grant.subject_user_id]);
+    }
+    if (settings.expiresInMinutes !== undefined) {
+      await tx.exec("UPDATE access_grants SET expires_at = statement_timestamp() + make_interval(mins => $2::integer) WHERE id = $1",
+        [grantId, settings.expiresInMinutes]);
+    }
+  });
 }
 
 export async function revokeInvitation(deps: Deps, userId: string, projectId: string, invitationId: string): Promise<void> {
@@ -195,20 +231,21 @@ async function manageExec(deps: Deps, userId: string, projectId: string, stateme
 // A manage grant scoped to one environment manages only that environment; project-wide operations
 // (envId "") require a grant with no environment, so an env-scoped manager cannot list, revoke or
 // remove collaborators project-wide, nor invite to another environment.
-export async function canManage(db: Queryable, projectId: string, userId: string, envId: string): Promise<boolean> {
+export async function canManage(db: Queryable, projectId: string, userId: string, envId: string, requirePermanent = false): Promise<boolean> {
   const row = await db
     .one(
       `SELECT EXISTS (
          SELECT 1 FROM projects p
           WHERE p.id = $1
             AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
-              OR EXISTS (SELECT 1 FROM access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+              OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+                AND (NOT $4::boolean OR g.expires_at IS NULL)
                 AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
                 AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
             AND (NULLIF($3::text, '') IS NULL
               OR EXISTS (SELECT 1 FROM environments e WHERE e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id))
        ) AS ok`,
-      [projectId, userId || null, envId],
+      [projectId, userId || null, envId, requirePermanent],
     )
     .catch(() => undefined);
   return Boolean(row?.ok);
@@ -220,10 +257,12 @@ export async function orgOf(db: Queryable, projectId: string): Promise<string> {
   return row!.org_id;
 }
 
-function collaborator(row: Row, status: "active" | "pending"): Collaborator {
+function collaborator(row: Row, status: Collaborator["status"]): Collaborator {
   const c: Collaborator = { id: row.id, email: row.email, permission: row.permission, status };
   if (row.environment_id) c.environment_id = row.environment_id;
   if (row.expires_at) c.expires_at = row.expires_at;
+  if (row.access_minutes) c.access_minutes = row.access_minutes;
+  if (row.can_edit_access) c.can_edit_access = true;
   return c;
 }
 

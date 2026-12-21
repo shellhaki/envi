@@ -130,6 +130,7 @@ See [Contributing](CONTRIBUTING.md), [Security reporting](SECURITY.md) and the [
 | `envi decrypt` | Decrypt an encrypted `.env` back to plaintext on your machine |
 | `envi hooks install` | Git pre-commit guard: stop plaintext `.env` commits, offer to encrypt in place (`hooks uninstall` removes it) |
 | `envi workers push` | Send the origin's secrets to a Cloudflare Worker through your own wrangler (also `status`, `delete`, `dev`, `deploy`) |
+| `envi vercel push --env preview` | Send the origin's secrets to your linked Vercel project using your Vercel CLI login |
 | `envi mod` | Edit this origin's secrets in a terminal editor, nothing written to disk |
 | `envi clean` | Delete the local `.env` once the server already has it |
 | `envi copy` | Copy the whole origin to the clipboard as `.env` text |
@@ -191,3 +192,40 @@ make release-major   # e.g. v1.11.1 -> v2.0.0
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+### Push variables with the Vercel CLI
+
+With Vercel CLI 65.7 or newer, run `vercel login` if you need to sign in, then `vercel link` in your project. If the folder is already linked to both Envi and Vercel, you can push directly.
+
+```sh
+envi vercel push --origin development --env preview --dry-run
+envi vercel push --origin development --env preview
+```
+
+Choose `development`, `preview`, or `production` as the destination. Omit `--origin` to use the linked Envi origin. Filter with `--only API_KEY,DATABASE_URL` or `--except 'NEXT_PUBLIC_*'`. Values are stored as Vercel Secret variables by default. Use `--type config --only 'NEXT_PUBLIC_*'` for values intended to be readable.
+
+Use `--force` to replace existing variables. Production transfers ask for confirmation. The command sends one variable at a time and reports how many succeeded if Vercel rejects a write. The dashboard integration below handles automatic sync and redeploys.
+
+### Test the dashboard Vercel integration locally
+
+Configure Envi’s Connectable Account integration with project read access and integration-owned variable read/write access. Add deployment read/write access if you want auto-redeploy. Set the registered Redirect URL and the matching Envi settings.
+
+| Local setting in `.envi/dev/.dev.vars` | Value |
+| --- | --- |
+| `VERCEL_INTEGRATION_SLUG` | The integration slug |
+| `VERCEL_CLIENT_ID` and `VERCEL_CLIENT_SECRET` | Integration credentials from Vercel |
+| `VERCEL_DASHBOARD_TEAM` | Optional Vercel team slug for installing from an internal team dashboard |
+| `VERCEL_REDIRECT_URL` | Optional registered redirect. Defaults to `http://localhost:3000/vercel/callback`. To reuse `http://localhost:8765/vercel/callback`, set it here and the dev launcher will start a loopback bridge. |
+| `ENVI_VERCEL_SYNC_KEY` | A dedicated 32-byte key in hex. The dev launcher generates one when needed. Keep it stable or reauthorize enabled environments after changing it. |
+
+Start `make dev`, open **Integrations**, and connect Vercel. Select **Specific Projects** in Vercel. Envi imports those projects with Development, Preview, and Production environments. Open an environment to enter values and turn on sync in the integration card. Envi syncs variables it creates and can redeploy an existing compatible deployment. Development only syncs variables. Production sync and redeploy require separate enablement. Existing Vercel variables and custom environments are outside this version.
+
+For deployment, set the credentials and dedicated sync key as API worker secrets, register the deployed dashboard’s `/vercel/callback` URL, and apply migration `041` before enabling the Vercel configuration.
+
+### Dashboard release notes
+
+Email sign-in opens a six-digit dialog. Paste the code or enter it one digit at a time.
+If two-step verification is enabled, enter the current authenticator code in the next
+dialog or choose **Use a recovery key**. Escape cancels verification.
+
+See [the deployment guide](docs/release-042.md) for Vercel setup and the access expiry migrations.

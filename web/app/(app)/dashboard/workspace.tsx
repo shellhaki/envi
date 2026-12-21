@@ -1,15 +1,19 @@
 "use client";
+import { navigateWorkspace } from "@/lib/workspace-navigation";
+import { ProjectNavigation } from "@/components/project-navigation";
 import { useConfirmation } from "@/components/confirmation";
+import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-expiry";
 import NavIndicator from "@/components/nav-indicator";
-import PageLoader from "@/components/page-loader";
+import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Clock, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "@/components/icons";
+import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
 import { ClipboardEvent, FormEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Brand from "@/components/brand";
 import SecretRequests from "./secret-requests";
 import Palette, { type PaletteSource } from "./palette";
+import { AccessMatrix } from "./agents/presence";
 import Overview from "./overview";
 import LocalProjectPanel from "./local-project";
 import Select from "@/components/select";
@@ -23,37 +27,20 @@ type Env = { ID: string; Name: string; Production: boolean };
 type Snap = { values: Record<string, string>; revision: number };
 type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
 type AccessRequest = { id: string; project_id: string; project_name: string; environment_id: string; environment_name: string; email: string; created_at: string };
-type Collaborator = { id: string; email: string; permission: string; environment_id?: string; status: "active" | "pending"; expires_at?: string };
-type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "insights" | "integrations";
+type Collaborator = {
+  id: string; email: string; permission: string; environment_id?: string;
+  status: "active" | "pending" | "disabled" | "expired"; expires_at?: string;
+  access_minutes?: number; can_edit_access?: boolean;
+};
+type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "insights";
 type Rotation = { enabled: boolean; interval_days: number; rotated_at?: string };
 
 const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
 
-// One rotation per expiry, no matter how many requests notice at once. The
-// page fires several fetches in parallel, so without this they each redeem the
-// same single-use refresh token and all but one come back "authentication
-// required" — a session that looks broken until you reload.
-let rotating: Promise<boolean> | null = null;
-function ensureSession() {
-  rotating ??= fetch("/api/auth/refresh", { method: "POST" })
-    .then((r) => r.ok)
-    .catch(() => false)
-    .finally(() => { rotating = null; });
-  return rotating;
-}
+import { api } from "@/lib/api";
+import { list as checkedList, useResource } from "./resource";
 
-async function api<T>(path: string, init: RequestInit = {}) {
-  const send = () => fetch("/api/envi" + path, { ...init, headers: { "Content-Type": "application/json", ...init.headers } });
-  let r = await send();
-  if (r.status === 401 && await ensureSession()) r = await send();
-  const b = await r.json().catch(() => ({}));
-  // Status travels with the error so callers can branch on it rather than
-  // matching on message text.
-  if (!r.ok) throw Object.assign(new Error(b.error || "Request failed"), { status: r.status });
-  return b as T;
-}
-
-const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", insights: "Insights", integrations: "Integrations" };
+const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", insights: "Insights" };
 const SUBTITLES: Record<Page, string> = {
   overview: "Your workspace at a glance.",
   secrets: "Manage keys and values for the selected environment.",
@@ -61,7 +48,7 @@ const SUBTITLES: Record<Page, string> = {
   sharing: "Who can open this project.",
   activity: "Every read and change, in one feed. Free on every plan.",
   insights: "Secret health across your projects. Free on every plan.",
-  integrations: "Send secrets to the platforms you deploy on.",
+
 };
 function actionLabel(a: string) {
   const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret" };
@@ -71,7 +58,7 @@ function actionLabel(a: string) {
 // The dashboard pages are thin routes; Workspace lives in the layout and reads
 // the path, so switching pages keeps every loaded list instead of refetching
 // the project -> environment -> secrets waterfall from scratch.
-const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/insights": "insights", "/dashboard/integrations": "integrations" };
+const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/insights": "insights" };
 // Tabs inside one project: secrets, who can open them, what changed, health,
 // and where they sync. Overview and Projects stay outside any one project.
 const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
@@ -79,7 +66,7 @@ const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
   { page: "sharing", path: "/dashboard/sharing", label: "Access" },
   { page: "activity", path: "/dashboard/activity", label: "Audit log" },
   { page: "insights", path: "/dashboard/insights", label: "Insights" },
-  { page: "integrations", path: "/dashboard/integrations", label: "Integrations" },
+
 ];
 
 const PALETTE_PAGES: PaletteSource["pages"] = [
@@ -95,10 +82,19 @@ const PALETTE_PAGES: PaletteSource["pages"] = [
 
 // instance is a self-hosted server with password sign-in, where only the admin creates projects
 // and people get access from the Users page rather than by email.
-export default function Workspace({ name, instance = false, admin = false, navigation, children }: {
+// Defer state updates beyond the effect without waiting a display frame.
+function scheduleLoad(load: () => void) {
+  let active = true;
+  queueMicrotask(() => { if (active) load(); });
+  return () => { active = false; };
+}
+
+export default function Workspace({ myOrg, name, instance = false, admin = false, sidebar, navigation, children }: {
+  myOrg: string;
   name: string;
   instance?: boolean;
   admin?: boolean;
+  sidebar: React.ReactNode;
   navigation: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -120,9 +116,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
   const [events, setEvents] = useState<Event[]>([]);
   // Overview-only data: org-wide recent activity, and secret totals counted
   // from each project's key names (never values).
-  const [overviewEvents, setOverviewEvents] = useState<Event[] | null>(null);
-  const [overviewSecretCount, setOverviewSecretCount] = useState<number | null>(null);
+
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+  const [editingAccess, setEditingAccess] = useState<{ projectId: string; member: Collaborator }>();
   // Open access requests on every project you manage, not only the selected one.
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [error, setError] = useState("");
@@ -204,15 +200,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
   // It must not stack the palette over a modal that already owns focus.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (modal || deleting || deletingEnv || paletteOpen) return;
-      if (shouldOpenPalette(e)) setPaletteOpen(true);
+      if (modal || deleting || deletingEnv || paletteOpen || document.querySelector("dialog[open]")) return;
+      if (shouldOpenPalette(e)) { e.preventDefault(); setPaletteOpen(true); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [modal, deleting, deletingEnv, paletteOpen]);
   // Only projects in the viewer's own org offer delete; the server enforces
   // owner/admin regardless, this just avoids a button that can only fail.
-  const [myOrg, setMyOrg] = useState<string>();
   // Every list starts in flight rather than empty. Without this, the first
   // paint renders "No projects yet" against state that simply hasn't been
   // fetched, which reads as a bug rather than as loading.
@@ -276,34 +271,35 @@ export default function Workspace({ name, instance = false, admin = false, navig
   }, []);
 
   const loadProjects = useCallback(() => {
-    if (ownRoute) return Promise.resolve();
+
     const seq = ++projectsSeqRef.current;
     setLoadingProjects(true);
-    api<{ OrganizationID: string }>("/me").then((m) => { if (seq === projectsSeqRef.current) setMyOrg(m.OrganizationID); }).catch(() => {});
     return api<Project[]>("/projects").then((x) => {
       if (seq !== projectsSeqRef.current) return;
       setProjectsError("");
-      const list = x ?? [];
+      const list = checkedList(x);
+      if (list.some(p => !p?.ID || !p.Name)) throw new Error("Invalid project details.");
       setProjects(list);
-      const requested = new URLSearchParams(window.location.search).get("project");
+      let requested = new URLSearchParams(window.location.search).get("project");
+      try { requested ||= localStorage.getItem("envi.project"); } catch { /* Storage disabled */ }
       setProject((p) => list.find(i=>i.ID===requested) || list.find((i) => i.ID === p?.ID) || list[0]);
       // Nothing to select means the env/secret fetches below never run, so
       // release their spinners here or they would hang forever.
       if (!list.length) { setLoadingEnv(false); setLoadingSecrets(false); }
     }).catch((e) => {
       if (seq !== projectsSeqRef.current) return;
-      setProjectsError(e.message); setError(e.message); setLoadingEnv(false); setLoadingSecrets(false);
+      setProjectsError(e.message); setLoadingEnv(false); setLoadingSecrets(false);
     }).finally(() => { if (seq === projectsSeqRef.current) setLoadingProjects(false); });
-  }, [ownRoute]);
+  }, [setProject]);
   useEffect(() => {
-    const id = requestAnimationFrame(() => void loadProjects());
-    return () => cancelAnimationFrame(id);
+    return scheduleLoad(() => void loadProjects());
   }, [loadProjects]);
 
   // Resolve the project's single environment, provisioning one on the fly if the
   // project has none. New envs are non-production so access is never denied.
+  const needsEnvironment = !ownRoute && page !== "overview" && page !== "projects";
   const loadEnv = useCallback(() => {
-    if (ownRoute) return Promise.resolve();
+    if (!needsEnvironment) return Promise.resolve();
     if (!project) {
       envSeqRef.current++;
       envProjectRef.current = undefined;
@@ -322,7 +318,8 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setLoadingEnv(true);
     setEnvError("");
     return api<Env[]>(`/projects/${pid}/environments`).then(async (x) => {
-      let list = x ?? [];
+      if (!isCurrent()) return;
+      let list = checkedList(x);
       if (!list.length) {
         // A read-only collaborator may not create one. That is not an error to
         // show them — the project simply has nothing in it yet.
@@ -335,22 +332,27 @@ export default function Workspace({ name, instance = false, admin = false, navig
       setEnvs(list);
       const params = new URLSearchParams(window.location.search);
       const requested = params.get("project") === pid ? params.get("environment") : null;
-      setEnv((e) => list.find(i=>i.ID===requested) || list.find((i) => i.ID === e?.ID) || list[0]);
+      setEnv((current) => {
+        const next = list.find(i => i.ID === requested) || list.find(i => i.ID === current?.ID) || list[0];
+        // A concurrent snapshot read already covers an unchanged selection.
+        return current && next && current.ID === next.ID && current.Name === next.Name &&
+          current.Production === next.Production ? current : next;
+      });
     }).catch((e) => {
       if (!isCurrent()) return;
       // A failed env load is not "no environments": clear the stale selection
       // and surface the error + Retry in the context bar.
-      setEnvError(e.message); setError(e.message);
+      setEnvError(e.message);
       setEnvs([]); setEnv(undefined); setSnap({ values: {}, revision: 0 });
     }).finally(() => { if (isCurrent()) setLoadingEnv(false); });
-  }, [project, isCurrentContext, ownRoute]);
+  }, [project, isCurrentContext, needsEnvironment]);
   useEffect(() => {
-    const id = requestAnimationFrame(() => void loadEnv());
-    return () => cancelAnimationFrame(id);
+    return scheduleLoad(() => void loadEnv());
   }, [loadEnv]);
 
+  const needsSnapshot = page === "secrets" || page === "insights";
   const loadSecrets = useCallback(() => {
-    if (ownRoute) return;
+    if (!needsSnapshot) return;
     if (!env) {
       secretsSeqRef.current++;
       setSnap({ values: {}, revision: 0 }); setSecretsError(""); setLoadingSecrets(false); return;
@@ -367,14 +369,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setSecretsError("");
     api<Snap>(`/environments/${envId}/secrets/snapshot`).then((x) => {
         if (!isCurrent()) return;
-        setSecretsError(""); setSnap({ values: x?.values ?? {}, revision: x?.revision ?? 0 });
+        if (!x?.values || typeof x.values !== "object" || Array.isArray(x.values) || typeof x.revision !== "number") throw new Error("Invalid secrets snapshot.");
+        setSecretsError(""); setSnap(x);
       })
-      .catch((e) => { if (!isCurrent()) return; setSecretsError(e.message); setError(e.message); })
+      .catch((e) => { if (!isCurrent()) return; setSecretsError(e.message); })
       .finally(() => { if (isCurrent()) setLoadingSecrets(false); });
-  }, [env, isCurrentContext, ownRoute]);
+  }, [env, isCurrentContext, needsSnapshot]);
   useEffect(() => {
-    const id = requestAnimationFrame(() => loadSecrets());
-    return () => cancelAnimationFrame(id);
+    return scheduleLoad(() => loadSecrets());
   }, [loadSecrets]);
   // Revealed keys are tracked by name, so they have to be forgotten when the
   // environment changes: revealing DATABASE_URL in dev must not silently
@@ -398,7 +400,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setRotations({}); setRotationFailed([]);
     setVisibleSecrets(100);
     if (projectChanged) {
-      setEnvs([]); setEnv(undefined); setSnap({ values: {}, revision: 0 }); setEnvError(""); setSecretsError("");
+      setLoadingEnv(Boolean(project)); setEnvs([]); setEnv(undefined); setSnap({ values: {}, revision: 0 }); setEnvError(""); setSecretsError("");
     }
   }
 
@@ -489,7 +491,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       setRotations((prev) => ({ ...prev, [k]: current }));
       setError((e as Error).message);
     } finally { markRotationBusy(k, false); }
-  }, [isCurrentContext, markRotationBusy, notify]);
+  }, [isCurrentContext, markRotationBusy, notify, setError]);
   const rotateNow = useCallback(async (k: string) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
@@ -509,7 +511,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       setSnap({ values: fresh?.values ?? {}, revision: x.revision });
       notify(`Rotated ${k}.`);
     } catch (e) { if (isCurrentContext(envId, projectId)) setError((e as Error).message); } finally { markRotationBusy(k, false); }
-  }, [ask, isCurrentContext, markRotationBusy, notify]);
+  }, [ask, isCurrentContext, markRotationBusy, notify, setError]);
 
   const loadEvents = useCallback(() => {
     if (!project) { eventsSeqRef.current++; setEvents([]); setLoadingEvents(false); return; }
@@ -523,15 +525,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
     // API ignores the limit.
     api<Event[]>(`/orgs/${orgId}/audit-events?limit=100`).then((x) => {
         if (!isCurrent()) return;
-        setEventsError(""); setEvents((x ?? []).slice(0, 100));
+        setEventsError(""); setEvents(checkedList(x).slice(0, 100));
       })
-      .catch((e) => { if (!isCurrent()) return; setEventsError(e.message); setError(e.message); })
+      .catch((e) => { if (!isCurrent()) return; setEventsError(e.message); })
       .finally(() => { if (isCurrent()) setLoadingEvents(false); });
   }, [project, isCurrentContext]);
   useEffect(() => {
     if (page !== "activity" && page !== "insights") return;
-    const id = requestAnimationFrame(() => loadEvents());
-    return () => cancelAnimationFrame(id);
+    return scheduleLoad(() => loadEvents());
   }, [page, loadEvents]);
 
   const loadCollaborators = useCallback(() => {
@@ -542,9 +543,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setLoadingCollaborators(true);
     api<Collaborator[]>(`/projects/${pid}/collaborators`).then((x) => {
         if (!isCurrent()) return;
-        setCollaboratorsError(""); setCollaborators(x ?? []);
+        setCollaboratorsError(""); setCollaborators(checkedList(x));
       })
-      .catch((e) => { if (!isCurrent()) return; setCollaboratorsError(e.message); setError(e.message); })
+      .catch((e) => { if (!isCurrent()) return; setCollaboratorsError(e.message); })
       .finally(() => { if (isCurrent()) setLoadingCollaborators(false); });
   }, [project, isCurrentContext]);
 
@@ -553,11 +554,11 @@ export default function Workspace({ name, instance = false, admin = false, navig
     setRequestsError("");
     return api<AccessRequest[]>("/access-requests").then((x) => {
         if (seq !== requestsSeqRef.current) return;
-        setRequestsError(""); setRequests(x ?? []);
+        setRequestsError(""); setRequests(checkedList(x));
       })
       .catch((e) => {
         if (seq !== requestsSeqRef.current) return;
-        setRequestsError(e.message); setError(e.message);
+        setRequestsError(e.message);
       });
   }, []);
   useEffect(() => {
@@ -565,13 +566,14 @@ export default function Workspace({ name, instance = false, admin = false, navig
     // Deferred a frame: these loaders can reset state synchronously (no
     // project selected), and that needs to land outside the effect's own
     // synchronous pass.
-    const id = requestAnimationFrame(() => { loadCollaborators(); void loadRequests(); });
-    return () => cancelAnimationFrame(id);
+    return scheduleLoad(() => { loadCollaborators(); void loadRequests(); });
   }, [page, loadCollaborators, loadRequests]);
 
-  async function decide(r: AccessRequest, approve: boolean, permission = "read") {
+  async function decide(r: AccessRequest, approve: boolean, permission = "read", minutes?: number | null) {
     try {
-      await api(`/access-requests/${r.id}/${approve ? "approve" : "deny"}`, { method: "POST", body: JSON.stringify(approve ? { permission } : {}) });
+      await api(`/access-requests/${r.id}/${approve ? "approve" : "deny"}`, {
+        method: "POST", body: JSON.stringify(approve ? { permission, access_minutes: minutes } : {}),
+      });
       setRequests((prev) => prev.filter((x) => x.id !== r.id));
       notify(approve ? `${r.email} has ${permission} access to ${r.project_name}.` : `Declined ${r.email}'s request.`);
       if (approve && project?.ID === r.project_id) loadCollaborators();
@@ -581,41 +583,19 @@ export default function Workspace({ name, instance = false, admin = false, navig
   // Project and environment resolve as a waterfall, so anything downstream of
   // them is still loading while either is in flight.
   const contextLoading = loadingProjects || loadingEnv;
-  // Events are org-wide and refetched on each visit to overview or activity.
-  // Keep showing the last list while that runs; only an empty one waits.
-  // Overview data: recent org-wide activity + total secret count. Key NAMES
-  // only, via the same listing the secrets page uses; a project that fails
-  // to answer simply contributes nothing to the total.
-  useEffect(() => {
-    if (page !== "overview" || ownRoute) return;
-    let live = true;
-    if (myOrg) {
-      api<Event[]>("/orgs/" + myOrg + "/audit-events?limit=8")
-        .then((x) => { if (live) setOverviewEvents(x); })
-        .catch(() => { if (live) setOverviewEvents([]); });
-    }
-    return () => { live = false; };
-  }, [page, myOrg, ownRoute]);
-  useEffect(() => {
-    if (page !== "overview" || ownRoute) return;
-    let live = true;
-    if (projects.length) {
-      Promise.all(projects.map((p) => api<{ Keys: string[] }[]>("/projects/" + p.ID + "/keys").catch(() => null)))
-        .then((lists) => {
-          if (!live) return;
-          let total = 0;
-          let any = false;
-          for (const list of lists) {
-            if (!list) continue;
-            any = true;
-            for (const env of list) total += env.Keys?.length ?? 0;
-          }
-          if (any) setOverviewSecretCount(total);
-        })
-        .catch(() => {});
-    }
-    return () => { live = false; };
-  }, [page, projects, ownRoute]);
+  const overview = page === "overview" && !ownRoute;
+  const getAudit = useCallback(async () => {
+    const org = myOrg || (await api<{OrganizationID:string}>("/me")).OrganizationID;
+    if (!org) throw new Error("Workspace unavailable.");
+    return checkedList(await api<Event[]>("/orgs/" + org + "/audit-events"));
+  }, [myOrg]);
+  const getCount = useCallback(async () => {
+    const summary = await api<{ secrets: number }>("/projects?summary=counts");
+    if (!Number.isSafeInteger(summary?.secrets) || summary.secrets < 0) throw new Error("Secret count unavailable.");
+    return summary.secrets;
+  }, []);
+  const audit = useResource(overview ? getAudit : null);
+  const count = useResource(overview && !projectsError ? getCount : null);
 
   const eventsPending = (contextLoading || loadingEvents) && !events.length;
 
@@ -674,9 +654,33 @@ export default function Workspace({ name, instance = false, admin = false, navig
   const secretCount = useMemo(() => Object.keys(snap.values).length, [snap.values]);
   const rotationFailedSet = useMemo(() => new Set(rotationFailed), [rotationFailed]);
   const projectOptions = useMemo(() => projects.map((p) => ({ value: p.ID, label: p.Name })), [projects]);
-  const envOptions = useMemo(() => envs.map((e) => ({ value: e.ID, label: e.Name })), [envs]);
-  const onProjectChange = useCallback((id: string) => { const next = projects.find((p) => p.ID === id); if (next) setProject(next); }, [projects]);
-  const onEnvChange = useCallback((id: string) => setEnv(envs.find((e) => e.ID === id)), [envs]);
+
+  useEffect(() => {
+    if (!project) return;
+    try { localStorage.setItem("envi.project", project.ID); } catch { /* Storage disabled */ }
+  }, [project]);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("project");
+    const next = projects.find(p => p.ID === id);
+    if (!next) return;
+    const frame = requestAnimationFrame(() => setProject(next));
+    return () => cancelAnimationFrame(frame);
+  }, [path, projects]);
+  const onProjectChange = useCallback((id: string) => { const next = projects.find((p) => p.ID === id); if (next) {
+    const url = new URL(location.href);
+    url.searchParams.delete("environment");
+    url.searchParams.delete("project");
+    window.history.replaceState(null, "", url);
+    setProject(next);
+  } }, [projects, setProject]);
+  const onEnvChange = useCallback((id:string)=>{
+    if (!project) return;
+    const url = new URL(location.href);
+    url.searchParams.set("project",project.ID);
+    url.searchParams.set("environment",id);
+    window.history.replaceState(null,"",url);
+    setEnv(envs.find(e=>e.ID===id));
+  },[envs,project]);
   const visibleProjects = useMemo(() => {
     const q = projectQuery.trim().toLowerCase();
     if (!q) return projects;
@@ -684,7 +688,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
   }, [projects, projectQuery]);
   const inProject = page !== "overview" && page !== "projects";
 
-  async function submit(type: string, data: Record<string, string>) {
+  async function submit(type: string, data: Record<string, string>, minutes?: number | null) {
     if (type === "project") {
       // The org id /me already supplied at load is reused; only a create
       // that races the first load still needs the extra round trip.
@@ -725,7 +729,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
       // One invite per address: the dialog takes a comma-separated list.
       const emails = (data.email ?? "").split(",").map((e) => e.trim()).filter(Boolean);
       if (!emails.length) throw new Error("Enter at least one email address.");
-      const results = await Promise.allSettled(emails.map((email) => api<{ Token: string }>(`/projects/${projectId}/invitations`, { method: "POST", body: JSON.stringify({ email, environment_id: envId, permission: data.permission }) })));
+      const results = await Promise.allSettled(emails.map((email) => api<{ Token: string }>(`/projects/${projectId}/invitations`, {
+        method: "POST", body: JSON.stringify({ email, environment_id: envId, permission: data.permission, access_minutes: minutes }),
+      })));
       const sent: string[] = [];
       const failed: string[] = [];
       results.forEach((result, i) => {
@@ -822,7 +828,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       else setSnap(previous);
       setInlineKey(k); setError((e as Error).message); return;
     } finally { savingInlineRef.current = false; }
-  }, [isCurrentContext, loadSecrets, notify]);
+  }, [isCurrentContext, loadSecrets, notify, setError]);
   // quickAdd saves the quick-add row; pasting several .env lines opens the
   // import panel with them prefilled instead.
   async function quickAdd() {
@@ -884,7 +890,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     }
     if (!isCurrentContext(envId, projectId)) return;
     notify("Secret value copied");
-  }, [isCurrentContext, notify]);
+  }, [isCurrentContext, notify, setError]);
 
   // copyAll puts the whole environment on the clipboard as .env text, which is
   // the format Vercel, Netlify, Render and Fly all accept pasted in bulk. It
@@ -924,7 +930,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     }
     if (!isCurrentContext(envId, projectId)) return;
     notify("Secret name copied");
-  }, [isCurrentContext, notify]);
+  }, [isCurrentContext, notify, setError]);
   const removeKey = useCallback(async (k: string) => {
     const envObj = envRef.current;
     if (!envObj || !await ask({
@@ -950,30 +956,30 @@ export default function Workspace({ name, instance = false, admin = false, navig
       else setSnap(previous);
       setError((e as Error).message);
     }
-  }, [ask, isCurrentContext, loadSecrets, notify]);
+  }, [ask, isCurrentContext, loadSecrets, notify, setError]);
 
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), [setPaletteOpen]);
   const onPaletteGo = useCallback((path: string) => router.push(path), [router]);
-  const onPaletteProject = useCallback((id: string) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }, [projects, router]);
-  const onPaletteEnv = useCallback((id: string) => setEnv(envs.find((e) => e.ID === id)), [envs]);
-  const onPaletteCreateSecret = useCallback(() => { if (envRef.current) setModal("secret"); else setError("Select a project and environment first."); }, []);
-  const onPaletteImport = useCallback(() => { if (envRef.current) setModal("import"); else setError("Select a project and environment first."); }, []);
+  const onPaletteProject = useCallback((id: string) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }, [projects, router, setProject]);
+  const onPaletteEnv = useCallback((id: string) => onEnvChange(id), [onEnvChange]);
+  const onPaletteCreateSecret = useCallback(() => { if (envRef.current) setModal("secret"); else setError("Select a project and environment first."); }, [setModal, setError]);
+  const onPaletteImport = useCallback(() => { if (envRef.current) setModal("import"); else setError("Select a project and environment first."); }, [setModal, setError]);
   // Memoized so rebuilds only happen when the source data moves; the palette
   // itself is only mounted while open (see its render below).
   const paletteSource = useMemo<PaletteSource>(() => ({
     pages: PALETTE_PAGES,
     projects: projects.map((p) => ({ id: p.ID, name: p.Name })),
-    envs: envs.map((e) => ({ id: e.ID, name: e.Name })),
-    projectId: project?.ID,
-    envId: env?.ID,
-    keys: Object.keys(snap.values),
+    envs: ownRoute ? [] : envs.map((e) => ({ id: e.ID, name: e.Name })),
+    projectId: ownRoute ? undefined : project?.ID,
+    envId: ownRoute ? undefined : env?.ID,
+    keys: needsSnapshot ? Object.keys(snap.values) : [],
     onGo: onPaletteGo,
     onProject: onPaletteProject,
     onEnv: onPaletteEnv,
     onCreateSecret: onPaletteCreateSecret,
     onImport: onPaletteImport,
     onCopyKey: copyKey,
-  }), [projects, envs, project?.ID, env?.ID, snap.values, onPaletteGo, onPaletteProject, onPaletteEnv, onPaletteCreateSecret, onPaletteImport, copyKey]);
+  }), [needsSnapshot, ownRoute, projects, envs, project?.ID, env?.ID, snap.values, onPaletteGo, onPaletteProject, onPaletteEnv, onPaletteCreateSecret, onPaletteImport, copyKey]);
 
   // Overview and Projects share one library. Other workspace pages use the selected project.
   const showContext = inProject;
@@ -984,69 +990,59 @@ export default function Workspace({ name, instance = false, admin = false, navig
     : page === "activity" ? <RefreshButton onClick={loadEvents} busy={loadingEvents} />
     : null;
 
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const header = <header className="product-topbar">
     {navigation}
-    <span className="topbar-workspace">{name}&rsquo;s workspace</span>
+    <Breadcrumb name={name} project={inProject && !ownRoute ? project?.Name : undefined} path={path} title={ownRoute ? path.slice(11) : TITLES[page]}/>
     <Brand />
-    {!ownRoute && <button type="button" className="button secondary command-trigger" aria-label="Open command palette"
+    <button type="button" className="button secondary command-trigger" aria-label="Open command palette"
       aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
-      <Search /><span>Quick search</span><kbd aria-hidden="true">⌘ / Ctrl K</kbd>
-    </button>}
+      <Search /><span>Quick search</span><kbd aria-hidden="true">{shortcut}</kbd>
+    </button>
 
   </header>;
 
-  if (ownRoute) return <>{header}{children}</>;
-  return <>{header}{children}<main className="product-page" id="main-content" tabIndex={-1}>
+  const shell = (content?: React.ReactNode) => <ProjectNavigation.Provider value={{
+    id:project?.ID, options:projectOptions, select:onProjectChange, loading:loadingProjects, error:projectsError,
+    create:canCreate ? () => setModal("project") : undefined, refresh:loadProjects
+  }}>
+    <div className="product-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      {sidebar}
+      <div className="product-main">
+        {header}{children}{content}
+        {paletteOpen && <Palette open={paletteOpen} onClose={closePalette} source={paletteSource} />}
+        {ownRoute && modal === "project" && <Dialog type="project" close={leave(() => setModal(undefined))} submit={d => submit("project", d)}/>}
+      </div>
+    </div>
+  </ProjectNavigation.Provider>;
+  if (ownRoute) return shell();
+  return shell(<main className="product-page" id="main-content" tabIndex={-1}>
     {page === "overview" ? null : <div className="page-title">
       <div><h1>{TITLES[page]}</h1><p>{SUBTITLES[page]}</p></div>
       {titleAction}
     </div>}
 
-    {showContext && <><div className="context-bar">
-      {/* The project is entered from the Projects page, not picked here: every
-          page below lives inside the selected project, the way secrets belong
-          to a project rather than floating beside it. */}
-      <div className="field field-grow">
-        <span><Folder aria-hidden="true" />Project</span>
-        {project
-          ? <><Select
-            ariaLabel="Project"
-            value={project.ID}
-            options={projectOptions}
-            onChange={onProjectChange}
-          />{project.Description && <span className="project-desc">{project.Description}</span>}</>
-          : <Link className="button secondary" href="/dashboard/projects">{loadingProjects ? "Loading…" : "Choose a project"}</Link>}
-      </div>
-      <div className="field field-grow">
-        <span><Layers aria-hidden="true" />Environment{env?.Production && <span className="badge prod">Production</span>}</span>
-        <Select
-          ariaLabel="Environment"
-          placeholder={contextLoading ? "Loading…" : envError ? "Couldn't load environments" : envs.length ? "Select an environment" : "No environments yet"}
-          value={env?.ID || ""}
-          options={envOptions}
-          onChange={onEnvChange}
-        />
-      </div>
-      <div className="context-actions">
-        <button className="button secondary" onClick={() => setModal("environment")} disabled={!project}><Plus />New environment</button>
-        {env && envs.length > 1 && <button className="icon-btn danger" title={`Delete ${env.Name}`} aria-label={`Delete environment ${env.Name}`} onClick={() => setDeletingEnv(env)}><Trash2 /></button>}
-      </div>
-    </div>
+    {showContext && project && project.Kind!=="local" && <><ScopeStrip name={project.Name} envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")} remove={item=>setDeletingEnv(item)}/>
     {envError && <StaleError title="Couldn't load environments" message={envError} stale={false} onRetry={() => void loadEnv()} />}
     </>}
 
     {inProject && project && <nav className="project-tabs" aria-label="Project sections">
       <NavIndicator />
-      {PROJECT_TABS.map((t) => <Link key={t.path} href={t.path} className={page === t.page ? "active" : undefined} aria-current={page === t.page ? "page" : undefined}>{t.label}</Link>)}
+      {PROJECT_TABS.map((t) => <Link key={t.path} href={t.path} onNavigate={event => navigateWorkspace(t.path, event)} className={page === t.page ? "active" : undefined} aria-current={page === t.page ? "page" : undefined}>{t.label}</Link>)}
     </nav>}
 
     {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
 
-    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={overviewSecretCount} events={myOrg ? overviewEvents : []} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }} />}
+    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={count.data ?? null} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} countError={count.error} retryCount={count.retry} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets"); } }} />}
     {!inProject && page === "projects" && <>
       <div className="library-bar">
         <div className="library-heading">
-          <h2>Projects</h2>
+          <h2>Project library</h2>
           {!loadingProjects && !projectsError && <span className="library-count" role="status">
             {visibleProjects.length}<span> project{visibleProjects.length === 1 ? "" : "s"}</span>
           </span>}
@@ -1057,7 +1053,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
           <button className="icon-button" aria-label="List view" title="List view" aria-pressed={listView} onClick={() => setListView(true)}><List /></button>
         </div>
       </div>
-      {loadingProjects ? <PageLoader label="Loading projects" />
+      {loadingProjects ? <Skeleton rows={4}/>
         : visibleProjects.length ? <>{projectsError && <StaleError title="Couldn't load projects" message={projectsError} onRetry={() => void loadProjects()} />}<div className={listView ? "project-grid project-list" : "project-grid"}>
           {visibleProjects.map((p) => {
             const deletable = p.OrgID === myOrg;
@@ -1070,7 +1066,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
                   {p.ID === project?.ID && <span className="badge selected">Selected</span>}
                 </span>
                 <strong>{p.Name}</strong>
-                <span className="proj-desc">{p.Description || "No description yet"}</span>
+                <span className="proj-desc">{p.Description || (p.Kind==="local" ? "Local .env" : "Cloud project")}</span>
                 <span className="proj-meta"><Layers aria-hidden="true" />{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
               </button>
               {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
@@ -1082,6 +1078,9 @@ export default function Workspace({ name, instance = false, admin = false, navig
             action={projectsError ? <button className="button secondary" onClick={() => loadProjects()}><RefreshCw />Retry</button> : projectQuery ? <button className="button secondary" onClick={() => setProjectQuery("")}>Clear filter</button> : canCreate ? <button className="button primary" onClick={() => setModal("project")}><Plus />New project</button> : undefined} />}
     </>}
 
+    {inProject && !loadingProjects && projectsError ? <StaleError title="Couldn’t load projects" message={projectsError} stale={false} onRetry={loadProjects} />
+      : inProject && !loadingProjects && !project ? <Empty icon={<Folder/>} title="Select a project" text="Choose or create a project to continue." action={<Link className="button primary" href="/dashboard/projects">Projects</Link>}/>
+      : inProject && envError ? null : <>
     {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
     {page === "secrets" && env && project?.Kind !== "local" && !contextLoading && <SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />}
     {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
@@ -1090,7 +1089,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
       <div className="panel-head">
         <div className="panel-search"><Search /><input ref={filterInput} aria-keyshortcuts="/" placeholder="Filter keys   /" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter keys" type="search" onKeyDown={e => { if (e.key === "Escape") setQuery(""); }} /></div>
         <div className="panel-tools">
-          <span className="badge">Rev {snap.revision}</span>
+          {!loadingSecrets && !contextLoading && !secretsError && env && <span className="badge">Rev {snap.revision}</span>}
           <button className="button ghost" title={sort === "az" ? "Sorted A to Z" : "Sorted Z to A"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}><ArrowUpDown />{sort === "az" ? "A–Z" : "Z–A"}</button>
           {keys.length > 0 && <button className="button ghost" onClick={toggleAll}>{reveal.size === keys.length ? <EyeOff /> : <Eye />}{reveal.size === keys.length ? "Hide all" : "Show all"}</button>}
           <RefreshButton onClick={() => loadSecrets()} busy={loadingSecrets} />
@@ -1100,7 +1099,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
               end up pasted somewhere they don't belong. */}
           <button className="button secondary" title="Copy every secret as .env text" onClick={copyAll}
             disabled={contextLoading || loadingSecrets || !!secretsError || !secretCount}>
-            {copiedAll ? <Check /> : <ClipboardList />}Copy all
+            {copiedAll ? <><Check />Copied</> : <><ClipboardList />Copy all</>}
           </button>
           <div className="add-menu" ref={addMenuRef}>
             <button className="button accent" disabled={!project || !env} ref={addMenuTriggerRef}
@@ -1115,7 +1114,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
         </div>
       </div>
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
-      {contextLoading || loadingSecrets ? <PageLoader label="Loading secrets" /> : keys.length ? <div className="data-table secrets-table">
+      {contextLoading || loadingSecrets ? <Skeleton rows={4}/> : keys.length ? <div className="data-table secrets-table">
         <div className="thead"><span>Key</span><span>Value</span><span>Rotation</span><span /></div>
         {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onRotate={rotateNow} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
         {keys.length > visibleSecrets && <div className="trow show-more-row"><span>{keys.length - visibleSecrets} more key{keys.length - visibleSecrets === 1 ? "" : "s"}</span><span><button className="button secondary" onClick={() => setVisibleSecrets((n) => n + 100)}>Show more</button></span><span /><span /></div>}
@@ -1138,6 +1137,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
           action={envError ? <button className="button secondary" onClick={() => void loadEnv()}><RefreshCw />Retry</button> : project ? <button className="button primary" disabled={!env} onClick={() => setModal("secret")}><Plus />Add secret</button> : undefined} />}
     </section>}
 
+    {page === "sharing" && project && <AccessMatrix project={project.ID}/>}
     {page === "sharing" && (requestsError || requests.length > 0) && <section className="plain-section">
       <div className="panel-head"><h2>Access requests</h2></div>
       {requestsError && <StaleError title="Couldn't load access requests" message={requestsError} stale={requests.length > 0} onRetry={() => void loadRequests()} />}
@@ -1148,18 +1148,24 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </section>}
 
     {page === "sharing" && <section className="plain-section">
-      {contextLoading || loadingCollaborators ? <PageLoader label="Loading collaborators" /> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ? <div className="data-table access-table">
+      {contextLoading || loadingCollaborators ? <Skeleton rows={4}/> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ? <div className="data-table access-table">
         <div className="thead"><span>Collaborator</span><span>Role</span><span>Project access</span><span /></div>
         {collaborators.map((c) => <div className="trow" key={c.id}>
           <span>{c.email}</span>
-          <span className="perm-cell">
-            {PERM_ICON[c.permission]}{c.permission}
+          <span className="perm-cell">{PERM_ICON[c.permission]}{c.permission}</span>
+          <span className="access-cell">
+            <span className="val">{c.environment_id ? (envs.find((e) => e.ID === c.environment_id)?.Name ?? "One environment") : "All non-production"}</span>
+            <span className={`badge ${c.status === "active" ? "success" : "pending"}`}>
+              {{ active: "Active", pending: "Invited", disabled: "Disabled", expired: "Expired" }[c.status]}
+            </span>
             {c.status === "pending"
-              ? <span className="badge pending"><Clock />Pending{c.expires_at ? ` · expires ${new Date(c.expires_at).toLocaleDateString()}` : ""}</span>
-              : <span className="badge success">Active</span>}
+              ? <small>{c.access_minutes ? `${c.access_minutes} min after acceptance` : "No access expiry"}
+                  {c.expires_at && ` · Invite open until ${new Date(c.expires_at).toLocaleDateString()}`}</small>
+              : c.expires_at && <small>Deadline {new Date(c.expires_at).toLocaleString()}</small>}
           </span>
-          <span className="val">{c.environment_id ? (envs.find((e) => e.ID === c.environment_id)?.Name ?? "One environment") : "All environments"}</span>
           <div className="cell-actions">
+            {c.can_edit_access && <button type="button" className="icon-btn" title="Manage access"
+              aria-label={`Manage access for ${c.email}`} onClick={() => project && setEditingAccess({ projectId: project.ID, member: c })}><Pencil /></button>}
             <button className="icon-btn danger" title={c.status === "pending" ? "Cancel invitation" : "Remove access"} aria-label={c.status === "pending" ? `Cancel invitation to ${c.email}` : `Remove ${c.email}'s access`} onClick={() => revokeCollaborator(c)}><Trash2 /></button>
           </div>
         </div>)}
@@ -1170,7 +1176,7 @@ export default function Workspace({ name, instance = false, admin = false, navig
     </section>}
 
     {page === "activity" && <section className="panel">
-      {eventsPending ? <PageLoader label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+      {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
     </section>}
 
     {page === "insights" && <>
@@ -1187,25 +1193,11 @@ export default function Workspace({ name, instance = false, admin = false, navig
       </div>
       <section className="panel">
         <div className="panel-head"><h2>Recent changes</h2><Link className="button ghost" href="/dashboard/activity">Audit log<ArrowRight /></Link></div>
-        {eventsPending ? <PageLoader label="Loading activity" /> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+        {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
       </section>
     </>}
 
-    {page === "integrations" && <section className="panel">
-      <div className="panel-head"><h2>Integrations</h2><span className="badge">Coming soon</span></div>
-      <div className="integration-list">
-        <div className="integration-card">
-          <div className="proj-icon"><Layers /></div>
-          <div><strong>Cloudflare Workers</strong><p>Sync this environment straight to your Worker. Run it today from the CLI: <span className="val">envi workers push</span>.</p></div>
-          <span className="badge pending">Coming soon</span>
-        </div>
-        <div className="integration-card">
-          <div className="proj-icon"><UploadCloud /></div>
-          <div><strong>More destinations</strong><p>Vercel, Netlify, and GitHub Actions syncs are on the way. Until then, paste the whole environment with Copy all.</p></div>
-          <span className="badge pending">Coming soon</span>
-        </div>
-      </div>
-    </section>}
+    </>}
 
     {deleting && <ConfirmDelete title={`Delete ${deleting.Name}`} name={deleting.Name}
       warning="Its environments, secrets, history and collaborator access go with it. This can't be undone."
@@ -1213,13 +1205,29 @@ export default function Workspace({ name, instance = false, admin = false, navig
     {deletingEnv && <ConfirmDelete title={`Delete ${deletingEnv.Name}`} name={deletingEnv.Name}
       warning="Every secret in this environment, and its history, goes with it. Other environments in the project are untouched."
       close={leave(() => setDeletingEnv(undefined))} onDelete={() => deleteEnvironment(deletingEnv)} />}
-    {paletteOpen && <Palette open={paletteOpen} onClose={closePalette} source={paletteSource} />}
     {modal === "import" && <ImportDialog projectName={project?.Name || ""} initial={importPrefill}
       close={leave(() => { setImportPrefill(""); setModal(undefined); })} onImport={importValues} />}
     {modal === "secret" && <AddSecretsDialog existing={snap.values} envs={envs.map((e) => ({ id: e.ID, name: e.Name }))} envId={env?.ID}
       close={leave(() => setModal(undefined))} onSave={async (v, ids) => { await saveToEnvs(v, ids); leave(() => setModal(undefined))(); }} />}
-    {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d) => submit(modal, d)} />}
-  </main></>;
+    {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d, minutes) => submit(modal, d, minutes)} />}
+    {page === "sharing" && editingAccess && project?.ID === editingAccess.projectId && <Dialog
+      key={editingAccess.member.id} type="member" member={editingAccess.member}
+      close={leave(() => setEditingAccess(undefined))}
+      submit={async (data, minutes) => {
+        const enabled = data.member_enabled === "on";
+        const changedEnabled = enabled !== (editingAccess.member.status !== "disabled") ? enabled : undefined;
+        if (changedEnabled === undefined && minutes === undefined) {
+          leave(() => setEditingAccess(undefined))();
+          return;
+        }
+        await api(`/projects/${editingAccess.projectId}/collaborators/${editingAccess.member.id}`, {
+          method: "PATCH", body: JSON.stringify({ enabled: changedEnabled, expires_in_minutes: minutes }),
+        });
+        leave(() => setEditingAccess(undefined))();
+        notify("Collaborator access saved.");
+        loadCollaborators();
+      }} />}
+  </main>);
 }
 
 const MASKED_VALUE = "•".repeat(12);
@@ -1271,18 +1279,27 @@ const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, 
 });
 
 // RequestRow is one access request: who asked, for what, and the access to give them.
-function RequestRow({ request: r, decide }: { request: AccessRequest; decide: (r: AccessRequest, approve: boolean, permission?: string) => Promise<void> }) {
+function RequestRow({ request: r, decide }: {
+  request: AccessRequest;
+  decide: (r: AccessRequest, approve: boolean, permission?: string, minutes?: number | null) => Promise<void>;
+}) {
   const [permission, setPermission] = useState("read");
   const [busy, setBusy] = useState(false);
-  const act = async (approve: boolean) => { setBusy(true); await decide(r, approve, permission); setBusy(false); };
+  const act = async (approve: boolean, minutes?: number | null) => { setBusy(true); await decide(r, approve, permission, minutes); setBusy(false); };
   return <div className="trow">
     <span>{r.email}<small className="val"> · <time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString()}>{relativeTime(r.created_at)}</time></small></span>
     <span>{r.project_name}{r.environment_name ? ` · ${r.environment_name}` : ""}</span>
-    <div className="cell-actions request-actions">
-      <Select ariaLabel="Access to give" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read" }, { value: "write", label: "Write" }, { value: "manage", label: "Manage" }]} />
-      <button className="button secondary" disabled={busy} onClick={() => act(true)}><Check />Approve</button>
-      <button className="button secondary" disabled={busy} onClick={() => act(false)}>Decline</button>
-    </div>
+    <form className="request-access-form" onSubmit={(event) => {
+      event.preventDefault();
+      void act(true, accessMinutes(new FormData(event.currentTarget)));
+    }}>
+      <div className="cell-actions request-actions">
+        <Select ariaLabel="Access to give" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read" }, { value: "write", label: "Write" }, { value: "manage", label: "Manage" }]} />
+        <button className="button secondary" disabled={busy}><Check />Approve</button>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => act(false)}>Decline</button>
+      </div>
+      <details><summary>Expiry options</summary><AccessExpiry hint="The timer starts when you approve access." /></details>
+    </form>
   </div>;
 }
 
@@ -1304,7 +1321,7 @@ function Empty({ icon, title, text, action }: { icon: React.ReactNode; title: st
 // Placeholder rows shaped like the content they stand in for, so the page
 // reads as "arriving" rather than stalled, and nothing shifts when it lands.
 function Stat({ icon, label, value, loading, action }: { icon: React.ReactNode; label: string; value: React.ReactNode; loading: boolean; action?: React.ReactNode }) {
-  return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <PageLoader compact label={`Loading ${label}`} /> : <><strong>{value}</strong>{action}</>}</div>;
+  return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <Skeleton/> : <><strong>{value}</strong>{action}</>}</div>;
 }
 
 function Timeline({ events }: { events: Event[] }) {
@@ -1358,8 +1375,12 @@ const DIALOG_META: Record<string, { title: string; sub?: string }> = {
   project: { title: "New project" },
   share: { title: "Invite collaborator", sub: "They'll get an email with a link to accept. Separate several addresses with commas." },
   environment: { title: "New environment", sub: "A separate set of secrets in this project." },
+  member: { title: "Manage collaborator access" },
 };
-function Dialog({ type, close, submit }: { type: "project" | "share" | "environment"; close: () => void; submit: (d: Record<string, string>) => Promise<void> }) {
+function Dialog({ type, close, submit, member }: {
+  type: "project" | "share" | "environment" | "member"; close: () => void;
+  submit: (d: Record<string, string>, minutes?: number | null) => Promise<void>; member?: Collaborator;
+}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Controlled so the glass Select can mirror it into a hidden input, which
@@ -1376,16 +1397,24 @@ function Dialog({ type, close, submit }: { type: "project" | "share" | "environm
   return <div className="dialog-backdrop" onMouseDown={tryClose}>
     <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown} onMouseDown={(e) => e.stopPropagation()} onSubmit={async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault(); setBusy(true); setError("");
-      try { await submit(Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>); }
+      const form = new FormData(e.currentTarget);
+      try { await submit(Object.fromEntries(form.entries()) as Record<string, string>, accessMinutes(form)); }
       catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
       <header><h2 id={titleId}>{meta.title}</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       {meta.sub && <p className="dialog-sub">{meta.sub}</p>}
+      {member && <>
+        <p className="dialog-sub">{member.email} · {member.permission} access</p>
+        <AccessSwitch name="member_enabled" label="Access enabled" defaultChecked={member.status !== "disabled"}
+          hint="Turn off to pause all this collaborator’s grants in this project." />
+        <AccessExpiry expiresAt={member.expires_at ?? null} hint="The timer applies to this grant and starts when you save." />
+      </>}
       {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label><div className="field"><span>Project type</span><Select name="kind" ariaLabel="Project type" value={kind} onChange={setKind} options={[{ value: "cloud", label: "Cloud — secrets stored in Envi" }, { value: "local", label: "Local .env files — Envi stores only the encryption key" }]} /></div></>}
       {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
       {type === "share" && <><Field name="email" label="Emails" placeholder="teammate@company.com, other@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read — view and pull" }, { value: "write", label: "Write — push and change" }, { value: "manage", label: "Manage — invite and manage access" }]} /></div></>}
+      {type === "share" && <AccessExpiry hint="The timer starts when the invitation is accepted." />}
       {error && <p className="form-error">{error}</p>}
-      <button className="button primary" disabled={busy}>{busy && <span className="spinner" />}{busy ? "Saving..." : "Save"}</button>
+      <button className="button primary" disabled={busy}>{busy && <span className="spinner" />}{busy ? "Saving..." : type === "share" ? "Send invitation" : "Save"}</button>
     </form>
   </div>;
 }
@@ -1605,3 +1634,35 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
     </form>
   </div>;
 }
+
+function ScopeStrip({name,envs,env,contextLoading,envError,onEnvChange,create,remove}:{
+  name:string;envs:Env[];env?:Env;contextLoading:boolean;envError:string;
+  onEnvChange:(id:string)=>void;create:()=>void;remove:(env:Env)=>void;
+}) {
+  const envOptions = envs.map(e=>({value:e.ID,label:e.Name}));
+  return <div className="scope-strip">
+      <div className="scope-project"><Folder size={16}/><strong>{name}</strong></div>
+      <span className="scope-divider">/</span>
+      {envs.length>0 && envs.length<=4 ?
+        <div role="group" aria-label="Environment" className="env-choices">
+          {envs.map(e=><button type="button" key={e.ID} aria-pressed={env?.ID===e.ID}
+            disabled={contextLoading} onClick={()=>onEnvChange(e.ID)}>
+            {e.Name}{e.Production && <span className="prod-mark" aria-label="Production">Prod</span>}
+          </button>)}
+        </div> :
+        <Select ariaLabel="Environment" disabled={contextLoading || !envs.length}
+          placeholder={contextLoading ? "Loading…" : envError ? "Unavailable" : "No environments"}
+          value={env?.ID || ""} options={envOptions} onChange={onEnvChange}/>}
+      {envs.length>4 && env?.Production && <span className="prod-mark">Production</span>}
+      <div className="scope-actions">
+        <button className="button ghost" onClick={()=>create()}><Plus/>New environment</button>
+        {env && envs.length>1 && <button className="icon-btn danger" title={"Delete "+env.Name} aria-label={"Delete "+env.Name} onClick={()=>remove(env)}><Trash2/></button>}
+      </div>
+    </div>;
+}
+
+function Breadcrumb({name,project,path,title}:{name:string;project?:string;path:string;title:string}) {return <span className="topbar-workspace scope-path">
+      <Link href="/dashboard">{name}&rsquo;s workspace</Link>
+      {project && <><span>/</span><Link href="/dashboard/projects">{project}</Link></>}
+      {path!=="/dashboard" && <><span>/</span><b>{title}</b></>}
+    </span>;}

@@ -137,8 +137,23 @@ CREATE TABLE access_grants (
   environment_id  uuid REFERENCES environments(id) ON DELETE CASCADE,
   permission      text NOT NULL CHECK (permission IN ('read','write','manage')),
   created_at      timestamptz NOT NULL DEFAULT now(),
+  expires_at      timestamptz,
   UNIQUE (subject_user_id, project_id, environment_id, permission)
 );
+
+CREATE TABLE project_collaborator_pauses (
+  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  paused_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id)
+);
+
+CREATE VIEW active_access_grants AS
+SELECT g.* FROM access_grants g
+WHERE (g.expires_at IS NULL OR g.expires_at > statement_timestamp())
+  AND NOT EXISTS (
+    SELECT 1 FROM project_collaborator_pauses p WHERE p.project_id = g.project_id AND p.user_id = g.subject_user_id
+  );
 
 CREATE TABLE invitations (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -152,6 +167,7 @@ CREATE TABLE invitations (
   invited_by     uuid REFERENCES users(id) ON DELETE SET NULL,
   status         text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','expired','revoked')),
   expires_at     timestamptz NOT NULL,
+  access_minutes integer CHECK (access_minutes BETWEEN 1 AND 525600),
   created_at     timestamptz NOT NULL DEFAULT now(),
   CHECK (project_id IS NOT NULL OR org_id IS NOT NULL)
 );
@@ -784,3 +800,44 @@ CREATE TABLE agent_placeholders (
  UNIQUE(connection_id,environment_id,key_name)
 );
 CREATE INDEX IF NOT EXISTS agent_placeholders_env ON agent_placeholders(environment_id);
+CREATE TABLE vercel_installations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  installation_id text NOT NULL UNIQUE,
+  team_id text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE vercel_projects (
+  installation_id uuid NOT NULL REFERENCES vercel_installations(id) ON DELETE CASCADE,
+  remote_project_id text NOT NULL,
+  project_id uuid NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+  PRIMARY KEY (installation_id, remote_project_id)
+);
+
+CREATE TABLE vercel_environments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL REFERENCES vercel_projects(project_id) ON DELETE CASCADE,
+  environment_id uuid NOT NULL UNIQUE REFERENCES environments(id) ON DELETE CASCADE,
+  target text NOT NULL CHECK (target IN ('production', 'preview', 'development')),
+  enabled boolean NOT NULL DEFAULT false,
+  redeploy boolean NOT NULL DEFAULT false,
+  authorized_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  sealed_key bytea,
+  key_version integer,
+  encryption text,
+  applied_revision bigint NOT NULL DEFAULT -1,
+  synced_at timestamptz,
+  deployment_id text,
+  needs_redeploy boolean NOT NULL DEFAULT false,
+  error text,
+  UNIQUE (project_id, target)
+);
+
+CREATE TABLE vercel_variables (
+  mapping_id uuid NOT NULL REFERENCES vercel_environments(id) ON DELETE CASCADE,
+  key_name text NOT NULL,
+  remote_id text NOT NULL,
+  version_id uuid,
+  PRIMARY KEY (mapping_id, key_name)
+);

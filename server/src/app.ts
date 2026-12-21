@@ -1,3 +1,4 @@
+import * as vercel from "./routes/vercel";
 import * as connections from "./routes/connections";
 import * as agents from "./routes/agents";
 import { Hono } from "hono";
@@ -34,6 +35,8 @@ app.get("/instance", instance.about);
 
 app.get("/environments/:id/placeholders", signedIn, connections.pending);
 app.post("/environments/:id/placeholders", signedIn, connections.fill);
+app.get("/integrations/vercel", signedIn, vercel.dashboard);
+app.post("/integrations/vercel", signedIn, vercel.manage);
 app.get("/agents", signedIn, agents.dashboard);
 app.post("/agents", signedIn, agents.manage);
 app.post("/agent/:action", agents.invoke);
@@ -183,6 +186,7 @@ app.post("/projects/:id/invitations", signedIn, sharing.createInvitation);
 app.post("/invitations/accept", signedIn, sharing.acceptInvitation);
 app.get("/projects/:id/collaborators", signedIn, sharing.listCollaborators);
 app.post("/projects/:id/collaborators", signedIn, instance.grantAccess);
+app.patch("/projects/:id/collaborators/:grantID", signedIn, sharing.updateCollaborator);
 app.delete("/projects/:id/invitations/:invitationID", signedIn, sharing.revokeInvitation);
 app.delete("/projects/:id/collaborators/:grantID", signedIn, sharing.removeCollaborator);
 app.post("/projects/:id/access-requests", signedIn, sharing.requestAccess);

@@ -3,7 +3,8 @@
 
 import type { Deps } from "../deps";
 import { Forbidden, Invalid, NotFound, RateLimited } from "../errors";
-import { canManage } from "./projects";
+import { canManage } from "./invitations";
+import { validAccessMinutes } from "./access";
 import type { FileUser, Role, Users } from "./instance";
 import { provision } from "./workspace";
 
@@ -131,17 +132,20 @@ export async function changeOwnPassword(deps: Deps, userId: string, current: str
 // It replaces whatever that user had on the same project and environment.
 export async function grantAccess(
   deps: Deps, actorId: string, projectId: string, userId: string, permission: string, envId: string,
+  accessMinutes: number | null = null,
 ): Promise<Grant> {
   if (!["read", "write", "manage"].includes(permission)) throw new Invalid(`permission must be "read", "write" or "manage"`);
+  if (!validAccessMinutes(accessMinutes)) throw new Invalid("access_minutes must be 1–525600 whole minutes or null");
   if (envId) {
     const env = await deps.db.one(`SELECT 1 FROM environments WHERE id::text = $1 AND project_id = $2`, [envId, projectId]);
     if (!env) throw new Invalid("that environment is not in this project");
   }
-  if (!(await canManage(deps.db, actorId, projectId, envId))) throw new Forbidden();
+  if (!(await canManage(deps.db, projectId, actorId, envId, true))) throw new Forbidden();
   const email = await emailOf(deps, userId).catch(() => "");
   if (!email || !(await usersOf(deps).find(email))) throw new Invalid("that person is not a user of this instance");
 
   return deps.db.transaction(async (tx) => {
+    if (!(await canManage(tx, projectId, actorId, envId, true))) throw new Forbidden();
     if (envId) {
       const env = await tx.one(`SELECT 1 FROM environments WHERE id::text = $1 AND project_id = $2`, [envId, projectId]);
       if (!env) throw new Invalid("that environment is not in this project");
@@ -153,13 +157,13 @@ export async function grantAccess(
     );
     const row = await tx.one(
       `WITH g AS (
-         INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission)
-         VALUES ($1, $2, NULLIF($3, '')::uuid, $4) RETURNING *
+         INSERT INTO access_grants (subject_user_id, project_id, environment_id, permission, expires_at)
+         VALUES ($1, $2, NULLIF($3, '')::uuid, $4, statement_timestamp() + make_interval(mins => $5::integer)) RETURNING *
        )
        SELECT g.id, g.project_id, p.name AS project_name, g.permission,
               COALESCE(g.environment_id::text, '') AS environment_id, COALESCE(e.name, '') AS environment_name
          FROM g JOIN projects p ON p.id = g.project_id LEFT JOIN environments e ON e.id = g.environment_id`,
-      [userId, projectId, envId, permission],
+      [userId, projectId, envId, permission, accessMinutes],
     );
     return row as Grant;
   });

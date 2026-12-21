@@ -11,6 +11,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-21",
+    title: "Review agent requests from your dashboard",
+    summary: "See pending requests on Overview, compare agent permissions in Access and review activity by agent.",
+    changes: ["Enter email and authenticator codes in a focused six-digit dialog.", "Connect Vercel projects and configure sync per environment.", "Set access deadlines and pause collaborators or agents.", "Switch dashboard views faster and load workspace counts in one request.", "Simplified the Vercel card to a single Connect action.", "Scan agent names and last use in a borderless roster with clearer typography.", "Open an environment directly from Overview or switch environments in one click.", "Switch projects from the sidebar.", "Retry failed project loads without seeing an empty workspace.", "Review the target environment and secret before approving a request."],
+  },
+  {
+    date: "2026-12-21",
+    title: "Time-limited access for collaborators and agents",
+    summary: "Give people and agents an optional access deadline, or pause and restore their access manually.",
+    changes: ["Choose 30 minutes, 40 minutes, 1 hour, or a custom duration. Collaborator invitation timers start on acceptance."],
+  },
+  {
+    date: "2026-12-21",
+    title: "Push secrets from the CLI to Vercel",
+    summary: "Use envi vercel push with your existing Vercel CLI login and linked project.",
+    changes: ["Choose the Vercel environment explicitly and preview which variable names would be sent."],
+  },
+  {
+    date: "2026-12-20",
+    title: "Vercel project and environment sync",
+    summary: "Connect selected Vercel projects, import them into Envi, and enable sync for each environment.",
+    changes: ["Vercel can redeploy a linked target after its managed variables change."],
+  },
+  {
     date: "2026-12-20",
     title: "Envi support page",
     summary: "Find documentation, report problems and get directions for private support.",

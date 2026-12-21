@@ -7,6 +7,7 @@ import { fail, whoOf, throttled, param, type Ctx } from "../http";
 import { cipherFor, openDataKey, secretBound } from "../services/keys";
 import { writeVersion, checkSecretMap } from "../services/secrets";
 import type { Queryable } from "../db";
+import { validAccessMinutes } from "../services/access";
 
 const permissions = [
   "discover",
@@ -44,46 +45,45 @@ const adminOrgs =
 export async function dashboard(c: Ctx) {
   c.header("Cache-Control", "no-store");
   if (c.get("userPermission")) return denied(c);
-  const db = c.env.deps.db,
-    u = [c.get("userId")];
-  const list = (sql: string) => db.query(sql, u);
-  const orgs = await list(
-    `SELECT id,name FROM organizations WHERE id IN (${adminOrgs})`,
-  );
-  const agents = await list(
-    `SELECT id,org_id,name,state,NULLIF(expires_at,'infinity') AS expires_at,last_used_at FROM agents WHERE org_id IN (${adminOrgs}) ORDER BY name`,
-  );
-  const roles = await list(
-    `SELECT * FROM agent_roles WHERE org_id IN (${adminOrgs})`,
-  );
-  const environments = await list(
-    `SELECT e.id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (${adminOrgs}) ORDER BY p.name,e.name`,
-  );
-  const owned = `SELECT id FROM agents WHERE org_id IN (${adminOrgs})`;
-  const grants = await list(
-    `SELECT id,agent_id,environment_id,secret_name,role_id,repository,approval FROM agent_grants WHERE agent_id IN (${owned})`,
-  );
-  const requests = await list(
-    `SELECT id,agent_id,grant_id,action,reason,expires_at FROM agent_requests WHERE agent_id IN (${owned}) AND status='pending' AND expires_at>now()`,
-  );
-  const events = await list(
-    `SELECT * FROM agent_events WHERE agent_id IN (${owned}) ORDER BY created_at DESC LIMIT 100`,
+  // A single statement keeps permissions and pending decisions on the same snapshot.
+  const dashboard = await c.env.deps.db.one(
+    `WITH managed AS (${adminOrgs}),
+          owned AS (SELECT id FROM agents WHERE org_id IN (SELECT org_id FROM managed))
+    SELECT
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT id,name FROM organizations WHERE id IN (SELECT org_id FROM managed)
+      ) entry), '[]') AS orgs,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT id,org_id,name,state,NULLIF(expires_at,'infinity') AS expires_at,last_used_at,
+            CASE WHEN state='active' AND expires_at<=statement_timestamp() THEN 'expired' ELSE state END AS access_status
+       FROM agents WHERE org_id IN (SELECT org_id FROM managed) ORDER BY name
+      ) entry), '[]') AS agents,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT * FROM agent_roles WHERE org_id IN (SELECT org_id FROM managed)
+      ) entry), '[]') AS roles,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT e.id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
+      ) entry), '[]') AS environments,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT id,agent_id,environment_id,secret_name,role_id,repository,approval FROM agent_grants WHERE agent_id IN (SELECT id FROM owned)
+      ) entry), '[]') AS grants,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT id,agent_id,grant_id,action,reason,expires_at FROM agent_requests WHERE agent_id IN (SELECT id FROM owned) AND status='pending' AND expires_at>now()
+      ) entry), '[]') AS requests,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT * FROM agent_events WHERE agent_id IN (SELECT id FROM owned) ORDER BY created_at DESC LIMIT 100
+      ) entry), '[]') AS events,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT id,name,org_id FROM projects WHERE org_id IN (SELECT org_id FROM managed) AND kind='cloud'
+      ) entry), '[]') AS projects,
+      COALESCE((SELECT json_agg(entry) FROM (
+        SELECT ac.*, (SELECT h.environment_id FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id)) ORDER BY h.optional,(s.id IS NULL) DESC,h.created_at LIMIT 1) pending_env, (SELECT count(*) FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND NOT h.optional AND s.id IS NULL)::int missing FROM agent_connections ac WHERE ac.agent_id IN (SELECT id FROM owned)
+      ) entry), '[]') AS connections`,
+    [c.get("userId")],
   );
   return c.json({
-    projects: await list(
-      `SELECT id,name,org_id FROM projects WHERE org_id IN (${adminOrgs}) AND kind='cloud'`,
-    ),
-    connections: await list(
-      `SELECT ac.*, (SELECT h.environment_id FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id)) ORDER BY h.optional,(s.id IS NULL) DESC,h.created_at LIMIT 1) pending_env, (SELECT count(*) FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND NOT h.optional AND s.id IS NULL)::int missing FROM agent_connections ac WHERE ac.agent_id IN (${owned})`,
-    ),
+    ...dashboard,
     endpoints: c.env.deps.config.agentEndpoints ?? [],
-    orgs,
-    agents,
-    roles,
-    environments,
-    grants,
-    requests,
-    events,
     permissions,
   });
 }
@@ -174,14 +174,15 @@ export async function manage(c: Ctx) {
       }
       if (action === "create" || action === "rotate") {
         const key = "envi_agent_" + randomToken();
-        const days = b.days ?? 30;
-        if (days !== "never" && (!Number.isInteger(days) || days < 1 || days > 365))
-          return invalid(c);
+        const days = b.days;
+        if (days !== undefined && days !== "never" && (!Number.isInteger(days) || days < 1 || days > 365)) return invalid(c);
+        if (b.expires_in_minutes !== undefined && !validAccessMinutes(b.expires_in_minutes)) return invalid(c);
+        const minutes = b.expires_in_minutes !== undefined ? b.expires_in_minutes : typeof days === "number" ? days * 1440 : null;
         const args = [
           org,
           await hashToken(key),
           Buffer.from(publicKeyOf(privateKey(key))),
-          days === "never" ? null : days,
+          minutes,
         ];
         let row;
         if (action === "create") {
@@ -202,7 +203,7 @@ export async function manage(c: Ctx) {
             if (allowed.length !== projects.length) return invalid(c);
           }
           row = await tx.one(
-            "INSERT INTO agents(org_id,key_hash,public_key,expires_at,name) VALUES($1,$2,$3,COALESCE(now()+$4::integer*interval '1 day','infinity'::timestamptz),$5) RETURNING id",
+            "INSERT INTO agents(org_id,key_hash,public_key,expires_at,name) VALUES($1,$2,$3,COALESCE(statement_timestamp()+make_interval(mins => $4::integer),'infinity'::timestamptz),$5) RETURNING id",
             [...args, name],
           );
           for (const project of projects) {
@@ -215,8 +216,8 @@ export async function manage(c: Ctx) {
         } else {
           if (!uuid(b.agent)) return invalid(c);
           row = await tx.one(
-            "UPDATE agents SET key_hash=$2,public_key=$3,expires_at=COALESCE(now()+$4::integer*interval '1 day','infinity'::timestamptz) WHERE org_id=$1 AND id=$5 AND state!='revoked' RETURNING id",
-            [...args, b.agent],
+            "UPDATE agents SET key_hash=$2,public_key=$3,expires_at=CASE WHEN $6::boolean THEN COALESCE(statement_timestamp()+make_interval(mins => $4::integer),'infinity'::timestamptz) ELSE expires_at END WHERE org_id=$1 AND id=$5 AND state!='revoked' RETURNING id",
+            [...args, b.agent, b.expires_in_minutes !== undefined || days !== undefined],
           );
           if (!row) return denied(c);
           await tx.exec("DELETE FROM agent_connections WHERE agent_id=$1", [
@@ -240,7 +241,15 @@ export async function manage(c: Ctx) {
       let target = "identity";
       if (action === "edit_agent") {
         if (!label(name)) return invalid(c);
-        await tx.exec("UPDATE agents SET name=$2 WHERE id=$1", [id, name]);
+        if (b.expires_in_minutes === undefined) {
+          await tx.exec("UPDATE agents SET name=$2 WHERE id=$1", [id, name]);
+        } else {
+          if (agent.state === "revoked" || !validAccessMinutes(b.expires_in_minutes)) return invalid(c);
+          await tx.exec(
+            "UPDATE agents SET name=$2,expires_at=COALESCE(statement_timestamp()+make_interval(mins => $3::integer),'infinity'::timestamptz) WHERE id=$1",
+            [id, name, b.expires_in_minutes],
+          );
+        }
       } else if (action === "delete_agent") {
         await tx.exec("DELETE FROM agents WHERE id=$1", [id]);
         return c.json({ ok: true });
@@ -482,7 +491,7 @@ export async function invoke(c: Ctx) {
   try {
     return await deps.db.transaction(async (tx) => {
       const a = await tx.one(
-        "UPDATE agents SET last_used_at=now() WHERE key_hash=$1 AND state='active' AND expires_at>now() RETURNING id,name,org_id,NULLIF(expires_at,'infinity') AS expires_at",
+        "UPDATE agents SET last_used_at=statement_timestamp() WHERE key_hash=$1 AND state='active' AND expires_at>clock_timestamp() RETURNING id,name,org_id,NULLIF(expires_at,'infinity') AS expires_at",
         [await hashToken(key)],
       );
       if (!a) return denied(c);
