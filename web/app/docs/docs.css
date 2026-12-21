@@ -513,7 +513,7 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
 .doc-hero-terminal-bar span { width: 10px; height: 10px; border-radius: 50%; background: #333; }
 .doc-hero-terminal-bar span:first-child { background: var(--accent); }
 .doc-hero-terminal-bar em { margin-left: 8px; font-style: normal; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #737373; }
-.doc-hero-terminal pre {
+.doc-hero-code { white-space: pre;
   margin: 0; padding: 18px; border: 0; border-radius: 0; background: transparent;
   color: #e5e5e5; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: 12.5px; line-height: 1.75; overflow-x: auto;
@@ -542,3 +542,5 @@ html[data-theme=dark] .doc-body pre { background: #0a0a0a; }
   .docs-sidebar { top: 105px; max-height: calc(100dvh - 105px); }
   .doc-cards { grid-template-columns: minmax(0, 1fr); }
 }
+
+.doc-body a.button, .doc-body a.button:hover { text-decoration: none; }

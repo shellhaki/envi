@@ -157,7 +157,7 @@ export function DocsHero() {
     <section className="doc-hero">
       <div className="doc-hero-copy">
         <p className="doc-hero-eyebrow"><span className="doc-hero-dots" aria-hidden="true"><i /><i /><i /></span> Envi documentation</p>
-        <h2 className="doc-hero-title">Secrets your app can read.<br />Nobody else can.</h2>
+        <p className="doc-hero-title">Secrets your app can read.<br />Nobody else can.</p>
         <p className="doc-hero-sub">
           Encrypted <code>.env</code> values, scoped access and an audit trail — from your
           terminal or the dashboard, into a running process without a file on disk.
@@ -169,11 +169,11 @@ export function DocsHero() {
       </div>
       <div className="doc-hero-terminal" aria-label="Example envi commands">
         <div className="doc-hero-terminal-bar"><span /><span /><span /><em>terminal</em></div>
-        <pre>{`$ envi push .env
+        <div className="doc-hero-code">{`$ envi push .env
   ✓ 14 secrets encrypted · production
 
 $ envi run -- npm start
-  ✓ injected into process · nothing on disk`}</pre>
+  ✓ injected into process · nothing on disk`}</div>
       </div>
     </section>
   );
