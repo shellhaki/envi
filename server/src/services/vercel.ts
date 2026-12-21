@@ -23,14 +23,24 @@ export const vercelRedirect = (config: Config) => config.vercel?.redirectUrl || 
 
 export class VercelError extends Error {}
 
+class RemoteChange extends VercelError {
+  constructor(readonly key: string) {
+    super(key + " changed in Vercel. Review it before resuming sync.");
+  }
+}
+
 async function request(path: string, init: RequestInit) {
   let response: Response;
   try {
     response = await fetch("https://api.vercel.com" + path, {
-      ...init, redirect: "error", signal: AbortSignal.timeout(12_000),
+      // Workers supports manual redirect handling. Reject 3xx below without forwarding credentials.
+      ...init, redirect: "manual", signal: AbortSignal.timeout(12_000),
     });
   } catch {
     throw new VercelError("Vercel could not be reached. Check the connection and retry.");
+  }
+  if (response.status >= 300 && response.status < 400) {
+    throw new VercelError("Vercel returned an unexpected redirect. The request was stopped.");
   }
   if (!response.ok) throw new VercelError(`Vercel returned HTTP ${response.status}. Check the integration scopes and project access.`);
   const body = await response.text();
@@ -75,8 +85,11 @@ export async function vercelClient(settings: Settings, installation: string, tea
   };
 }
 
-export async function selectedVercelProjects(call: Awaited<ReturnType<typeof vercelClient>>, installation: string) {
-  const configuration = await call("/v1/integrations/configuration/" + installation);
+export async function selectedVercelProjects(call: Awaited<ReturnType<typeof vercelClient>>, installation: string, slug: string | null, teamId: string) {
+  const configuration = await call("/v1/integrations/configuration/" + installation, "GET", undefined, slug ? { slug } : { teamId });
+  if (configuration?.ownerId !== teamId) {
+    throw new VercelError("The installation does not match the selected Vercel team. Check the team slug and reconnect.");
+  }
   const projects = configuration?.projects;
   if (configuration?.projectSelection !== "selected" || !Array.isArray(projects) ||
       !projects.length || projects.length > 100 || !projects.every(id => typeof id === "string" && /^prj_[a-zA-Z0-9]+$/.test(id))) {
@@ -105,15 +118,22 @@ export async function syncVercelEnvironments(deps: Deps) {
         FROM vercel_environments ve JOIN environments e ON e.id=ve.environment_id
         JOIN vercel_projects vp ON vp.project_id=ve.project_id
         JOIN vercel_installations vi ON vi.id=vp.installation_id
-        WHERE ve.enabled AND ve.error IS NULL AND ve.applied_revision < e.revision
-        ORDER BY ve.synced_at NULLS FIRST LIMIT 1 FOR UPDATE OF ve SKIP LOCKED`);
+        WHERE ve.enabled AND ve.error IS NULL AND (ve.applied_revision < e.revision OR ve.checked_at IS NULL OR ve.checked_at < now()-interval '15 minutes')
+        ORDER BY (ve.applied_revision < e.revision) DESC,ve.checked_at NULLS FIRST LIMIT 1 FOR UPDATE OF ve SKIP LOCKED`);
       if (!job) return false;
       try {
-        await syncEnvironment(deps, tx, settings, job);
+        const changes = await syncEnvironment(deps, tx, settings, job);
+        if (job.applied_revision !== job.revision || changes) {
+          await tx.exec("INSERT INTO vercel_sync_runs(mapping_id,result,detail) VALUES($1,'Synced',$2)",
+            [job.id, changes + (changes === 1 ? " change" : " changes") + (job.redeploy && (job.needs_redeploy || changes) ? " · Redeploy requested" : "")]);
+        }
       } catch (error) {
         const message = error instanceof VercelError ? error.message : "Sync could not finish. Check access and retry.";
-        await tx.exec("UPDATE vercel_environments SET error=$2 WHERE id=$1", [job.id, message]);
+        await tx.exec("UPDATE vercel_environments SET error=$2,checked_at=now(),conflict_key=$3 WHERE id=$1", [job.id, message,error instanceof RemoteChange ? error.key : null]);
+        await tx.exec("INSERT INTO vercel_sync_runs(mapping_id,result,detail) VALUES($1,'Stopped',$2)", [job.id,message]);
       }
+      await tx.exec(`DELETE FROM vercel_sync_runs WHERE id IN (
+        SELECT id FROM vercel_sync_runs WHERE mapping_id=$1 ORDER BY occurred_at DESC OFFSET 30)`, [job.id]);
       return true;
     });
     if (!worked) break;
@@ -139,55 +159,85 @@ async function syncEnvironment(deps: Deps, tx: Queryable, settings: Settings, jo
   const list = await call("/v9" + path);
   if (!Array.isArray(list?.envs)) throw new VercelError("Vercel did not return a variable inventory.");
   const label = "Managed by Envi " + job.id;
+  const byName = new Map(managed.map(row => [row.key_name, row]));
   const remote = (name: string) => list.envs.find((item: Row) => item.key === name &&
-    item.comment === label && !item.gitBranch && !item.customEnvironmentIds?.length &&
+    (byName.get(name)?.imported ? byName.get(name)?.remote_id === item.id : item.comment === label) && !item.gitBranch && !item.customEnvironmentIds?.length &&
     Array.isArray(item.target) && item.target.length === 1 && item.target[0] === job.target);
   const remotePath = (id: unknown) => {
     if (typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new VercelError("Vercel returned an invalid variable ID.");
     return "/v9" + path + "/" + id;
   };
 
-  let changed = !!job.needs_redeploy;
+  // Preflight the whole target before mutating anything. A renamed, removed or
+  // externally edited variable needs human review even when Envi hasn't changed.
+  for (const previous of managed) {
+    const item = remote(previous.key_name);
+    if (!item || item.id !== previous.remote_id) {
+      if (list.envs.some((v: Row) => v.id === previous.remote_id)) {
+        throw new VercelError(previous.key_name + " changed scope in Vercel. Restore its original name and target before retrying.");
+      }
+      throw new RemoteChange(previous.key_name);
+    }
+    if (previous.remote_updated != null && String(item.updatedAt) !== previous.remote_updated) {
+      throw new RemoteChange(previous.key_name);
+    }
+    if (previous.remote_updated == null && item.updatedAt != null) {
+      await tx.exec("UPDATE vercel_variables SET remote_updated=$3 WHERE mapping_id=$1 AND key_name=$2", [job.id,item.key,item.updatedAt]);
+    }
+  }
+  for (const entry of secrets) {
+    if ((!byName.has(entry.key_name) || !remote(entry.key_name)) && list.envs.some((v: Row) => v.key === entry.key_name && !v.gitBranch && v.target?.includes(job.target))) {
+      throw new VercelError(entry.key_name + " already exists in Vercel. Rename one of the keys before retrying.");
+    }
+  }
+  let changes = 0;
   const markChanged = () => tx.exec("UPDATE vercel_environments SET needs_redeploy=true WHERE id=$1", [job.id]);
   for (const entry of secrets) {
     const previous = managed.find(item => item.key_name === entry.key_name);
     const variable = remote(entry.key_name);
     if (variable && previous?.remote_id === variable.id && previous?.version_id === entry.id) continue;
     const value = await cipher.open(entry.ciphertext, secretBound(job.environment_id, entry.key_name));
-    let remoteId;
+    let remoteId, updated;
     if (variable) {
-      await call(remotePath(variable.id), "PATCH", { value });
+      const patched = await call(remotePath(variable.id), "PATCH", { value });
+      updated = patched?.updatedAt;
       remoteId = variable.id;
     } else {
       const created = await call("/v10" + path, "POST", {
         key: entry.key_name, value, type: "sensitive", target: [job.target], comment: label,
       });
       remoteId = created?.created?.id ?? created?.id;
+      updated = created?.created?.updatedAt ?? created?.updatedAt;
       remotePath(remoteId);
     }
-    await tx.exec(`INSERT INTO vercel_variables(mapping_id,key_name,remote_id,version_id) VALUES($1,$2,$3,$4)
-        ON CONFLICT(mapping_id,key_name) DO UPDATE SET remote_id=excluded.remote_id,version_id=excluded.version_id`,
-      [job.id, entry.key_name, remoteId, entry.id]);
-    changed = true;
+    if (updated == null) {
+      const after = await call("/v9" + path);
+      updated = after?.envs?.find((v: Row) => v.id === remoteId)?.updatedAt;
+    }
+    await tx.exec(`INSERT INTO vercel_variables(mapping_id,key_name,remote_id,version_id,remote_updated) VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT(mapping_id,key_name) DO UPDATE SET remote_id=excluded.remote_id,version_id=excluded.version_id,remote_updated=excluded.remote_updated`,
+      [job.id, entry.key_name, remoteId, entry.id, updated ?? null]);
+    changes++;
     await markChanged();
   }
-  // Include remote variables from interrupted prior runs. The mapping marker
-  // and exact environment are both required before touching any remote row.
-  const knownNames = new Set<string>([...managed.map(v => v.key_name), ...list.envs.map((v: Row) => v.key)]);
+  // Only delete variables tracked by this mapping. A remote comment alone is insufficient.
+  const knownNames = new Set<string>(managed.map(v => v.key_name));
   for (const name of knownNames) {
     if (secrets.some(entry => entry.key_name === name)) continue;
     const variable = remote(name);
     if (variable) {
       await call(remotePath(variable.id), "DELETE");
-      changed = true;
+      changes++;
       await markChanged();
     }
     await tx.exec("DELETE FROM vercel_variables WHERE mapping_id=$1 AND key_name=$2", [job.id, name]);
   }
-  await tx.exec("UPDATE vercel_environments SET applied_revision=$2,synced_at=now(),needs_redeploy=false WHERE id=$1", [job.id, job.revision]);
-  if (job.redeploy && changed && job.target !== "development") {
+  if (job.redeploy && (changes || job.needs_redeploy) && job.target !== "development") {
     await redeployVercel(tx, call, job);
   }
+  await tx.exec(`UPDATE vercel_environments SET applied_revision=$2,checked_at=now(),needs_redeploy=false,
+    synced_at=CASE WHEN applied_revision<>$2 OR $3 THEN now() ELSE synced_at END WHERE id=$1`, [job.id,job.revision,changes>0]);
+  return changes;
 }
 
 async function redeployVercel(tx: Queryable, call: Awaited<ReturnType<typeof vercelClient>>, job: Row) {

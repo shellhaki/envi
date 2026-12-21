@@ -1073,13 +1073,12 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   position: absolute; z-index: 70; top: calc(100% + 6px); left: 0; width: 100%;
   max-height: 268px; overflow-y: auto; padding: 5px;
   border: 1px solid var(--glass-line); border-radius: var(--r-lg);
-  background: var(--glass);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: var(--surface);
+  overscroll-behavior: contain;
   box-shadow: inset 0 1px 0 var(--glass-sheen), var(--shadow-lg);
   animation: select-in .16s ease;
 }
-@keyframes select-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes select-in { from { transform: translateY(-4px); } }
 .select-option {
   width: 100%; min-height: 34px; padding: 0 10px; display: flex; align-items: center; gap: 8px;
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2);

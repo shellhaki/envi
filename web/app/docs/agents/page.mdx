@@ -1,4 +1,6 @@
-Create an agent in **Dashboard → Agents** as an owner or administrator. Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
+As an owner or administrator, open **Dashboard → Agents → New agent**. Name the agent and choose its projects and permissions in the dialog. You can also connect projects later. Select **Create agent** and copy the key before choosing **Done**.
+
+Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
 
 Turn on **Access expiry** to set a deadline for new MCP requests. Choose 30 minutes, 40 minutes, 1 hour, or a custom duration in minutes. To extend or clear the deadline, use **Edit**. **Suspend** pauses access immediately, and **Resume** restores it while the deadline is still valid.
 
@@ -23,6 +25,8 @@ If `mcp.update_available` is true, update the CLI or run `make dev-cli` for a lo
 ## Set up an application
 
 In Agents, choose the project under Project connections. Enable environment creation and optionally production access. An agent can now create environments and request names in the normal Secrets tab without receiving existing values. A placeholder is a request and never appears as a blank value in a snapshot or export.
+
+Open **Secrets** and choose the environment the agent requested. Expand **Setup guide** to see what a key is for and where to get it when the agent provided instructions. You can leave **Optional** requests unfilled. Enter values and choose **Save selected** to handle several requests together. Switch environments to review the next set.
 
 For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment and fill each request. Use `envi_expected` to list names the agent has already requested, including unfilled names and setup notes. An empty inventory means the agent has yet to declare names for that environment. For a new app, derive them from its configuration. Filled requests show the current version author ID, set time, and rotation information when available. Envi has no general per-secret expiry field.
 

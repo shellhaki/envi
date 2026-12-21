@@ -9,6 +9,10 @@ const invalid = (c: Ctx) =>
   fail(c, 400, "invalid", "Check the project, environment and secret names");
 const denied = (c: Ctx) => fail(c, 403, "forbidden", "Connection unavailable");
 const id = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+// During a rolling upgrade, pre-038 placeholders are required and pre-039
+// rows have no guide. Read only those two attributes from the record.
+export const optionalField = "COALESCE((to_jsonb(h)->>'optional')::boolean, false)";
+const guideField = "COALESCE(to_jsonb(h)->>'how_to_get', '')";
 const scope = ` FROM agent_connections ac JOIN projects p ON p.id=ac.project_id JOIN agents a ON a.id=ac.agent_id AND a.org_id=p.org_id JOIN environments e ON e.project_id=p.id AND (NOT e.is_production OR ac.production) WHERE p.kind='cloud' AND a.state='active' AND a.expires_at>now()`;
 export async function connections(
   c: Ctx,
@@ -108,7 +112,7 @@ export async function connections(
     await audit(env);
   }
   const rows = await tx.query(
-    `SELECT h.key_name name,h.optional,h.description,h.how_to_get,
+    `SELECT h.key_name name,${optionalField} AS optional,h.description,${guideField} AS how_to_get,
             s.id IS NOT NULL filled,h.sealed_value,h.recipient,
             h.version_id=s.current_version_id current_version,
             v.created_at last_set_at,v.created_by last_set_by,s.rotated_at last_rotated_at,
@@ -171,11 +175,11 @@ export async function pending(c: Ctx) {
     return denied(c);
   }
   const rows = await deps.db.query(
-    `SELECT h.id,h.key_name,h.description,h.how_to_get,h.optional,a.name agent,ac.runtime AND h.recipient IS NOT NULL runtime,s.id IS NOT NULL filled,
+    `SELECT h.id,h.key_name,h.description,${guideField} AS how_to_get,${optionalField} AS optional,a.name agent,ac.runtime AND h.recipient IS NOT NULL runtime,s.id IS NOT NULL filled,
  coalesce(h.version_id=s.current_version_id AND h.sealed_value IS NOT NULL,false) authorized
  FROM agent_placeholders h JOIN agent_connections ac ON ac.id=h.connection_id JOIN agents a ON a.id=ac.agent_id JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
  LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
- WHERE e.id=$1 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) ORDER BY h.optional,h.created_at`,
+ WHERE e.id=$1 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) ORDER BY optional,h.created_at`,
     [env],
   );
   return c.json(rows);

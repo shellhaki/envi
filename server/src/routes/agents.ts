@@ -1,5 +1,5 @@
 import { agentInstructions } from "./agent-instructions";
-import { connections } from "./connections";
+import { connections, optionalField } from "./connections";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
 import { deriveKey, publicKeyOf, seal, open } from "../envelope";
@@ -77,7 +77,18 @@ export async function dashboard(c: Ctx) {
         SELECT id,name,org_id FROM projects WHERE org_id IN (SELECT org_id FROM managed) AND kind='cloud'
       ) entry), '[]') AS projects,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT ac.*, (SELECT h.environment_id FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id)) ORDER BY h.optional,(s.id IS NULL) DESC,h.created_at LIMIT 1) pending_env, (SELECT count(*) FROM agent_placeholders h LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL WHERE h.connection_id=ac.id AND (ac.production OR NOT EXISTS (SELECT 1 FROM environments e WHERE e.id=h.environment_id AND e.is_production)) AND NOT h.optional AND s.id IS NULL)::int missing FROM agent_connections ac WHERE ac.agent_id IN (SELECT id FROM owned)
+        SELECT ac.*, pending.pending_env, pending.missing
+          FROM agent_connections ac
+          CROSS JOIN LATERAL (
+            SELECT (array_agg(h.environment_id ORDER BY ${optionalField}, (s.id IS NULL) DESC, h.created_at))[1] AS pending_env,
+                   count(*) FILTER (WHERE s.id IS NULL AND NOT ${optionalField})::int AS missing
+              FROM agent_placeholders h
+              JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id
+              LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
+             WHERE h.connection_id=ac.id AND (ac.production OR NOT e.is_production)
+               AND (s.id IS NULL OR (ac.runtime AND h.recipient IS NOT NULL AND h.version_id IS DISTINCT FROM s.current_version_id))
+          ) pending
+         WHERE ac.agent_id IN (SELECT id FROM owned)
       ) entry), '[]') AS connections`,
     [c.get("userId")],
   );
@@ -671,7 +682,10 @@ export async function invoke(c: Ctx) {
         ? c.json(result)
         : fail(c, 502, "provider_error", "Workflow status unavailable");
     });
-  } catch {
+  } catch (error) {
+    if (action === "placeholders" && (error as { code?: string })?.code === "42703") {
+      return fail(c, 503, "migration_required", "Secret requests need database migrations 038 and 039. Ask the Envi administrator to apply them.");
+    }
     return fail(c, 409, "unavailable", "Check the grant and environment");
   }
 }

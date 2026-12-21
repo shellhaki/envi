@@ -2,15 +2,15 @@ The dashboard talks to the same API the CLI does — nothing you do here is a sp
 
 Sign in at your Envi instance's web address. On Envi Cloud you enter your email and type the one-time code it sends: no password to manage. "Continue with GitHub" signs you in through your GitHub account instead; Google sign-in is shown on the page and is coming soon. A self-hosted instance with a users file asks for the email and password your admin gave you instead. The panel beside the form has the command that installs the CLI, with a button to copy it.
 
-Forms in the dashboard (adding secrets, a new environment, a new project, an invitation) open as a panel that slides in from the right, with the button that saves at the bottom. Press Escape, click the dimmed page or use the close button to slide it away; a panel holding unsaved secrets asks before it throws them away.
+New agent, project and invitation forms open in centered dialogs. Secret entry and import open in a side panel.
 
 ## Overview
 
-Your workspace at a glance: total projects, total secrets across all of them, and when the workspace was last active — followed by recent activity and a compact list of your projects, each opening straight into its secrets. The full searchable project library (grid or list, with search and delete) lives on the Projects page.
+Check **Needs attention** for pending agent requests. Select **Review** to check the agent, secret, project and environment before deciding. Use the quick actions to create a project, add an agent or connect an integration.
 
 ## Choosing a project and environment
 
-Everything in the dashboard lives inside one project. The Projects page lists them all; picking one opens it straight onto its secrets. From then on a bar across the top shows which project you're in — with a Switch link back to the list — and, beside it, which of its environments you're looking at. Everything below — secrets, sharing, activity, the revision badge — follows that pair.
+Switch projects in the sidebar. Choose an environment above the secret list to see its values and [agent requests](/agents). Requests in other environments stay separate.
 
 Production environments carry a `PRODUCTION` badge next to the picker, so you know before you edit anything that you're in the one that matters.
 
@@ -55,6 +55,10 @@ The revision badge (`REV n`) in the toolbar matches what `envi diff` and `envi p
 A grid of every project you have access to. Each card shows the project's description and how many environments it holds. Selecting one opens it — you land on its secrets, with sharing and activity scoped to the same project. Each card also carries a delete button, which removes the project along with all of its environments and their secrets.
 
 Create a project from the **New project** button on Overview or on this page. A short description is optional — it says what the project is for, right on its card. When creating, choose the type: **Cloud** (secret values stored in Envi, encrypted) or **Local .env files** (Envi stores only the encryption key, and the CLI encrypts your `.env` files locally — see [Encrypted .env files](/cli)).
+
+## Vercel
+
+Connect a team in **Integrations → Deployment platforms**. Import projects, then choose which environments to sync. The [Vercel guide](/vercel) covers importing variables, redeploying, resolving conflicts and disconnecting.
 
 ## Access
 

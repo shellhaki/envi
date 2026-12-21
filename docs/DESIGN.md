@@ -115,6 +115,8 @@ only the furniture is Linear-style.
 
 ### Dialogs
 
+Use `FormDialog` for centered dashboard forms. Give the first field `data-initial-focus` and show validation errors inside the dialog. For a one-time key, require Done before dismissing it. Keep secret entry in the right-hand editor.
+
 Dialogs open as a sheet from the right edge (`.dialog-backdrop` > `.dialog`): full height, 480px wide,
 sliding in over 320ms with `cubic-bezier(.32, .72, 0, 1)`. On phones the sheet takes the full screen.
 Closing plays it backwards in 220ms: wrap every close handler in `leave()` from `web/lib/sheet.ts`, which slides

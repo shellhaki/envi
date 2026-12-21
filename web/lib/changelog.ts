@@ -12,6 +12,43 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-21",
+    version: "v1.12.0",
+    title: "Envi Agents and Vercel sync",
+    summary: "Let an agent request the keys your app needs, fill them in Envi and sync the environment to Vercel.",
+    changes: [
+      "Connect agents through MCP, review requests by environment and preview approved tasks.",
+      "Set access deadlines for agents and collaborators or suspend access manually.",
+      "Import selected Vercel projects and variables. Enable sync and optional redeploys per target.",
+      "Push once with `envi vercel push` using your existing Vercel CLI session.",
+      "Switch projects in the sidebar and review pending requests from Overview.",
+      "Refresh the pre-commit check with `envi hooks install` to inspect staged env files.",
+    ],
+  },
+  {
+    date: "2026-12-21",
+    title: "Vercel setup guide",
+    summary: "Open the guide from Integrations to connect a team, sync a Preview environment or push once from the CLI.",
+    changes: [],
+  },
+  {
+    date: "2026-12-21",
+    title: "Manage agents without leaving the roster",
+    summary: "Create and edit agents in centered dialogs while keeping your place on the Agents page.",
+    changes: ["Search projects when creating an agent.", "Review permissions and copy one-time keys in focused dialogs."],
+  },
+  {
+    date: "2026-12-21",
+    title: "Review Vercel changes by environment",
+    summary: "Choose a linked project, review missing variables and control sync for Development, Preview and Production separately.",
+    changes: [
+      "Paste a Vercel team URL or enter the slug. Add newly shared projects without reconnecting.",
+      "Select missing variables by name and import them without exposing values in the browser.",
+      "Check recent sync results and review changes made in Vercel before resuming sync.",
+      "Retry a failed redeploy without repeating successful variable updates.",
+    ],
+  },
+  {
+    date: "2026-12-21",
     title: "Review agent requests from your dashboard",
     summary: "See pending requests on Overview, compare agent permissions in Access and review activity by agent.",
     changes: ["Retry a temporary account error without repeating sign-in.", "Open forms in compact centered dialogs, with a full-height editor for secret entry and import.", "Enter email and authenticator codes in a focused six-digit dialog.", "Connect Vercel projects and configure sync per environment.", "Set access deadlines and pause collaborators or agents.", "Switch dashboard views faster and load workspace counts in one request.", "Simplified the Vercel card to a single Connect action.", "Scan agent names and last use in a borderless roster with clearer typography.", "Open an environment directly from Overview or switch environments in one click.", "Switch projects from the sidebar.", "Retry failed project loads without seeing an empty workspace.", "Review the target environment and secret before approving a request."],

@@ -1,0 +1,50 @@
+Connect a Vercel team to an Envi workspace, then choose which projects to import. **Sync starts off.** You can try Preview first and leave Production untouched.
+
+## Connect a team
+
+1. As a workspace owner or admin, open [Integrations](https://cloud.envisecrets.com/dashboard/integrations) and choose **Deployment platforms → Vercel**.
+2. Check the workspace. Paste your team dashboard URL, such as `https://vercel.com/acme`, or enter just the team slug, `acme`. Choose **Connect**.
+3. In Vercel, choose **Specific Projects** and grant access to the projects you want.
+4. Back in Envi, confirm the workspace and choose **Import selected projects**. Open **Projects** to see the imported projects with separate Development, Preview and Production environments.
+
+To add another project later, grant the integration access to it in Vercel, then choose **Add projects** in Envi.
+
+## Import existing variables
+
+Choose a linked project and a Vercel target. Check the Envi source environment first. **Change source** is available before import or sync if the project has another unlinked environment with the same production status.
+
+Choose **Import variables**. Select up to 25 missing keys and confirm. The picker shows names only. Envi reads the selected values on the server and stores them as encrypted versions. You can review the imported keys in **Secrets**.
+
+Envi skips keys already in that Envi environment, branch overrides, shared variables, integration-managed values and values Vercel won't return. [Vercel Secret variables](https://vercel.com/docs/environment-variables/sensitive-environment-variables) cannot be read back after saving. If a value is unavailable, get it from the original provider.
+
+## Sync from Envi to Vercel
+
+<Warning>
+  Sync applies to the entire source environment, including keys you add later. Deleting a managed key in Envi also deletes it in Vercel. This includes variables you imported.
+</Warning>
+
+1. Choose **Enable sync** and check the source and destination. For example, confirm that your waitlist project's preview environment points to **Preview**.
+2. For Preview or Production, optionally select **Redeploy**. The target needs an existing deployment to redeploy.
+3. Confirm the target. To verify the connection, save a harmless test variable such as `ENVI_SYNC_TEST` in the selected Envi environment. Open **Sync history** and check the variable name in Vercel.
+4. Remove the test variable in Envi and verify its removal in Vercel. With redeploy enabled, each change can trigger a deployment. Check the build result in Vercel.
+
+## Resolve a stopped sync
+
+- **Someone edited a variable in Vercel.** Choose **Check sync**. If Envi detects a conflict, review the key and target. Preserve any remote change you need before choosing **Use Envi version**. This can overwrite or delete the Vercel variable.
+- **A name already exists.** Envi stops before taking over an unrelated variable. Rename one of the keys, then choose **Retry sync**.
+- **Variables synced but redeploy failed.** Check Vercel Deployments first. If no deployment started, fix the reported issue and retry sync. Envi skips variable versions already applied.
+
+## Pause or disconnect
+
+Use **Sync settings → Pause sync** to stop updates for one target. **Manage connection → Disconnect team** stops sync for every project on that connection. Both sides keep their projects and values. Uninstall Envi in Vercel to revoke its access there.
+
+## Push once from the CLI
+
+For a one-time transfer, use a directory linked to an [Envi project](/quickstart). Run `vercel login` and `vercel link` if you haven't already. Preview the destination and key names, then repeat without `--dry-run` to send the values.
+
+```sh
+envi vercel push --env preview --only MAIL_API_KEY,MAIL_FROM --dry-run
+envi vercel push --env preview --only MAIL_API_KEY,MAIL_FROM
+```
+
+`--env` selects the Vercel destination. The linked Envi origin supplies the values unless you specify `--origin`. Use `--force` only to intentionally replace existing values. This command does not enable ongoing sync. See the [CLI reference](/cli).

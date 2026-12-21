@@ -325,6 +325,16 @@ If the working copy matches staged plaintext, you can approve encryption and res
 
 For an existing hook or shared hook manager, add `envi hooks check || exit 1` before the hook returns success. Keep Envi on Git's PATH. Linked worktrees share the repository hook. Use `envi hooks uninstall` to remove an Envi-managed hook.
 
+### `envi vercel push`
+
+Push once using your existing Vercel CLI login and linked project. See [Vercel](/vercel) for setup and automatic sync.
+
+```sh
+envi vercel push --env preview --only MAIL_API_KEY,MAIL_FROM --dry-run
+```
+
+Choose a destination with `--env development`, `--env preview` or `--env production`. Set the Envi source with `--origin`. Filter comma-separated names with `--only` or `--except`. Remove `--dry-run` to write. The default type is `secret`. Use `--type config` for non-sensitive configuration. `--force` allows overwrites and `--yes` skips production confirmation.
+
 ### `envi workers`
 
 Sends the environment's secrets to a Cloudflare Worker through your own signed-in wrangler. See [Cloudflare Workers](/cloudflare-workers) for the whole guide.

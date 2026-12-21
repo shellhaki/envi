@@ -65,15 +65,8 @@
 .sidebar-nav a, .sidebar-foot a, .sidebar-foot button { transition: none; }
 
 /* Select: the open ring snaps on instead of transitioning box-shadow
-   (border/background transitions on the trigger are unchanged). The menu
-   drops its 22px backdrop blur — resampled whenever the open menu or the
-   page under it moves — for the same --glass tint, and its list scroll
-   no longer chains to the page behind. */
+   (border/background transitions on the trigger are unchanged). */
 .select-trigger { transition: border-color .15s ease, background .15s ease; }
-.select-menu {
-  backdrop-filter: none; -webkit-backdrop-filter: none;
-  overscroll-behavior: contain;
-}
 /* No background/colour transition: the active row must land on the
    keypress frame while arrowing, not trail it by 100ms of paint. */
 .select-option { user-select: none; transition: none; }

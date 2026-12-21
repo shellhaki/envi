@@ -90,9 +90,6 @@
   border-radius: 10px;
   margin-top: 16px;
 }
-.page [role="status"] input {
-  margin: 12px 0;
-}
 .page details {
   border: 1px solid var(--line);
   background: var(--surface);
@@ -177,7 +174,7 @@
 
 .access { display: grid; gap: 8px; min-width: 0; }
 .access p { font-size: 13px; }
-.projectList { max-height: 320px; overflow-y: auto; }
+.projectList { max-height: min(29dvh, 270px); overflow-y: auto; overscroll-behavior: contain; }
 .projectChoice { border: 1px solid var(--line); border-radius: 10px; }
 .projectChoice + .projectChoice { margin-top: 6px; }
 .projectChoice > label { padding: 12px; cursor: pointer; }
@@ -207,12 +204,6 @@
 .setup pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; user-select: all; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.page .permissionForm {
-  background: var(--surface-2);
-  border-radius: 10px;
-  padding: 14px;
-  margin: 0;
-}
 .permissionForm p { font-size: 13px; }
 
 .agentActions {
@@ -266,10 +257,6 @@
 }
 .page .connectionHeading h2 { margin: 0; }
 .connectionHeading p { margin-top: 3px; }
-.page .connectDialog { width: min(460px, calc(100vw - 32px)); }
-.connectContent { padding: clamp(16px, 5vw, 24px); }
-.page .connectContent h2 { margin: 0 0 4px; font-size: 20px; }
-.connectContent form { gap: 16px; }
 .permissionList {
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -360,11 +347,6 @@
 }
 .connectionSecrets:hover { color: var(--text); text-decoration: underline; }
 .page .connectionSecrets svg { width: 14px; height: 14px; }
-.page .connectionCard .permissionForm {
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 12px 12px;
-  background: var(--surface);
-}
 @media (max-width: 600px) {
   .connectionFooter .connectionActions { flex: 1 1 100%; }
   .connectionActions button { flex: 1 1 auto; }
@@ -441,3 +423,27 @@
 }
 @media(max-width:540px){.event{grid-template-columns:32px minmax(0,1fr)}.event time{grid-column:2}.page .agentActions button{flex:1 1 auto}}
 @media(prefers-reduced-motion:reduce){.page .request{animation:none}}
+
+.page .agentDialog[open] {
+  width: min(504px, calc(100vw - 32px));
+  border-radius: var(--r-lg);
+}
+.page .agentDialog h2 { margin: 0 32px 12px 0; font-size: 20px; }
+.page .agentDialog form { margin-top: 16px; gap: 16px; }
+.page .agentDialog .checks { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.page .agentDialog .checks label { cursor: pointer; padding: 8px; align-items: center; }
+.page .agentDialog input[type=checkbox]:not([role=switch]) { accent-color: var(--accent); margin: 0; }
+.page .agentDialog .projectChoice > label {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.page .agentDialog .projectChoice > label:hover { background: var(--surface-2); }
+.page .agentDialog .projectChoice { border-radius: 6px; }
+.page .agentDialog .projectChoice[hidden] { display: none; }
+.keyContent { display: grid; gap: 16px; }
+.page .empty { display: grid; justify-items: center; text-align: center; padding: 44px 20px; }
+.page .empty h2 { margin: 14px 0 4px; }
+.agentDialog .connectFooter { position: sticky; bottom: -1px; background: var(--surface); }
+@media(max-width: 540px) {
+  .agentDialog .connectFooter button { flex: 1 1 auto; }
+}

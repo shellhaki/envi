@@ -193,3 +193,34 @@ test("optional requests stay visible without blocking approved tasks", async () 
   expect((await save({ id: rows[1].id, existing: true, runtime: true })).status).toBe(200);
   expect((await tool("runtime")).json.boxes).toHaveLength(2);
 });
+
+test("Overview and Secrets can read requests before migrations 038 and 039", async () => {
+  const deps = await testDeps();
+  const owner = await newUser(deps);
+  const { project, env } = await newProject(deps, owner);
+  const { key } = (await call(deps, "/agents", {
+    token: owner.token, method: "POST",
+    body: { action: "create", org: owner.orgId, name: "rollout", projects: [{ project: project.ID }] },
+  })).json;
+  const tool = (action: string) => call(deps, "/agent/" + action, {
+    token: key, method: "POST", body: { environment: env.ID, keys: [{ name: "MAIL_KEY" }] },
+  });
+  expect((await tool("placeholders")).status).toBe(200);
+  await deps.db.exec("ALTER TABLE agent_placeholders RENAME COLUMN optional TO future_optional");
+  try {
+    await deps.db.exec("ALTER TABLE agent_placeholders RENAME COLUMN how_to_get TO future_guide");
+    try {
+      const overview = await call(deps, "/agents", { token: owner.token });
+      expect(overview.status).toBe(200);
+      expect(overview.json.connections[0]).toMatchObject({ pending_env: env.ID, missing: 1 });
+      const pending = await call(deps, "/environments/" + env.ID + "/placeholders", { token: owner.token });
+      expect(pending.json[0]).toMatchObject({ key_name: "MAIL_KEY", optional: false, how_to_get: "" });
+      expect((await tool("readiness")).json.missing_required).toEqual(["MAIL_KEY"]);
+      expect((await tool("placeholders")).status).toBe(503);
+    } finally {
+      await deps.db.exec("ALTER TABLE agent_placeholders RENAME COLUMN future_guide TO how_to_get");
+    }
+  } finally {
+    await deps.db.exec("ALTER TABLE agent_placeholders RENAME COLUMN future_optional TO optional");
+  }
+});

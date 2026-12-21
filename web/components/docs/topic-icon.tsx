@@ -11,6 +11,8 @@ const topics: Record<string, typeof BookOpen> = {
   "/concepts/key-value-store": Layers,
   "/cli": Terminal,
   "/web-dashboard": LayoutDashboard,
+  "/vercel": Cloud,
+  "/agents": UserCog,
   "/cloudflare-workers": Cloud,
   "/docker": Container,
   "/ci-service-tokens": Workflow,

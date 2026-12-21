@@ -801,6 +801,7 @@ CREATE TABLE agent_placeholders (
 );
 CREATE INDEX IF NOT EXISTS agent_placeholders_env ON agent_placeholders(environment_id);
 CREATE TABLE vercel_installations (
+  team_slug text,
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
   installation_id text NOT NULL UNIQUE,
@@ -816,6 +817,8 @@ CREATE TABLE vercel_projects (
 );
 
 CREATE TABLE vercel_environments (
+  conflict_key text,
+  checked_at timestamptz,
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id uuid NOT NULL REFERENCES vercel_projects(project_id) ON DELETE CASCADE,
   environment_id uuid NOT NULL UNIQUE REFERENCES environments(id) ON DELETE CASCADE,
@@ -835,9 +838,20 @@ CREATE TABLE vercel_environments (
 );
 
 CREATE TABLE vercel_variables (
+  remote_updated text,
+  imported boolean NOT NULL DEFAULT false,
   mapping_id uuid NOT NULL REFERENCES vercel_environments(id) ON DELETE CASCADE,
   key_name text NOT NULL,
   remote_id text NOT NULL,
   version_id uuid,
   PRIMARY KEY (mapping_id, key_name)
 );
+
+CREATE TABLE vercel_sync_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mapping_id uuid NOT NULL REFERENCES vercel_environments(id) ON DELETE CASCADE,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  result text NOT NULL,
+  detail text NOT NULL
+);
+CREATE INDEX vercel_runs_recent ON vercel_sync_runs(mapping_id, occurred_at DESC);
