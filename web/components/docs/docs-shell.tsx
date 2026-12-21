@@ -353,6 +353,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
           <Brand />
           <span className="docs-badge">Docs</span>
         </div>
+        <button className="docs-topbar-search" onClick={() => { if (window.matchMedia("(max-width: 760px)").matches) setNavOpen(true); else searchRef.current?.focus(); }} aria-label="Search documentation">
+          <Search /><span>Search documentation…</span><kbd>⌘K</kbd>
+        </button>
         <div className="docs-topbar-right">
           <a className="docs-topbar-link" href={SITE_URL}>Home</a>
           <a className="docs-topbar-link" href="https://github.com/shellhaki/envi" target="_blank" rel="noreferrer">GitHub</a>
@@ -361,6 +364,11 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      <nav className="docs-tabs" aria-label="Documentation sections">
+        {docsNav.map((g) => (
+          <Link key={g.group} href={g.pages[0].slug} className={g.group === group ? "active" : undefined} aria-current={g.group === group ? "page" : undefined}>{g.group}</Link>
+        ))}
+      </nav>
       <div className="docs-shell">
         {navOpen && <div className="docs-scrim" aria-hidden="true" onClick={() => {
           setNavOpen(false);

@@ -1,35 +1,54 @@
-Envi is an environment-secret manager: encrypted `.env` values, scoped access, an audit trail, and a CLI that gets a secret from your database into a running process without anyone typing it into Slack.
+<DocsHero />
 
-It also holds a key-value store your application reads and writes while it runs, which is a separate thing from your secrets — see [Key-Value Store](/concepts/key-value-store).
+Envi is an environment-secret manager: encrypted `.env` values, scoped access, an audit trail, and a CLI that gets a secret from your database into a running process without anyone typing it into Slack. It also holds a key-value store your application reads and writes while it runs — see [Key-Value Store](/concepts/key-value-store).
 
-The CLI and the web dashboard are two clients of one API — neither is a special case. Pull and push `.env` files from a terminal, or manage the same projects visually. Same backend, same permissions, your choice of interface.
+The CLI and the web dashboard are two clients of one API — neither is a special case. Same backend, same permissions, your choice of interface.
 
-<CardGroup cols={2}>
+## Start here
+
+<CardGroup cols={3}>
   <Card title="Install the CLI" href="/installation">
     One line for Mac, Linux, or Termux. A PowerShell one-liner for Windows.
   </Card>
   <Card title="Quickstart" href="/quickstart">
     Authenticate, create a project, and push your first `.env` in a few minutes.
   </Card>
-  <Card title="CLI reference" href="/cli">
-    Every command — `auth`, `push`, `pull`, `diff`, `share`, and the rest.
-  </Card>
-  <Card title="Connect Vercel" href="/vercel">
-    Import projects and choose which environments to sync and redeploy.
-  </Card>
-  <Card title="Envi Agents" href="/agents">
-    Connect an MCP client and review requests for missing secrets.
-  </Card>
-  <Card title="Run it in Docker" href="/docker">
-    One credential in your container, no `.env` in the image.
-  </Card>
-  <Card title="Web dashboard" href="/web-dashboard">
-    Manage secrets visually, and copy a whole environment out in one paste.
-  </Card>
   <Card title="Self-host it" href="/self-hosting">
     Your own Envi server in one command, free, with your team signing in by password.
   </Card>
 </CardGroup>
+
+## Run your secrets
+
+<CardGroup cols={3}>
+  <Card title="CLI reference" href="/cli">
+    Every command — `auth`, `push`, `pull`, `diff`, `share`, and the rest.
+  </Card>
+  <Card title="Web dashboard" href="/web-dashboard">
+    Manage secrets visually, and copy a whole environment out in one paste.
+  </Card>
+  <Card title="Connect Vercel" href="/vercel">
+    Import projects and choose which environments to sync and redeploy.
+  </Card>
+  <Card title="Cloudflare Workers" href="/cloudflare-workers">
+    Push secrets to a Worker and run wrangler dev with them, no .dev.vars.
+  </Card>
+  <Card title="Run it in Docker" href="/docker">
+    One credential in your container, no `.env` in the image.
+  </Card>
+  <Card title="Envi Agents" href="/agents">
+    Connect an MCP client and review requests for missing secrets.
+  </Card>
+</CardGroup>
+
+## Why teams use Envi
+
+|  |  |
+| --- | --- |
+| **Encrypted, honestly** | AES-256-GCM before anything touches Postgres, versioned, never plaintext — including history. |
+| **Scoped by default** | `read`, `write` or `manage` per project or environment. Production doesn't get touched by accident. |
+| **No .env on disk** | `envi run -- npm start` injects into the process. Nothing to leak, commit or go stale. |
+| **Audited** | Every write and delete logged against org, actor and secret. Reads logged once per environment. |
 
 ## What it does
 
@@ -85,3 +104,11 @@ The CLI and the web dashboard are two clients of one API — neither is a specia
 <Note>
   Envi is offered as a hosted product, and the whole stack is open source. See [Self-Hosting](/self-hosting) to run it on your own server.
 </Note>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Quickstart" href="/quickstart">Push your first `.env` in a few minutes.</Card>
+  <Card title="Access & Permissions" href="/concepts/access-and-permissions">Read, write, manage — and why production is different.</Card>
+  <Card title="Service Tokens & CI/CD" href="/ci-service-tokens">Pull secrets in a pipeline without a human session.</Card>
+</CardGroup>

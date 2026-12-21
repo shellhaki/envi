@@ -1,7 +1,7 @@
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
 import {
-  Accordion, AccordionGroup, Card, CardGroup, Diagram, Note,
+  Accordion, AccordionGroup, Card, CardGroup, Diagram, DocsHero, Note,
   ParamField, Step, Steps, Tab, Tabs, Tip, Warning,
 } from "@/components/docs/docs-ui";
 
@@ -15,7 +15,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
         : <a href={url} target="_blank" rel="noreferrer" {...rest}>{children}</a>;
     },
     // Components usable in .mdx without an import.
-    Accordion, AccordionGroup, Card, CardGroup, Diagram, Note,
+    Accordion, AccordionGroup, Card, CardGroup, Diagram, DocsHero, Note,
     ParamField, Step, Steps, Tab, Tabs, Tip, Warning,
     ...components,
   };

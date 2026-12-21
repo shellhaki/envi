@@ -211,3 +211,11 @@ explicit choices per origin in this browser. Returning to System clears the over
 Within the dashboard use 2px button corners, 36px minimum height (40px on narrow screens), 4px field corners and 8px panels. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
 
 Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Selected agents have a heavier name and an ember mark. Only keyboard focus gets an outline.
+
+
+## Docs redesign (2026-12-21)
+
+The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a centred search pill,
+section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
+and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
+the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.

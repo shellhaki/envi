@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-21",
+    title: "Docs, redesigned",
+    summary: "The documentation home now opens with a hero, start-here cards and section tabs, with search in the top bar.",
+    changes: [
+      "New docs home: hero with a terminal preview, Start here and Run your secrets card grids, and a why-teams table.",
+      "Section tabs (Get Started, Concepts, Guides, Self-Hosting) under the top bar, and a search pill that jumps to the sidebar filter.",
+      "Cards, tables and code blocks got the same rounded, bordered treatment across every page.",
+    ],
+  },
+  {
+    date: "2026-12-21",
     version: "v1.12.0",
     title: "Envi Agents and Vercel sync",
     summary: "Let an agent request the keys your app needs, fill them in Envi and sync the environment to Vercel.",
