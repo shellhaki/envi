@@ -109,7 +109,7 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
   );
   if (!conn) return denied(c);
   const opted = await deps.db.one(
-    "SELECT proxy_opt_out FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
+    "SELECT (to_jsonb(secrets)->>'proxy_opt_out')::boolean AS proxy_opt_out FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
     [env, name]);
   if (opted?.proxy_opt_out) {
     await receipt(c, conn.id, env, name, url.hostname, method, url.pathname, "denied");
@@ -274,7 +274,7 @@ export async function listProxy(c: Ctx) {
   const [policies, pending, receipts, connections, secrets] = await Promise.all([
     deps.db.query(
       `SELECT pol.id,a.name agent,pol.secret_name,pol.host,pol.methods,pol.path_prefix,
-              pol.header_name,pol.header_template,pol.rate_per_minute,pol.allow_production,pol.source,
+              pol.header_name,pol.header_template,pol.rate_per_minute,pol.allow_production,to_jsonb(pol)->>'source' AS source,
               pol.created_at,e.is_production
          FROM agent_proxy_policies pol
          JOIN agent_connections ac ON ac.id=pol.connection_id
@@ -307,7 +307,7 @@ export async function listProxy(c: Ctx) {
         WHERE a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production)
         ORDER BY a.name`, [env]),
     deps.db.query(
-      "SELECT key_name,proxy_opt_out FROM secrets WHERE environment_id=$1 AND deleted_at IS NULL ORDER BY key_name",
+      "SELECT key_name,(to_jsonb(secrets)->>'proxy_opt_out')::boolean AS proxy_opt_out FROM secrets WHERE environment_id=$1 AND deleted_at IS NULL ORDER BY key_name",
       [env]),
   ]);
   return c.json({
@@ -340,8 +340,9 @@ export async function manageProxy(c: Ctx) {
   if (b.decision === "opt_out" && secretName(b.secret) && typeof b.opt_out === "boolean") {
     const done = await deps.db.one(
       "UPDATE secrets SET proxy_opt_out=$3 WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL RETURNING id",
-      [env, b.secret, b.opt_out]);
-    if (!done) return denied(c);
+      [env, b.secret, b.opt_out]).catch(() => null);
+    if (!done) return fail(c, 409, "unavailable",
+      "Apply migration 048 before changing proxy opt-out, or check the secret exists.");
     if (b.opt_out)
       await deps.db.exec(
         "DELETE FROM agent_proxy_policies WHERE environment_id=$1 AND secret_name=$2",
@@ -468,7 +469,7 @@ export async function autoProxyPolicies(c: Ctx, env: string, values: Record<stri
     if (!value || /[\r\n]/.test(value)) continue;
     try {
       const row = await deps.db.one(
-        "SELECT proxy_opt_out,current_version_id FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
+        "SELECT (to_jsonb(secrets)->>'proxy_opt_out')::boolean AS proxy_opt_out,current_version_id FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
         [env, name]);
       if (!row || row.proxy_opt_out) continue;
       const sealed = Buffer.from(await seal(keys.publicKey,
@@ -516,7 +517,7 @@ export async function agentProxyRoutes(c: Ctx, agent: Row, b: Row) {
     [conn.id, b.environment]);
   const secrets = await deps.db.query(
     `SELECT key_name FROM secrets WHERE environment_id=$1 AND deleted_at IS NULL
-       AND NOT proxy_opt_out AND current_version_id IS NOT NULL ORDER BY key_name`,
+       AND NOT COALESCE((to_jsonb(secrets)->>'proxy_opt_out')::boolean,false) AND current_version_id IS NOT NULL ORDER BY key_name`,
     [b.environment]);
   const routes = policies.map((p: Row) => ({
     host: p.host, secret: p.secret_name, methods: p.methods,
