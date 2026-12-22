@@ -1,9 +1,6 @@
 import "./studio.css";
 import "./experiment.css";
-import Image from "next/image";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import Brand from "@/components/brand";
 import ProfileMenu from "@/components/profile-menu";
 import OperatorLink from "@/components/operator-link";
 import SidebarNav from "@/components/sidebar-nav";
@@ -31,12 +28,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const operator = <OperatorLink />;
   const footer = <ProfileMenu name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} />;
   return (
-    <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
+    <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
       sidebar={<aside className="product-sidebar">
-        <div className="sidebar-head">
-          <Brand />{process.env.ENVI_ENVIRONMENT === "staging" && <span className="staging-pill">Staging</span>}
-          <Image className="brand-mark" src="/envi-icon.png" alt="" width={30} height={30} />
-        </div>
         <SidebarNav billing={server.billing} admin={admin}>
           {operator}
         </SidebarNav>

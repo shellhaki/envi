@@ -106,6 +106,7 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
   const scope = useContext(ProjectNavigation);
   const links = (
     <>
+      {scope?.create && <button type="button" className="side-connect" onClick={() => { document.querySelector<HTMLDialogElement>("#workspace-navigation[open]")?.close(); scope.create?.(); }}><Plus aria-hidden="true" />New project</button>}
       <span className="sidebar-label">Workspace</span>
       {shown.map((item) => {
         // "/dashboard" must match exactly; the rest match their subtree.

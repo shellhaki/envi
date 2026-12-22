@@ -3,7 +3,7 @@ import "@/components/toast.css";
 import { ToastProvider } from "@/components/toast";
 import type { Metadata } from "next";
 import ThemeHead from "@/components/theme-head";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./ui-fixes/index.css";
 
@@ -13,6 +13,11 @@ import "./ui-fixes/index.css";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+});
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
@@ -27,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${inter.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head><ThemeHead /></head>
       <body className="min-h-full flex flex-col">

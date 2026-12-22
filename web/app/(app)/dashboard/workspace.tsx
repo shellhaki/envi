@@ -6,11 +6,10 @@ import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-e
 import NavIndicator from "@/components/nav-indicator";
 import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
 import { ClipboardEvent, FormEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import Brand from "@/components/brand";
 import SecretRequests from "./secret-requests";
 import SecretProxy from "./secret-proxy";
 import SecretMinted from "./secret-minted";
@@ -91,9 +90,10 @@ function scheduleLoad(load: () => void) {
   return () => { active = false; };
 }
 
-export default function Workspace({ myOrg, name, instance = false, admin = false, sidebar, navigation, children }: {
+export default function Workspace({ myOrg, name, instance = false, admin = false, staging = false, sidebar, navigation, children }: {
   myOrg: string;
   name: string;
+  staging?: boolean;
   instance?: boolean;
   admin?: boolean;
   sidebar: React.ReactNode;
@@ -997,16 +997,40 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     const frame = requestAnimationFrame(() => setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"));
     return () => cancelAnimationFrame(frame);
   }, []);
+  const railItems = [
+    { href: "/dashboard", label: "Overview", icon: Home },
+    { href: "/dashboard/projects", label: "Projects", icon: Folder },
+    { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
+    { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Users },
+    { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
+    { href: "/dashboard/activity", label: "Audit log", icon: Activity },
+  ];
   const header = <header className="product-topbar">
     {navigation}
+    <Link className="top-logo" href="/dashboard" aria-label="Envi dashboard"><img src="/envi-icon.png" alt="" width={24} height={24} /></Link>
+    <span className="top-sep" aria-hidden="true">/</span>
+    <span className="org-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
     <Breadcrumb name={name} project={inProject && !ownRoute ? project?.Name : undefined} path={path} title={ownRoute ? path.slice(11) : TITLES[page]}/>
-    <Brand />
-    <button type="button" className="button secondary command-trigger" aria-label="Open command palette"
-      aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
-      <Search /><span>Quick search</span><kbd aria-hidden="true">{shortcut}</kbd>
-    </button>
-
+    {staging && <span className="staging-pill">Staging</span>}
+    <div className="top-actions">
+      <Link className="top-link" href="/docs">Feedback</Link>
+      <button type="button" className="top-search command-trigger" aria-label="Open command palette"
+        aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
+        <Search /><span>Search…</span><kbd aria-hidden="true">{shortcut}</kbd>
+      </button>
+      <Link className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></Link>
+      <span className="user-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+    </div>
   </header>;
+  const rail = <nav className="product-rail" aria-label="Primary">
+    {railItems.map((item) => {
+      const active = item.href === "/dashboard" ? path === item.href : path.startsWith(item.href.split("?")[0]);
+      const Icon = item.icon;
+      return <Link key={item.href} href={item.href} className="rail-item" aria-current={active ? "page" : undefined} aria-label={item.label}>
+        <Icon aria-hidden="true" /><span className="rail-tip">{item.label}</span>
+      </Link>;
+    })}
+  </nav>;
 
   const shell = (content?: React.ReactNode) => <ProjectNavigation.Provider value={{
     id:project?.ID, options:projectOptions, select:onProjectChange, loading:loadingProjects, error:projectsError,
@@ -1014,9 +1038,11 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   }}>
     <div className="product-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
+      {header}
+      {rail}
       {sidebar}
       <div className="product-main">
-        {header}{children}{content}
+        {children}{content}
         {paletteOpen && <Palette open={paletteOpen} onClose={closePalette} source={paletteSource} />}
         {ownRoute && modal === "project" && <Dialog type="project" close={leave(() => setModal(undefined))} submit={d => submit("project", d)}/>}
       </div>
