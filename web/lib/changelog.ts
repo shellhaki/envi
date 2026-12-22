@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Security audit fixes",
+    summary: "Production access, the secret proxy and GitHub sign-in now enforce the boundaries they promise.",
+    changes: [
+      "A project-wide manage grant no longer manages production environments; production needs its own grant or an owner or admin.",
+      "The secret proxy refuses deleted secrets and stale values after rotation, and deleting a secret removes its proxy policies.",
+      "Approved tasks stop instead of injecting raw secret values when proxy routes cannot be loaded.",
+      "GitHub sign-in is bound to the browser that started it, and minted-credential approvals no longer combine into wider scopes than the ones approved.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     version: "v1.16.0",
     title: "Self-host on Boxd and manage secret rotation",
     summary: "Set up a separate Envi instance on your own Boxd machine from the Cloud dashboard.",

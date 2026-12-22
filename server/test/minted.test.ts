@@ -187,3 +187,29 @@ test("minted aws: scoped session policy, ttl cap, production card, allow once si
   expect(text).not.toContain("fixture-aws-minted-secret");
   expect(text).not.toContain("fixture-session-token");
 });
+
+test("mint merge keeps grants separate: no action/resource cross-product", async () => {
+  const { mergeScope, scopeWithin } = await import("../src/services/minted");
+  const bucketA = "arn:aws:s3:::bucket-a/*";
+  const bucketB = "arn:aws:s3:::bucket-b/*";
+  const merged = mergeScope("aws",
+    { actions: ["s3:GetObject"], resources: [bucketA] },
+    { actions: ["s3:PutObject"], resources: [bucketB] });
+  expect(scopeWithin("aws", merged, { actions: ["s3:GetObject"], resources: [bucketA] })).toBe(true);
+  expect(scopeWithin("aws", merged, { actions: ["s3:PutObject"], resources: [bucketB] })).toBe(true);
+  // The combinations nobody approved must not become silently allowed.
+  expect(scopeWithin("aws", merged, { actions: ["s3:GetObject"], resources: [bucketB] })).toBe(false);
+  expect(scopeWithin("aws", merged, { actions: ["s3:PutObject"], resources: [bucketA] })).toBe(false);
+  expect(scopeWithin("aws", merged, { actions: ["s3:GetObject", "s3:PutObject"], resources: [bucketA] })).toBe(false);
+
+  const github = mergeScope("github",
+    { repositories: ["api"], permissions: { contents: "read" } },
+    { repositories: ["web"], permissions: { contents: "write" } });
+  expect(scopeWithin("github", github, { repositories: ["api"], permissions: { contents: "read" } })).toBe(true);
+  expect(scopeWithin("github", github, { repositories: ["web"], permissions: { contents: "write" } })).toBe(true);
+  expect(scopeWithin("github", github, { repositories: ["api"], permissions: { contents: "write" } })).toBe(false);
+
+  // Policies written before grants existed are one flat scope and still work.
+  expect(scopeWithin("aws", { actions: ["s3:GetObject"], resources: [bucketA] },
+    { actions: ["s3:GetObject"], resources: [bucketA] })).toBe(true);
+});

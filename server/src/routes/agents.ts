@@ -855,10 +855,18 @@ export async function invoke(c: Ctx) {
           [env],
         );
         if (writing) await writeVersion(tx, cipher, "", env, name, b.value);
-        else
+        else {
           await tx.exec("UPDATE secrets SET deleted_at=now() WHERE id=$1", [
             secret!.id,
           ]);
+          await tx.exec(
+            "DELETE FROM agent_proxy_policies WHERE environment_id=$1 AND secret_name=$2",
+            [env, name]);
+          await tx.exec(
+            `UPDATE agent_proxy_requests SET status='expired',sealed_value=NULL
+              WHERE environment_id=$1 AND secret_name=$2 AND status IN ('pending','approved_once')`,
+            [env, name]);
+        }
         await event(tx, id, action, target);
         return c.json({ ok: true });
       }

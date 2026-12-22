@@ -263,11 +263,12 @@ async function writeSealedVersion(tx: Queryable, userId: string, envId: string, 
 // per secret. The caller has already bumped the revision once for the whole snapshot.
 async function deleteAbsentSecrets(tx: Queryable, userId: string, envId: string, keep: string[]) {
   const absent = await tx.query(
-    `SELECT id FROM secrets WHERE environment_id = $1 AND deleted_at IS NULL AND NOT (key_name = ANY($2::text[])) ORDER BY key_name`,
+    `SELECT id, key_name FROM secrets WHERE environment_id = $1 AND deleted_at IS NULL AND NOT (key_name = ANY($2::text[])) ORDER BY key_name`,
     [envId, keep],
   );
   for (const row of absent) {
     await tx.exec(`UPDATE secrets SET deleted_at = now() WHERE id = $1`, [row.id]);
+    await deleteProxyPolicies(tx, envId, row.key_name);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
        SELECT p.org_id, $1, 'secret.delete', 'secret', $2
@@ -276,6 +277,20 @@ async function deleteAbsentSecrets(tx: Queryable, userId: string, envId: string,
       [userId || null, row.id, envId],
     );
   }
+}
+
+// deleteProxyPolicies drops a deleted secret's sealed proxy copies and open
+// approval cards, so neither can be spent after the secret is gone.
+async function deleteProxyPolicies(tx: Queryable, envId: string, key: string) {
+  // Instances that have not run the proxy migration have no policies to drop.
+  const table = await tx.one("SELECT to_regclass('agent_proxy_policies') AS name");
+  if (!table?.name) return;
+  await tx.exec(
+    "DELETE FROM agent_proxy_policies WHERE environment_id = $1 AND secret_name = $2", [envId, key]);
+  await tx.exec(
+    `UPDATE agent_proxy_requests SET status = 'expired', sealed_value = NULL
+      WHERE environment_id = $1 AND secret_name = $2 AND status IN ('pending', 'approved_once')`,
+    [envId, key]);
 }
 
 // remove marks one secret deleted and moves the revision forward. Its versions are kept.
@@ -294,6 +309,7 @@ export async function remove(db: Db, userId: string, envId: string, key: string)
       [envId, key],
     );
     if (!secret) throw new NotFound("secret not found");
+    await deleteProxyPolicies(tx, envId, key);
     await tx.exec(
       `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
        SELECT p.org_id, $1, 'secret.delete', 'secret', $2

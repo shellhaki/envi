@@ -30,6 +30,10 @@ export const app = new Hono<AppEnv>();
 // No CORS headers on purpose: browsers reach the API only through the web app's server-side proxy, and
 // the CLI isn't a browser, so a page on another origin can't read a reply.
 app.use(secureHeaders());
+app.use(async (c, next) => {
+  await next();
+  c.header("Cache-Control", "no-store");
+});
 app.use(announceChanges);
 
 app.get("/health", (c) => c.json({ status: "ok" }));

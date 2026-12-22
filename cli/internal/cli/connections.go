@@ -261,7 +261,12 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		// Transparent proxy by default: known API-key hosts are forwarded to
 		// Envi, which attaches the secret server-side; the child only ever
 		// sees a placeholder. Other destinations keep egress allowlist rules.
-		routes := fetchProxyRoutes(session, client.callRaw, in.Environment)
+		routes, err := fetchProxyRoutes(session, client.callRaw, in.Environment)
+		if err != nil {
+			// Fail closed: without routes we cannot tell which secrets stay
+			// behind the proxy, so injecting any raw value could leak one.
+			return nil, nil, errors.New("could not load secret proxy routes, so the task was not started and no secret values were injected. Check the Envi connection, then start it again")
+		}
 		routed := map[string]bool{}
 		for _, route := range routes {
 			routed[route.Secret] = true

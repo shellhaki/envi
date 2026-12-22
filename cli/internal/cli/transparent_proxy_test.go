@@ -64,3 +64,43 @@ func TestTransparentProxyForwardsRoutedHTTPS(t *testing.T) {
 		t.Fatalf("blocked CONNECT err = %v", err)
 	}
 }
+
+// A failed routes lookup must be an error, never an empty route set: empty
+// routes would make approved tasks inject raw secret values (fail-open).
+func TestFetchProxyRoutesFailsClosed(t *testing.T) {
+	cases := map[string]func(context.Context, string, any) (int, []byte, error){
+		"transport error": func(context.Context, string, any) (int, []byte, error) {
+			return 0, nil, io.ErrUnexpectedEOF
+		},
+		"refused": func(context.Context, string, any) (int, []byte, error) {
+			return 403, []byte(`{"error":"forbidden"}`), nil
+		},
+		"bad json": func(context.Context, string, any) (int, []byte, error) {
+			return 200, []byte(`not json`), nil
+		},
+		"missing routes": func(context.Context, string, any) (int, []byte, error) {
+			return 200, []byte(`{}`), nil
+		},
+	}
+	for name, call := range cases {
+		routes, err := fetchProxyRoutes(context.Background(), call, "env-1")
+		if err == nil {
+			t.Fatalf("%s: routes=%v, want error", name, routes)
+		}
+	}
+	routes, err := fetchProxyRoutes(context.Background(),
+		func(context.Context, string, any) (int, []byte, error) {
+			return 200, []byte(`{"routes":[{"host":"api.openai.com","secret":"OPENAI_API_KEY","methods":["GET"],"path_prefix":"/"}]}`), nil
+		}, "env-1")
+	if err != nil || len(routes) != 1 || routes[0].Secret != "OPENAI_API_KEY" {
+		t.Fatalf("ok case: routes=%v err=%v", routes, err)
+	}
+	// An explicit empty list is a real answer, not a failure.
+	routes, err = fetchProxyRoutes(context.Background(),
+		func(context.Context, string, any) (int, []byte, error) {
+			return 200, []byte(`{"routes":[]}`), nil
+		}, "env-1")
+	if err != nil || len(routes) != 0 {
+		t.Fatalf("empty case: routes=%v err=%v", routes, err)
+	}
+}

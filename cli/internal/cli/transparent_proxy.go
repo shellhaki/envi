@@ -409,17 +409,23 @@ func (p *transparentProxy) forward(w http.ResponseWriter, r *http.Request, route
 	}
 }
 
-// fetchProxyRoutes asks Envi which hosts map to which secret names.
-func fetchProxyRoutes(ctx context.Context, call func(context.Context, string, any) (int, []byte, error), envID string) []proxyRoute {
+// fetchProxyRoutes asks Envi which hosts map to which secret names. Any
+// failure is an error, never an empty route set: callers treat unrouted
+// secrets as raw values to inject, so a silent empty answer would fail open
+// and hand the child real secrets the proxy was meant to keep from it.
+func fetchProxyRoutes(ctx context.Context, call func(context.Context, string, any) (int, []byte, error), envID string) ([]proxyRoute, error) {
 	status, data, err := call(ctx, "proxy_routes", map[string]any{"environment": envID})
-	if err != nil || status != 200 {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("could not ask Envi for proxy routes: %w", err)
+	}
+	if status != 200 {
+		return nil, fmt.Errorf("Envi refused proxy routes (status %d)", status)
 	}
 	var out struct {
-		Routes []proxyRoute `json:"routes"`
+		Routes *[]proxyRoute `json:"routes"`
 	}
-	if json.Unmarshal(data, &out) != nil {
-		return nil
+	if json.Unmarshal(data, &out) != nil || out.Routes == nil {
+		return nil, fmt.Errorf("Envi sent proxy routes this CLI cannot read")
 	}
-	return out.Routes
+	return *out.Routes, nil
 }

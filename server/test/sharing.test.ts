@@ -169,3 +169,37 @@ describe("audit log", () => {
     expect((await call(deps, `/orgs/${owner.orgId}/audit-events`, { token: stranger.token })).status).toBe(403);
   });
 });
+
+describe("production manage grants", () => {
+  test("a project-wide manage grant does not manage production", async () => {
+    const deps = await testDeps();
+    const owner = await newUser(deps, "owner");
+    const manager = await newUser(deps, "manager");
+    const prodManager = await newUser(deps, "prod-manager");
+    const { project, env } = await newProject(deps, owner);
+    const prod = await call(deps, `/projects/${project.ID}/environments`, {
+      method: "POST", token: owner.token, body: { name: "prod", is_production: true },
+    });
+    const invite = (token: string, body: object) =>
+      call(deps, `/projects/${project.ID}/invitations`, { method: "POST", token, body });
+    const accept = async (token: string, invited: { json: { Token: string } }) =>
+      expect((await call(deps, "/invitations/accept", { method: "POST", token, body: { token: invited.json.Token } })).status).toBe(204);
+
+    // Project-wide manage: every non-production environment, never production.
+    await accept(manager.token, await invite(owner.token, { email: manager.email, permission: "manage" }));
+    expect((await invite(manager.token, { email: "into-prod@example.com", environment_id: prod.json.ID, permission: "read" })).status).toBe(403);
+    expect((await invite(manager.token, { email: "into-default@example.com", environment_id: env.ID, permission: "read" })).status).toBe(201);
+
+    const { canManage: invitationsCanManage } = await import("../src/services/invitations");
+    const { canManage: projectsCanManage } = await import("../src/services/projects");
+    expect(await invitationsCanManage(deps.db, project.ID, manager.userId, prod.json.ID, true)).toBe(false);
+    expect(await projectsCanManage(deps.db, manager.userId, project.ID, prod.json.ID)).toBe(false);
+    expect(await invitationsCanManage(deps.db, project.ID, manager.userId, env.ID, true)).toBe(true);
+    expect(await projectsCanManage(deps.db, manager.userId, project.ID, env.ID)).toBe(true);
+
+    // A manage grant scoped to the production environment itself still works there.
+    await accept(prodManager.token, await invite(owner.token, { email: prodManager.email, environment_id: prod.json.ID, permission: "manage" }));
+    expect((await invite(prodManager.token, { email: "prod-guest@example.com", environment_id: prod.json.ID, permission: "read" })).status).toBe(201);
+    expect(await invitationsCanManage(deps.db, project.ID, prodManager.userId, prod.json.ID, true)).toBe(true);
+  });
+});

@@ -45,7 +45,11 @@ func (a App) proxyRunCommand(args []string) int {
 	}
 	client := agentToolClient{base: base, key: key, http: &http.Client{Timeout: 30 * time.Second}}
 	ctx := context.Background()
-	routes := fetchProxyRoutes(ctx, client.callRaw, *env)
+	routes, err := fetchProxyRoutes(ctx, client.callRaw, *env)
+	if err != nil {
+		fmt.Fprintln(a.Err, "could not load secret proxy routes, so nothing was run. Check the Envi connection, then try again")
+		return ExitAPI
+	}
 	proxy, err := startTransparentProxy(ctx, *env, routes, nil, client.callRaw, nil)
 	if err != nil {
 		fmt.Fprintln(a.Err, "could not start transparent proxy")

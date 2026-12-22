@@ -50,3 +50,13 @@ test("the documented middleware is the middleware that runs", () => {
     expect({ route, guards }).toEqual({ route, guards: needs[middleware] });
   }
 });
+
+test("api replies carry security headers and are never stored", async () => {
+  const { testDeps, call } = await import("./helpers");
+  const deps = await testDeps();
+  const health = await call(deps, "/health");
+  expect(health.status).toBe(200);
+  expect(health.headers.get("cache-control")).toBe("no-store");
+  expect(health.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(health.headers.get("x-frame-options")).toBeTruthy();
+});

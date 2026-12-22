@@ -271,3 +271,71 @@ test("transparent default: known provider auto-policy, routes, opt-out, non-prox
   expect(blocked.status).toBe(403);
   expect(blocked.json.code).toBe("proxy_opted_out");
 });
+
+test("secret proxy: deleted or rotated secrets never send the stale sealed value", async () => {
+  const deps = await testDeps({ proxyPrivateKey: proxyKey } as never);
+  const owner = await newUser(deps);
+  const { project, env } = await newProject(deps, owner);
+  const { key: token } = (await call(deps, "/agents", {
+    token: owner.token, method: "POST",
+    body: { org: owner.orgId, action: "create", name: "coder",
+      projects: [{ project: project.ID, runtime: true }] },
+  })).json;
+  const sent: string[] = [];
+  (deps as never as { fetchFn: unknown }).fetchFn = async (_url: string, init: RequestInit) => {
+    sent.push(new Headers(init.headers).get("authorization") ?? "");
+    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const route = "/environments/" + env.ID + "/proxy";
+  const list = async () => (await call(deps, route, { token: owner.token })).json;
+  const tool = (secret: string, url: string) => call(deps, "/agent/proxy", {
+    token, method: "POST", body: { environment: env.ID, secret, method: "GET", url },
+  });
+
+  await call(deps, "/environments/" + env.ID + "/secrets", {
+    token: owner.token, method: "PUT", body: { OPENAI_API_KEY: "fixture-old-value" },
+  });
+  expect((await tool("OPENAI_API_KEY", "https://api.openai.com/v1/models")).status).toBe(200);
+  expect(sent).toEqual(["Bearer fixture-old-value"]);
+
+  // Rotation through a path that does not refresh the policy (CLI snapshot,
+  // agent write): the policy still seals the old version. It must not run;
+  // a fresh card lets the manager re-approve the current value.
+  await deps.db.exec(
+    "UPDATE agent_proxy_policies SET version_id = gen_random_uuid() WHERE environment_id = $1", [env.ID]);
+  const stale = await tool("OPENAI_API_KEY", "https://api.openai.com/v1/models");
+  expect(stale.status).toBe(403);
+  expect(stale.json.approval.status).toBe("pending");
+  expect(sent).toEqual(["Bearer fixture-old-value"]);
+  const card = (await list()).pending[0];
+  expect((await call(deps, route, {
+    token: owner.token, method: "POST", body: { id: card.id, decision: "always" },
+  })).status).toBe(200);
+  expect((await tool("OPENAI_API_KEY", "https://api.openai.com/v1/models")).status).toBe(200);
+  expect(sent).toHaveLength(2);
+
+  // Allow-once approved for one version does not spend on another.
+  await call(deps, "/environments/" + env.ID + "/secrets", {
+    token: owner.token, method: "PUT", body: { PAYMENTS_KEY: "fixture-payments-value" },
+  });
+  expect((await tool("PAYMENTS_KEY", "https://api.payments.example.com/v1/me")).status).toBe(403);
+  const onceCard = (await list()).pending.find((p: { secret_name: string }) => p.secret_name === "PAYMENTS_KEY");
+  await call(deps, route, { token: owner.token, method: "POST", body: { id: onceCard.id, decision: "once" } });
+  await deps.db.exec(
+    "UPDATE agent_proxy_requests SET version_id = gen_random_uuid() WHERE id = $1", [onceCard.id]);
+  const staleOnce = await tool("PAYMENTS_KEY", "https://api.payments.example.com/v1/me");
+  expect(staleOnce.status).toBe(403);
+  expect(staleOnce.json.approval.status).toBe("pending");
+  expect(sent).toHaveLength(2);
+
+  // Deleting the secret deletes its policies and blocks the proxy outright.
+  expect((await call(deps, "/environments/" + env.ID + "/secrets/OPENAI_API_KEY", {
+    token: owner.token, method: "DELETE",
+  })).status).toBe(204);
+  expect((await list()).policies.filter((p: { secret_name: string }) => p.secret_name === "OPENAI_API_KEY")).toHaveLength(0);
+  const deleted = await tool("OPENAI_API_KEY", "https://api.openai.com/v1/models");
+  expect(deleted.status).toBe(403);
+  expect(deleted.json.code).toBe("proxy_secret_unavailable");
+  expect(sent).toHaveLength(2);
+  expect(JSON.stringify(deleted.json)).not.toContain("fixture-old-value");
+});
