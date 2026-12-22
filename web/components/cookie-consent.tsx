@@ -37,7 +37,7 @@ export default function CookieConsent() {
   return (
     <div className="cookie-consent" role="region" aria-live="polite" aria-label="Cookie notice" aria-describedby="cookie-consent-text">
       <Cookie className="cookie-consent-icon" aria-hidden="true" />
-      <p id="cookie-consent-text">We use one essential cookie to keep you signed in. No tracking, no analytics, no third parties.</p>
+      <p id="cookie-consent-text">We use one essential cookie to keep you signed in, plus a support chat widget on public pages. No tracking, no analytics.</p>
       <button type="button" className="button primary" onClick={accept}>Accept essential cookie</button>
     </div>
   );
