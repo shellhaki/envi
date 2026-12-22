@@ -88,7 +88,7 @@
     padding-block: 21px 6px;
   }
   .product-shell .sidebar-nav a { min-height: 39px; font-size: 14px; gap: 12px; color: var(--text-2); }
-  .product-shell .sidebar-nav a.active { background: var(--accent-weak); color: var(--text); font-weight: 600; }
+  .product-shell .sidebar-nav a.active { background: var(--surface-3); color: var(--text); font-weight: 600; }
   .product-shell .sidebar-nav a.active::before { height: 20px; width: 3px; }
   .product-shell .sidebar-nav svg { width: 17px; }
 }
@@ -117,8 +117,8 @@
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a { border-radius: 10px; }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a:hover { background: var(--surface-3); }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a.active {
-  color: var(--text); background: var(--accent-weak); font-weight: 560;
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--text); background: var(--surface-3); font-weight: 560;
+  box-shadow: none;
 }
 .product-shell .sidebar-nav a.active::before { display: none; }
 @media (min-width: 901px) {
@@ -213,7 +213,7 @@
 .nav-projects-list[data-open=true] .nav-projects-inner {padding-block:2px 4px;max-height:264px;overflow-y:auto;}
 .nav-project-item {display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font-size:13px;font-weight:500;text-align:left;cursor:pointer;min-width:0;}
 .nav-project-item:hover {background:var(--surface-2);color:var(--text);}
-.nav-project-item.active {background:var(--accent-weak);color:var(--text);font-weight:560;box-shadow:inset 0 0 0 1px var(--accent-line);}
+.nav-project-item.active {background:var(--surface-3);color:var(--text);font-weight:560;box-shadow:none;}
 .nav-project-item svg {width:14px;flex:none;}
 .nav-project-dot {flex:none;width:6px;height:6px;border-radius:50%;background:var(--line-strong);}
 .nav-project-item.active .nav-project-dot {background:var(--accent);}
@@ -269,3 +269,25 @@
 .select-menu[data-placement=up] {top:auto;bottom:calc(100% + 6px);}
 .select-menu .select-option {padding-block:6px;}
 .select-menu .select-label {white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4;}
+
+/* Profile menu: the user row is the trigger, Settings + Sign out live in
+   its popup. No standalone gear or sign-out row in the footer. */
+.profile-menu {position:relative;flex-wrap:nowrap;}
+.profile-menu .user-chip {flex:1 1 auto;width:100%;border:0;background:transparent;color:inherit;cursor:pointer;text-align:left;font:inherit;}
+.profile-menu .user-chip:hover {background:var(--surface-2);}
+.profile-menu-popup {
+  position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:40;
+  display:grid;gap:1px;padding:6px;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface-2);box-shadow:var(--shadow-lg, 0 16px 40px rgb(0 0 0 / .35));
+}
+.profile-menu-popup :is(a,button) {
+  display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;width:100%;
+  border:0;border-radius:8px;background:transparent;color:var(--text);
+  font:inherit;font-size:14px;text-align:left;cursor:pointer;text-decoration:none;
+}
+.profile-menu-popup :is(a,button):hover {background:var(--surface-3);}
+.profile-menu-popup svg {width:16px;height:16px;flex:none;}
+@media (min-width:901px) {
+  html[data-sidebar=collapsed] .profile-menu .user-meta {display:none;}
+  html[data-sidebar=collapsed] .profile-menu-popup {left:0;right:auto;min-width:200px;}
+}
