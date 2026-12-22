@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Dashboard navigation stops repeating itself",
+    summary: "Each destination now lives in one place: the icon rail switches product areas, the sidebar holds your projects and administration.",
+    changes: [
+      "The sidebar no longer repeats Overview, Secrets, Access, Audit log, Insights, Agents and Integrations next to the icon rail, and New project appears once instead of twice.",
+      "Agents gets its own bot icon, distinct from Users, and the operator Instance link sits under Administration without its own heading. On mobile the drawer still lists every destination, grouped as Workspace, Project and Administration.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Vercel projects get an overview",
     summary: "Linked Vercel projects now open as an overview instead of hiding behind a dropdown.",
     changes: [

@@ -5,22 +5,49 @@ import Link, { useLinkStatus } from "next/link";
 import { Fragment, useContext, memo, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import MobileSidebar from "./mobile-sidebar";
-import { Activity, Check, ChevronDown, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, Plus, ScrollText, UserCog, Users } from "lucide-react";
+import { Activity, Bot, Check, ChevronDown, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, Plus, ScrollText, Users } from "lucide-react";
 import { ProjectNavigation } from "./project-navigation";
 
+// One destination, one home. On desktop the icon rail carries the product
+// areas (Overview, Projects, Secrets, Agents, Integrations, Audit log) and
+// the horizontal project menu carries Secrets/Access/Audit log/Insights, so
+// the sidebar only holds what neither has: the project list itself and
+// administration. The mobile drawer has no rail, so it lists everything,
+// grouped. Agents is a bot, Users is people — never the same glyph.
 const items = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/projects", label: "Projects", icon: Folder },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
-  { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
-  { href: "/dashboard/sharing", label: "Access", icon: Users },
-  { href: "/dashboard/activity", label: "Audit log", icon: ScrollText },
-  { href: "/dashboard/insights", label: "Insights", icon: Activity },
-  { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: UserCog },
-  { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
+  { href: "/dashboard/projects", label: "Projects", icon: Folder, group: "Workspace" },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Layers, group: "Workspace" },
+  { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, group: "Workspace" },
+  { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound, group: "Project" },
+  { href: "/dashboard/sharing", label: "Access", icon: Users, group: "Project" },
+  { href: "/dashboard/activity", label: "Audit log", icon: ScrollText, group: "Project" },
+  { href: "/dashboard/insights", label: "Insights", icon: Activity, group: "Project" },
+  { href: "/dashboard/billing", label: "Billing", icon: CreditCard, group: "Administration" },
 ];
 
-type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard; group: string };
+export type NavGroup = { label: string | null; items: NavItem[] };
+
+// billing is false on a server with no billing; admin adds the Users page of
+// a self-hosted instance. Empty groups are omitted entirely, so no group
+// label ever stands alone.
+export function navGroups({ billing, admin, mobile }: { billing: boolean; admin: boolean; mobile: boolean }): NavGroup[] {
+  const shown = [
+    ...items.filter((item) => billing || item.href !== "/dashboard/billing"),
+    ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, group: "Administration" }] : []),
+  ];
+  if (!mobile) {
+    const administration = shown.filter((item) => item.group === "Administration");
+    return [
+      { label: null, items: shown.filter((item) => item.href === "/dashboard/projects") },
+      ...(administration.length ? [{ label: "Administration", items: administration }] : []),
+    ];
+  }
+  return ["Workspace", "Project", "Administration"]
+    .map((label) => ({ label, items: shown.filter((item) => item.group === label) }))
+    .filter((group) => group.items.length > 0);
+}
 
 function PendingLink() {
   const { pending } = useLinkStatus();
@@ -81,47 +108,38 @@ function ProjectsNav({ active }: { active: boolean }) {
               </Link>
             ))
           )}
-          {scope.create && (
-            <button type="button" className="nav-project-item nav-project-new" tabIndex={open ? undefined : -1}
-              onClick={() => { document.querySelector<HTMLDialogElement>("#workspace-navigation[open]")?.close(); scope.create?.(); }}>
-              <Plus aria-hidden="true" /> New project
-            </button>
-          )}
+          {/* No "+ New project" row here: the sidebar's New project button
+              above is the one place that action lives. */}
         </div>
       </div>
     </div>
   );
 }
 
-// billing is false on a server with no billing; admin adds the Users page of a self-hosted instance.
 export default function SidebarNav({ billing = true, admin = false, mobile = false, footer, children }: { mobile?: boolean; footer?: React.ReactNode; billing?: boolean; admin?: boolean; children?: React.ReactNode }) {
   const pathname = usePathname();
-  const shown = useMemo(
-    () => [
-      ...(billing ? items : items.filter((item) => item.href !== "/dashboard/billing")),
-      ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: UserCog }] : []),
-    ],
-    [billing, admin],
-  );
+  const groups = useMemo(() => navGroups({ billing, admin, mobile }), [billing, admin, mobile]);
   const scope = useContext(ProjectNavigation);
   const links = (
     <>
       {scope?.create && <button type="button" className="side-connect" onClick={() => { document.querySelector<HTMLDialogElement>("#workspace-navigation[open]")?.close(); scope.create?.(); }}><Plus aria-hidden="true" />New project</button>}
-      <span className="sidebar-label">Workspace</span>
-      {shown.map((item) => {
-        // "/dashboard" must match exactly; the rest match their subtree.
-        const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href.split("?")[0]);
-        return <Fragment key={item.href}>
-          {(item.href === "/dashboard/billing" || (!billing && item.href === "/dashboard/users")) && <span className="sidebar-label">Administration</span>}
-          {item.href === "/dashboard/projects"
-            ? <ProjectsNav active={active} />
-            : scope && (!scope.id || scope.error) && ["Secrets","Access","Audit log","Insights"].includes(item.label)
-              ? <Link href="/dashboard/projects" title="Select a project" aria-label={item.label + " — Select a project"}><item.icon aria-hidden="true"/><span className="nav-label">{item.label}</span></Link>
-              : <NavRow item={item} active={active} />}
-        </Fragment>;
-      })}
+      {groups.map((group) => (
+        <Fragment key={group.label ?? "projects"}>
+          {group.label && <span className="sidebar-label">{group.label}</span>}
+          {group.items.map((item) => {
+            // "/dashboard" must match exactly; the rest match their subtree.
+            const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href.split("?")[0]);
+            return item.href === "/dashboard/projects"
+              ? <ProjectsNav key={item.href} active={active} />
+              : scope && (!scope.id || scope.error) && item.group === "Project"
+                ? <Link key={item.href} href="/dashboard/projects" title="Select a project" aria-label={item.label + " — Select a project"}><item.icon aria-hidden="true"/><span className="nav-label">{item.label}</span></Link>
+                : <NavRow key={item.href} item={item} active={active} />;
+          })}
+        </Fragment>
+      ))}
       {/* Server-rendered, and absent entirely for anyone who is not an
-          operator — see components/operator-link.tsx. */}
+          operator — see components/operator-link.tsx. It lands under
+          Administration; it carries no group label of its own. */}
       {children}
     </>
   );

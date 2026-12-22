@@ -6,7 +6,7 @@ import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-e
 import NavIndicator from "@/components/nav-indicator";
 import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpDown, Bot, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
 import { ClipboardEvent, FormEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -997,13 +997,17 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     const frame = requestAnimationFrame(() => setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"));
     return () => cancelAnimationFrame(frame);
   }, []);
+  // The rail is the product-area switcher (Sintry/Supabase pattern); the
+  // sidebar next to it is contextual and does not repeat these labels.
+  // `routes` lets a project page light its area: Access/Insights belong to
+  // Secrets, Audit log is its own area.
   const railItems = [
-    { href: "/dashboard", label: "Overview", icon: Home },
-    { href: "/dashboard/projects", label: "Projects", icon: Folder },
-    { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound },
-    { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Users },
-    { href: "/dashboard/integrations", label: "Integrations", icon: Layers },
-    { href: "/dashboard/activity", label: "Audit log", icon: Activity },
+    { href: "/dashboard", label: "Overview", icon: Home, routes: ["/dashboard"] },
+    { href: "/dashboard/projects", label: "Projects", icon: Folder, routes: ["/dashboard/projects"] },
+    { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound, routes: ["/dashboard/secrets", "/dashboard/sharing", "/dashboard/insights"] },
+    { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, routes: ["/dashboard/agents"] },
+    { href: "/dashboard/integrations", label: "Integrations", icon: Layers, routes: ["/dashboard/integrations"] },
+    { href: "/dashboard/activity", label: "Audit log", icon: ScrollText, routes: ["/dashboard/activity"] },
   ];
   const header = <header className="product-topbar">
     {navigation}
@@ -1024,7 +1028,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   </header>;
   const rail = <nav className="product-rail" aria-label="Primary">
     {railItems.map((item) => {
-      const active = item.href === "/dashboard" ? path === item.href : path.startsWith(item.href.split("?")[0]);
+      const active = item.routes.some((route) => route === "/dashboard" ? path === route : path.startsWith(route));
       const Icon = item.icon;
       return <Link key={item.href} href={item.href} className="rail-item" aria-current={active ? "page" : undefined} aria-label={item.label}>
         <Icon aria-hidden="true" /><span className="rail-tip">{item.label}</span>
