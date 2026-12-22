@@ -140,3 +140,19 @@
     flex-wrap: wrap;
   }
 }
+.page.publicPage {
+  width: min(1080px, 92%);
+  padding-block: clamp(20px, 5vw, 64px);
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 28px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.links a:hover { color: var(--text); }
+.transfer { margin-bottom: 24px; font-size: 14px; }
+.transfer summary { cursor: pointer; }
+.transfer p { margin-top: 10px; max-width: 80ch; }

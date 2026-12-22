@@ -104,7 +104,7 @@ export default async function Home() {
       <div className="site-header-inner">
         <MobileSidebar>
           <nav aria-label="Primary">
-            <a href="#install"><Server />Self-host</a>
+            <a href="#pricing"><Server />Self-host</a>
             <a href="#secrets"><Layers />Product</a>
             <a href="#pricing"><CreditCard />Pricing</a>
             <a href={DOCS}><BookOpen />Docs</a>
@@ -115,7 +115,7 @@ export default async function Home() {
           </nav>
         </MobileSidebar>
         <Brand />
-        <nav aria-label="Primary"><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Desktop</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
+        <nav aria-label="Primary"><a href="#pricing">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Desktop</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
         <div className="header-actions">
           <a className="icon-button repo-button" href={GITHUB} aria-label="Envi on GitHub"><GitHubMark /></a>
           <ThemeToggle />
@@ -134,7 +134,7 @@ export default async function Home() {
           <p className="lp-lede">Secrets your agent can use. Never see in chat. Each agent gets its own identity, asks before it runs, and leaves a receipt.</p>
           <div className="lp-hero-actions">
             <a className="button accent large" href={CLOUD_URL}><Cloud />Start with 3 free agents</a>
-            <a className="button secondary large" href="#install"><Terminal />Self-host for free</a>
+            <a className="button secondary large" href="/boxd-setup"><Server />Self-host with Boxd</a>
           </div>
         </div>
         <DashboardPreview />
@@ -248,13 +248,14 @@ export default async function Home() {
             <div>
               <h3><Server />Self-hosted</h3>
               <strong>Free</strong>
-              <p>Run Envi on your infrastructure.</p>
+              <p>Run on your own server or deploy on Boxd. Boxd bills separately for the machine.</p>
               <ul>
                 <li><Check />Unlimited people, projects and agents</li>
                 <li><Check />Data stays on your server</li>
                 <li><Check />CLI commands for updates and backups</li>
               </ul>
-              <a className="button accent large" href="#install"><Terminal />Install on your server</a>
+              <a className="button accent large" href="/boxd-setup"><Server />Self-host with Boxd</a>
+              <a className="story-link" href={`${DOCS}/self-hosting#what-you-need`}>Manual setup <ArrowRight /></a>
             </div>
             <div>
               <h3><Cloud />Envi Cloud</h3>
@@ -272,7 +273,7 @@ export default async function Home() {
 
         <footer className="home-end" data-reveal>
           <Brand />
-          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Desktop</Link><a href="#install">Self-host</a></nav>
+          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Desktop</Link><a href="#pricing">Self-host</a></nav>
           <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link><Link prefetch={false} href="/support">Support</Link></nav>
           <a className="story-link" href={GITHUB}>GitHub <ArrowUpRight /></a>
         </footer>

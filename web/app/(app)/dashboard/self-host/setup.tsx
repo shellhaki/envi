@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Copy, Plus, Server, Trash2 } from "lucide-react";
 import { connect, deploy, phases, validate, type Person } from "@/lib/boxd";
+import { DOCS_URL } from "@/lib/site";
 import css from "./setup.module.css";
 
 function CopyValue({ value, label }: { value: string; label: string }) {
@@ -99,7 +100,11 @@ export default function Setup({ email }: { email: string }) {
     }
   }
   return (
-    <main id="main-content" className={"product-page " + css.page}>
+    <main id="main-content" className={"product-page " + css.page + (email ? "" : " " + css.publicPage)}>
+      <nav className={css.links} aria-label="Self-hosting">
+        <a href={email ? "/dashboard" : "/"}>← {email ? "Dashboard" : "Envi"}</a>
+        <a href={DOCS_URL + "/self-hosting#what-you-need"} target="_blank" rel="noreferrer">Manual setup ↗</a>
+      </nav>
       <div className={css.intro}>
         <div className={css.brand}>
           <Server size={16} /> Envi / Boxd
@@ -120,9 +125,18 @@ export default function Setup({ email }: { email: string }) {
               ? "Check Boxd for an existing machine before starting again."
               : phase >= 0
                 ? "This can take several minutes. Keep the page open to receive your sign-in details."
-                : "Run a separate Envi instance in your Boxd account. Your Cloud projects and secrets stay here."}
+                : email
+                  ? "Create a new instance in your Boxd account. Your Cloud data stays in Envi Cloud."
+                  : "Deploy with your Boxd account. No Envi Cloud login required."}
         </p>
       </div>
+      {email && (
+        <details className={css.transfer}>
+          <summary>Move existing secrets to your server</summary>
+          <p>After setup, create the matching project and environment on your server. On a trusted device, open Cloud → Secrets → Copy all. In the new instance, choose Add secrets → Paste secrets. Review the destination and keys before saving.</p>
+          <p>The clipboard contains plaintext. Disable clipboard history and sync first, then clear it after pasting. Verify each environment before switching apps. Permissions and rotation settings must be recreated separately. Cloud originals remain in place.</p>
+        </details>
+      )}
       <div className={css.layout}>
         <div className={css.card}>
           {result ? (

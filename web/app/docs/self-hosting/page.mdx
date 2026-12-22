@@ -4,7 +4,7 @@ You sign in with an email and a password. The admin you create during the instal
 
 ## Deploy on Boxd
 
-Open [Self-host in Envi Cloud](https://cloud.envisecrets.com/dashboard/self-host). This creates a separate instance. It does not transfer Cloud data.
+Open [Self-host with Boxd](https://envisecrets.com/boxd-setup). No Envi Cloud account is required. For manual setup, [use your own server](#what-you-need). Boxd creates a separate instance. It does not transfer Cloud data.
 
 1. Sign in to [Boxd](https://app.boxd.sh) and create a temporary member API key for the organization that will pay for the machine. For example, run `boxd auth keys create envi --expires-in-secs 3600` in the Boxd CLI.
 2. Connect Boxd and verify the organization. This key can manage machines in that organization. The browser uses the Boxd SDK directly and keeps the key in memory.
@@ -16,7 +16,7 @@ The machine runs Docker Compose with an API compiled ahead of time using Bun 1.5
 
 If setup is interrupted, check the machine in Boxd before retrying. Use `sudo cat /opt/envi/status` and `sudo journalctl -u envi-install` on the machine. Lost a generated password? Reset it from the Users page as an administrator. Deleting the machine destroys local data. Remove unused machines in Boxd to stop charges.
 
-## What you need
+<h2 id="what-you-need">What you need</h2>
 
 - A Linux server with 2 GB of memory or more. Ubuntu, Debian, Fedora and most others work.
 - Root access, or a user who can `sudo`.
