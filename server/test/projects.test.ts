@@ -30,14 +30,15 @@ describe("project descriptions and environment counts", () => {
   });
 });
 
-describe("local projects and file keys", () => {
-  test("a local project returns its key to viewers only; cloud projects have none", async () => {
+describe("projects and file keys", () => {
+  test("kind local is legacy: normal project with a file key; any project can create one, audited", async () => {
     const deps = await testDeps();
     const user = await newUser(deps);
 
     const local = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "localp", kind: "local" } });
     expect(local.status).toBe(201);
-    expect(local.json.Kind).toBe("local");
+    expect(local.json.Kind).toBe("cloud");
+    expect(local.json.HasFileKey).toBe(true);
 
     const key1 = await call(deps, `/projects/${local.json.ID}/file-key`, { token: user.token });
     expect(key1.status).toBe(200);
@@ -48,7 +49,18 @@ describe("local projects and file keys", () => {
 
     const cloud = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "cloudp" } });
     expect(cloud.json.Kind).toBe("cloud");
+    expect(cloud.json.HasFileKey).toBe(false);
     expect((await call(deps, `/projects/${cloud.json.ID}/file-key`, { token: user.token })).status).toBe(404);
+    const created = await call(deps, `/projects/${cloud.json.ID}/file-key`, { method: "POST", token: user.token });
+    expect(created.status).toBe(201);
+    expect(Buffer.from(created.json.key, "base64").length).toBe(32);
+    const again = await call(deps, `/projects/${cloud.json.ID}/file-key`, { method: "POST", token: user.token });
+    expect(again.status).toBe(200);
+    expect(again.json.key).toBe(created.json.key);
+    const audit = await call(deps, `/orgs/${user.orgId}/audit-events`, { token: user.token });
+    const actions = audit.json.map((e: any) => e.action);
+    expect(actions).toContain("file_key.create");
+    expect(actions).toContain("file_key.read");
 
     const bad = await call(deps, "/projects", { method: "POST", token: user.token, body: { org_id: user.orgId, name: "badp", kind: "weird" } });
     expect(bad.status).toBe(400);

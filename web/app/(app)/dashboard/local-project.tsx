@@ -2,11 +2,11 @@
 import { useNotify } from "@/components/toast";
 import { Check, Copy, KeyRound, ShieldCheck } from "@/components/icons";
 import { useState } from "react";
+import { api } from "@/lib/api";
 
-// The Secrets page for a 'local' project. There are no secret values in Envi
-// to list — they live in a CLI-encrypted .env.enc file in the user's repo —
-// so instead of the key/value table this page explains the setup and gives
-// the exact commands, with copy buttons.
+// Encrypted .env files section on every project's Secrets page. A project
+// may also hold a file-encryption key so the CLI can encrypt/decrypt .env
+// files locally; creating and fetching that key is audit-logged.
 
 const STEPS = (name: string) => [
   { title: "Link this folder", command: "envi init --project " + name },
@@ -40,31 +40,47 @@ function CommandRow({ command }: { command: string }) {
   );
 }
 
-export default function LocalProjectPanel({ projectName }: { projectName: string }) {
+export default function LocalProjectPanel({ projectId, projectName, hasFileKey, refresh }: {
+  projectId: string; projectName: string; hasFileKey: boolean; refresh: () => Promise<void> | void;
+}) {
+  const notify = useNotify();
+  const [busy, setBusy] = useState(false);
   const steps = STEPS(projectName);
+  async function createKey() {
+    setBusy(true);
+    try {
+      await api(`/projects/${projectId}/file-key`, { method: "POST" });
+      notify("Encryption key created. It is in the audit log.");
+      await refresh();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Could not create the key.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="lp">
       <header className="lp-head">
         <div>
-          <p className="lp-eyebrow">Local .env project</p>
+          <p className="lp-eyebrow">Encrypted .env files</p>
           <h2>{projectName}</h2>
           <p className="lp-lede">
-            Your secret values never live in Envi. They stay inside your <code>.env</code>{" "}
-            file, encrypted in place — safe to commit — and Envi stores only the
-            encryption key that opens it.
+            Keep a <code>.env</code> file in your repo, encrypted in place and safe to
+            commit. Envi stores the encryption key that opens it, and every key
+            creation and fetch is reported in the audit log.
           </p>
         </div>
-        <span className="badge">Key only · no values stored</span>
+        {hasFileKey ? <span className="badge">Key stored · audited</span> : <button type="button" className="button accent" disabled={busy} onClick={createKey}>{busy ? "Creating…" : "Create encryption key"}</button>}
       </header>
 
       <dl className="lp-status">
         <div>
           <dt><KeyRound aria-hidden="true" />Encryption key</dt>
-          <dd>Stored in Envi, sealed</dd>
+          <dd>{hasFileKey ? "Stored in Envi, sealed" : "Not created yet"}</dd>
         </div>
         <div>
           <dt><ShieldCheck aria-hidden="true" />Secret values in Envi</dt>
-          <dd>None — they never leave your machine unencrypted</dd>
+          <dd>Encrypted file values never leave your machine unencrypted</dd>
         </div>
       </dl>
 

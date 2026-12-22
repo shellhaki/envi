@@ -38,6 +38,8 @@ export default function Agents() {
   const scope = useContext(ProjectNavigation);
   const [filter, setFilter] = useState("");
   const [projectOnly, setProjectOnly] = useState(false);
+  // Workspace scope is the default (?scope=workspace from the sidebar):
+  // the fleet is never filtered to one project unless the user asks.
   const [tab, setTab] = useState("Activity");
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
   const [view, setView] = useState<"cards" | "table">("cards");
