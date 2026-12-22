@@ -220,12 +220,15 @@
 .product-shell .profile-menu-popup :is(a,button):hover{background:var(--active);color:var(--text)}
 /* GitHub-style project / environment picker: no border box. */
 .product-shell .scope-strip{display:flex;align-items:center;gap:8px;padding:0 0 14px;background:none;border:none;border-radius:0;flex-wrap:wrap}
-.product-shell .scope-project{display:inline-flex;align-items:center;gap:8px;color:var(--text);font-size:14px}
+.product-shell .scope-project{display:inline-flex;align-items:center;gap:8px;width:auto;color:var(--text);font-size:14px}
 .product-shell .scope-project svg{color:var(--tertiary)}
 .product-shell .scope-divider{color:var(--faint)}
 .product-shell .scope-select{width:auto;min-width:0}
-.product-shell .scope-select .select-trigger{width:auto;min-height:30px;padding:4px 10px;background:rgba(255,155,61,.14);border:1px solid transparent;border-radius:8px;color:var(--text);font-size:13.5px;font-weight:550;gap:6px}
-.product-shell .scope-select .select-trigger:hover{background:rgba(255,155,61,.22)}
+.product-shell .scope-select .select-trigger{width:auto;height:auto;min-height:30px;margin-left:-4px;padding:4px 6px 4px 4px;background:transparent;border:none;border-radius:6px;box-shadow:none;color:var(--text);font-size:14px;font-weight:500;gap:4px}
+.product-shell .scope-select .select-trigger:hover:not(:disabled){background:var(--hover)}
+.product-shell .scope-select .select-trigger[aria-expanded="true"]{background:transparent;border:none;box-shadow:none}
+.product-shell .scope-select .select-trigger:focus-visible{outline:2px solid var(--secondary);outline-offset:2px}
+.product-shell .scope-select .select-trigger:disabled{cursor:default}
 .product-shell .scope-select .select-menu{min-width:208px}
 .select-create{color:#ff9b3d;font-weight:550;border-bottom:1px solid rgba(237,239,238,.09);border-radius:7px 7px 0 0;margin-bottom:4px}
 /* One button system everywhere in the dashboard. */
@@ -248,4 +251,4 @@
 .product-shell .audit-table .trow strong{color:var(--text);font-weight:500}
 .product-shell .audit-table .trow small{color:var(--faint)}
 @media (max-width:900px){.product-shell,.product-shell.rail-open{grid-template:"topbar" 48px "main" 1fr / minmax(0,1fr)}.product-shell .audit-table .thead{display:none}.product-shell .audit-table .trow{grid-template-columns:1fr 1fr}}
-.product-shell .scope-select .select-caret{width:14px;height:14px;color:var(--secondary)}
+.product-shell .scope-select .select-caret{position:static;margin:0;flex:none;width:14px;height:14px;color:var(--secondary)}
