@@ -84,3 +84,20 @@ envi proxy --env <environment-id> --secret STRIPE_KEY --method POST \
 ```
 
 The command waits for an approval card to be answered, then prints the upstream response body.
+
+## Minted credentials
+
+Where a provider supports it, prefer a minted credential over a long-lived key. A manager adds a mint policy in **Secrets → Minted credentials** for a GitHub App (repositories plus read/write permissions) or an AWS role (non-wildcard actions plus resource ARNs), with a lifetime cap of at most one hour and an explicit production allowance. Provider config is sealed to the server key on opt-in, so that credential leaves end-to-end encryption by your explicit choice; the instance operator enables this with `ENVI_PROXY_PRIVATE_KEY`, the same key as the secret proxy.
+
+The agent asks for an exact scope and lifetime. Inside policy, Envi mints silently: a GitHub App installation token, or an AWS STS session whose session policy can only narrow the role. Outside policy, or in production without explicit allowance, an approval card appears in Secrets instead: allow once, always allow, or deny. Every mint leaves a receipt naming the agent, provider, scope and outcome, never a value. The credential itself returns once, to the requesting agent only.
+
+Active mints are listed with their expiry and can be revoked. GitHub tokens are deleted immediately. AWS session credentials cannot be invalidated before they expire, so their short lifetime is the control. Postgres temporary roles are not minted yet; database passwords still use the approved-task flow.
+
+Agents use the `envi_mint` MCP tool, or the CLI:
+
+```sh
+envi mint --env <environment-id> --provider github --name GITHUB_TOKEN \
+  --scope '{"repositories":["sintry"],"permissions":{"contents":"read"}}' --ttl 1800
+```
+
+The command waits for an approval card to be answered, then prints the credential JSON.

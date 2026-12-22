@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Minted credentials: short-lived GitHub and AWS access for agents",
+    summary: "Instead of handing an agent a long-lived key, Envi mints a scoped credential that expires within an hour.",
+    changes: [
+      "A manager adds a mint policy in Secrets for a GitHub App or an AWS role, with an exact scope: repositories and read/write permissions, or non-wildcard actions and resource ARNs. Provider config is sealed to the server key by explicit opt-in.",
+      "Scope outside policy, or production without explicit allowance, shows an approval card in Secrets (allow once, always allow, deny). Every mint leaves a receipt naming agent, provider, scope and outcome, never a value.",
+      "Active mints are listed with expiry and can be revoked. GitHub tokens are deleted immediately; AWS sessions cannot be invalidated early, so their short expiry is the control. New envi_mint MCP tool and envi mint CLI command.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Egress allowlist for approved agent tasks",
     summary: "An approved task declares the destinations it may reach. A new destination asks again, and other destinations are blocked for clients honouring proxy settings.",
     changes: [
