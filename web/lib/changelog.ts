@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Agents page: approvals first, then the fleet",
+    summary: "Pending task, proxy and minted-credential approvals now sit at the top of Agents, above agent cards or a table, with detail in a drawer.",
+    changes: [
+      "Needs you cards gather approvals from every environment in the workspace, so deciding no longer means hunting through Secrets. The strip disappears when nothing is waiting.",
+      "Agent cards show state, 7-day activity, scope and waiting count, with search and All, Active, Suspended and Waiting filters. A table view covers larger fleets.",
+      "Opening an agent slides in a drawer with activity, project access, MCP setup, proxy, minted and egress receipts, and the danger zone.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "3 free agents on Envi Cloud, unlimited on Team",
     summary: "The free plan now includes 3 agents per workspace, matching the pricing page. Team, pay as you go with a saved card, and self-hosted instances have no agent limit.",
     changes: [
