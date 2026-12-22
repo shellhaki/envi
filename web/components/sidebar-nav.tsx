@@ -6,7 +6,7 @@ import { Fragment, useContext, memo, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import MobileSidebar from "./mobile-sidebar";
 import { Activity, Check, ChevronDown, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, Plus, ScrollText, UserCog, Users } from "lucide-react";
-import { ProjectNavigation, ProjectSwitcher } from "./project-navigation";
+import { ProjectNavigation } from "./project-navigation";
 
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -111,7 +111,6 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
         // "/dashboard" must match exactly; the rest match their subtree.
         const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href.split("?")[0]);
         return <Fragment key={item.href}>
-          {item.href === "/dashboard/secrets" && <><span className="sidebar-label">Project</span><ProjectSwitcher/></>}
           {(item.href === "/dashboard/billing" || (!billing && item.href === "/dashboard/users")) && <span className="sidebar-label">Administration</span>}
           {item.href === "/dashboard/projects"
             ? <ProjectsNav active={active} />
