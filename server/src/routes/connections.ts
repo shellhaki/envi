@@ -4,6 +4,7 @@ import { fail, param, whoOf, type Ctx } from "../http";
 import { allow } from "../services/access";
 import { cipherFor, markOf, secretBound } from "../services/keys";
 import { checkSecretMap, writeVersion } from "../services/secrets";
+import { taskApprovalEmail } from "../emails/taskApproval";
 
 const invalid = (c: Ctx) =>
   fail(c, 400, "invalid", "Check the project, environment and secret names");
@@ -14,6 +15,12 @@ const id = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 export const optionalField = "COALESCE((to_jsonb(h)->>'optional')::boolean, false)";
 const guideField = "COALESCE(to_jsonb(h)->>'how_to_get', '')";
 const scope = ` FROM agent_connections ac JOIN projects p ON p.id=ac.project_id JOIN agents a ON a.id=ac.agent_id AND a.org_id=p.org_id JOIN environments e ON e.project_id=p.id AND (NOT e.is_production OR ac.production) WHERE p.kind='cloud' AND a.state='active' AND a.expires_at>now()`;
+const sealedBoxes = (rows: Row[], keys: { runnable: boolean }[]) =>
+  rows.filter((_, i) => keys[i].runnable).map((r) => ({
+    name: r.name,
+    box: r.sealed_value.toString("base64"),
+  }));
+
 export async function connections(
   c: Ctx,
   tx: Queryable,
@@ -145,13 +152,122 @@ export async function connections(
   if (action === "runtime") {
     if (!conn.runtime || !keys.length || keys.some((k) => !k.optional && !k.runnable))
       return denied(c);
-    await audit(env);
-    return c.json({
-      boxes: rows.filter((_, i) => keys[i].runnable).map((r) => ({
-        name: r.name,
-        box: r.sealed_value.toString("base64"),
-      })),
-    });
+    // Approval binds to what the task runs, not its name: the wrapper sends a
+    // fingerprint of the command and working tree, and secrets only move when
+    // that fingerprint is allowlisted, allowed once, or newly approved.
+    const secretNames = keys.filter((k) => k.runnable).map((k) => k.name).sort();
+    if (!secretNames.length) return c.json({ boxes: [] });
+    const task = b.task;
+    if (
+      !task || typeof task.name !== "string" || !task.name.trim() || task.name.length > 128 ||
+      !Array.isArray(task.argv) || !task.argv.length || task.argv.length > 64 ||
+      task.argv.some((a: unknown) => typeof a !== "string" || !a || a.length > 512) ||
+      typeof task.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(task.fingerprint) ||
+      (task.changed_files !== undefined &&
+        (!Array.isArray(task.changed_files) || task.changed_files.length > 100 ||
+          task.changed_files.some((f: unknown) => typeof f !== "string" || f.length > 512)))
+    )
+      return fail(c, 403, "task_approval_required",
+        "This task needs approval bound to its code. Update the Envi CLI and run it again.");
+    const where = await tx.one(
+      "SELECT e.name environment,e.is_production,p.name project,p.id project_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE e.id=$1",
+      [env],
+    );
+    const allowed = await tx.one(
+      "SELECT * FROM agent_task_approvals WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3",
+      [conn.id, env, task.name],
+    );
+    const sameSecrets = allowed &&
+      JSON.stringify([...allowed.secret_names].sort()) === JSON.stringify(secretNames);
+    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && !where!.is_production) {
+      await audit(env);
+      return c.json({ boxes: sealedBoxes(rows, keys) });
+    }
+    const reason = where!.is_production ? "production"
+      : !allowed ? "new"
+      : allowed.fingerprint !== task.fingerprint ? "changed" : "new_secret";
+    // Expire stale open requests so a forgotten card never approves later.
+    await tx.exec(
+      "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND status IN ('pending','approved_once') AND expires_at<=now()",
+      [conn.id, env, task.name],
+    );
+    let open: Row | null | undefined = await tx.one(
+      `SELECT * FROM agent_task_requests WHERE connection_id=$1 AND environment_id=$2
+        AND task_name=$3 AND fingerprint=$4 AND status IN ('pending','approved_once','denied')
+        ORDER BY created_at DESC LIMIT 1`,
+      [conn.id, env, task.name, task.fingerprint],
+    );
+    if (open && JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames)) {
+      // The secret set changed under an open card: that card no longer
+      // describes this run, so it cannot approve or deny it.
+      await tx.exec("UPDATE agent_task_requests SET status='expired' WHERE id=$1", [open.id]);
+      open = null;
+    }
+    if (open?.status === "approved_once") {
+      // Claim the single use atomically: a concurrent retry must not reuse it.
+      const claimed = await tx.one(
+        "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' RETURNING id",
+        [open.id],
+      );
+      if (claimed) {
+        await audit(env);
+        return c.json({ boxes: sealedBoxes(rows, keys) });
+      }
+      return fail(c, 403, "task_approval_required", "That approval was already used. Run the task again to ask afresh.");
+    }
+    if (open?.status === "denied")
+      return c.json({ error: "task_denied", message: "A person denied this exact task. Change the code or ask them to reconsider in Secrets.",
+        approval: { id: open.id, status: "denied", reason: open.reason } }, 403);
+    let request: Row | null | undefined = open?.status === "pending" ? open : null;
+    if (!request) {
+      const recent = await tx.one(
+        "SELECT count(*)::int AS n FROM agent_task_requests WHERE connection_id=$1 AND created_at>now()-interval '1 hour'",
+        [conn.id],
+      );
+      if (recent!.n >= 20)
+        return fail(c, 429, "limited", "Too many task approval requests recently. Answer the pending cards in Secrets first.");
+      request = await tx.one(
+        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (connection_id,environment_id,task_name,fingerprint)
+           WHERE status IN ('pending','approved_once','denied') DO NOTHING
+         RETURNING *`,
+        [conn.id, env, task.name, JSON.stringify(task.argv), task.fingerprint,
+         secretNames, task.changed_files ?? [], reason],
+      );
+      if (request) {
+        await tx.exec(
+          "INSERT INTO agent_events(agent_id,action,target) VALUES($1,'task_approval_requested',$2)",
+          [agent.id, env + "/" + task.name],
+        );
+        const managers = await tx.query(
+          `SELECT DISTINCT u.email FROM users u
+            WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id=m.org_id
+                            WHERE p.id=$1 AND m.role IN ('owner','admin')
+                           UNION SELECT g.subject_user_id FROM active_access_grants g
+                            WHERE g.project_id=$1 AND g.permission='manage'
+                              AND (g.environment_id IS NULL OR g.environment_id=$2))`,
+          [where!.project_id, env],
+        );
+        const deps = c.env.deps;
+        const command = task.argv.join(" ");
+        deps.background(
+          deps.mailer.sendMany(managers.map((m: Row) => taskApprovalEmail(
+            m.email, agent.name, command, where!.project, where!.environment,
+            secretNames, reason, deps.config.webUrl,
+          ))).catch(() => 0),
+        );
+      } else {
+        request = await tx.one(
+          `SELECT * FROM agent_task_requests WHERE connection_id=$1 AND environment_id=$2
+            AND task_name=$3 AND fingerprint=$4 AND status='pending'`,
+          [conn.id, env, task.name, task.fingerprint],
+        );
+      }
+    }
+    return c.json({ error: "task_approval_required",
+      message: `Waiting for a person to allow ${agent.name} to run "${task.argv.join(" ")}" in Secrets.`,
+      approval: { id: request?.id, status: "pending", reason } }, 403);
   }
   return c.json({
     keys,
@@ -273,4 +389,104 @@ export async function fill(c: Ctx) {
   } catch {
     return fail(c, 409, "unavailable", "Unlock the environment and retry");
   }
+}
+
+// taskApprovals lists pending task cards and the allowlist for an environment.
+export async function taskApprovals(c: Ctx) {
+  const env = param(c, "id"),
+    user = c.get("userId"),
+    deps = c.env.deps;
+  if (!id(env) || !user || c.get("userPermission")) return denied(c);
+  try {
+    await allow(deps.db, user, env, "write");
+  } catch {
+    return denied(c);
+  }
+  const pendingRows = await deps.db.query(
+    `SELECT r.id,a.name agent,r.task_name,r.argv,r.fingerprint,r.secret_names,
+            r.changed_files,r.reason,r.created_at,r.expires_at,
+            e.name environment,e.is_production,p.name project
+       FROM agent_task_requests r
+       JOIN agent_connections ac ON ac.id=r.connection_id
+       JOIN agents a ON a.id=ac.agent_id
+       JOIN environments e ON e.id=r.environment_id
+       JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
+      WHERE r.environment_id=$1 AND r.status='pending' AND r.expires_at>now()
+        AND a.state='active' AND a.expires_at>now()
+      ORDER BY r.created_at`,
+    [env],
+  );
+  const allowedRows = await deps.db.query(
+    `SELECT t.id,a.name agent,t.task_name,t.argv,t.fingerprint,t.secret_names,
+            t.approved_by,t.created_at,t.updated_at
+       FROM agent_task_approvals t
+       JOIN agent_connections ac ON ac.id=t.connection_id
+       JOIN agents a ON a.id=ac.agent_id
+      WHERE t.environment_id=$1 ORDER BY t.task_name`,
+    [env],
+  );
+  const shape = (r: Row) => ({ ...r, command: (r.argv as string[]).join(" ") });
+  return c.json({ pending: pendingRows.map(shape), allowed: allowedRows.map(shape) });
+}
+
+// decideTaskApproval answers a card: once, always (store the fingerprint),
+// deny (remembered for that fingerprint), or revoke an allowlist entry.
+export async function decideTaskApproval(c: Ctx) {
+  const env = param(c, "id"),
+    user = c.get("userId"),
+    deps = c.env.deps;
+  const b = await c.req.json().catch(() => null);
+  if (!id(env) || !id(b?.id) || !user || c.get("userPermission") ||
+      !["once", "always", "deny", "revoke"].includes(b?.decision))
+    return denied(c);
+  try {
+    await allow(deps.db, user, env, "manage");
+  } catch {
+    return denied(c);
+  }
+  return deps.db.transaction(async (tx) => {
+    await allow(tx, user, env, "manage");
+    if (b.decision === "revoke") {
+      const gone = await tx.one(
+        "DELETE FROM agent_task_approvals WHERE id=$1 AND environment_id=$2 RETURNING connection_id,task_name",
+        [b.id, env],
+      );
+      if (!gone) return denied(c);
+      const agent = await tx.one(
+        "SELECT agent_id FROM agent_connections WHERE id=$1", [gone.connection_id]);
+      await tx.exec(
+        "INSERT INTO agent_events(agent_id,actor_id,action,target) VALUES($1,$2,'task_approval_revoked',$3)",
+        [agent!.agent_id, user, env + "/" + gone.task_name],
+      );
+      return c.json({ ok: true });
+    }
+    const r = await tx.one(
+      `SELECT r.*,ac.agent_id FROM agent_task_requests r
+         JOIN agent_connections ac ON ac.id=r.connection_id
+        WHERE r.id=$1 AND r.environment_id=$2 AND r.status='pending' AND r.expires_at>now()
+        FOR UPDATE OF r`,
+      [b.id, env],
+    );
+    if (!r) return fail(c, 409, "changed", "This request was already answered or expired. Refresh Secrets.");
+    const status = b.decision === "once" ? "approved_once"
+      : b.decision === "always" ? "approved_always" : "denied";
+    await tx.exec(
+      "UPDATE agent_task_requests SET status=$2,decided_by=$3,decided_at=now() WHERE id=$1",
+      [r.id, status, user],
+    );
+    if (b.decision === "always")
+      await tx.exec(
+        `INSERT INTO agent_task_approvals(connection_id,environment_id,task_name,argv,fingerprint,secret_names,approved_by)
+         VALUES($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT(connection_id,environment_id,task_name) DO UPDATE SET
+           argv=excluded.argv,fingerprint=excluded.fingerprint,
+           secret_names=excluded.secret_names,approved_by=excluded.approved_by,updated_at=now()`,
+        [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user],
+      );
+    await tx.exec(
+      "INSERT INTO agent_events(agent_id,actor_id,action,target) VALUES($1,$2,$3,$4)",
+      [r.agent_id, user, "task_" + status, env + "/" + r.task_name],
+    );
+    return c.json({ ok: true });
+  });
 }

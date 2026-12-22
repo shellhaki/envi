@@ -43,52 +43,77 @@ func agentTool[T any](server *mcp.Server, client agentToolClient, action, descri
 	})
 }
 
+// callRaw is call without hiding the status, for flows that poll a decision.
+func (client agentToolClient) callRaw(ctx context.Context, action string, input any) (int, []byte, error) {
+	data, err := client.do(ctx, action, input)
+	if err != nil {
+		return 0, nil, err
+	}
+	return data.status, data.body, nil
+}
+
+type agentResponse struct {
+	status int
+	body   []byte
+}
+
 func (client agentToolClient) call(ctx context.Context, action string, input any) ([]byte, error) {
+	res, err := client.do(ctx, action, input)
+	if err != nil {
+		return nil, err
+	}
+	return res.body, nil
+}
+
+func (client agentToolClient) do(ctx context.Context, action string, input any) (agentResponse, error) {
 	if client.key == "" {
-		return nil, errors.New("ENVI_AGENT_KEY is missing. Add the agent key to the MCP client's secure environment and reconnect")
+		return agentResponse{}, errors.New("ENVI_AGENT_KEY is missing. Add the agent key to the MCP client's secure environment and reconnect")
 	}
 	if !strings.HasPrefix(client.key, "envi_agent_") {
-		return nil, errors.New("ENVI_AGENT_KEY has the wrong format. Use the key issued for this Envi agent and reconnect")
+		return agentResponse{}, errors.New("ENVI_AGENT_KEY has the wrong format. Use the key issued for this Envi agent and reconnect")
 	}
 	if action == "whoami" {
 		input = map[string]int{"mcp_revision": agentMCPRevision}
 	}
 	body, err := json.Marshal(input)
 	if err != nil {
-		return nil, err
+		return agentResponse{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, "POST", client.base+"/agent/"+action, bytes.NewReader(body))
 	if err != nil {
-		return nil, errors.New("invalid Envi API URL")
+		return agentResponse{}, errors.New("invalid Envi API URL")
 	}
 	req.Header.Set("Authorization", "Bearer "+client.key)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := client.http.Do(req)
 	if err != nil {
-		return nil, errors.New("Envi unavailable; check the result before retrying a change")
+		return agentResponse{}, errors.New("Envi unavailable; check the result before retrying a change")
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 2<<20))
 	if err != nil || !json.Valid(data) {
-		return nil, errors.New("invalid Envi response")
+		return agentResponse{}, errors.New("invalid Envi response")
 	}
 	if res.StatusCode == http.StatusForbidden {
+		if action == "runtime" {
+			return agentResponse{res.StatusCode, data}, nil
+		}
 		switch action {
 		case "whoami":
-			return nil, errors.New("Envi rejected the agent key. Check the API URL and whether the agent is active or expired")
+			return agentResponse{}, errors.New("Envi rejected the agent key. Check the API URL and whether the agent is active or expired")
 		case "readiness", "placeholders":
-			return nil, errors.New("Environment unavailable to this agent. Check its ID and permissions with envi_connections")
+			return agentResponse{}, errors.New("Environment unavailable to this agent. Check its ID and permissions with envi_connections")
 		case "runtime":
-			return nil, errors.New("Task access is unavailable. Check project task permissions and required approvals with envi_readiness")
+			return agentResponse{}, errors.New("Task access is unavailable. Check project task permissions and required approvals with envi_readiness")
 		}
 	}
 	if res.StatusCode == http.StatusBadRequest && action == "placeholders" {
-		return nil, errors.New(`Use 1–100 valid environment variable names, for example keys: ["DATABASE_URL"] or keys: [{"name":"DATABASE_URL"}]. Check environment ID, description (240 characters), how_to_get (480 characters) and optional (boolean)`)
+		return agentResponse{}, errors.New(`Use 1–100 valid environment variable names, for example keys: ["DATABASE_URL"] or keys: [{"name":"DATABASE_URL"}]. Check environment ID, description (240 characters), how_to_get (480 characters) and optional (boolean)`)
 	}
 	if res.StatusCode >= 300 {
-		return nil, fmt.Errorf("Envi request failed (%d)", res.StatusCode)
+		return agentResponse{}, fmt.Errorf("Envi request failed (%d)", res.StatusCode)
 	}
-	return data, nil
+	return agentResponse{res.StatusCode, data}, nil
 }
 
 // This is the Envi tool contract, independent of the MCP wire protocol and

@@ -35,6 +35,8 @@ app.get("/instance", instance.about);
 
 app.get("/environments/:id/placeholders", signedIn, connections.pending);
 app.post("/environments/:id/placeholders", signedIn, connections.fill);
+app.get("/environments/:id/task-approvals", signedIn, connections.taskApprovals);
+app.post("/environments/:id/task-approvals", signedIn, connections.decideTaskApproval);
 app.get("/integrations/vercel", signedIn, vercel.dashboard);
 app.post("/integrations/vercel", signedIn, vercel.manage);
 app.get("/agents", signedIn, agents.dashboard);

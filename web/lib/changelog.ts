@@ -11,6 +11,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-22",
+    title: "Task approvals bind to the code, not the command name",
+    summary: "An approved agent task now carries a fingerprint of what it runs. Change the code and Envi asks again before secrets move.",
+    changes: [
+      "Starting an agent task fingerprints the command and working tree. A new task, changed code, a new secret, or any production run shows an approval card in Secrets: allow once, always allow this exact code, or deny.",
+      "Approved tasks are listed in Secrets with their secret names and can be revoked in one tap. A denial is remembered for that exact code, so a refused task does not keep asking.",
+      "Project managers get an email when a task needs a decision, naming the agent, command and secret names, never a value.",
+    ],
+  },
+  {
     date: "2026-12-21",
     title: "Docs, redesigned",
     summary: "The documentation home now opens with a hero, start-here cards and section tabs, with search in the top bar.",
