@@ -24,7 +24,7 @@ import { leave } from "@/lib/sheet";
 import { shouldOpenPalette } from "@/lib/shortcuts";
 import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
 
-type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind?: string; HasFileKey?: boolean; Environments: number };
+type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind?: string; Environments: number };
 type Env = { ID: string; Name: string; Production: boolean };
 type Snap = { values: Record<string, string>; revision: number };
 type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
@@ -53,7 +53,7 @@ const SUBTITLES: Record<Page, string> = {
 
 };
 function actionLabel(a: string) {
-  const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret", "file_key.create": "Created .env encryption key", "file_key.read": "Fetched .env encryption key" };
+  const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret" };
   return m[a] || a.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
@@ -695,7 +695,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       // The org id /me already supplied at load is reused; only a create
       // that races the first load still needs the extra round trip.
       const orgId = myOrg ?? (await api<{ OrganizationID: string }>("/me")).OrganizationID;
-      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: orgId, name: data.name, description: data.description ?? "" }) });
+      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: orgId, name: data.name, description: data.description ?? "", kind: data.kind ?? "cloud" }) });
       await loadProjects();
       setProjectQuery("");
       if (created?.ID) {
@@ -1029,7 +1029,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       {titleAction}
     </div>}
 
-    {showContext && project && project && <><ScopeStrip name={project.Name} envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")} remove={item=>setDeletingEnv(item)}/>
+    {showContext && project && project.Kind!=="local" && <><ScopeStrip name={project.Name} envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")} remove={item=>setDeletingEnv(item)}/>
     {envError && <StaleError title="Couldn't load environments" message={envError} stale={false} onRetry={() => void loadEnv()} />}
     </>}
 
@@ -1068,7 +1068,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
                   {p.ID === project?.ID && <span className="badge selected">Selected</span>}
                 </span>
                 <strong>{p.Name}</strong>
-                <span className="proj-desc">{p.Description || "Project"}{p.HasFileKey ? " · Encrypted .env key" : ""}</span>
+                <span className="proj-desc">{p.Description || (p.Kind==="local" ? "Local .env" : "Cloud project")}</span>
                 <span className="proj-meta"><Layers aria-hidden="true" />{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
               </button>
               {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
@@ -1083,9 +1083,9 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     {inProject && !loadingProjects && projectsError ? <StaleError title="Couldn’t load projects" message={projectsError} stale={false} onRetry={loadProjects} />
       : inProject && !loadingProjects && !project ? <Empty icon={<Folder/>} title="Select a project" text="Choose or create a project to continue." action={<Link className="button primary" href="/dashboard/projects">Projects</Link>}/>
       : inProject && envError ? null : <>
-    {page === "secrets" && project && <LocalProjectPanel projectId={project.ID} projectName={project.Name} hasFileKey={!!project.HasFileKey} refresh={loadProjects} />}
-    {page === "secrets" && env && project && !contextLoading && <><SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} /><SecretProxy key={"proxy-"+env.ID} env={env.ID} api={api} /><SecretMinted key={"minted-"+env.ID} env={env.ID} api={api} /></>}
-    {page === "secrets" && project && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
+    {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
+    {page === "secrets" && env && project?.Kind !== "local" && !contextLoading && <><SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} /><SecretProxy key={"proxy-"+env.ID} env={env.ID} api={api} /><SecretMinted key={"minted-"+env.ID} env={env.ID} api={api} /></>}
+    {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="panel-head">
@@ -1388,6 +1388,7 @@ function Dialog({ type, close, submit, member }: {
   // Controlled so the glass Select can mirror it into a hidden input, which
   // is what keeps this form readable through FormData.
   const [permission, setPermission] = useState("read");
+  const [kind, setKind] = useState("cloud");
   const meta = DIALOG_META[type];
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -1410,7 +1411,7 @@ function Dialog({ type, close, submit, member }: {
           hint="Turn off to pause all this collaborator’s grants in this project." />
         <AccessExpiry expiresAt={member.expires_at ?? null} hint="The timer applies to this grant and starts when you save." />
       </>}
-      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label></>}
+      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label><div className="field"><span>Project type</span><Select name="kind" ariaLabel="Project type" value={kind} onChange={setKind} options={[{ value: "cloud", label: "Cloud — secrets stored in Envi" }, { value: "local", label: "Local .env files — Envi stores only the encryption key" }]} /></div></>}
       {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
       {type === "share" && <><Field name="email" label="Emails" placeholder="teammate@company.com, other@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read — view and pull" }, { value: "write", label: "Write — push and change" }, { value: "manage", label: "Manage — invite and manage access" }]} /></div></>}
       {type === "share" && <AccessExpiry hint="The timer starts when the invitation is accepted." />}
