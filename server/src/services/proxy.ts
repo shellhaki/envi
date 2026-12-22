@@ -68,3 +68,39 @@ export function pathMatches(prefix: string, path: string): boolean {
   if (path === prefix) return true;
   return path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/");
 }
+
+// Known API-key providers: a filled secret with one of these names is
+// proxyable by default to exactly one host with a known auth header. The
+// manager can opt a secret out; production still asks the first time.
+export type ProxyProvider = { host: string; headerName: string; headerTemplate: string };
+const PROVIDERS: [RegExp, ProxyProvider][] = [
+  [/(^|_)OPENAI(_|$)/, { host: "api.openai.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)ANTHROPIC(_|$)/, { host: "api.anthropic.com", headerName: "x-api-key", headerTemplate: "{secret}" }],
+  [/(^|_)STRIPE(_|$)/, { host: "api.stripe.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)GITHUB(_|$)/, { host: "api.github.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)RESEND(_|$)/, { host: "api.resend.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)SENDGRID(_|$)/, { host: "api.sendgrid.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)GROQ(_|$)/, { host: "api.groq.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)MISTRAL(_|$)/, { host: "api.mistral.ai", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)TOGETHER(_|$)/, { host: "api.together.xyz", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)LINEAR(_|$)/, { host: "api.linear.app", headerName: "Authorization", headerTemplate: "{secret}" }],
+  [/(^|_)NOTION(_|$)/, { host: "api.notion.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+  [/(^|_)SLACK(_|$)/, { host: "slack.com", headerName: "Authorization", headerTemplate: "Bearer {secret}" }],
+];
+
+// Non-proxyable secrets stay on the approved-task flow: connection strings,
+// passwords, signing material and URLs are not HTTP header credentials.
+const NON_PROXYABLE = /(DATABASE|_URL$|_URI$|PASSWORD|PASSWD|PRIVATE_KEY|SIGNING|WEBHOOK|_DSN$|CONNECTION|CERTIFICATE|_PEM$)/;
+
+export function providerFor(secretName: string): ProxyProvider | null {
+  const name = secretName.toUpperCase();
+  if (NON_PROXYABLE.test(name)) return null;
+  if (!/(API_KEY|SECRET|TOKEN|_KEY$|ACCESS_KEY)/.test(name)) return null;
+  for (const [pattern, provider] of PROVIDERS)
+    if (pattern.test(name)) return provider;
+  return null;
+}
+
+export const proxyableName = (secretName: string): boolean =>
+  !NON_PROXYABLE.test(secretName.toUpperCase()) &&
+  /(API_KEY|SECRET|TOKEN|_KEY$|ACCESS_KEY)/.test(secretName.toUpperCase());
