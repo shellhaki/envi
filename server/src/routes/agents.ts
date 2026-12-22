@@ -1,6 +1,7 @@
 import { agentInstructions } from "./agent-instructions";
 import { connections, optionalField } from "./connections";
 import { agentProxy } from "./proxy";
+import { agentMint } from "./minted";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
 import { deriveKey, publicKeyOf, seal, open } from "../envelope";
@@ -502,7 +503,7 @@ export async function invoke(c: Ctx) {
   if (!b || typeof b !== "object") return invalid(c);
   // The proxy calls upstream APIs, so it runs outside the transaction below:
   // a slow upstream must not hold a database transaction open.
-  if (action === "proxy") {
+  if (action === "proxy" || action === "mint") {
     const a = await deps.db.one(
       "UPDATE agents SET last_used_at=statement_timestamp() WHERE key_hash=$1 AND state='active' AND expires_at>clock_timestamp() RETURNING id,name,org_id",
       [await hashToken(key)],
@@ -510,7 +511,7 @@ export async function invoke(c: Ctx) {
     if (!a) return denied(c);
     if (await throttled(c, "agent:" + a.id, 100, 60))
       return fail(c, 429, "limited", "Try again later");
-    return agentProxy(c, a, b);
+    return action === "proxy" ? agentProxy(c, a, b) : agentMint(c, a, b);
   }
   try {
     return await deps.db.transaction(async (tx) => {

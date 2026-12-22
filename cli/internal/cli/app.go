@@ -41,6 +41,8 @@ func (a App) Run(args []string) int {
 		return a.agentMCP()
 	case "proxy":
 		return a.proxyCommand(args[1:])
+	case "mint":
+		return a.mintCommand(args[1:])
 	case "auth":
 		fs := flag.NewFlagSet("auth", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
@@ -704,6 +706,8 @@ Run envi on its own to sign in and see where this folder stands.
 
 Start
   mcp        Start the agent MCP server on stdio (ENVI_AGENT_KEY)
+  proxy      Call an API with a secret Envi attaches server-side (agent)
+  mint       Mint a short-lived scoped credential (agent)
   init       Connect this folder to a project and environment (writes envi.toml)
   project    Create a project (project create <name>)
   auth       Sign in again, or with --key <api-key> or --email <address>
