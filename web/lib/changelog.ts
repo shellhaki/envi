@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Agent guide and support knowledge base",
+    summary: "Agents now get a dashboard navigation map with their MCP instructions, and the full guide and knowledge base live in the repo.",
+    changes: [
+      "MCP instructions now tell agents exactly where to send you in the dashboard for values, approval cards, policies and billing.",
+      "docs/AGENT-GUIDE.md covers every MCP tool and flow; docs/KNOWLEDGE-BASE.md is a plain-markdown support knowledge base.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Support chat on the homepage and docs",
     summary: "A customer-service chat widget now loads on public pages, so help is one tap away.",
     changes: [
