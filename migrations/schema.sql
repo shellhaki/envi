@@ -812,6 +812,7 @@ CREATE TABLE agent_task_approvals (
   argv jsonb NOT NULL,
   fingerprint text NOT NULL,
   secret_names text[] NOT NULL,
+  egress_hosts text[] NOT NULL DEFAULT '{}',
   approved_by uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -826,7 +827,8 @@ CREATE TABLE agent_task_requests (
   fingerprint text NOT NULL,
   secret_names text[] NOT NULL,
   changed_files text[] NOT NULL DEFAULT '{}',
-  reason text NOT NULL CHECK(reason IN ('new','changed','new_secret','production')),
+  egress_hosts text[] NOT NULL DEFAULT '{}',
+  reason text NOT NULL CHECK(reason IN ('new','changed','new_secret','production','new_destination')),
   status text NOT NULL DEFAULT 'pending'
     CHECK(status IN ('pending','approved_once','approved_always','denied','consumed','expired')),
   decided_by uuid REFERENCES users(id) ON DELETE SET NULL,
@@ -955,3 +957,16 @@ CREATE TABLE agent_proxy_receipts (
 );
 CREATE INDEX agent_proxy_receipts_env
   ON agent_proxy_receipts(environment_id, created_at DESC);
+
+CREATE TABLE agent_egress_receipts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  connection_id uuid NOT NULL REFERENCES agent_connections(id) ON DELETE CASCADE,
+  environment_id uuid NOT NULL REFERENCES environments(id) ON DELETE CASCADE,
+  task_name text NOT NULL,
+  host text NOT NULL,
+  port integer NOT NULL CHECK(port BETWEEN 1 AND 65535),
+  outcome text NOT NULL CHECK(outcome IN ('allowed','blocked')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX agent_egress_receipts_env
+  ON agent_egress_receipts(environment_id, created_at DESC);

@@ -66,6 +66,10 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	if raw := os.Getenv("ENVI_AGENT_TASKS"); raw != "" && json.Unmarshal([]byte(raw), &tasks) != nil {
 		return errors.New("ENVI_AGENT_TASKS must map task names to command arrays")
 	}
+	egress := map[string][]string{}
+	if raw := os.Getenv("ENVI_AGENT_TASK_EGRESS"); raw != "" && json.Unmarshal([]byte(raw), &egress) != nil {
+		return errors.New("ENVI_AGENT_TASK_EGRESS must map task names to host:port arrays")
+	}
 	agentTool[struct{}](s, client, "connections", "List connected projects, environment IDs and setup permissions")
 	agentTool[envCreate](s, client, "environment", "Create an environment on a connected project")
 	names := make([]string, 0, len(tasks))
@@ -200,6 +204,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 				"task": map[string]any{
 					"name": in.Task, "argv": argv,
 					"fingerprint": fingerprint, "changed_files": changed,
+					"egress": egress[in.Task],
 				},
 			})
 			if err != nil {
@@ -246,11 +251,30 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		if again, _, err := taskFingerprint(cwd, argv); err != nil || again != fingerprint {
 			return nil, nil, errors.New("The code changed after approval. Start the task again so the new code can be approved")
 		}
-		var result struct{ Boxes []struct{ Name, Box string } }
+		var result struct {
+			Boxes  []struct{ Name, Box string }
+			Egress struct{ Hosts []string }
+		}
 		if json.Unmarshal(data, &result) != nil || result.Boxes == nil {
 			return nil, nil, errors.New("missing runtime approvals")
 		}
+		// Approved destinations run behind a local filtering proxy. Clients
+		// honouring proxy env are blocked elsewhere; raw sockets can bypass,
+		// which the approval card and docs state plainly.
+		proxy, err := startEgressProxy(session, result.Egress.Hosts, func(host string, port int, outcome string) {
+			_, _, _ = client.callRaw(session, "egress_receipt", map[string]any{
+				"environment": in.Environment, "task_name": in.Task,
+				"host": host, "port": port, "outcome": outcome,
+			})
+		})
+		if err != nil {
+			return nil, nil, errors.New("could not start egress proxy")
+		}
 		cmd := exec.CommandContext(session, argv[0], argv[1:]...)
+		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+			cmd.Env = append(cmd.Env, k+"=http://"+proxy.addr)
+		}
+		cmd.Env = append(cmd.Env, "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1")
 		for _, k := range []string{"PATH", "HOME", "TMPDIR", "LANG", "SystemRoot"} {
 			if v, ok := os.LookupEnv(k); ok {
 				cmd.Env = append(cmd.Env, k+"="+v)
@@ -271,6 +295,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			cmd.Env = append(cmd.Env, item.Name+"="+string(plain))
 		}
 		if err := cmd.Start(); err != nil {
+			proxy.close()
 			return nil, nil, errors.New("could not start configured task")
 		}
 		cmd.Env = nil
@@ -278,6 +303,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		running[id] = job
 		go func() {
 			err := cmd.Wait()
+			proxy.close()
 			mu.Lock()
 			defer mu.Unlock()
 			job.Status = "completed"

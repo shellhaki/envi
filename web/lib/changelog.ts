@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Egress allowlist for approved agent tasks",
+    summary: "An approved task declares the destinations it may reach. A new destination asks again, and other destinations are blocked for clients honouring proxy settings.",
+    changes: [
+      "Declare destinations per task with ENVI_AGENT_TASK_EGRESS as exact host:port pairs. They appear on the approval card and in the approved-task list in Secrets.",
+      "The CLI runs a local filtering proxy for the task and receipts allowed and blocked calls. Raw sockets and clients ignoring proxy settings can bypass it: this is layered enforcement, not a firewall.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Secret proxy: agents use API keys they never see",
     summary: "An agent calls an API through Envi, Envi attaches the secret server-side, and only the response comes back.",
     changes: [

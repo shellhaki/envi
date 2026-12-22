@@ -62,6 +62,12 @@ Suspend to pause an agent, resume to restore it or revoke permanently. Rotation 
 
 An instance operator can set `ENVI_AGENT_ENDPOINTS` to a comma-separated list of exact trusted HTTPS URLs without query strings, login information or fragments. Leave it empty to support only the built-in GitHub action. Configure network egress restrictions before enabling additional URLs. Each selected endpoint receives the named credential as a bearer token in a GET request. Choose endpoints that you control and trust with that credential. Redirects are refused. The agent sees only success or failure. Removing the endpoint from the API configuration disables the binding.
 
+## Egress allowlist
+
+Declare the destinations an approved task may reach with `ENVI_AGENT_TASK_EGRESS`, a JSON map from task name to exact `host:port` pairs, for example `{"dev":["api.stripe.com:443"]}`. Destinations appear on the approval card; a new destination asks again. During the task the CLI runs a local filtering proxy and sets the standard proxy environment variables, blocking and receipting other destinations for clients that honour proxy settings.
+
+This is layered enforcement, not a firewall: raw sockets, direct IP connections, and clients that ignore proxy settings can bypass it. Prefer the secret proxy for API keys, where the value never reaches the agent at all.
+
 ## Secret proxy
 
 For API keys, prefer the proxy over injecting the value into a task. The agent names a secret and a request; Envi checks the policy, attaches the secret server-side, and returns only the upstream response. The value never reaches the agent's machine, chat, or environment.
