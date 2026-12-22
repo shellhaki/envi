@@ -11,6 +11,7 @@ import { accountStatus, firstName, instance } from "@/lib/server-api";
 import { needsSecuring } from "@/lib/secure-account";
 import { initials } from "@/lib/utils";
 import Workspace from "./workspace";
+import { Settings } from "lucide-react";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [user, server] = await Promise.all([accountStatus(), instance()]);
@@ -32,6 +33,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <Link className="user-chip" href="/settings" title={user.Email}>
       <span className="avatar">{initials(user.Email)}</span>
       <span className="user-meta"><strong>{firstName(user.Email)}</strong><small>{user.Email}</small></span>
+    </Link>
+    <Link className="sidebar-foot-action" href="/settings" aria-label="Settings" title="Settings">
+      <Settings aria-hidden="true" />
     </Link>
     <LogoutButton />
   </div>;

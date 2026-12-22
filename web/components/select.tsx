@@ -57,6 +57,7 @@ export default function Select({
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<"down" | "up">("down");
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -69,6 +70,14 @@ export default function Select({
   // an effect would set state during render-commit for no added benefit.
   const openMenu = useCallback(() => {
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    // Flip up when the menu would run past the viewport bottom (inside a
+    // modal near the screen edge it otherwise clips under the dialog).
+    const rect = trigger.current?.getBoundingClientRect();
+    if (rect) {
+      const needed = Math.min(268, options.length * 42 + 10);
+      const below = window.innerHeight - rect.bottom;
+      setPlacement(below < needed + 12 && rect.top > below ? "up" : "down");
+    }
     setOpen(true);
   }, [options, value]);
 
@@ -163,7 +172,7 @@ export default function Select({
       </button>
 
       {open && (
-        <div className="select-menu" role="listbox" id={menuId} ref={menu} aria-label={ariaLabel}>
+        <div className="select-menu" data-placement={placement} role="listbox" id={menuId} ref={menu} aria-label={ariaLabel}>
           {options.length === 0 && <div className="select-option" aria-disabled="true">No options</div>}
           {options.map((option, i) => (
             <SelectOptionRow
