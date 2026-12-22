@@ -33,7 +33,7 @@ type Collaborator = {
   status: "active" | "pending" | "disabled" | "expired"; expires_at?: string;
   access_minutes?: number; can_edit_access?: boolean;
 };
-type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "insights";
+type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "insights" | "settings";
 type Rotation = { enabled: boolean; interval_days: number; rotated_at?: string };
 
 const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
@@ -41,7 +41,7 @@ const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Penc
 import { api } from "@/lib/api";
 import { list as checkedList, useResource } from "./resource";
 
-const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", insights: "Insights" };
+const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", insights: "Insights", settings: "Settings" };
 const SUBTITLES: Record<Page, string> = {
   overview: "Your workspace at a glance.",
   secrets: "Manage keys and values for the selected environment.",
@@ -49,6 +49,7 @@ const SUBTITLES: Record<Page, string> = {
   sharing: "Who can open this project.",
   activity: "Every read and change, in one feed. Free on every plan.",
   insights: "Secret health across your projects. Free on every plan.",
+  settings: "Rename this project, manage its environments, or delete it.",
 
 };
 function actionLabel(a: string) {
@@ -59,7 +60,7 @@ function actionLabel(a: string) {
 // The dashboard pages are thin routes; Workspace lives in the layout and reads
 // the path, so switching pages keeps every loaded list instead of refetching
 // the project -> environment -> secrets waterfall from scratch.
-const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/insights": "insights" };
+const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/insights": "insights", "/dashboard/settings": "settings" };
 // Tabs inside one project: secrets, who can open them, what changed, health,
 // and where they sync. Overview and Projects stay outside any one project.
 const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
@@ -67,6 +68,7 @@ const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
   { page: "sharing", path: "/dashboard/sharing", label: "Access" },
   { page: "activity", path: "/dashboard/activity", label: "Audit log" },
   { page: "insights", path: "/dashboard/insights", label: "Insights" },
+  { page: "settings", path: "/dashboard/settings", label: "Settings" },
 
 ];
 
@@ -77,6 +79,7 @@ const PALETTE_PAGES: PaletteSource["pages"] = [
   { label: "Access", path: "/dashboard/sharing", keywords: "page collaborators members grants invite roles" },
   { label: "Audit log", path: "/dashboard/activity", keywords: "page audit log events free" },
   { label: "Insights", path: "/dashboard/insights", keywords: "page health rotation free" },
+  { label: "Settings", path: "/dashboard/settings", keywords: "page rename delete project environments danger" },
   { label: "Agents", path: "/dashboard/agents", keywords: "mcp identities roles approvals" },
   { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync coming soon" },
 ];
@@ -292,7 +295,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       if (seq !== projectsSeqRef.current) return;
       setProjectsError(e.message); setLoadingEnv(false); setLoadingSecrets(false);
     }).finally(() => { if (seq === projectsSeqRef.current) setLoadingProjects(false); });
-  }, [setProject]);
+  }, [setProject, setProjects]);
   useEffect(() => {
     return scheduleLoad(() => void loadProjects());
   }, [loadProjects]);
@@ -615,6 +618,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     setDeleting(undefined);
     notify(`Deleted ${p.Name}.`);
     await loadProjects();
+    if (page === "settings") router.push("/dashboard/projects");
   }
 
   async function revokeCollaborator(c: Collaborator) {
@@ -1004,7 +1008,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   const railItems = [
     { href: "/dashboard", label: "Overview", icon: Home, routes: ["/dashboard"] },
     { href: "/dashboard/projects", label: "Projects", icon: Folder, routes: ["/dashboard/projects"] },
-    { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound, routes: ["/dashboard/secrets", "/dashboard/sharing", "/dashboard/insights"] },
+    { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound, routes: ["/dashboard/secrets", "/dashboard/sharing", "/dashboard/insights", "/dashboard/settings"] },
     { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, routes: ["/dashboard/agents"] },
     { href: "/dashboard/integrations", label: "Integrations", icon: Layers, routes: ["/dashboard/integrations"] },
     { href: "/dashboard/activity", label: "Audit log", icon: ScrollText, routes: ["/dashboard/activity"] },
@@ -1211,6 +1215,10 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
     </section>}
 
+
+    {page === "settings" && project && <ProjectSettings key={project.ID} project={project} envs={envs}
+      onSaved={(updated) => { setProjects((prev) => prev.map((x) => x.ID === updated.ID ? { ...x, ...updated } : x)); setProject((prev) => prev?.ID === updated.ID ? { ...prev, ...updated } : prev); notify("Project settings saved."); }}
+      onDelete={() => setDeleting(project)} onDeleteEnv={(e) => setDeletingEnv(e)} onEnvSaved={() => void loadEnv()} notify={notify} setError={setError} />}
     {page === "insights" && <>
       <div className="stat-cards">
         <Stat icon={<KeyRound />} label="Secrets in this environment" value={secretsError ? "—" : secretCount} loading={contextLoading || loadingSecrets}
@@ -1449,6 +1457,60 @@ function Dialog({ type, close, submit, member }: {
     </form>
   </div>;
 }
+
+function ProjectSettings({ project, envs, onSaved, onDelete, onDeleteEnv, onEnvSaved, notify, setError }: {
+  project: Project; envs: Env[]; onSaved: (p: Project) => void; onDelete: () => void;
+  onDeleteEnv: (e: Env) => void; onEnvSaved: () => void; notify: (m: string) => void; setError: (m: string) => void;
+}) {
+  const [name, setName] = useState(project.Name);
+  const [description, setDescription] = useState(project.Description ?? "");
+  const [busy, setBusy] = useState(false);
+  const dirty = name.trim() !== project.Name || description !== (project.Description ?? "");
+  return <div className="settings-stack">
+    <section className="panel settings-panel" aria-labelledby="settings-general">
+      <div className="panel-head"><h2 id="settings-general">General</h2></div>
+      <form className="settings-form" onSubmit={async (e) => {
+        e.preventDefault(); if (!name.trim() || busy) return; setBusy(true);
+        try { onSaved(await api<Project>(`/projects/${project.ID}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), description }) })); }
+        catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+      }}>
+        <label>Project name<input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" /></label>
+        <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this project holds" autoComplete="off" /></label>
+        <div className="settings-actions"><button className="button primary" disabled={!dirty || !name.trim() || busy}>{busy ? "Saving..." : "Save changes"}</button></div>
+      </form>
+    </section>
+    <section className="panel settings-panel" aria-labelledby="settings-envs">
+      <div className="panel-head"><h2 id="settings-envs">Environments</h2><span className="badge">{envs.length}</span></div>
+      <div className="settings-envs">{envs.map((env) => <EnvSettingsRow key={env.ID} env={env} canDelete={envs.length > 1}
+        onDelete={() => onDeleteEnv(env)} onSaved={(newName) => { notify(`Environment renamed to ${newName}.`); onEnvSaved(); }} setError={setError} />)}
+      </div>
+    </section>
+    <section className="panel settings-panel danger-zone" aria-labelledby="settings-danger">
+      <div className="panel-head"><h2 id="settings-danger">Danger zone</h2></div>
+      <div className="danger-row"><div><strong>Delete this project</strong>
+        <p>Its environments, secrets, history and collaborator access go with it. This can&apos;t be undone.</p></div>
+        <button type="button" className="button danger" onClick={onDelete}>Delete project</button></div>
+    </section>
+  </div>;
+}
+
+function EnvSettingsRow({ env, canDelete, onDelete, onSaved, setError }: { env: Env; canDelete: boolean; onDelete: () => void; onSaved: (name: string) => void; setError: (m: string) => void }) {
+  const [name, setName] = useState(env.Name);
+  const [busy, setBusy] = useState(false);
+  return <form className="settings-env-row" onSubmit={async (e) => {
+    e.preventDefault(); if (!name.trim() || busy) return; setBusy(true);
+    try { await api(`/environments/${env.ID}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), is_production: env.Production }) }); onSaved(name.trim()); }
+    catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  }}>
+    <input aria-label={`Environment name ${env.Name}`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+    {env.Production && <span className="badge">Production</span>}
+    <span className="settings-env-actions">
+      <button className="button secondary" disabled={name.trim() === env.Name || !name.trim() || busy}>{busy ? "Saving..." : "Rename"}</button>
+      <button type="button" className="button danger-ghost" disabled={!canDelete} title={canDelete ? `Delete ${env.Name}` : "A project needs at least one environment"} onClick={onDelete}>Delete</button>
+    </span>
+  </form>;
+}
+
 function ConfirmDelete({ title, name, warning, close, onDelete }: { title: string; name: string; warning: string; close: () => void; onDelete: () => Promise<void> }) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");

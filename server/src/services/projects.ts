@@ -134,6 +134,21 @@ export async function visibleSecretCount(db: Db, userId: string): Promise<number
   return row.total;
 }
 
+// updateProject renames a project / changes description. Owner/admin only, audit-logged.
+export async function updateProject(db: Db, userId: string, projectId: string, name: string, description: string): Promise<Project> {
+  return db.transaction(async (tx) => {
+    const project = await tx.one<Project>(
+      `UPDATE projects p SET name = $1, description = $2 FROM memberships m
+        WHERE p.id = $3 AND m.org_id = p.org_id AND m.user_id = $4 AND m.role IN ('owner','admin')
+       RETURNING ${projectColumns}, (SELECT COUNT(*)::int FROM environments e WHERE e.project_id = p.id) AS "Environments"`,
+      [name, description, projectId, userId],
+    );
+    if (!project) throw new Forbidden();
+    await tx.exec(`INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id) VALUES ($1,$2,'project.update','project',$3)`, [project.OrgID, userId, projectId]);
+    return project;
+  });
+}
+
 // deleteProject removes the project and everything in it. Only an org owner or admin may.
 export async function deleteProject(db: Db, userId: string, projectId: string): Promise<void> {
   const changed = await db.exec(

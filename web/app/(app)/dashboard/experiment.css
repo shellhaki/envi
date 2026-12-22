@@ -172,3 +172,22 @@
 .product-shell .product-main .ov-panel-head{border-bottom:none}
 .product-shell .product-main .project-select{padding:0;background:none;border:none;text-align:left;width:100%;display:flex;flex-direction:column;gap:6px;color:inherit;cursor:pointer}
 .product-shell .product-main .panel-search input{padding-left:2px}
+
+/* Project settings (Sintry/Supabase panels) */
+.product-shell .settings-stack{display:grid;gap:20px;max-width:860px;}
+.product-shell .settings-form{display:grid;gap:16px;padding:20px}
+.product-shell .settings-form label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--text-2)}
+.product-shell .settings-actions{display:flex;justify-content:flex-end}
+.product-shell .settings-envs{display:grid}
+.product-shell .settings-env-row{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.product-shell .settings-env-row:first-child{border-top:none}
+.product-shell .settings-env-row input{flex:1 1 180px;min-width:0}
+.product-shell .settings-env-actions{display:flex;gap:8px;margin-left:auto}
+.product-shell .button.danger-ghost{background:none;border:1px solid rgba(248,113,113,.4);color:var(--danger)}
+.product-shell .button.danger-ghost:hover:not(:disabled){background:rgba(248,113,113,.1)}
+.product-shell .danger-zone{border-color:rgba(248,113,113,.35)}
+.product-shell .danger-zone .panel-head h2{color:var(--danger)}
+.product-shell .danger-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;flex-wrap:wrap}
+.product-shell .danger-row p{color:var(--text-2);font-size:13px;margin-top:2px;max-width:520px}
+@media(max-width:640px){.product-shell .settings-env-actions{margin-left:0;width:100%}.product-shell .settings-env-actions .button{flex:1}.product-shell .danger-row .button{width:100%}}
+

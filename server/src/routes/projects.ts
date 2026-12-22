@@ -43,6 +43,18 @@ export async function listProjects(c: Ctx) {
   }
 }
 
+// PATCH /projects/:id {name, description}
+export async function updateProject(c: Ctx) {
+  const body = await readBody(c, { name: "string", description: "string" });
+  const name = body?.name?.trim();
+  if (!name) return fail(c, 400, "invalid_request", "name required");
+  try { return c.json(await projects.updateProject(c.env.deps.db, c.get("userId"), param(c, "id"), name, body?.description ?? "")); }
+  catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "only an owner or admin can change this project");
+    return fail(c, 409, "conflict", "project could not be updated");
+  }
+}
+
 // DELETE /projects/:id removes the project and everything in it.
 export async function deleteProject(c: Ctx) {
   try {
