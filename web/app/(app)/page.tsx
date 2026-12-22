@@ -7,6 +7,7 @@ import MobileSidebar from "@/components/mobile-sidebar";
 import ThemeToggle from "@/components/theme-toggle";
 import HeroHeadline from "@/components/hero-headline";
 import CookieConsent from "@/components/cookie-consent";
+import PingbackWidget from "@/components/pingback-widget";
 import CloudOffer from "@/components/landing/cloud-offer";
 import DashboardPreview from "@/components/landing/dashboard-preview";
 import ScrollStory from "@/components/landing/scroll-story";
@@ -276,5 +277,6 @@ export default async function Home() {
     </main>
 
     <CookieConsent />
+    <PingbackWidget />
   </div>;
 }

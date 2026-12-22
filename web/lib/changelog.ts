@@ -12,6 +12,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Support chat on the homepage and docs",
+    summary: "A customer-service chat widget now loads on public pages, so help is one tap away.",
+    changes: [
+      "The widget loads in browser idle time, so the homepage stays fast on low-end devices. It never runs in the dashboard or on sign-in pages.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Homepage runs smoother on low-end devices",
     summary: "The hero animation now adapts to the device instead of assuming a fast one, with the same picture everywhere.",
     changes: [
