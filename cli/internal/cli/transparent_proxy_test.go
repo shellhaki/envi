@@ -58,12 +58,9 @@ func TestTransparentProxyForwardsRoutedHTTPS(t *testing.T) {
 		t.Fatalf("placeholder authorization forwarded: %v", headers)
 	}
 	// Unrouted, unapproved destination is blocked.
-	resp, err = client.Get("https://evil.example.com/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("blocked status = %d", resp.StatusCode)
+	// A refused CONNECT surfaces as a client error naming the 403.
+	if _, err = client.Get("https://evil.example.com/"); err == nil ||
+		!strings.Contains(err.Error(), "Forbidden") {
+		t.Fatalf("blocked CONNECT err = %v", err)
 	}
 }
