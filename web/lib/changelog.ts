@@ -12,6 +12,18 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    version: "v1.16.0",
+    title: "Self-host on Boxd and manage secret rotation",
+    summary: "Set up a separate Envi instance on your own Boxd machine from the Cloud dashboard.",
+    changes: [
+      "Choose an organization, name your instance and add administrators and contributors before deployment.",
+      "Copy team passwords and open your dashboard after the API and dashboard pass health checks.",
+      "MCP revision 7 adds envi_rotation for scoped generation and rotation requests.",
+      "The self-host API now uses Bun 1.5 ahead-of-time compilation and checks scheduled rotations hourly.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Manage rotation by environment",
     summary: "Open Rotation in a project to review active schedules, adjust intervals or replace a local secret.",
     changes: [

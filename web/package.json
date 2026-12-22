@@ -14,11 +14,13 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
+    "@boxd-sh/sdk": "^0.3.10",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "16.4.6",
     "@noble/hashes": "^2.5.0",
     "@types/mdx": "^2.0.14",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^1.35.0",
     "next": "16.4.6",
     "react": "19.2.8",

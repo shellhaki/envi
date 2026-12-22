@@ -2,6 +2,20 @@ Run Envi on your own server. An instance is the whole product (the dashboard, th
 
 You sign in with an email and a password. The admin you create during the install sees every project and adds everyone else, so nobody needs an invitation email.
 
+## Deploy on Boxd
+
+Open [Self-host in Envi Cloud](https://cloud.envisecrets.com/dashboard/self-host). This creates a separate instance. It does not transfer Cloud data.
+
+1. Sign in to [Boxd](https://app.boxd.sh) and create a temporary member API key for the organization that will pay for the machine. For example, run `boxd auth keys create envi --expires-in-secs 3600` in the Boxd CLI.
+2. Connect Boxd and verify the organization. This key can manage machines in that organization. The browser uses the Boxd SDK directly and keeps the key in memory.
+3. Choose a name, administrator email and password. Add other administrators or contributors as needed. Administrators can see all projects. Passwords are hashed in your browser before upload.
+4. Choose **Deploy Envi** once. Keep the page open. Boxd bills for one always-on machine with 1 vCPU, 4 GiB RAM and a 100 GB disk. Review [Boxd resources and billing](https://docs.boxd.sh/guides/resources) first.
+5. Open the dashboard, copy the API URL for the CLI, then securely share generated passwords. They appear only during this setup. Revoke the temporary key in Boxd.
+
+The machine runs Docker Compose with an API compiled ahead of time using Bun 1.5, a Next.js dashboard, Postgres and Redis. Dashboard and API routes use public HTTPS. Keep off-machine backups of the database, `/opt/envi/.env` and `/opt/envi/data/users.toml`. Treat all three as sensitive.
+
+If setup is interrupted, check the machine in Boxd before retrying. Use `sudo cat /opt/envi/status` and `sudo journalctl -u envi-install` on the machine. Lost a generated password? Reset it from the Users page as an administrator. Deleting the machine destroys local data. Remove unused machines in Boxd to stop charges.
+
 ## What you need
 
 - A Linux server with 2 GB of memory or more. Ubuntu, Debian, Fedora and most others work.

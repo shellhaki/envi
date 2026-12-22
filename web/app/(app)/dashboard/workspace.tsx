@@ -6,7 +6,7 @@ import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-e
 import NavIndicator from "@/components/nav-indicator";
 import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Activity, ArrowRight, CreditCard, ArrowUpDown, Bot, Check, ChevronDown, ChevronsLeft, ChevronsRight, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Settings, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import { Server, Activity, ArrowRight, CreditCard, ArrowUpDown, Bot, Check, ChevronDown, ChevronsLeft, ChevronsRight, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Settings, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
 import ProfileMenu from "@/components/profile-menu";
 import { ClipboardEvent, FormEvent, Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -115,7 +115,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   // Pages with their own route render themselves; this component must not
   // also draw the overview under them, which is what the fallback above would
   // otherwise do for any path it does not know.
-  const ownRoute = path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
+  const ownRoute = path === "/dashboard/self-host" || path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
   const [projects, setProjects] = useState<Project[]>([]);
   const params = useSearchParams();
   const projectScopedAgents = path === "/dashboard/agents" && params.get("scope") === "project";
@@ -1024,6 +1024,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, active: path === "/dashboard/audit" },
     { href: "/dashboard/integrations", label: "Integrations", icon: Layers, active: path === "/dashboard/integrations" },
     ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, active: path === "/dashboard/users" }] : []),
+    ...(!instance ? [{ href: "/dashboard/self-host", label: "Self-host", icon: Server, active: path === "/dashboard/self-host" }] : []),
     ...(billing ? [{ href: "/dashboard/billing", label: "Billing", icon: CreditCard, active: path === "/dashboard/billing" }] : []),
     { href: "/settings", label: "Settings", icon: Settings, active: false },
   ];
@@ -1036,7 +1037,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       <span aria-hidden="true">/</span><ProjectSwitcher />
     </div> : <>
       <span className="org-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
-      <Breadcrumb name={name} path={path} title={ownRoute ? path.slice(11) : TITLES[page]}/>
+      <Breadcrumb name={name} path={path} title={path === "/dashboard/self-host" ? "Self-host" : ownRoute ? path.slice(11) : TITLES[page]}/>
     </>}
     {staging && <span className="staging-pill">Staging</span>}
     <div className="top-actions">

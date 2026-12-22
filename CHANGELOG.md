@@ -2,6 +2,13 @@
 
 What changed in Envi, newest first. The same list is published at https://envisecrets.com/changelog.
 
+## 2026-12-22 · v1.16.0: Self-hosting and secret rotation
+
+- Deploy a separate Envi instance from Cloud to your Boxd account, with initial administrators and contributors.
+- Compile the self-host API with Bun 1.5 and run hourly rotation checks outside Cloudflare.
+- Manage per-environment rotation, generate secrets of a chosen length, and request changes through MCP revision 7.
+- Compact dashboard panels and simplify agent access details.
+
 ## 2026-12-21 · v1.12.0: Envi Agents and Vercel sync
 
 Let an agent request the keys your app needs, fill them in Envi and sync the environment to Vercel.

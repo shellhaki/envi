@@ -5,7 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { Fragment, useContext, memo, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import MobileSidebar from "./mobile-sidebar";
-import { Bot, Check, ChevronDown, CreditCard, Folder, Layers, LayoutDashboard, Plus, ScrollText, Settings, Users } from "lucide-react";
+import { Server, Bot, Check, ChevronDown, CreditCard, Folder, Layers, LayoutDashboard, Plus, ScrollText, Settings, Users } from "lucide-react";
 import { ProjectNavigation } from "./project-navigation";
 
 // One destination, one home. On desktop the icon rail carries the product
@@ -21,6 +21,7 @@ const items = [
   { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, group: "Workspace" },
   { href: "/settings", label: "Settings", icon: Settings, group: "Workspace" },
   { href: "/dashboard/integrations", label: "Integrations", icon: Layers, group: "Administration" },
+  { href: "/dashboard/self-host", label: "Self-host", icon: Server, group: "Administration" },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard, group: "Administration" },
 ];
 
@@ -32,7 +33,7 @@ export type NavGroup = { label: string | null; items: NavItem[] };
 // label ever stands alone.
 export function navGroups({ billing, admin, mobile }: { billing: boolean; admin: boolean; mobile: boolean }): NavGroup[] {
   const shown = [
-    ...items.filter((item) => billing || item.href !== "/dashboard/billing"),
+    ...items.filter((item) => billing || (item.href !== "/dashboard/billing" && item.href !== "/dashboard/self-host")),
     ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, group: "Administration" }] : []),
   ];
   if (!mobile) return [{ label: null, items: shown.filter((item) => item.group === "Workspace") }];
