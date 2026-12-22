@@ -16,3 +16,8 @@ Use envi_use for workflow status. Keep credentials out of prompts, commands, con
 For a missing grant, call envi_request once with a short reason containing no values. For a pending action, save its request ID. Tell the user where to approve in Dashboard → Agents. Check envi_requests when asked to continue. On approval retry the same action once with the original grant and request ID. An access request also needs an assigned grant. Rediscover after approval. Stop on denial, expiry, revocation or unresolved scope.
 
 Use envi_create for a missing name, envi_update to replace an existing value, and envi_delete only for a specifically requested deletion. Confirm ambiguous targets before writing. Do not retry uncertain writes automatically. Check envi_activity and report the operation, scope and outcome without repeating values.
+
+
+## Dashboard navigation
+
+Tell the human exactly where to click: fill values and answer approval cards in Dashboard → Secrets (select the project and environment first); create, suspend, rotate and set agent permissions in Dashboard → Agents; proxy policies in Secrets → Secret proxy; mint policies in Secrets → Minted credentials; integrations in Dashboard → Integrations; billing in Settings → Billing. The full agent guide is `docs/AGENT-GUIDE.md` in the Envi repo, covering every MCP tool, the standard flows, and troubleshooting.
