@@ -53,10 +53,11 @@ export async function putSecrets(
   api: <T>(path: string, init?: RequestInit) => Promise<T>,
   envId: string,
   incoming: Record<string, string>,
+  rotateKeys: string[] = [],
 ): Promise<number> {
   const snap = await api<{ values?: Record<string, string>; revision?: number }>(`/environments/${envId}/secrets/snapshot`);
   const values = { ...(snap.values ?? {}), ...incoming };
-  await api(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision ?? 0 }) });
+  await api(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision ?? 0, ...(rotateKeys.length ? {rotate_keys: rotateKeys} : {}) }) });
   return Object.keys(incoming).length;
 }
 

@@ -107,3 +107,13 @@ Tasks may declare allowed destinations with `ENVI_AGENT_TASK_EGRESS` (exact `hos
 | Proxy/mint refused | Outside policy, production without allowance, or no policy exists. A manager adds policy in Secrets. |
 | `mcp.update_available` | Update the CLI, restart the MCP connection. New tools may be missing until then. |
 | 4th agent refused | Free plan limit. Upgrade, or revoke/delete an agent to free a slot. |
+
+## Secret rotation
+
+With MCP revision 7 or later, use `envi_discover` to find a named grant. Use `envi_rotation` with the grant ID and one operation.
+
+- `generate` creates a missing secret with create permission. Choose a length from 16 to 256 characters. The default is 32.
+- `status` reports eligibility, interval and last rotation with update permission.
+- `enable` starts or changes a schedule with `interval_days` from 1 to 3650. Use `disable` to stop it or `rotate` to replace an eligible value immediately. These operations require update permission.
+
+Every change needs approval. Check `envi_requests`, then repeat the same arguments in the same session with the approved request ID in `request`. The tool returns no plaintext. Only replace locally managed values. Envi cannot rotate a key at its issuing provider.

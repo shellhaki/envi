@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Manage rotation by environment",
+    summary: "Open Rotation in a project to review active schedules, adjust intervals or replace a local secret.",
+    changes: [
+      "Choose a length when generating a secret and review the 30-day rotation option before saving.",
+      "Rotation checks the name and value to exclude ordinary settings and recognized provider credentials.",
+      "Agents can request generation and rotation with named grants and one-time approval.",
+      "Agent requests use neutral surfaces and borders.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Review agent work by project",
     summary: "See active sessions, review requests in one inbox and queue Vercel redeploys with approval.",
     changes: [

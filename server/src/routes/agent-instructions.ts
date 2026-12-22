@@ -1,8 +1,9 @@
 // Bump only when the CLI needs new tools or input fields. Copy changes ship
 // immediately on reconnect. Never interpolate account or project data here.
-const latestRevision = 6;
+const latestRevision = 7;
 
 const instructions = [
+  "On revision 7 or later use envi_rotation with a named grant. Check status first for existing keys. Generate only missing keys. Only rotate locally managed secrets with consent. Wait for approval via envi_requests and retry identical arguments with request. No plaintext is returned.",
   "Start with envi_whoami. Verify the expected agent ID and check mcp.update_available. Use envi_connections to match project and environment IDs. Ask about ambiguous targets. Stop on denied access.",
   "On revision 6 or later use envi_workflows for one connected environment. Prefer envi_proxy for approved HTTP destinations. Use envi_mint only with explicit consent for the narrowest GitHub repository permissions or AWS actions and resources. Never print returned credentials. Request missing policies with envi_capability. An acknowledgement does not grant permissions. With permission, envi_deploy requests a Vercel redeploy. Check envi_requests before retrying. An approved request indicates queueing only.",
   "Reuse environments. Use envi_environment only with permission. For production you need both the project connection’s production permission and explicit user authorization. Ask before deploying.",

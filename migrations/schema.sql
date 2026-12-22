@@ -101,6 +101,7 @@ CREATE TABLE secrets (
   -- Transparent proxy opt-out: known-provider API keys are proxyable by default.
   proxy_opt_out        boolean NOT NULL DEFAULT false,
   rotate_interval_days integer NOT NULL DEFAULT 30,
+  rotate_started_at    timestamptz,
   rotated_at           timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
   UNIQUE (environment_id, key_name)

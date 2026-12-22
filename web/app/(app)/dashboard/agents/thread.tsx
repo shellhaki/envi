@@ -67,7 +67,7 @@ export default function Thread({
         const summary = r.capability ? [destination, r.capability, r.resource].join(" · ") : "";
         const expired = Date.parse(r.expires_at) <= now;
         const allow = deploy ? "Queue redeploy" : general ? "Acknowledge request" : r.action === "read" ? "Allow one read" : "Allow once";
-        const consequence = deploy ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here." : general
+        const consequence = r.action === "rotation" ? r.reason + ". This authorizes one change without returning the value." : deploy ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here." : general
           ? "Acknowledging this request does not change permissions. Edit access separately."
           : !scope
             ? "Scope unavailable. Refresh to verify access."

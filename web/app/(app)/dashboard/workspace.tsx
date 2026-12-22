@@ -23,6 +23,8 @@ import Select from "@/components/select";
 import Toast, { useNotify } from "@/components/toast";
 import { leave } from "@/lib/sheet";
 import { shouldOpenPalette } from "@/lib/shortcuts";
+import { canRotate } from "@/lib/rotation";
+import schedule from "./rotation.module.css";
 import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
 
 type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind?: string; HasFileKey?: boolean; Environments: number };
@@ -35,7 +37,7 @@ type Collaborator = {
   status: "active" | "pending" | "disabled" | "expired"; expires_at?: string;
   access_minutes?: number; can_edit_access?: boolean;
 };
-type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "audit" | "insights" | "settings";
+type Page = "rotation" | "overview" | "secrets" | "projects" | "sharing" | "activity" | "audit" | "insights" | "settings";
 type Rotation = { enabled: boolean; interval_days: number; rotated_at?: string };
 
 const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
@@ -43,7 +45,7 @@ const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Penc
 import { api } from "@/lib/api";
 import { list as checkedList, useResource } from "./resource";
 
-const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", audit: "Audit logs", insights: "Insights", settings: "Settings" };
+const TITLES: Record<Page, string> = { rotation: "Rotation", overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", audit: "Audit logs", insights: "Insights", settings: "Settings" };
 const SUBTITLES: Record<Page, string> = {
   overview: "Your workspace at a glance.",
   secrets: "Manage keys and values for the selected environment.",
@@ -51,6 +53,7 @@ const SUBTITLES: Record<Page, string> = {
   sharing: "Who can open this project.",
   activity: "Every read and change in this project.",
   audit: "Every read and change across the workspace, with its project.",
+  rotation: "Manage scheduled value changes for this environment.",
   insights: "Secret health across your projects. Free on every plan.",
   settings: "Rename this project, manage its environments, or delete it.",
 
@@ -63,11 +66,12 @@ function actionLabel(a: string) {
 // The dashboard pages are thin routes; Workspace lives in the layout and reads
 // the path, so switching pages keeps every loaded list instead of refetching
 // the project -> environment -> secrets waterfall from scratch.
-const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/audit": "audit", "/dashboard/insights": "insights", "/dashboard/settings": "settings" };
+const PAGES: Record<string, Page> = { "/dashboard/rotation": "rotation", "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/audit": "audit", "/dashboard/insights": "insights", "/dashboard/settings": "settings" };
 // Tabs inside one project: secrets, who can open them, what changed, health,
 // and where they sync. Overview and Projects stay outside any one project.
 const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
   { page: "secrets", path: "/dashboard/secrets", label: "Secrets" },
+  { page: "rotation", path: "/dashboard/rotation", label: "Rotation" },
   { page: "sharing", path: "/dashboard/sharing", label: "Access" },
   { page: "activity", path: "/dashboard/activity", label: "Audit log" },
   { page: "insights", path: "/dashboard/insights", label: "Insights" },
@@ -361,7 +365,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     return scheduleLoad(() => void loadEnv());
   }, [loadEnv]);
 
-  const needsSnapshot = page === "secrets" || page === "insights";
+  const needsSnapshot = page === "rotation" || page === "secrets" || page === "insights";
   const loadSecrets = useCallback(() => {
     if (!needsSnapshot) return;
     if (!env) {
@@ -415,10 +419,8 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     }
   }
 
-  // Rotation schedules key off the secret *names*, not the snapshot object:
-  // editing a value must not refetch every schedule. Fetched schedules are
-  // cached per environment+key, so a snapshot change only fetches new keys
-  // (and failed keys, which never enter the cache, retry on reload).
+  // A new version can change eligibility even if the names are unchanged.
+  // Read one batch per revision and preserve any newer local policy writes.
   const rotationNamesKey = useMemo(() => Object.keys(snap.values).sort().join("\0"), [snap.values]);
   useEffect(() => {
     const seq = ++rotationsSeqRef.current;
@@ -428,18 +430,14 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     const controller = new AbortController();
     const isCurrent = () => live && seq === rotationsSeqRef.current && isCurrentContext(envId, projectId);
     const run = () => {
-      if (!envId || (page !== "secrets" && page !== "insights")) {
+      if (!envId || (page !== "rotation" && page !== "secrets" && page !== "insights")) {
         if (seq === rotationsSeqRef.current) { setLoadingRotations(false); setRotationFailed([]); setRotations({}); }
         return;
       }
       const names = rotationNamesKey ? rotationNamesKey.split("\0") : [];
-      // Cache is per environment: drop other envs' entries and keys that no
-      // longer exist so the map cannot grow across switches.
       const prefix = envId + "\0";
       const nameSet = new Set(names);
-      for (const cachedKey of rotationCacheRef.current.keys()) {
-        if (!cachedKey.startsWith(prefix) || !nameSet.has(cachedKey.slice(prefix.length))) rotationCacheRef.current.delete(cachedKey);
-      }
+      rotationCacheRef.current.clear();
       const applyFromCache = (failed: string[]) => {
         const failedNames = new Set(failed);
         const next: Record<string, Rotation> = Object.create(null);
@@ -449,8 +447,6 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         setLoadingRotations(false);
       };
       if (!names.length) { if (isCurrent()) applyFromCache([]); return; }
-      const missing = names.filter((k) => !rotationCacheRef.current.has(prefix + k));
-      if (!missing.length) { if (isCurrent()) applyFromCache([]); return; }
       setLoadingRotations(true);
       api<(Rotation & { name: string })[]>(`/environments/${envId}/rotations`, { signal: controller.signal })
         .then((rows) => {
@@ -458,13 +454,13 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
           for (const { name, ...policy } of rows) {
             if (nameSet.has(name) && !rotationCacheRef.current.has(prefix + name)) rotationCacheRef.current.set(prefix + name, policy);
           }
-          applyFromCache(missing.filter(k => !rotationCacheRef.current.has(prefix + k)));
+          applyFromCache(names.filter(k => !rotationCacheRef.current.has(prefix + k)));
         })
-        .catch(() => { if (isCurrent()) applyFromCache(missing); });
+        .catch(() => { if (isCurrent()) applyFromCache(names); });
     };
     const raf = requestAnimationFrame(run);
     return () => { live = false; cancelAnimationFrame(raf); controller.abort(); };
-  }, [env?.ID, project?.ID, rotationNamesKey, page, rotationReload, isCurrentContext]);
+  }, [env?.ID, project?.ID, rotationNamesKey, snap.revision, page, rotationReload, isCurrentContext]);
 
   const markRotationBusy = useCallback((k: string, on: boolean) => {
     if (on) rotationBusyRef.current.add(k); else rotationBusyRef.current.delete(k);
@@ -473,7 +469,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   // Flipping the switch keeps the current interval (30 days unless set).
   // The flip is optimistic: the knob moves on the click, and a failed PUT
   // rolls the cached schedule (and the switch) back to the pre-click value.
-  const toggleRotation = useCallback(async (k: string) => {
+  const toggleRotation = useCallback(async (k: string, days?: number) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
     // Unknown is not off: while this key's schedule is loading or its fetch
@@ -484,13 +480,19 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     if (!current || rotationFailedRef.current.includes(k)) return;
     const envId = envObj.ID;
     const projectId = projectRef.current?.ID;
-    const optimistic: Rotation = { ...current, enabled: !current.enabled };
+    if (!current.enabled && !await ask({
+      title: `Enable rotation for ${k}?`,
+      description: `Envi will replace this value every ${current.interval_days} days in ${envObj.Name}. Only enable this for secrets you manage. External providers will keep the old value.`,
+      action: "Enable rotation", tone: "warning",
+    })) return;
+    if (!isCurrentContext(envId, projectId) || rotationBusyRef.current.has(k)) return;
+    const optimistic: Rotation = { ...current, enabled: days !== undefined || !current.enabled, interval_days: days ?? current.interval_days };
     rotationCacheRef.current.set(envId + "\0" + k, optimistic);
     setRotations((prev) => ({ ...prev, [k]: optimistic }));
     markRotationBusy(k, true);
     try {
       const next = await api<Rotation>(`/environments/${envId}/secrets/${encodeURIComponent(k)}/rotation`,
-        { method: "PUT", body: JSON.stringify({ enabled: !current.enabled, interval_days: current.interval_days }) });
+        { method: "PUT", body: JSON.stringify({ enabled: optimistic.enabled, interval_days: optimistic.interval_days }) });
       rotationCacheRef.current.set(envId + "\0" + k, next);
       if (!isCurrentContext(envId, projectId)) return;
       setRotations((prev) => ({ ...prev, [k]: next }));
@@ -502,7 +504,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       setRotations((prev) => ({ ...prev, [k]: current }));
       setError((e as Error).message);
     } finally { markRotationBusy(k, false); }
-  }, [isCurrentContext, markRotationBusy, notify, setError]);
+  }, [ask, isCurrentContext, markRotationBusy, notify, setError]);
   const rotateNow = useCallback(async (k: string) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
@@ -773,7 +775,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   // saveToEnvs writes the same secrets to every selected environment, one
   // snapshot at a time. It names where it stopped when one fails halfway, so
   // a partial save never reads as a full one.
-  async function saveToEnvs(incoming: Record<string, string>, envIds: string[]) {
+  async function saveToEnvs(incoming: Record<string, string>, envIds: string[], rotateKeys: string[]) {
     const startEnvId = env?.ID;
     const startProjectId = projectRef.current?.ID;
     const count = Object.keys(incoming).length;
@@ -782,7 +784,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     for (const id of envIds) {
       const name = envs.find((e) => e.ID === id)?.Name ?? "an environment";
       try {
-        await putSecrets(api, id, incoming);
+        await putSecrets(api, id, incoming, rotateKeys);
         saved.push(name);
       } catch (e) {
         const done = saved.length ? `Saved to ${saved.join(", ")}; ` : "";
@@ -1043,7 +1045,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
         <Search /><span>Search…</span><kbd aria-hidden="true">{shortcut}</kbd>
       </button>
-      <Link className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></Link>
+      <a className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></a>
       <ProfileMenu variant="topbar" name={name} email={email} initials={initials} />
     </div>
   </header>;
@@ -1129,7 +1131,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
                   {p.ID === project?.ID && <span className="badge selected">Selected</span>}
                 </span>
                 <strong>{p.Name}</strong>
-                <span className="proj-desc">{p.Description || "Project"}{p.HasFileKey ? " · Encrypted .env key" : ""}</span>
+                {(p.Description || p.HasFileKey) && <span className="proj-desc">{[p.Description, p.HasFileKey && "Encrypted .env key"].filter(Boolean).join(" · ")}</span>}
                 <span className="proj-meta"><Layers aria-hidden="true" />{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
               </button>
               {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
@@ -1144,6 +1146,11 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     {inProject && !loadingProjects && projectsError ? <StaleError title="Couldn’t load projects" message={projectsError} stale={false} onRetry={loadProjects} />
       : inProject && !loadingProjects && !project ? <Empty icon={<Folder/>} title="Select a project" text="Choose or create a project to continue." action={<Link className="button primary" href="/dashboard/projects">Projects</Link>}/>
       : inProject && envError ? null : <>
+    {page === "rotation" && project && (secretsError ? <StaleError title="Couldn’t load secrets" message={secretsError} stale={false} onRetry={() => void loadSecrets()} />
+      : contextLoading || loadingSecrets || loadingRotations ? <Skeleton rows={4}/>
+      : !env ? <Empty icon={<Folder/>} title="No environment" text="Create an environment to set up rotation."/>
+      : rotationFailed.length ? <StaleError title="Schedules unavailable" message="Refresh to check your rotation settings." stale={false} onRetry={() => setRotationReload(n => n+1)} />
+      : <RotationList key={env.ID} values={snap.values} policies={rotations} busy={rotationBusy} change={toggleRotation} rotate={rotateNow} href={"/dashboard/secrets?project="+project.ID} />)}
     {page === "secrets" && env && project && !contextLoading && <div className="agent-tools" key={env.ID}>
       <SecretRequests env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />
       <details><summary>Agent policies</summary>
@@ -1184,7 +1191,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
       {contextLoading || loadingSecrets ? <Skeleton rows={4}/> : keys.length ? <div className="data-table secrets-table">
         <div className="thead"><span>Key</span><span>Value</span><span>Rotation</span><span /></div>
-        {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onRotate={rotateNow} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
+        {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
         {keys.length > visibleSecrets && <div className="trow show-more-row"><span>{keys.length - visibleSecrets} more key{keys.length - visibleSecrets === 1 ? "" : "s"}</span><span><button className="button secondary" onClick={() => setVisibleSecrets((n) => n + 100)}>Show more</button></span><span /><span /></div>}
         {project && env && <div className="trow quick-add">
           <input value={quickKey} onChange={(e) => { setQuickKey(e.target.value); setQuickError(""); }} onPaste={quickPaste}
@@ -1296,7 +1303,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     {modal === "import" && <ImportDialog projectName={project?.Name || ""} initial={importPrefill}
       close={leave(() => { setImportPrefill(""); setModal(undefined); })} onImport={importValues} />}
     {modal === "secret" && <AddSecretsDialog existing={snap.values} envs={envs.map((e) => ({ id: e.ID, name: e.Name }))} envId={env?.ID}
-      close={leave(() => setModal(undefined))} onSave={async (v, ids) => { await saveToEnvs(v, ids); leave(() => setModal(undefined))(); }} />}
+      close={leave(() => setModal(undefined))} onSave={async (v, ids, keys) => { await saveToEnvs(v, ids, keys); leave(() => setModal(undefined))(); }} />}
     {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d, minutes) => submit(modal, d, minutes)} />}
     {page === "sharing" && editingAccess && project?.ID === editingAccess.projectId && <Dialog
       key={editingAccess.member.id} type="member" member={editingAccess.member}
@@ -1325,11 +1332,11 @@ const MASKED_VALUE = "•".repeat(12);
 // handlers) so a keystroke in the filter, the inline draft, or a rotation
 // fetch landing for another key does not repaint every row in a 100+ key
 // environment — only the row it touched.
-const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, rotation, rotationKnown, rotationFailed, rotationBusy, copied, onToggleReveal, onCopy, onStartInline, onRemove, onToggleRotation, onRotate, onSaveInline, onCancelInline, onDraftChange }: {
+const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, rotation, rotationKnown, rotationFailed, rotationBusy, copied, onToggleReveal, onCopy, onStartInline, onRemove, onToggleRotation, onSaveInline, onCancelInline, onDraftChange }: {
   k: string; value: string; revealed: boolean; editing: boolean; draft: string;
   rotation?: Rotation; rotationKnown: boolean; rotationFailed: boolean; rotationBusy: boolean; copied: boolean;
   onToggleReveal: (k: string) => void; onCopy: (k: string) => void; onStartInline: (k: string) => void;
-  onRemove: (k: string) => void; onToggleRotation: (k: string) => void; onRotate: (k: string) => void;
+  onRemove: (k: string) => void; onToggleRotation: (k: string) => void;
   onSaveInline: (k: string) => void; onCancelInline: () => void; onDraftChange: (v: string) => void;
 }) {
   const rotationTitle = rotationFailed ? "Rotation schedule unknown" : !rotationKnown ? "Loading rotation schedule…" : rotation?.enabled ? `Rotates every ${rotation.interval_days} days` : "Rotation off";
@@ -1345,17 +1352,14 @@ const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, 
       <button className="icon-btn" title="Save (Cmd+Enter)" aria-label={`Save ${k}`} disabled={draft === value} onClick={() => void onSaveInline(k)}><Check /></button>
       <button className="icon-btn" title="Discard (Esc)" aria-label={`Discard changes to ${k}`} onClick={onCancelInline}><Undo2 /></button>
     </div> : <code className="val">{revealed ? value : MASKED_VALUE}</code>}
-    {/* Per-secret rotation: the switch arms the schedule, the button
-        replaces the value at once through the rotation API. */}
     <div className="rotation-cell">
+      {!rotation?.enabled && !canRotate(k,value) ? <span title="Ordinary variable or externally managed credential">—</span> :
       <button type="button" role="switch" aria-checked={rotationKnown && !rotationFailed ? rotation?.enabled : undefined} aria-label={!rotationKnown || rotationFailed ? `Rotation for ${k}, status unknown` : `Rotation for ${k}`}
         title={rotationTitle}
         className={"rotation-switch" + ((rotation?.enabled ?? false) ? " on" : "")}
         disabled={rotationBusy || !rotationKnown || rotationFailed} onClick={() => void onToggleRotation(k)}>
         <span className="rotation-knob" />
-      </button>
-      <button className="icon-btn" title={`Rotate ${k} now`} aria-label={`Rotate ${k} now`}
-        disabled={rotationBusy} onClick={() => void onRotate(k)}><RotateCw /></button>
+      </button>}
     </div>
     <div className="cell-actions">
       <button className="icon-btn" title={revealed ? "Hide" : "Reveal"} aria-label={revealed ? `Hide value for ${k}` : `Reveal value for ${k}`} aria-pressed={revealed} onClick={() => onToggleReveal(k)}>{revealed ? <EyeOff /> : <Eye />}</button>
@@ -1596,7 +1600,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   envs: { id: string; name: string }[];
   envId?: string;
   close: () => void;
-  onSave: (v: Record<string, string>, envIds: string[]) => Promise<void>;
+  onSave: (v: Record<string, string>, envIds: string[], keys: string[]) => Promise<void>;
 }) {
   const [pending, setPending] = useState<Record<string, string>>({});
   const [key, setKey] = useState("");
@@ -1613,6 +1617,14 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   const formRef = useRef<HTMLFormElement>(null);
   const count = Object.keys(pending).length;
   const typed = key.trim();
+  const [length, setLength] = useState("32");
+  const [generated, setGenerated] = useState(false);
+  const [rotate, setRotate] = useState<boolean>();
+  const [queuedRotation, setQueuedRotation] = useState<Record<string,boolean>>({});
+  const eligible = Boolean(typed && canRotate(typed,value));
+  const selectedRotation = eligible && (rotate ?? (generated && !Object.hasOwn(existing,typed)));
+  function resetRotation() { setGenerated(false); setRotate(undefined); }
+
   // Nothing picked yet means the current environment: the chips start there.
   const target = selected ?? (envId ? [envId] : []);
   const targetNames = target.map((id) => envs.find((e) => e.id === id)?.name ?? "an environment").join(", ");
@@ -1625,6 +1637,8 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   }
   function add() {
     if (!typed) { setError("Enter a key first."); keyInput.current?.focus(); return; }
+    setQueuedRotation(prev => ({...prev,[typed]:selectedRotation}));
+    resetRotation();
     setPending((prev) => ({ ...prev, [typed]: value }));
     setKey(""); setValue(""); setError("");
     keyInput.current?.focus();
@@ -1634,6 +1648,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   function onKeyPaste(e: ClipboardEvent<HTMLInputElement>) {
     const text = e.clipboardData.getData("text");
     if (!text.includes("=") && !text.includes("\n")) return;
+    resetRotation();
     const found = parseDotenv(text);
     const entries = Object.entries(found);
     if (!entries.length) return;
@@ -1642,23 +1657,26 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
       const [[k, v]] = entries;
       setKey(k); setValue(v); setError("");
     } else {
+      setQueuedRotation(prev => ({...prev,...Object.fromEntries(Object.keys(found).map(k => [k,false]))}));
       setPending((prev) => ({ ...prev, ...found }));
       setKey(""); setValue(""); setError("");
     }
     keyInput.current?.focus();
   }
   function queueFile() {
+    resetRotation();
     const found = parseDotenv(fileText);
     const n = Object.keys(found).length;
     if (!n) { setError("No valid KEY=VALUE lines found."); return; }
+    setQueuedRotation(prev => ({...prev,...Object.fromEntries(Object.keys(found).map(k => [k,false]))}));
     setPending((prev) => ({ ...prev, ...found }));
     setFileText(""); setFileName(""); setError("");
     setMode("add");
     keyInput.current?.focus();
   }
   async function readDroppedFile(file?: File | null) { if (!file) return; setFileName(file.name); setFileText(await file.text()); }
-  function remove(k: string) { setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
-  function edit(k: string) { setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
+  function remove(k: string) { setQueuedRotation(prev => ({...prev,[k]:false})); setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
+  function edit(k: string) { setGenerated(false); setRotate(!!queuedRotation[k]); setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
   const confirmDiscard = useConfirmation();
   async function tryClose() {
     if (busy) return;
@@ -1676,7 +1694,8 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
     if (!Object.keys(values).length) { setError("Add at least one secret."); return; }
     if (!target.length) { setError("Select at least one environment."); return; }
     setBusy(true); setError("");
-    try { await onSave(values, target); } catch (x) { setBusy(false); setError((x as Error).message); }
+    const keys = Object.keys(values).filter(k => k === typed ? selectedRotation : queuedRotation[k] === true && canRotate(k,values[k]));
+    try { await onSave(values, target, keys); } catch (x) { setBusy(false); setError((x as Error).message); }
   }
   const total = count + (typed && !(typed in pending) ? 1 : 0);
 
@@ -1709,11 +1728,18 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
         </div>
       </> : <>
         <label>Key<input ref={keyInput} autoComplete="off" spellCheck={false} value={key}
-          onChange={(e) => setKey(e.target.value)} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
+          onChange={(e) => { setKey(e.target.value); setRotate(undefined); }} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
         <div className="field">
-          <span className="field-label">Value<button type="button" className="field-action" title="Fill a random 32-character value" onClick={() => setValue(generateSecret())}>Generate</button></span>
-          <textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="secret value"
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} />
+          <div className={schedule.controls}>
+            <label>Length<input type="number" min={16} max={256} value={length} onChange={e => setLength(e.target.value)} /></label>
+            <button type="button" className="button secondary" disabled={!Number.isInteger(+length) || +length < 16 || +length > 256}
+              onClick={() => { setValue(generateSecret(+length)); setGenerated(true); setRotate(undefined); }}>Generate</button>
+          </div>
+          <label>Value
+          <textarea value={value} onChange={(e) => { resetRotation(); setValue(e.target.value); }} placeholder="secret value"
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
+          {eligible && <div className={schedule.controls}><label><input type="checkbox" checked={selectedRotation} onChange={e => setRotate(e.target.checked)} />Enable rotation every 30 days</label></div>}
+          {eligible && <p className="dialog-sub">Existing schedules keep their frequency. Only rotate values you manage. Envi cannot update the issuing provider.</p>}
         </div>
         {typed && typed in pending && <p className="dialog-sub">Already queued; saving updates it.</p>}
         {typed && !(typed in pending) && typed in existing && <p className="dialog-sub">{typed} already exists; saving replaces its value.</p>}
@@ -1726,6 +1752,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
         {Object.entries(pending).map(([k, v]) => <li key={k}>
           <button type="button" className="pending-key" title="Edit" onClick={() => edit(k)}>{k}</button>
           <span className="pending-value">{v ? "•".repeat(Math.min(v.length, 12)) : "empty"}</span>
+          {queuedRotation[k] === true && <span className="badge">Rotation on</span>}
           {k in existing && <span className="badge pending">replaces</span>}
           <button type="button" className="icon-btn danger" title={`Remove ${k}`} onClick={() => remove(k)}><Trash2 /></button>
         </li>)}
@@ -1796,3 +1823,37 @@ function Breadcrumb({name,project,path,title}:{name:string;project?:string;path:
       {project && <><span>/</span><Link href="/dashboard/projects">{project}</Link></>}
       {path!=="/dashboard" && <><span>/</span><b>{title}</b></>}
     </span>;}
+
+
+function RotationList({values,policies,busy,change,rotate,href}: {
+  values: Record<string,string>; policies: Record<string,Rotation>; busy: Set<string>;
+  change:(key:string,days?:number)=>void; rotate:(key:string)=>void; href:string;
+}) {
+  const keys = Object.keys(values).sort();
+  if (keys.some(k => !Object.hasOwn(policies,k))) return <Skeleton rows={4}/>;
+  const active = keys.filter(k => policies[k].enabled);
+  return <>
+    <p className={schedule.note}>Envi replaces local values when the environment key is available. Update any services that use the old value. Provider-issued keys must be rotated at the provider.</p>
+    {!active.length ? <Empty icon={<RotateCw/>} title="No scheduled rotations" text="Turn on rotation next to an eligible key in Secrets." action={<Link className="button secondary" href={href}>Open Secrets</Link>}/> :
+      <div className={schedule.list}>{active.map(k => {
+        const policy = policies[k];
+        const eligible = canRotate(k,values[k]);
+        return <div key={k} className={schedule.row}>
+          <div><code>{k}</code><p>{eligible ? policy.rotated_at ? "Last rotated " + new Date(policy.rotated_at).toLocaleString() : "Hasn’t rotated yet" : "Ineligible value · turn off this schedule"}</p></div>
+          <div className={schedule.controls}>
+            {eligible && <Frequency key={policy.interval_days} name={k} days={policy.interval_days} busy={busy.has(k)} save={n=>change(k,n)}/>}
+            {eligible && <button className="button secondary" disabled={busy.has(k)} onClick={()=>rotate(k)}>Rotate now</button>}
+            <button className="button ghost" disabled={busy.has(k)} onClick={()=>change(k)}>Turn off</button>
+          </div>
+        </div>;
+      })}</div>}
+  </>;
+}
+
+function Frequency({name, days, busy, save}: {name:string;days:number;busy:boolean;save:(days:number)=>void}) {
+  const [draft,setDraft] = useState(String(days));
+  return <form className={schedule.controls} onSubmit={e=>{e.preventDefault(); if (!busy && +draft !== days) save(+draft);}}>
+    <label>Every <input type="number" aria-label={`Rotation interval in days for ${name}`} min={1} max={3650} required disabled={busy} value={draft} onChange={e=>setDraft(e.target.value)}/> {+draft===1?"day":"days"}</label>
+    {+draft !== days && <button className="button secondary" disabled={busy}>Save</button>}
+  </form>;
+}

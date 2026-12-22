@@ -2,12 +2,13 @@ import { agentInstructions } from "./agent-instructions";
 import { connections, optionalField } from "./connections";
 import { agentProxy, agentProxyRoutes } from "./proxy";
 import { agentMint } from "./minted";
+import { canRotate } from "../services/rotation";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
 import { deriveKey, publicKeyOf, seal, open } from "../envelope";
 import { fail, whoOf, throttled, param, type Ctx } from "../http";
 import { cipherFor, openDataKey, secretBound } from "../services/keys";
-import { writeVersion, checkSecretMap } from "../services/secrets";
+import { writeVersion, checkSecretMap, randomSecret, replacementLength } from "../services/secrets";
 import type { Queryable } from "../db";
 import { validAccessMinutes } from "../services/access";
 import { agentLimit, allowNewAgent, Refusal } from "../services/billing";
@@ -723,10 +724,20 @@ export async function invoke(c: Ctx) {
         return c.json(req, 202);
       }
       const grant = grants.find((g) => g.id === b.grant);
+      const rotation = action === "rotation";
+      const op = rotation ? b.operation : "";
+      const permission = rotation ? (op === "generate" ? "create" : "update") : action;
+      const length = b.length ?? 32;
+      const days = b.interval_days;
+      if (rotation && (!["status","generate","rotate","enable","disable"].includes(op)
+        || (op === "enable" && (!Number.isInteger(days) || days < 1 || days > 3650))
+        || (op !== "enable" && days !== undefined)
+        || (op !== "generate" && b.length !== undefined)
+        || !Number.isInteger(length) || length < 16 || length > 256)) return invalid(c);
       if (
         !grant ||
-        !permissions.includes(action) ||
-        !grant.permissions.includes(action)
+        !permissions.includes(permission) ||
+        !grant.permissions.includes(permission)
       ) {
         await event(
           tx,
@@ -752,42 +763,6 @@ export async function invoke(c: Ctx) {
         (typeof b.value !== "string" || checkSecretMap({ [name]: b.value }))
       )
         return invalid(c);
-      if (grant.approval) {
-        // A decision only authorizes this exact payload. Never persist a proposed value.
-        const tag = writing || session
-          ? createHmac("sha256", key)
-              .update(JSON.stringify([target, action, writing ? b.value : null, session ?? null]))
-              .digest("hex")
-          : "";
-        if (!b.request) {
-          const req = await tx.one(
-            "INSERT INTO agent_requests(agent_id,grant_id,action,reason,argument_tag,session_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
-            [
-              id,
-              target,
-              action,
-              grant.project +
-                "/" +
-                grant.environment +
-                "/" +
-                name +
-                (action === "use" ? " → " + grant.repository : ""),
-              tag, session ?? null,
-            ],
-          );
-          await event(tx, id, "pending", target);
-        await alertOwners(req!.id);
-          return c.json({ status: "pending", request: req!.id }, 202);
-        }
-        if (
-          !uuid(b.request) ||
-          !(await tx.exec(
-            "UPDATE agent_requests SET status='consumed' WHERE id=$1 AND agent_id=$2 AND grant_id=$3 AND action=$4 AND argument_tag=$5 AND status='approved' AND expires_at>now()",
-            [b.request, id, target, action, tag],
-          ))
-        )
-          return denied(c);
-      }
       const state = await tx.one(
         "SELECT e.encryption,e.key_version,g.envelope,g.key_version AS granted FROM environments e JOIN agent_grants g ON g.environment_id=e.id WHERE g.id=$1 FOR UPDATE OF e",
         [target],
@@ -795,10 +770,10 @@ export async function invoke(c: Ctx) {
       if (!state || state.key_version !== state.granted)
         return fail(c, 409, "grant_stale", "Ask an owner to renew this grant");
       const secret = await tx.one(
-        "SELECT s.id,v.ciphertext FROM secrets s JOIN secret_versions v ON v.id=s.current_version_id WHERE s.environment_id=$1 AND s.key_name=$2 AND s.deleted_at IS NULL",
+        "SELECT s.id,s.current_version_id,s.rotate_enabled,s.rotate_interval_days,s.rotated_at,s.rotate_started_at,v.ciphertext FROM secrets s JOIN secret_versions v ON v.id=s.current_version_id WHERE s.environment_id=$1 AND s.key_name=$2 AND s.deleted_at IS NULL",
         [env, name],
       );
-      if (Boolean(secret) === (action === "create"))
+      if (Boolean(secret) === (permission === "create"))
         return fail(
           c,
           409,
@@ -816,6 +791,64 @@ export async function invoke(c: Ctx) {
               ),
               true,
             );
+      const previous = rotation && secret && op !== "disable" ? await cipher.open(secret.ciphertext, secretBound(env,name)) : "";
+      const eligible = rotation && canRotate(name,previous);
+      if (rotation && op === "status") return c.json({eligible, enabled:secret!.rotate_enabled,
+        interval_days:secret!.rotate_interval_days, rotated_at:secret!.rotated_at});
+      if (rotation && (op === "enable" || op === "rotate") && !eligible)
+        return fail(c,400,"invalid_request","This variable cannot be rotated");
+      const detail = op === "enable" ? "Enable rotation every " + days + " days"
+        : op === "disable" ? "Disable rotation" : op === "generate" ? "Generate a new " + length + "-character value" : "Replace the current secret now";
+      if (grant.approval || rotation) {
+        // A decision only authorizes this exact payload. Never persist a proposed value.
+        const tag = writing || rotation || session
+          ? createHmac("sha256", key)
+              .update(JSON.stringify([target, action, rotation ? [op,days,length,secret?.current_version_id,secret?.rotate_enabled,secret?.rotate_interval_days,secret?.rotate_started_at] : writing ? b.value : null, session ?? null]))
+              .digest("hex")
+          : "";
+        if (!b.request) {
+          const req = await tx.one(
+            "INSERT INTO agent_requests(agent_id,grant_id,action,reason,argument_tag,session_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+            [
+              id,
+              target,
+              action,
+              grant.project +
+                "/" +
+                grant.environment +
+                "/" +
+                name +
+                (rotation ? " · " + detail : action === "use" ? " → " + grant.repository : ""),
+              tag, session ?? null,
+            ],
+          );
+          await event(tx, id, "pending", target);
+          await alertOwners(req!.id);
+          return c.json({ status: "pending", request: req!.id }, 202);
+        }
+        if (
+          !uuid(b.request) ||
+          !(await tx.exec(
+            "UPDATE agent_requests SET status='consumed' WHERE id=$1 AND agent_id=$2 AND grant_id=$3 AND action=$4 AND argument_tag=$5 AND status='approved' AND expires_at>now()",
+            [b.request, id, target, action, tag],
+          ))
+        )
+          return denied(c);
+      }
+      if (rotation) {
+        if (op === "enable" || op === "disable") {
+          await tx.exec(`UPDATE secrets SET rotate_enabled=$2,rotate_interval_days=COALESCE($3,rotate_interval_days),
+            rotate_started_at=CASE WHEN $2 AND NOT rotate_enabled THEN now() ELSE rotate_started_at END WHERE id=$1`,
+            [secret!.id,op === "enable",days ?? null]);
+        } else {
+          const size = op === "generate" ? length : replacementLength(previous);
+          await tx.exec("UPDATE environments SET revision=revision+1 WHERE id=$1",[env]);
+          await writeVersion(tx,cipher,"",env,name,randomSecret(size));
+          if (op === "rotate") await tx.exec("UPDATE secrets SET rotated_at=now() WHERE id=$1",[secret!.id]);
+        }
+        await event(tx,id,"rotation."+op,target);
+        return c.json({ok:true});
+      }
       if (writing || action === "delete") {
         await tx.exec(
           "UPDATE environments SET revision=revision+1 WHERE id=$1",

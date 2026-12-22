@@ -1,5 +1,6 @@
 // The Bun entry: a long-running server, for local development and self-hosting.
 
+import { rotateDueSecrets } from "./services/secrets";
 import pg from "pg";
 import { syncVercelEnvironments, vercelSettings } from "./services/vercel";
 import { app } from "./app";
@@ -32,12 +33,18 @@ const vercelTimer = vercelSettings(config) ? setInterval(() => {
   void syncVercelEnvironments(deps).catch(() => console.error("Vercel sync worker failed"));
 }, 10_000) : undefined;
 
+// The Cloudflare cron is absent on standalone instances.
+const rotationTimer = setInterval(() => {
+  void rotateDueSecrets(deps).catch(() => console.error("Could not check due rotations"));
+}, 60 * 60 * 1000);
+
 const hourly = setInterval(() => billingPass(deps).catch((err) => console.error(`billing pass: ${err.message}`)), 60 * 60 * 1000);
 void billingPass(deps).catch((err) => console.error(`billing pass: ${err.message}`));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
     clearInterval(hourly);
+    clearInterval(rotationTimer);
     clearInterval(vercelTimer);
     await server.stop();
     await db.end();

@@ -128,12 +128,13 @@ export function AccessMatrix({ project }: { project: string }) {
   if (error) return <Retry error={error} retry={retry} />;
   if (!data) return <Skeleton rows={2} />;
   if (!data.projects.some((p) => p.id === project)) return null;
+  const projectAgents = "/dashboard/agents?scope=project&project=" + encodeURIComponent(project);
   const links = data.connections.filter((c) => c.project_id === project);
   return (
     <section className="ov-panel matrix">
       <div className="ov-panel-head">
         <h2>Agent access</h2>
-        <Link href="/dashboard/agents">
+        <Link href={projectAgents}>
           Manage agents <ArrowUpRight />
         </Link>
       </div>
@@ -142,14 +143,13 @@ export function AccessMatrix({ project }: { project: string }) {
         const a = data.agents.find((a) => a.id === c.agent_id);
         if (!a) return null;
         return (
-          <Link className="matrix-row" key={c.id} href={agentUrl(a.id) + "&view=access"}>
-            <b>
+          <Link className="matrix-row" key={c.id} href={projectAgents + "&agent=" + encodeURIComponent(a.id) + "&view=access"}>
+            <span className="matrix-identity">
               <AgentMark id={a.id} />
-              {a.name}
-            </b>
-            <span>
-              {a.access_status}
-              <small>{a.last_used_at ? relativeTime(a.last_used_at) : "Never used"}</small>
+              <span>
+                <b>{a.name}</b>
+                <small><span className="matrix-status">{a.access_status}</span> · {a.last_used_at ? "Used " + relativeTime(a.last_used_at) : "Never used"}</small>
+              </span>
             </span>
             <span className={c.production ? "risk" : ""}>
               {c.production ? "Includes production" : "Non-production"}

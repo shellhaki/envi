@@ -352,7 +352,7 @@ export default function Agents() {
   return (
     <main id="main-content" className={styles.page + " product-page agent-page"}>
       {projectScoped && scope?.id && <nav className="project-tabs" aria-label="Project sections">
-        {[["Secrets","/dashboard/secrets"],["Access","/dashboard/sharing"],["Audit log","/dashboard/activity"],["Insights","/dashboard/insights"],["Settings","/dashboard/settings"]].map(([label,href]) =>
+        {[["Secrets","/dashboard/secrets"],["Rotation","/dashboard/rotation"],["Access","/dashboard/sharing"],["Audit log","/dashboard/activity"],["Insights","/dashboard/insights"],["Settings","/dashboard/settings"]].map(([label,href]) =>
           <Link key={href} href={href + "?project=" + scope.id}>{label}</Link>)}
         <Link href={"/dashboard/agents?scope=project&project=" + scope.id} className="active" aria-current="page">Agents</Link>
       </nav>}

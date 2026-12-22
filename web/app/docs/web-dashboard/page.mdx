@@ -16,6 +16,12 @@ Production environments carry a `PRODUCTION` badge next to the picker, so you kn
 
 Open the environment picker and select **Create +** to add an environment to this project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
 
+## Rotation
+
+Open a project and choose an environment. **Rotation** lists enabled schedules. Change the number of days (1–3650) and save, select **Turn off**, or confirm **Rotate now** to replace the value immediately. A new schedule waits one full interval. Scheduled changes require access to the environment key and may run later if the key is unavailable.
+
+Use the switch in **Secrets** to start a schedule. Envi checks names like SESSION_SECRET and PASSWORD and looks for random-looking values. Public settings, URLs, flags and recognizable provider credentials are excluded. Detection is a heuristic. Only enable rotation for values you control. Envi cannot change a credential at the issuer. Update consumers after replacing a value.
+
 ## Secrets
 
 Pending requests appear above the table. Expand **Show completed requests** to review finished requests or **Agent policies** to manage proxy and minted credentials when available. Open **Encrypted .env files** below the table for local setup.
@@ -24,7 +30,7 @@ The full key/value table for the selected environment. Values are masked by defa
 
 ### Adding secrets
 
-**Add secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** fills an unguessable value. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
+**Add secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** creates a random value of 16–256 characters (default 32). Eligible new generated secrets start with 30-day rotation selected. Uncheck it before saving to opt out. Pasted values require explicit opt-in. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
 
 ### Row actions
 

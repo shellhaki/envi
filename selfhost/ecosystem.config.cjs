@@ -17,9 +17,7 @@ module.exports = {
     {
       name: "envi-api",
       cwd: path.join(root, "src/server"),
-      // bun itself is the program: pm2's Bun wrapper loads scripts with require(), which can't load top-level await.
-      script: env.BUN_PATH || "bun",
-      args: "src/server.ts",
+      script: path.join(root, "src/server/envi-api"),
       interpreter: "none",
       env: {
         ...env,

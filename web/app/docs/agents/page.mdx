@@ -126,3 +126,13 @@ The command waits for an approval card to be answered, then prints the credentia
 ## Agent guide and knowledge base
 
 The full agent guide, with the dashboard navigation map, every MCP tool and troubleshooting, lives in the repo at [docs/AGENT-GUIDE.md](https://github.com/shellhaki/envi/blob/main/docs/AGENT-GUIDE.md). A support knowledge base in plain markdown is at [docs/KNOWLEDGE-BASE.md](https://github.com/shellhaki/envi/blob/main/docs/KNOWLEDGE-BASE.md).
+
+## Secret rotation
+
+With MCP revision 7 or later, use `envi_discover` to find a named grant. Use `envi_rotation` with the grant ID and one operation.
+
+- `generate` creates a missing secret with create permission. Choose a length from 16 to 256 characters. The default is 32.
+- `status` reports eligibility, interval and last rotation with update permission.
+- `enable` starts or changes a schedule with `interval_days` from 1 to 3650. Use `disable` to stop it or `rotate` to replace an eligible value immediately. These operations require update permission.
+
+Every change needs approval. Check `envi_requests`, then repeat the same arguments in the same session with the approved request ID in `request`. The tool returns no plaintext. Only replace locally managed values. Envi cannot rotate a key at its issuing provider.

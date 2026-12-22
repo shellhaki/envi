@@ -98,7 +98,7 @@ separately), so a token change goes in both files.
 | Sections inside a project | `.project-tabs`: Secrets, Access, Audit log, Insights, Integrations |
 | Project library | Overview and Projects share name and description search, the result count and grid/list controls. New project opens a sheet. |
 | Secrets toolbar | Filter, A–Z/Z–A sort, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
-| Per-secret rotation | `.rotation-switch` arms the schedule; the rotate button replaces the value at once |
+| Per-secret rotation | `.rotation-switch` arms the schedule; the Rotation tab lists active schedules by environment with frequency, confirmed replacement and turn-off controls |
 | Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
 | Project and environment pickers | `.context-bar` with `components/select.tsx` |
 | Forms in a dialog | `.dialog` with `label > input` (labels sit above fields, 12px, `--text-2`) |

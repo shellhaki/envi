@@ -1,6 +1,7 @@
 // Every value is stored encrypted. Each change adds a row to secret_versions and bumps the
 // environment's revision, which is how two people writing at once are detected.
 
+import { canRotate } from "./rotation";
 import { randomBytes } from "node:crypto";
 import type { Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
@@ -182,7 +183,7 @@ export async function putMany(deps: Deps, who: Who, envId: string, values: Recor
 
 // putAll writes many secrets at once, only if the revision is still `expected`. Otherwise Conflict.
 export async function putAll(
-  deps: Deps, who: Who, envId: string, values: Record<string, string>, expected: number,
+  deps: Deps, who: Who, envId: string, values: Record<string, string>, expected: number, rotateKeys: string[] = [],
 ): Promise<number> {
   const { db } = deps;
   const userId = who.userId;
@@ -197,6 +198,11 @@ export async function putAll(
     if (userId) await allow(tx, userId, envId, "write");
     for (const key of Object.keys(values).sort()) {
       await writeVersion(tx, cipher, userId, envId, key, values[key]);
+    }
+    for (const key of new Set(rotateKeys)) {
+      if (!Object.hasOwn(values, key) || !canRotate(key, values[key])) throw new Invalid("Select a rotatable secret");
+      await tx.exec(`UPDATE secrets SET rotate_enabled=true, rotate_started_at=now(), rotated_at=NULL,
+        rotate_interval_days=30 WHERE environment_id=$1 AND key_name=$2 AND NOT rotate_enabled`, [envId, key]);
     }
     return Number(row.revision);
   }));
@@ -232,7 +238,8 @@ export async function putClientSnapshot(
 async function writeSealedVersion(tx: Queryable, userId: string, envId: string, key: string, sealed: Buffer) {
   const secret = await tx.one(
     `INSERT INTO secrets (environment_id, key_name) VALUES ($1, $2)
-         ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL
+         ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL,
+         rotate_enabled = secrets.rotate_enabled AND secrets.deleted_at IS NULL
      RETURNING id`,
     [envId, key],
   );
@@ -302,9 +309,10 @@ export async function writeVersion(tx: Queryable, cipher: Cipher, userId: string
   const sealed = await cipher.seal(value, secretBound(envId, key));
   const secret = await tx.one(
     `INSERT INTO secrets (environment_id, key_name) VALUES ($1, $2)
-         ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL
+         ON CONFLICT (environment_id, key_name) DO UPDATE SET deleted_at = NULL,
+         rotate_enabled = secrets.rotate_enabled AND secrets.deleted_at IS NULL AND $3
      RETURNING id`,
-    [envId, key],
+    [envId, key, canRotate(key, value)],
   );
   const version = await tx.one(
     `INSERT INTO secret_versions (secret_id, ciphertext, nonce, version_number, created_by)
@@ -357,15 +365,17 @@ export async function rotationPolicy(db: Db, userId: string, envId: string, key:
 // other untouched. The 1-3650 range is checked when a new interval is supplied, and whenever the
 // resulting policy is enabled (so enabling with a stored 0 is refused, but disabling never is).
 export async function setRotationPolicy(
-  db: Db, userId: string, envId: string, key: string, enabled: boolean | null, intervalDays: number | null,
+  deps: Deps, who: Who, envId: string, key: string, enabled: boolean | null, intervalDays: number | null,
 ): Promise<RotationPolicy> {
   if (intervalDays !== null && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 3650)) {
     throw new Invalid("rotation interval must be 1 to 3650 days");
   }
+  const { db } = deps, { userId } = who;
   if (userId) await allow(db, userId, envId, "write");
-  return db.transaction(async (tx) => {
+  const update = (cipher?: ScopeCipher) => db.transaction(async (tx) => {
+    if (userId) await allow(tx, userId, envId, "write");
     const cur = await tx.one(
-      `SELECT id, rotate_enabled, rotate_interval_days FROM secrets
+      `SELECT id, current_version_id, rotate_enabled, rotate_interval_days FROM secrets
         WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL FOR UPDATE`,
       [envId, key],
     );
@@ -373,12 +383,17 @@ export async function setRotationPolicy(
     // Enabling without an explicit interval is refused: the caller must name the new cadence.
     if (enabled === true && intervalDays === null) throw new Invalid("rotation interval must be 1 to 3650 days");
     const nextEnabled = enabled ?? Boolean(cur.rotate_enabled);
+    if (nextEnabled) {
+      const v = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [cur.current_version_id]);
+      if (!cipher || !v || !canRotate(key, await cipher.open(v.ciphertext, secretBound(envId,key)))) throw new Invalid("This variable cannot be rotated");
+    }
     const nextInterval = intervalDays ?? Number(cur.rotate_interval_days);
     if (nextEnabled && (!Number.isInteger(nextInterval) || nextInterval < 1 || nextInterval > 3650)) {
       throw new Invalid("rotation interval must be 1 to 3650 days");
     }
     const row = await tx.one(
-      `UPDATE secrets SET rotate_enabled = $2, rotate_interval_days = $3 WHERE id = $1
+      `UPDATE secrets SET rotate_started_at = CASE WHEN $2 AND NOT rotate_enabled THEN now() ELSE rotate_started_at END,
+       rotate_enabled = $2, rotate_interval_days = $3 WHERE id = $1
        RETURNING rotate_enabled, rotate_interval_days, rotated_at`,
       [cur.id, nextEnabled, nextInterval],
     );
@@ -388,11 +403,21 @@ export async function setRotationPolicy(
       rotatedAt: row!.rotated_at ? new Date(row!.rotated_at as string | Date).toISOString() : null,
     };
   });
+  return enabled === false ? update() : withCipher(deps, who, envScope(envId), true, update);
+}
+
+export function replacementLength(previous: string) {
+  return previous.length >= 16 && previous.length <= 256 ? previous.length : 32;
+}
+
+export function randomSecret(length: number) {
+  return randomBytes(Math.ceil(length * 3 / 4)).toString("base64url").slice(0, length);
 }
 
 // rotateSecret replaces a value with a fresh random one through the normal write path, so it works
 // on master and dek scopes alike. The rotation is audited as secret.rotate, not secret.write.
-export async function rotateSecret(deps: Deps, who: Who, envId: string, key: string): Promise<number> {
+const dueCondition = "COALESCE(GREATEST(rotated_at, rotate_started_at), '-infinity') <= now() - (rotate_interval_days || ' days')::interval";
+export async function rotateSecret(deps: Deps, who: Who, envId: string, key: string, scheduled = false): Promise<number> {
   const { db } = deps;
   if (who.userId) await allow(db, who.userId, envId, "write");
   return withCipher(deps, who, envScope(envId), true, (cipher) => db.transaction(async (tx) => {
@@ -403,10 +428,14 @@ export async function rotateSecret(deps: Deps, who: Who, envId: string, key: str
     checkMark(cipher, row);
     if (who.userId) await allow(tx, who.userId, envId, "write");
     const secret = await tx.one(
-      `SELECT id FROM secrets WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL`, [envId, key],
+      `SELECT id, current_version_id FROM secrets WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL
+       AND (NOT $3 OR (rotate_enabled AND ${dueCondition})) FOR UPDATE`, [envId, key, scheduled],
     );
     if (!secret) throw new NotFound("secret not found");
-    const sealed = await cipher.seal(randomBytes(24).toString("base64url"), secretBound(envId, key));
+    const v = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [secret.current_version_id]);
+    const previous = await cipher.open(v!.ciphertext, secretBound(envId,key));
+    if (!canRotate(key, previous)) throw new Invalid("This variable cannot be rotated");
+    const sealed = await cipher.seal(randomSecret(replacementLength(previous)), secretBound(envId, key));
     const version = await tx.one(
       `INSERT INTO secret_versions (secret_id, ciphertext, nonce, version_number, created_by)
        VALUES ($1, $2, $3, (SELECT COALESCE(MAX(version_number), 0) + 1 FROM secret_versions WHERE secret_id = $1), $4)
@@ -431,13 +460,13 @@ export async function rotateDueSecrets(deps: Deps): Promise<{ rotated: number; s
   const due = await deps.db.query(
     `SELECT environment_id, key_name FROM secrets
       WHERE rotate_enabled AND deleted_at IS NULL
-        AND (rotated_at IS NULL OR rotated_at <= now() - (rotate_interval_days || ' days')::interval)`,
+        AND ${dueCondition}`,
   );
   const system: Who = { userId: "", userKey: null, tokenId: "", tokenKey: null };
   let rotated = 0, skipped = 0;
   for (const row of due) {
     try {
-      await rotateSecret(deps, system, row.environment_id as string, row.key_name as string);
+      await rotateSecret(deps, system, row.environment_id as string, row.key_name as string, true);
       rotated++;
     } catch {
       skipped++;

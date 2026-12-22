@@ -123,10 +123,14 @@ export async function putSnapshot(c: Ctx) {
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
   const { db } = c.env.deps;
   try {
-    const revision = await secrets.putAll(c.env.deps, whoOf(c), param(c, "id"), body.values, body.expected_revision);
+    const keys = (await c.req.json()).rotate_keys ?? [];
+    if (!Array.isArray(keys) || keys.length > Object.keys(body.values).length || keys.some(k => typeof k !== "string"))
+      return fail(c, 400, "invalid_request", "Invalid rotation selection");
+    const revision = await secrets.putAll(c.env.deps, whoOf(c), param(c, "id"), body.values, body.expected_revision, keys);
     if (!isServiceToken(c)) await autoProxyPolicies(c, param(c, "id"), body.values);
     return c.json({ revision });
   } catch (err) {
+    if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
     if (err instanceof Conflict) return fail(c, 409, "stale_revision", "remote secrets changed; run envi diff or envi pull");
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);
@@ -154,6 +158,7 @@ export async function rotateSecret(c: Ctx) {
     const revision = await secrets.rotateSecret(c.env.deps, whoOf(c), param(c, "id"), param(c, "key"));
     return c.json({ revision });
   } catch (err) {
+    if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);
     if (err instanceof NotFound) return fail(c, 404, "not_found", "secret not found");
@@ -205,10 +210,11 @@ export async function putRotation(c: Ctx) {
   if (isServiceToken(c) && !tokenMayWrite(c)) return forbidden(c);
   try {
     const policy = await secrets.setRotationPolicy(
-      c.env.deps.db, isServiceToken(c) ? "" : c.get("userId"), param(c, "id"), param(c, "key"), enabled, intervalDays,
+      c.env.deps, whoOf(c), param(c, "id"), param(c, "key"), enabled, intervalDays,
     );
     return c.json({ enabled: policy.enabled, interval_days: policy.intervalDays, rotated_at: policy.rotatedAt });
   } catch (err) {
+    if (err instanceof KeyMissing) return keyMissing(c, err);
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof Invalid) return fail(c, 400, "invalid_request", err.message);
     if (err instanceof NotFound) return fail(c, 404, "not_found", "secret not found");

@@ -105,7 +105,7 @@ update() {
   for f in "$ROOT"/src/migrations/[0-9]*.sql; do compose exec -T postgres psql -q -U envi envi -v ON_ERROR_STOP=1 < "$f" >/dev/null; done
   say "${C}→${N} rebuilding"
   if [ "$RUNTIME" = "pm2" ]; then
-    (cd "$ROOT/src/server" && bun install --frozen-lockfile --production >/dev/null)
+    (cd "$ROOT/src/server" && bun install --frozen-lockfile --production >/dev/null && bun compile src/server.ts --outfile envi-api)
     (cd "$ROOT/src/web" && bun install --frozen-lockfile >/dev/null && bunx --bun next build --webpack >/dev/null \
       && cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public)
     pm2 restart "$ROOT/ecosystem.config.cjs" --update-env >/dev/null

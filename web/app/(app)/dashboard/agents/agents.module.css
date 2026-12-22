@@ -353,7 +353,7 @@
 }
 
 .board {display:grid;grid-template-columns:236px minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);min-height:560px}
-.page .detail {border:0;padding:24px;min-width:0}
+.page .detail {border:0;padding:16px;min-width:0}
 .page .agentActions {border:0;padding:0;margin:0}
 .rail {border-right:1px solid var(--line);padding:14px;min-width:0}
 .rail label:first-child {position:relative}
@@ -395,11 +395,11 @@
 .identity span[data-state]{display:inline-block;font-size:12px;letter-spacing:0;vertical-align:middle;font-weight:500;padding:3px 7px;background:var(--surface-2);color:var(--text-2);border-radius:4px}
 .identity span[data-state=active],.ready {color:var(--success)}
 .identity span:is([data-state=expired],[data-state=revoked]) {color:var(--danger)}
-.page .request {border:1px solid var(--accent-line);border-radius:8px;background:color-mix(in srgb,var(--accent-weak) 28%,var(--surface));margin-bottom:20px;animation:arrive .18s ease-out}
+.page .request {border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-bottom:20px;animation:arrive .18s ease-out}
 @keyframes arrive {from{opacity:0;transform:translateY(3px)}}
-.request header {background:var(--accent-weak);padding:11px 18px;color:var(--warning);font-size:13px}
+.request header {border-bottom:1px solid var(--line);padding:9px 16px;color:var(--text-2);font-size:13px}
 .request header svg {margin-right:6px}
-.request>div {padding:18px}
+.request>div {padding:12px 16px}
 .request h3 {font-weight:600;font-size:17px;letter-spacing:-.025em}
 .request p {margin:6px 0 14px;font-size:13px}
 .scope {display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px}
@@ -491,7 +491,7 @@
 .needsYou > h2 { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
 .needsPartial { font-size: 13px; margin-bottom: 10px; }
 .needsGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
-.page .needsCard { display: grid; gap: 8px; align-content: start; padding: 20px; border: 0; border-radius: 16px; background: #111; color: #fafafa; }
+.page .needsCard { display: grid; gap: 8px; align-content: start; padding: 16px; border: 0; border-radius: 10px; background: #111; color: #fafafa; }
 .page .needsCard > :first-child { margin-right: 0; }
 .needsCard h3 { font-size: 19px; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .needsCard p { color: #d4d4d4; font-size: 13px; }
@@ -512,7 +512,7 @@
 .viewToggle { margin-left: auto; }
 .toolbar .only { margin: 0; }
 .fleet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-top: 16px; }
-.page .agentCard, .page .freeSlot { display: grid; gap: 12px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.page .agentCard, .page .freeSlot { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .page .agentCard > :first-child, .page .freeSlot > :first-child { margin-right: 0; }
 .agentCard[data-state="suspended"], .agentCard[data-state="revoked"] { opacity: .78; }
 .agentCard header { align-items: start; }
@@ -522,13 +522,13 @@
 .health[data-state="suspended"], .health[data-state="expired"] { color: var(--warning); }
 .health[data-state="revoked"] { color: var(--danger); }
 .health small { color: var(--muted) !important; font-weight: 400; text-transform: none; }
-.spark { display: flex; align-items: end; gap: 5px; height: 52px; margin-top: 6px; }
+.spark { display: flex; align-items: end; gap: 5px; height: 36px; margin-top: 4px; }
 .spark span { flex: 1; min-height: 6px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 38%, var(--surface)); }
 .spark span:last-child { background: var(--accent); }
 .sparkLabel { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .chips li { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; color: var(--text-2); font-size: 12px; }
-.cardLast { font-size: 13px; min-height: 40px; }
+.cardLast { font-size: 13px; }
 .cardActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .cardActions > button, .cardActions > a { flex: 1 1 96px; min-height: 42px; justify-content: center; }
 .freeSlot { border-style: dashed !important; background: var(--surface-2) !important; }

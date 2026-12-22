@@ -39,6 +39,13 @@ type proxyArgs struct {
 	Headers     map[string]string `json:"headers,omitempty"`
 	Body        string            `json:"body,omitempty"`
 }
+type rotationArgs struct {
+	Grant     string `json:"grant"`
+	Operation string `json:"operation" jsonschema:"status, generate (missing key only), enable, disable or rotate (replace now)"`
+	Length    int    `json:"length,omitempty" jsonschema:"generate only: 16 to 256 characters, default 32"`
+	Interval  int    `json:"interval_days,omitempty" jsonschema:"enable only: 1 to 3650 days"`
+	Request   string `json:"request,omitempty" jsonschema:"Approved request ID for the same operation"`
+}
 type mintArgs struct {
 	Environment string         `json:"environment" jsonschema:"Environment ID from envi_connections"`
 	Provider    string         `json:"provider" jsonschema:"github or aws"`
@@ -148,7 +155,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 
 // This is the Envi tool contract, independent of the MCP wire protocol and
 // the CLI release string (local builds always use dev-envii).
-const agentMCPRevision = 6
+const agentMCPRevision = 7
 
 const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
 
@@ -204,6 +211,7 @@ func (a App) agentMCP() int {
 	agentTool[writeArgs](s, client, "create", "Create a missing secret")
 	agentTool[writeArgs](s, client, "update", "Replace an existing secret")
 	agentTool[proxyArgs](s, client, "proxy", "Call an https API with a secret Envi attaches server-side; you receive only the response, never the value. Requests outside the proxy policy wait for a person to answer the approval card in Secrets.")
+	agentTool[rotationArgs](s, client, "rotation", "Check or change a named secret. Generate requires create, other operations require update. Changes require one-time approval. Retry identical arguments with request after approval. Never returns the value.")
 	agentTool[mintArgs](s, client, "mint", "Mint a short-lived scoped credential (GitHub App token or AWS session) instead of receiving a long-lived key. Scope outside policy waits for a person to answer the approval card in Secrets.")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
