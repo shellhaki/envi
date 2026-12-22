@@ -23,7 +23,7 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   const placeholders = "/environments/" + env.ID + "/placeholders";
   await call(deps, "/agent/placeholders", {
     token, method: "POST",
-    body: { environment: env.ID, keys: [{ name: "STRIPE_KEY" }] },
+    body: { environment: env.ID, keys: [{ name: "PAYMENTS_KEY" }] },
   });
   const rows = (await call(deps, placeholders, { token: owner.token })).json;
   expect((await call(deps, placeholders, {
@@ -42,8 +42,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   const route = "/environments/" + env.ID + "/proxy";
   // No policy yet: deny by default, a card is filed, nothing goes upstream.
   const first = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
   });
   expect(first.status).toBe(403);
   expect(first.json.approval).toMatchObject({ status: "pending", reason: "new_destination" });
@@ -55,7 +55,7 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   let list = (await call(deps, route, { token: owner.token })).json;
   expect(list.pending).toHaveLength(1);
   expect(list.pending[0]).toMatchObject({
-    agent: "nikka", secret_name: "STRIPE_KEY", host: "api.stripe.com",
+    agent: "nikka", secret_name: "PAYMENTS_KEY", host: "api.payments.example.com",
     method: "POST", path: "/v1/charges",
   });
   expect(JSON.stringify(list)).not.toContain("fixture-stripe-value");
@@ -67,8 +67,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.pending[0].id, decision: "always" },
   })).status).toBe(200);
   const allowed = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
     headers: { Authorization: "Bearer agent-supplied", "Content-Type": "application/x-www-form-urlencoded" },
   });
   expect(allowed.status).toBe(200);
@@ -81,8 +81,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
 
   // Crossing the policy (new path) asks again instead of running.
   const crossing = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "DELETE",
-    url: "https://api.stripe.com/v1/customers/cus_1",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "DELETE",
+    url: "https://api.payments.example.com/v1/customers/cus_1",
   });
   expect(crossing.status).toBe(403);
   expect(upstream).toHaveLength(1);
@@ -94,23 +94,23 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.pending[0].id, decision: "deny" },
   });
   const denied = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "DELETE",
-    url: "https://api.stripe.com/v1/customers/cus_1",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "DELETE",
+    url: "https://api.payments.example.com/v1/customers/cus_1",
   });
   expect(denied.status).toBe(403);
   expect(denied.json.approval.status).toBe("denied");
 
   // SSRF shapes never reach upstream and never file a card.
   for (const url of [
-    "http://api.stripe.com/v1/charges",
+    "http://api.payments.example.com/v1/charges",
     "https://169.254.169.254/latest/meta-data/",
     "https://localhost/v1/charges",
     "https://127.0.0.1/v1/charges",
     "https://10.0.0.5/v1/charges",
-    "https://api.stripe.com:8443/v1/charges",
-    "https://user:pass@api.stripe.com/v1/charges",
+    "https://api.payments.example.com:8443/v1/charges",
+    "https://user:pass@api.payments.example.com/v1/charges",
   ]) {
-    const res = await tool({ environment: env.ID, secret: "STRIPE_KEY", method: "GET", url });
+    const res = await tool({ environment: env.ID, secret: "PAYMENTS_KEY", method: "GET", url });
     expect(res.status).toBe(400);
   }
   expect(upstream).toHaveLength(1);
@@ -128,8 +128,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.policies[0].id, decision: "revoke" },
   })).status).toBe(200);
   const after = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
   });
   expect(after.status).toBe(403);
   expect(upstream).toHaveLength(1);
@@ -269,5 +269,5 @@ test("transparent default: known provider auto-policy, routes, opt-out, non-prox
       url: "https://api.openai.com/v1/models" },
   });
   expect(blocked.status).toBe(403);
-  expect(blocked.json.error).toBe("proxy_opted_out");
+  expect(blocked.json.code).toBe("proxy_opted_out");
 });
