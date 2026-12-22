@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Vercel projects get an overview",
+    summary: "Linked Vercel projects now open as an overview instead of hiding behind a dropdown.",
+    changes: [
+      "Each linked project is a card with its environments, sync status, secret count and last sync. Open a project to see its Development, Preview and Production details, and use View projects to come back.",
+      "Projects in the sidebar now expands to list every project, so switching is one click from anywhere. Clicking your profile at the bottom left opens Settings and Sign out.",
+      "Agents in the sidebar opens the whole workspace fleet. Projects are no longer split into Cloud and Local types: create a normal project, then add an encryption key for local .env files whenever you want one. Key creation and fetches appear in the audit log, and existing local projects keep their key and gain the normal secrets view.",
+      "The sidebar no longer repeats a project dropdown under a Project heading, since Projects already expands to every project. The current page is a neutral raised row instead of an orange-bordered pill.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Agent guide and support knowledge base",
     summary: "Agents now get a dashboard navigation map with their MCP instructions, and the full guide and knowledge base live in the repo.",
     changes: [

@@ -4,26 +4,26 @@ import type { Db } from "../db";
 import { Forbidden, NotFound } from "../errors";
 
 // Field names match what the dashboard and CLI already read.
-export type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind: string; Environments: number };
+export type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind: string; HasFileKey: boolean; Environments: number };
 export type Environment = { ID: string; ProjectID: string; Name: string; Production: boolean };
 
 export const DEFAULT_ENVIRONMENT = "default";
 
-const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name", p.description AS "Description", p.kind AS "Kind"`;
+const projectColumns = `p.id AS "ID", p.org_id AS "OrgID", p.name AS "Name", p.description AS "Description", p.kind AS "Kind", (p.file_key_sealed IS NOT NULL) AS "HasFileKey"`;
 const envColumns = `e.id AS "ID", e.project_id AS "ProjectID", e.name AS "Name", e.is_production AS "Production"`;
 
 export type ProjectKind = "cloud" | "local";
 
-// createProject makes a project and its default environment together. A
-// 'local' project carries only a sealed file-encryption key (see
-// sealFileKey); no secret values are ever stored for it server-side beyond
-// the usual environment rows, which stay empty unless someone uses them.
+// createProject makes a normal project and its default environment together.
+// Every project is the same kind; a sealed file-encryption key (see
+// sealFileKey) is an optional feature for CLI-encrypted .env files, created
+// at creation only for legacy kind:'local' callers or later on demand.
 export async function createProject(
   db: Db, userId: string, orgId: string, name: string, description = "",
   opts: { kind?: ProjectKind; fileKeySealed?: Buffer | null } = {},
 ): Promise<Project> {
   if (!(await isOrgAdmin(db, userId, orgId))) throw new Forbidden();
-  const kind = opts.kind ?? "cloud";
+  const kind = "cloud"; // unified: kind is legacy input, projects are all normal
   return db.transaction(async (tx) => {
     const project = await tx.one<Project>(
       `INSERT INTO projects AS p (org_id, name, description, kind, file_key_sealed) VALUES ($1, $2, $3, $4, $5) RETURNING ${projectColumns}`,
@@ -79,6 +79,26 @@ export async function projectFileKey(
   return { kind: row?.kind ?? "cloud", sealed: row?.file_key_sealed ?? null };
 }
 
+// auditFileKey records key creation/use in the org audit log.
+export async function auditFileKey(db: Db, userId: string, projectId: string, action: "file_key.create" | "file_key.read") {
+  await db.exec(
+    `INSERT INTO audit_events (org_id, actor_id, action, target_type, target_id)
+     SELECT org_id, $2, $3, 'project', id FROM projects WHERE id = $1`,
+    [projectId, userId, action],
+  );
+}
+
+// setFileKey stores a sealed file key only if the project has none yet.
+// Returns true when this call created it. Manage permission required.
+export async function setFileKey(db: Db, userId: string, projectId: string, sealed: Buffer): Promise<boolean> {
+  if (!(await canManage(db, userId, projectId, ""))) throw new Forbidden();
+  const changed = await db.exec(
+    "UPDATE projects SET file_key_sealed = $2 WHERE id = $1 AND file_key_sealed IS NULL",
+    [projectId, sealed],
+  );
+  return changed > 0;
+}
+
 // listProjects returns the projects the user is a member of or has been invited to.
 export async function listProjects(db: Db, userId: string): Promise<Project[]> {
   return db.query<Project>(
@@ -102,7 +122,7 @@ export async function visibleSecretCount(db: Db, userId: string): Promise<number
        FROM projects p
        JOIN environments e ON e.project_id = p.id
        JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
-      WHERE p.kind = 'cloud' AND (
+      WHERE (
         EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $1
           AND (NOT e.is_production OR m.role IN ('owner','admin')))
         OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1

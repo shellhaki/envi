@@ -8,7 +8,7 @@
    "type": "rectangle",
    "x": -140,
    "y": -260,
-   "width": 14811.800000000001,
+   "width": 14879.0,
    "height": 15705.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -1155,8 +1155,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n164 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n164 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n165 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n165 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3347,8 +3347,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 164 · api.envisecrets.com",
-   "originalText": "API endpoints · 164 · api.envisecrets.com",
+   "text": "API endpoints · 165 · api.envisecrets.com",
+   "originalText": "API endpoints · 165 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -4413,7 +4413,7 @@
    "type": "rectangle",
    "x": 9725.400000000001,
    "y": 200,
-   "width": 3970.7999999999997,
+   "width": 862.8,
    "height": 461.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4558,7 +4558,7 @@
    "type": "rectangle",
    "x": 9725.400000000001,
    "y": 701.75,
-   "width": 3970.7999999999997,
+   "width": 862.8,
    "height": 339.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4703,7 +4703,7 @@
    "type": "rectangle",
    "x": 9725.400000000001,
    "y": 1081.0,
-   "width": 3970.7999999999997,
+   "width": 862.8,
    "height": 794.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4848,7 +4848,7 @@
    "type": "rectangle",
    "x": 9725.400000000001,
    "y": 1915.25,
-   "width": 3970.7999999999997,
+   "width": 862.8,
    "height": 251.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4993,11 +4993,11 @@
    "type": "rectangle",
    "x": 9725.400000000001,
    "y": 2207.0,
-   "width": 3970.7999999999997,
-   "height": 234.25,
+   "width": 862.8,
+   "height": 391.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffec99",
+   "backgroundColor": "#b2f2bb",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
@@ -5024,7 +5024,7 @@
    "type": "text",
    "x": 9749.400000000001,
    "y": 2231.0,
-   "width": 181.50000000000003,
+   "width": 350.90000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5047,8 +5047,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Access requests",
-   "originalText": "Access requests",
+   "text": "Invitations and collaborators",
+   "originalText": "Invitations and collaborators",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5100,8 +5100,8 @@
    "type": "text",
    "x": 9749.400000000001,
    "y": 2294.75,
-   "width": 621.6,
-   "height": 122.5,
+   "width": 747.6,
+   "height": 280.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5123,8 +5123,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id, access_minutes?}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
-   "originalText": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id, access_minutes?}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
+   "text": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds, access_minutes?}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id, access_minutes?}\nPATCH   /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID, body {enabled?, expires_in_minutes?}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
+   "originalText": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds, access_minutes?}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id, access_minutes?}\nPATCH   /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID, body {enabled?, expires_in_minutes?}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5137,19 +5137,19 @@
    "id": "rec125",
    "type": "rectangle",
    "x": 9725.400000000001,
-   "y": 2481.25,
-   "width": 3970.7999999999997,
-   "height": 146.75,
+   "y": 2638.75,
+   "width": 862.8,
+   "height": 356.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#d0bfff",
+   "backgroundColor": "#ffd8a8",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card13741"
+    "card13898"
    ],
    "frameId": null,
    "roundness": {
@@ -5168,8 +5168,8 @@
    "id": "tex126",
    "type": "text",
    "x": 9749.400000000001,
-   "y": 2505.25,
-   "width": 108.9,
+   "y": 2662.75,
+   "width": 254.10000000000002,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5180,7 +5180,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13741"
+    "card13898"
    ],
    "frameId": null,
    "roundness": null,
@@ -5192,8 +5192,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Audit log",
-   "originalText": "Audit log",
+   "text": "Operator (admin area)",
+   "originalText": "Operator (admin area)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5206,8 +5206,8 @@
    "id": "tex127",
    "type": "text",
    "x": 9749.400000000001,
-   "y": 2538.75,
-   "width": 78.0,
+   "y": 2696.25,
+   "width": 62.4,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5218,7 +5218,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13741"
+    "card13898"
    ],
    "frameId": null,
    "roundness": null,
@@ -5230,8 +5230,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "account.ts",
-   "originalText": "account.ts",
+   "text": "admin.ts",
+   "originalText": "admin.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5244,9 +5244,9 @@
    "id": "tex128",
    "type": "text",
    "x": 9749.400000000001,
-   "y": 2569.0,
-   "width": 294.0,
-   "height": 35.0,
+   "y": 2726.5,
+   "width": 697.1999999999999,
+   "height": 245.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5256,7 +5256,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13741"
+    "card13898"
    ],
    "frameId": null,
    "roundness": null,
@@ -5268,8 +5268,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
-   "originalText": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
+   "text": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
+   "originalText": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5281,20 +5281,20 @@
   {
    "id": "rec129",
    "type": "rectangle",
-   "x": 9725.400000000001,
-   "y": 2668.0,
+   "x": 10628.2,
+   "y": 200,
    "width": 3970.7999999999997,
-   "height": 566.75,
+   "height": 321.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#eebefa",
+   "backgroundColor": "#ffec99",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card13928"
+    "card21460"
    ],
    "frameId": null,
    "roundness": {
@@ -5312,9 +5312,9 @@
   {
    "id": "tex130",
    "type": "text",
-   "x": 9749.400000000001,
-   "y": 2692.0,
-   "width": 193.60000000000002,
+   "x": 10652.2,
+   "y": 224,
+   "width": 653.4000000000001,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5325,7 +5325,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13928"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5337,8 +5337,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Workspace agents",
-   "originalText": "Workspace agents",
+   "text": "Sign-in (passwords, settings and recovery, Envi Cloud)",
+   "originalText": "Sign-in (passwords, settings and recovery, Envi Cloud)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5350,9 +5350,9 @@
   {
    "id": "tex131",
    "type": "text",
-   "x": 9749.400000000001,
-   "y": 2725.5,
-   "width": 0.0,
+   "x": 10652.2,
+   "y": 257.5,
+   "width": 54.6,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5363,7 +5363,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13928"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5375,8 +5375,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "",
-   "originalText": "",
+   "text": "auth.ts",
+   "originalText": "auth.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5388,10 +5388,10 @@
   {
    "id": "tex132",
    "type": "text",
-   "x": 9749.400000000001,
-   "y": 2755.75,
-   "width": 3922.7999999999997,
-   "height": 455.0,
+   "x": 10652.2,
+   "y": 287.75,
+   "width": 714.0,
+   "height": 210.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5401,7 +5401,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card13928"
+    "card21460"
    ],
    "frameId": null,
    "roundness": null,
@@ -5413,8 +5413,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /agents                           [Auth]\n      ↳ human session\nPOST  /agents                           [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                    [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders    [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders    [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss\nGET   /environments/:id/task-approvals  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/task-approvals  [Auth]\n      ↳ manager session, id, decision (once, always, deny or revoke)\nGET   /environments/:id/proxy           [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/proxy           [Auth]\n      ↳ manager session; either id + decision (once, always, deny or revoke) or a policy (connection, secret, host, methods, path_prefix, header_name, header_template, rate_per_minute, allow_production)\nGET   /environments/:id/minted          [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/minted          [Auth]\n      ↳ manager session; either id + decision (once, always, deny, revoke or revoke_mint) or a policy (connection, provider github/aws, name, config, scope, max_ttl_seconds, allow_production)\nGET   /integrations/vercel              [Auth]\n      ↳ Human session\nPOST  /integrations/vercel              [Auth]\n      ↳ Human session. JSON action start with org and team slug, callback with attempt, code and optional state and next URL, connect with attempt, discover with installation, addProjects with installation and projects (up to 25 IDs), inventory with mapping, import with mapping and keys (up to 25 names), map with mapping and environment, configure with mapping, enabled and redeploy, retry with mapping, restore with mapping and key, or disconnect with installation",
-   "originalText": "GET   /agents                           [Auth]\n      ↳ human session\nPOST  /agents                           [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                    [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders    [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders    [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss\nGET   /environments/:id/task-approvals  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/task-approvals  [Auth]\n      ↳ manager session, id, decision (once, always, deny or revoke)\nGET   /environments/:id/proxy           [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/proxy           [Auth]\n      ↳ manager session; either id + decision (once, always, deny or revoke) or a policy (connection, secret, host, methods, path_prefix, header_name, header_template, rate_per_minute, allow_production)\nGET   /environments/:id/minted          [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/minted          [Auth]\n      ↳ manager session; either id + decision (once, always, deny, revoke or revoke_mint) or a policy (connection, provider github/aws, name, config, scope, max_ttl_seconds, allow_production)\nGET   /integrations/vercel              [Auth]\n      ↳ Human session\nPOST  /integrations/vercel              [Auth]\n      ↳ Human session. JSON action start with org and team slug, callback with attempt, code and optional state and next URL, connect with attempt, discover with installation, addProjects with installation and projects (up to 25 IDs), inventory with mapping, import with mapping and keys (up to 25 names), map with mapping and environment, configure with mapping, enabled and redeploy, retry with mapping, restore with mapping and key, or disconnect with installation",
+   "text": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "originalText": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5426,20 +5426,20 @@
   {
    "id": "rec133",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 200,
-   "width": 795.6,
-   "height": 321.75,
+   "x": 10628.2,
+   "y": 561.75,
+   "width": 3970.7999999999997,
+   "height": 234.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffec99",
+   "backgroundColor": "#d0bfff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card21821"
    ],
    "frameId": null,
    "roundness": {
@@ -5457,9 +5457,9 @@
   {
    "id": "tex134",
    "type": "text",
-   "x": 13760.2,
-   "y": 224,
-   "width": 653.4000000000001,
+   "x": 10652.2,
+   "y": 585.75,
+   "width": 302.5,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5470,7 +5470,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5482,8 +5482,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Sign-in (passwords, settings and recovery, Envi Cloud)",
-   "originalText": "Sign-in (passwords, settings and recovery, Envi Cloud)",
+   "text": "CLI sign-in (device flow)",
+   "originalText": "CLI sign-in (device flow)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5495,8 +5495,8 @@
   {
    "id": "tex135",
    "type": "text",
-   "x": 13760.2,
-   "y": 257.5,
+   "x": 10652.2,
+   "y": 619.25,
    "width": 54.6,
    "height": 16.25,
    "angle": 0,
@@ -5508,7 +5508,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5533,10 +5533,10 @@
   {
    "id": "tex136",
    "type": "text",
-   "x": 13760.2,
-   "y": 287.75,
-   "width": 714.0,
-   "height": 210.0,
+   "x": 10652.2,
+   "y": 649.5,
+   "width": 352.8,
+   "height": 122.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5546,7 +5546,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21460"
+    "card21821"
    ],
    "frameId": null,
    "roundness": null,
@@ -5558,8 +5558,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
-   "originalText": "POST  /auth/github/start             [none]\n      ↳ body {next}\nPOST  /auth/github/callback          [none]\n      ↳ body {code, state}\nPOST  /auth/password-setup           [none]\n      ↳ body {token}\nPOST  /auth/password-setup/new-link  [none]\n      ↳ body {email}\nPOST  /auth/recover/start            [none]\n      ↳ body {email}\nPOST  /auth/recover                  [none]\n      ↳ body {email, code, recovery_key, two_factor_code, salt, kdf_*, auth_key, kek}",
+   "text": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
+   "originalText": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5571,20 +5571,20 @@
   {
    "id": "rec137",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 561.75,
-   "width": 795.6,
-   "height": 234.25,
+   "x": 10628.2,
+   "y": 836.0,
+   "width": 3970.7999999999997,
+   "height": 601.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#d0bfff",
+   "backgroundColor": "#eebefa",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card22096"
    ],
    "frameId": null,
    "roundness": {
@@ -5602,9 +5602,9 @@
   {
    "id": "tex138",
    "type": "text",
-   "x": 13760.2,
-   "y": 585.75,
-   "width": 302.5,
+   "x": 10652.2,
+   "y": 860.0,
+   "width": 290.40000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5615,7 +5615,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5627,8 +5627,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "CLI sign-in (device flow)",
-   "originalText": "CLI sign-in (device flow)",
+   "text": "Vault Personal workspace",
+   "originalText": "Vault Personal workspace",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5640,9 +5640,9 @@
   {
    "id": "tex139",
    "type": "text",
-   "x": 13760.2,
-   "y": 619.25,
-   "width": 54.6,
+   "x": 10652.2,
+   "y": 893.5,
+   "width": 0.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5653,7 +5653,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5665,8 +5665,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "auth.ts",
-   "originalText": "auth.ts",
+   "text": "",
+   "originalText": "",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5678,10 +5678,10 @@
   {
    "id": "tex140",
    "type": "text",
-   "x": 13760.2,
-   "y": 649.5,
-   "width": 352.8,
-   "height": 122.5,
+   "x": 10652.2,
+   "y": 923.75,
+   "width": 646.8,
+   "height": 490.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5691,7 +5691,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card21821"
+    "card22096"
    ],
    "frameId": null,
    "roundness": null,
@@ -5703,8 +5703,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
-   "originalText": "POST  /auth/device/code     [none]\nPOST  /auth/device/token    [none]\n      ↳ body {device_code, client_crypto?}\nPOST  /auth/device/approve  [Auth]\n      ↳ body {user_code}\nPOST  /auth/device/deny     [Auth]\n      ↳ body {user_code}",
+   "text": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
+   "originalText": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5716,20 +5716,20 @@
   {
    "id": "rec141",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 836.0,
-   "width": 795.6,
-   "height": 601.75,
+   "x": 10628.2,
+   "y": 1477.75,
+   "width": 3970.7999999999997,
+   "height": 496.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#eebefa",
+   "backgroundColor": "#fcc2d7",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card22737"
    ],
    "frameId": null,
    "roundness": {
@@ -5747,9 +5747,9 @@
   {
    "id": "tex142",
    "type": "text",
-   "x": 13760.2,
-   "y": 860.0,
-   "width": 290.40000000000003,
+   "x": 10652.2,
+   "y": 1501.75,
+   "width": 302.5,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5760,7 +5760,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5772,8 +5772,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Vault Personal workspace",
-   "originalText": "Vault Personal workspace",
+   "text": "Projects and environments",
+   "originalText": "Projects and environments",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5785,9 +5785,9 @@
   {
    "id": "tex143",
    "type": "text",
-   "x": 13760.2,
-   "y": 893.5,
-   "width": 0.0,
+   "x": 10652.2,
+   "y": 1535.25,
+   "width": 85.8,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5798,7 +5798,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5810,8 +5810,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "",
-   "originalText": "",
+   "text": "projects.ts",
+   "originalText": "projects.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5823,10 +5823,10 @@
   {
    "id": "tex144",
    "type": "text",
-   "x": 13760.2,
-   "y": 923.75,
-   "width": 646.8,
-   "height": 490.0,
+   "x": 10652.2,
+   "y": 1565.5,
+   "width": 420.0,
+   "height": 385.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5836,7 +5836,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22096"
+    "card22737"
    ],
    "frameId": null,
    "roundness": null,
@@ -5848,8 +5848,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
-   "originalText": "GET     /vault/personal/items                          [signedIn, vaultOwner]\nPOST    /vault/personal/items                          [signedIn, vaultOwner]\n        ↳ JSON sample_key\nGET     /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nPOST    /vault/personal/items/:id/reveal               [signedIn, vaultOwner]\n        ↳ Login item ID\nDELETE  /vault/personal/items/:id                      [signedIn, vaultOwner]\n        ↳ Item ID\nGET     /vault/personal/shared                         [signedIn, vaultOwner]\nPOST    /vault/personal/shared                         [signedIn, vaultOwner]\n        ↳ JSON name\nGET     /vault/personal/shared/:id                     [signedIn, vaultOwner]\n        ↳ Vault ID\nPOST    /vault/personal/shared/:id/invites             [signedIn, vaultOwner]\n        ↳ Vault ID, JSON email, role\nPOST    /vault/personal/shared/:id/accept              [signedIn, vaultOwner]\n        ↳ Vault ID, JSON code\nDELETE  /vault/personal/shared/:id/invites/:invite     [signedIn, vaultOwner]\n        ↳ Vault and invitation IDs\nPOST    /vault/personal/shared/:id/items               [signedIn, vaultOwner]\n        ↳ Vault ID, JSON private_item_id\nGET     /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs\nPOST    /vault/personal/shared/:id/items/:item/reveal  [signedIn, vaultOwner]\n        ↳ Vault and login IDs\nDELETE  /vault/personal/shared/:id/items/:item         [signedIn, vaultOwner]\n        ↳ Vault and item IDs",
+   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\n        ↳ optional query summary=counts\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nPOST    /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\n        ↳ optional query summary=counts\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nPOST    /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5861,20 +5861,20 @@
   {
    "id": "rec145",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 1477.75,
-   "width": 795.6,
-   "height": 461.75,
+   "x": 10628.2,
+   "y": 2014.5,
+   "width": 3970.7999999999997,
+   "height": 181.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#fcc2d7",
+   "backgroundColor": "#a5d8ff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card23274"
    ],
    "frameId": null,
    "roundness": {
@@ -5892,9 +5892,9 @@
   {
    "id": "tex146",
    "type": "text",
-   "x": 13760.2,
-   "y": 1501.75,
-   "width": 302.5,
+   "x": 10652.2,
+   "y": 2038.5,
+   "width": 169.4,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -5905,7 +5905,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card23274"
    ],
    "frameId": null,
    "roundness": null,
@@ -5917,8 +5917,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Projects and environments",
-   "originalText": "Projects and environments",
+   "text": "Service tokens",
+   "originalText": "Service tokens",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -5930,9 +5930,9 @@
   {
    "id": "tex147",
    "type": "text",
-   "x": 13760.2,
-   "y": 1535.25,
-   "width": 85.8,
+   "x": 10652.2,
+   "y": 2072.0,
+   "width": 78.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -5943,7 +5943,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card23274"
    ],
    "frameId": null,
    "roundness": null,
@@ -5955,8 +5955,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "projects.ts",
-   "originalText": "projects.ts",
+   "text": "sharing.ts",
+   "originalText": "sharing.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -5968,10 +5968,10 @@
   {
    "id": "tex148",
    "type": "text",
-   "x": 13760.2,
-   "y": 1565.5,
-   "width": 420.0,
-   "height": 350.0,
+   "x": 10652.2,
+   "y": 2102.25,
+   "width": 520.8,
+   "height": 70.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -5981,7 +5981,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card22737"
+    "card23274"
    ],
    "frameId": null,
    "roundness": null,
@@ -5993,8 +5993,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\n        ↳ optional query summary=counts\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
-   "originalText": "POST    /projects                   [Auth]\n        ↳ body {org_id, name, description?, kind?}\nGET     /projects                   [Auth]\n        ↳ optional query summary=counts\nDELETE  /projects/:id               [Auth]\n        ↳ path id\nPOST    /projects/:id/environments  [Auth]\n        ↳ path id, body {name, is_production}\nGET     /projects/:id/environments  [Auth]\n        ↳ path id\nGET     /projects/:id/keys          [Auth]\n        ↳ path id\nGET     /projects/:id/file-key      [Auth]\n        ↳ path id\nGET     /projects/:id/live          [Auth]\n        ↳ path id, header Upgrade: websocket\nPATCH   /environments/:id           [Auth]\n        ↳ path id, body {name, is_production}\nDELETE  /environments/:id           [Auth]\n        ↳ path id",
+   "text": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
+   "originalText": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6006,20 +6006,20 @@
   {
    "id": "rec149",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 1979.5,
-   "width": 795.6,
-   "height": 181.75,
+   "x": 10628.2,
+   "y": 2236.25,
+   "width": 3970.7999999999997,
+   "height": 234.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#a5d8ff",
+   "backgroundColor": "#ffec99",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23239"
+    "card23496"
    ],
    "frameId": null,
    "roundness": {
@@ -6037,9 +6037,9 @@
   {
    "id": "tex150",
    "type": "text",
-   "x": 13760.2,
-   "y": 2003.5,
-   "width": 169.4,
+   "x": 10652.2,
+   "y": 2260.25,
+   "width": 181.50000000000003,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6050,7 +6050,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23239"
+    "card23496"
    ],
    "frameId": null,
    "roundness": null,
@@ -6062,8 +6062,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Service tokens",
-   "originalText": "Service tokens",
+   "text": "Access requests",
+   "originalText": "Access requests",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6075,8 +6075,8 @@
   {
    "id": "tex151",
    "type": "text",
-   "x": 13760.2,
-   "y": 2037.0,
+   "x": 10652.2,
+   "y": 2293.75,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -6088,7 +6088,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23239"
+    "card23496"
    ],
    "frameId": null,
    "roundness": null,
@@ -6113,10 +6113,10 @@
   {
    "id": "tex152",
    "type": "text",
-   "x": 13760.2,
-   "y": 2067.25,
-   "width": 520.8,
-   "height": 70.0,
+   "x": 10652.2,
+   "y": 2324.0,
+   "width": 621.6,
+   "height": 122.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6126,7 +6126,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23239"
+    "card23496"
    ],
    "frameId": null,
    "roundness": null,
@@ -6138,8 +6138,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
-   "originalText": "POST    /projects/:id/environments/:env/service-tokens  [Auth]\n        ↳ path id, env, body {name, permission, ttl_seconds}\nDELETE  /service-tokens                                 [Auth]\n        ↳ header X-Service-Token",
+   "text": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id, access_minutes?}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
+   "originalText": "POST  /projects/:id/access-requests        [Auth]\n      ↳ path id, body {environment_id} (optional)\nGET   /access-requests                     [Auth]\nPOST  /access-requests/:requestID/approve  [Auth]\n      ↳ path requestID, body {permission, environment_id, access_minutes?}\nPOST  /access-requests/:requestID/deny     [Auth]\n      ↳ path requestID",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6151,20 +6151,20 @@
   {
    "id": "rec153",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 2201.25,
-   "width": 795.6,
-   "height": 391.75,
+   "x": 10628.2,
+   "y": 2510.5,
+   "width": 3970.7999999999997,
+   "height": 146.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#b2f2bb",
+   "backgroundColor": "#d0bfff",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23461"
+    "card23770"
    ],
    "frameId": null,
    "roundness": {
@@ -6182,9 +6182,9 @@
   {
    "id": "tex154",
    "type": "text",
-   "x": 13760.2,
-   "y": 2225.25,
-   "width": 350.90000000000003,
+   "x": 10652.2,
+   "y": 2534.5,
+   "width": 108.9,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6195,7 +6195,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23461"
+    "card23770"
    ],
    "frameId": null,
    "roundness": null,
@@ -6207,8 +6207,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Invitations and collaborators",
-   "originalText": "Invitations and collaborators",
+   "text": "Audit log",
+   "originalText": "Audit log",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6220,8 +6220,8 @@
   {
    "id": "tex155",
    "type": "text",
-   "x": 13760.2,
-   "y": 2258.75,
+   "x": 10652.2,
+   "y": 2568.0,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -6233,7 +6233,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23461"
+    "card23770"
    ],
    "frameId": null,
    "roundness": null,
@@ -6245,8 +6245,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "sharing.ts",
-   "originalText": "sharing.ts",
+   "text": "account.ts",
+   "originalText": "account.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6258,10 +6258,10 @@
   {
    "id": "tex156",
    "type": "text",
-   "x": 13760.2,
-   "y": 2289.0,
-   "width": 747.6,
-   "height": 280.0,
+   "x": 10652.2,
+   "y": 2598.25,
+   "width": 294.0,
+   "height": 35.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6271,7 +6271,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23461"
+    "card23770"
    ],
    "frameId": null,
    "roundness": null,
@@ -6283,8 +6283,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds, access_minutes?}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id, access_minutes?}\nPATCH   /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID, body {enabled?, expires_in_minutes?}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
-   "originalText": "GET     /invitations/:token                      [none]\n        ↳ path token\nPOST    /projects/:id/invitations                [Auth]\n        ↳ path id, body {email, environment_id, permission, ttl_seconds, access_minutes?}\nPOST    /invitations/accept                      [Auth]\n        ↳ body {token}\nGET     /projects/:id/collaborators              [Auth]\n        ↳ path id\nPOST    /projects/:id/collaborators              [Auth]\n        ↳ path id, body {user_id, permission, environment_id, access_minutes?}\nPATCH   /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID, body {enabled?, expires_in_minutes?}\nDELETE  /projects/:id/invitations/:invitationID  [Auth]\n        ↳ path id, invitationID\nDELETE  /projects/:id/collaborators/:grantID     [Auth]\n        ↳ path id, grantID",
+   "text": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
+   "originalText": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6296,20 +6296,20 @@
   {
    "id": "rec157",
    "type": "rectangle",
-   "x": 13736.2,
-   "y": 2633.0,
-   "width": 795.6,
-   "height": 356.75,
+   "x": 10628.2,
+   "y": 2697.25,
+   "width": 3970.7999999999997,
+   "height": 566.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffd8a8",
+   "backgroundColor": "#eebefa",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23893"
+    "card23957"
    ],
    "frameId": null,
    "roundness": {
@@ -6327,9 +6327,9 @@
   {
    "id": "tex158",
    "type": "text",
-   "x": 13760.2,
-   "y": 2657.0,
-   "width": 254.10000000000002,
+   "x": 10652.2,
+   "y": 2721.25,
+   "width": 193.60000000000002,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6340,7 +6340,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23893"
+    "card23957"
    ],
    "frameId": null,
    "roundness": null,
@@ -6352,8 +6352,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Operator (admin area)",
-   "originalText": "Operator (admin area)",
+   "text": "Workspace agents",
+   "originalText": "Workspace agents",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6365,9 +6365,9 @@
   {
    "id": "tex159",
    "type": "text",
-   "x": 13760.2,
-   "y": 2690.5,
-   "width": 62.4,
+   "x": 10652.2,
+   "y": 2754.75,
+   "width": 0.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -6378,7 +6378,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23893"
+    "card23957"
    ],
    "frameId": null,
    "roundness": null,
@@ -6390,8 +6390,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "admin.ts",
-   "originalText": "admin.ts",
+   "text": "",
+   "originalText": "",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6403,10 +6403,10 @@
   {
    "id": "tex160",
    "type": "text",
-   "x": 13760.2,
-   "y": 2720.75,
-   "width": 697.1999999999999,
-   "height": 245.0,
+   "x": 10652.2,
+   "y": 2785.0,
+   "width": 3922.7999999999997,
+   "height": 455.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6416,7 +6416,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23893"
+    "card23957"
    ],
    "frameId": null,
    "roundness": null,
@@ -6428,8 +6428,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
-   "originalText": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
+   "text": "GET   /agents                           [Auth]\n      ↳ human session\nPOST  /agents                           [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                    [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders    [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders    [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss\nGET   /environments/:id/task-approvals  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/task-approvals  [Auth]\n      ↳ manager session, id, decision (once, always, deny or revoke)\nGET   /environments/:id/proxy           [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/proxy           [Auth]\n      ↳ manager session; either id + decision (once, always, deny or revoke) or a policy (connection, secret, host, methods, path_prefix, header_name, header_template, rate_per_minute, allow_production)\nGET   /environments/:id/minted          [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/minted          [Auth]\n      ↳ manager session; either id + decision (once, always, deny, revoke or revoke_mint) or a policy (connection, provider github/aws, name, config, scope, max_ttl_seconds, allow_production)\nGET   /integrations/vercel              [Auth]\n      ↳ Human session\nPOST  /integrations/vercel              [Auth]\n      ↳ Human session. JSON action start with org and team slug, callback with attempt, code and optional state and next URL, connect with attempt, discover with installation, addProjects with installation and projects (up to 25 IDs), inventory with mapping, import with mapping and keys (up to 25 names), map with mapping and environment, configure with mapping, enabled and redeploy, retry with mapping, restore with mapping and key, or disconnect with installation",
+   "originalText": "GET   /agents                           [Auth]\n      ↳ human session\nPOST  /agents                           [Auth]\n      ↳ org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings\nPOST  /agent/:action                    [none]\n      ↳ Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable.\nGET   /environments/:id/placeholders    [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/placeholders    [Auth]\n      ↳ manager session, id, value or existing, runtime (boolean or \"default\" for the account preference on a new value) or dismiss\nGET   /environments/:id/task-approvals  [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/task-approvals  [Auth]\n      ↳ manager session, id, decision (once, always, deny or revoke)\nGET   /environments/:id/proxy           [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/proxy           [Auth]\n      ↳ manager session; either id + decision (once, always, deny or revoke) or a policy (connection, secret, host, methods, path_prefix, header_name, header_template, rate_per_minute, allow_production)\nGET   /environments/:id/minted          [Auth]\n      ↳ human with write permission\nPOST  /environments/:id/minted          [Auth]\n      ↳ manager session; either id + decision (once, always, deny, revoke or revoke_mint) or a policy (connection, provider github/aws, name, config, scope, max_ttl_seconds, allow_production)\nGET   /integrations/vercel              [Auth]\n      ↳ Human session\nPOST  /integrations/vercel              [Auth]\n      ↳ Human session. JSON action start with org and team slug, callback with attempt, code and optional state and next URL, connect with attempt, discover with installation, addProjects with installation and projects (up to 25 IDs), inventory with mapping, import with mapping and keys (up to 25 names), map with mapping and environment, configure with mapping, enabled and redeploy, retry with mapping, restore with mapping and key, or disconnect with installation",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -28413,8 +28413,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Projects and their environments, and who may\nsee or change them.\ntables: environments, memberships, projects,\nsecrets\ntalks to: Postgres",
-   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: environments, memberships, projects,\nsecrets\ntalks to: Postgres",
+   "text": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\ntalks to: Postgres",
+   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
