@@ -39,6 +39,8 @@ func (a App) Run(args []string) int {
 	switch args[0] {
 	case "mcp":
 		return a.agentMCP()
+	case "proxy":
+		return a.proxyCommand(args[1:])
 	case "auth":
 		fs := flag.NewFlagSet("auth", flag.ContinueOnError)
 		fs.SetOutput(a.Err)

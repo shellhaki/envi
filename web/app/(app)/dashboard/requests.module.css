@@ -209,3 +209,13 @@
   .taskCard, .allowedList { padding: 14px; }
   .taskActions button { flex: 1 1 130px; }
 }
+.proxyNote { padding: 12px 20px; margin: 0; }
+.proxyForm { display: grid; gap: 10px; padding: 4px 0; }
+.proxyForm p { margin: 0; }
+.proxyForm label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.proxyForm input:not([type="checkbox"]), .proxyForm select {
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 12px;
+  background: var(--bg); color: var(--text); font: inherit; max-width: 100%;
+}
+.proxyCheck { display: flex !important; align-items: center; gap: 8px; }
+@container (max-width: 519px) { .proxyNote { padding: 12px 14px; } }

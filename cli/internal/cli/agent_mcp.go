@@ -29,6 +29,14 @@ type writeArgs struct {
 	Grant   string `json:"grant"`
 	Value   string `json:"value"`
 }
+type proxyArgs struct {
+	Environment string            `json:"environment" jsonschema:"Environment ID from envi_connections"`
+	Secret      string            `json:"secret" jsonschema:"Secret name to attach server-side, for example STRIPE_KEY. The value is never returned."`
+	Method      string            `json:"method" jsonschema:"HTTP method: GET, POST, PUT, PATCH, DELETE or HEAD"`
+	URL         string            `json:"url" jsonschema:"Public https URL on port 443"`
+	Headers     map[string]string `json:"headers,omitempty"`
+	Body        string            `json:"body,omitempty"`
+}
 type requestArgs struct {
 	Reason string `json:"reason" jsonschema:"Brief reason without credentials, up to 80 characters"`
 }
@@ -95,7 +103,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 		return agentResponse{}, errors.New("invalid Envi response")
 	}
 	if res.StatusCode == http.StatusForbidden {
-		if action == "runtime" {
+		if action == "runtime" || action == "proxy" {
 			return agentResponse{res.StatusCode, data}, nil
 		}
 		switch action {
@@ -118,7 +126,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 
 // This is the Envi tool contract, independent of the MCP wire protocol and
 // the CLI release string (local builds always use dev-envii).
-const agentMCPRevision = 3
+const agentMCPRevision = 4
 
 const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
 
@@ -160,6 +168,7 @@ func (a App) agentMCP() int {
 	agentTool[grantArgs](s, client, "delete", "Delete the granted secret")
 	agentTool[writeArgs](s, client, "create", "Create a missing secret")
 	agentTool[writeArgs](s, client, "update", "Replace an existing secret")
+	agentTool[proxyArgs](s, client, "proxy", "Call an https API with a secret Envi attaches server-side; you receive only the response, never the value. Requests outside the proxy policy wait for a person to answer the approval card in Secrets.")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := connectionTools(ctx, s, client); err != nil {

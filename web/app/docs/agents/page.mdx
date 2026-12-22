@@ -61,3 +61,20 @@ Suspend to pause an agent, resume to restore it or revoke permanently. Rotation 
 ## Operator-approved endpoints
 
 An instance operator can set `ENVI_AGENT_ENDPOINTS` to a comma-separated list of exact trusted HTTPS URLs without query strings, login information or fragments. Leave it empty to support only the built-in GitHub action. Configure network egress restrictions before enabling additional URLs. Each selected endpoint receives the named credential as a bearer token in a GET request. Choose endpoints that you control and trust with that credential. Redirects are refused. The agent sees only success or failure. Removing the endpoint from the API configuration disables the binding.
+
+## Secret proxy
+
+For API keys, prefer the proxy over injecting the value into a task. The agent names a secret and a request; Envi checks the policy, attaches the secret server-side, and returns only the upstream response. The value never reaches the agent's machine, chat, or environment.
+
+A person opts one secret in for one agent in **Secrets → Secret proxy**, with a policy: allowed host, methods, path prefix, header template (for example `Bearer {secret}`), a rate limit, and an explicit production allowance. Everything outside the policy is denied by default and files an approval card in Secrets instead: allow once, always allow, or deny. Every call leaves a receipt naming the agent, secret, destination and outcome, never a value.
+
+Opting a secret in seals a copy to the proxy's key, so that one secret leaves end-to-end encryption by your explicit choice; the instance operator enables the proxy with `ENVI_PROXY_PRIVATE_KEY`. Rotating the secret later needs a fresh policy. Only public https URLs on port 443 are called: private, loopback and metadata addresses are refused, and redirects are not followed.
+
+Agents use the `envi_proxy` MCP tool, or the CLI:
+
+```sh
+envi proxy --env <environment-id> --secret STRIPE_KEY --method POST \
+  --url https://api.stripe.com/v1/charges --body 'amount=100&currency=usd'
+```
+
+The command waits for an approval card to be answered, then prints the upstream response body.

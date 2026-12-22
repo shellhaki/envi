@@ -1,5 +1,6 @@
 import * as vercel from "./routes/vercel";
 import * as connections from "./routes/connections";
+import * as proxy from "./routes/proxy";
 import * as agents from "./routes/agents";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
@@ -37,6 +38,8 @@ app.get("/environments/:id/placeholders", signedIn, connections.pending);
 app.post("/environments/:id/placeholders", signedIn, connections.fill);
 app.get("/environments/:id/task-approvals", signedIn, connections.taskApprovals);
 app.post("/environments/:id/task-approvals", signedIn, connections.decideTaskApproval);
+app.get("/environments/:id/proxy", signedIn, proxy.listProxy);
+app.post("/environments/:id/proxy", signedIn, proxy.manageProxy);
 app.get("/integrations/vercel", signedIn, vercel.dashboard);
 app.post("/integrations/vercel", signedIn, vercel.manage);
 app.get("/agents", signedIn, agents.dashboard);
