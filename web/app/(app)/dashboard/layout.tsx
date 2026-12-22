@@ -1,4 +1,5 @@
 import "./studio.css";
+import "./experiment.css";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -33,7 +34,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
       sidebar={<aside className="product-sidebar">
         <div className="sidebar-head">
-          <Brand />
+          <Brand />{process.env.ENVI_ENVIRONMENT === "staging" && <span className="staging-pill">Staging</span>}
           <Image className="brand-mark" src="/envi-icon.png" alt="" width={30} height={30} />
         </div>
         <SidebarNav billing={server.billing} admin={admin}>
