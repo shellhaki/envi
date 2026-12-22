@@ -179,3 +179,31 @@
 
 canvas.dp-strands:not([data-moving]),
 canvas.dp-strands[data-moving] + svg.dp-strands { visibility: hidden; }
+
+/* Low-end landing performance, quality preserved.
+   The sticky header's 12px backdrop blur is resampled over the animated
+   hero on every scroll frame; on touch and small screens the header uses
+   a near-opaque fill instead, which reads the same at phone sizes.
+   Desktop keeps the glass blur untouched. */
+@media (max-width: 900px), (pointer: coarse) {
+  .site-page .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+  }
+}
+
+/* Below-fold chapters skip style/layout/paint until scrolled near.
+   Intrinsic sizes are close to the rendered heights and `auto` remembers
+   the real height after first render, so anchors and scrollbar stay
+   stable. Once rendered, every section is exactly as before. */
+.site-page .tour { content-visibility: auto; contain-intrinsic-size: auto 1900px; }
+.site-page .protection { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+.site-page .setup { content-visibility: auto; contain-intrinsic-size: auto 860px; }
+.site-page .hosting { content-visibility: auto; contain-intrinsic-size: auto 760px; }
+@media (max-width: 900px) {
+  .site-page .tour { contain-intrinsic-size: auto 2600px; }
+  .site-page .protection { contain-intrinsic-size: auto 980px; }
+  .site-page .setup { contain-intrinsic-size: auto 1080px; }
+  .site-page .hosting { contain-intrinsic-size: auto 1120px; }
+}

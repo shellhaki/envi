@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Homepage runs smoother on low-end devices",
+    summary: "The hero animation now adapts to the device instead of assuming a fast one, with the same picture everywhere.",
+    changes: [
+      "Capable devices keep the moving strands at a capped frame rate and resolution. Low-end hardware, data saver and reduced motion keep the identical static strands, and a device that cannot hold the frame budget switches to them automatically.",
+      "The strands pause while you scroll, the sticky header drops its backdrop blur on touch screens, and below-fold sections render as you approach them.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Agents page: approvals first, then the fleet",
     summary: "Pending task, proxy and minted-credential approvals now sit at the top of Agents, above agent cards or a table, with detail in a drawer.",
     changes: [
