@@ -1,4 +1,5 @@
 import { seal } from "../envelope";
+import { autoProxyPolicies } from "./proxy";
 import type { Queryable, Row } from "../db";
 import { fail, param, whoOf, type Ctx } from "../http";
 import { allow } from "../services/access";
@@ -359,7 +360,8 @@ export async function fill(c: Ctx) {
       { kind: "environment", id: env },
       true,
     );
-    return await deps.db.transaction(async (tx) => {
+    let filled: Record<string, string> | null = null;
+    const result = await deps.db.transaction(async (tx) => {
       const h = await tx.one(
         `SELECT h.*,a.id agent,ac.runtime,e.encryption,e.key_version FROM agent_placeholders h JOIN agent_connections ac ON ac.id=h.connection_id JOIN agents a ON a.id=ac.agent_id JOIN environments e ON e.id=h.environment_id AND e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id WHERE h.id=$1 AND e.id=$2 AND a.state='active' AND a.expires_at>now() AND (NOT e.is_production OR ac.production) FOR UPDATE OF a,ac,e,h`,
         [b.id, env],
@@ -420,8 +422,11 @@ export async function fill(c: Ctx) {
           env + "/" + h.key_name,
         ],
       );
+      filled = { [h.key_name]: value };
       return c.json({ ok: true });
     });
+    if (filled) await autoProxyPolicies(c, env, filled);
+    return result;
   } catch {
     return fail(c, 409, "unavailable", "Unlock the environment and retry");
   }

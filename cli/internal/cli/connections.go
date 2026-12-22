@@ -258,23 +258,31 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		if json.Unmarshal(data, &result) != nil || result.Boxes == nil {
 			return nil, nil, errors.New("missing runtime approvals")
 		}
-		// Approved destinations run behind a local filtering proxy. Clients
-		// honouring proxy env are blocked elsewhere; raw sockets can bypass,
-		// which the approval card and docs state plainly.
-		proxy, err := startEgressProxy(session, result.Egress.Hosts, func(host string, port int, outcome string) {
-			_, _, _ = client.callRaw(session, "egress_receipt", map[string]any{
-				"environment": in.Environment, "task_name": in.Task,
-				"host": host, "port": port, "outcome": outcome,
+		// Transparent proxy by default: known API-key hosts are forwarded to
+		// Envi, which attaches the secret server-side; the child only ever
+		// sees a placeholder. Other destinations keep egress allowlist rules.
+		routes := fetchProxyRoutes(session, client.callRaw, in.Environment)
+		routed := map[string]bool{}
+		for _, route := range routes {
+			routed[route.Secret] = true
+		}
+		proxy, err := startTransparentProxy(session, in.Environment, routes, result.Egress.Hosts,
+			client.callRaw, func(host string, port int, outcome string) {
+				_, _, _ = client.callRaw(session, "egress_receipt", map[string]any{
+					"environment": in.Environment, "task_name": in.Task,
+					"host": host, "port": port, "outcome": outcome,
+				})
 			})
-		})
 		if err != nil {
-			return nil, nil, errors.New("could not start egress proxy")
+			return nil, nil, errors.New("could not start transparent proxy")
+		}
+		proxyEnv, cleanupCA, err := proxy.env()
+		if err != nil {
+			proxy.close()
+			return nil, nil, errors.New("could not prepare proxy CA bundle")
 		}
 		cmd := exec.CommandContext(session, argv[0], argv[1:]...)
-		for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
-			cmd.Env = append(cmd.Env, k+"=http://"+proxy.addr)
-		}
-		cmd.Env = append(cmd.Env, "NO_PROXY=localhost,127.0.0.1", "no_proxy=localhost,127.0.0.1")
+		cmd.Env = append(cmd.Env, proxyEnv...)
 		for _, k := range []string{"PATH", "HOME", "TMPDIR", "LANG", "SystemRoot"} {
 			if v, ok := os.LookupEnv(k); ok {
 				cmd.Env = append(cmd.Env, k+"="+v)
@@ -288,6 +296,12 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			if err != nil {
 				return nil, nil, err
 			}
+			if routed[item.Name] {
+				// Proxyable by default: placeholder only, Envi attaches the
+				// real value server-side. The box is never opened.
+				cmd.Env = append(cmd.Env, item.Name+"=envi-proxy-placeholder")
+				continue
+			}
 			plain, err := sealedOpen(private.Bytes(), box, []byte("secret|"+in.Environment+"|"+item.Name))
 			if err != nil {
 				return nil, nil, errors.New("renew runtime approval in Secrets")
@@ -296,6 +310,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		}
 		if err := cmd.Start(); err != nil {
 			proxy.close()
+			cleanupCA()
 			return nil, nil, errors.New("could not start configured task")
 		}
 		cmd.Env = nil
@@ -304,6 +319,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		go func() {
 			err := cmd.Wait()
 			proxy.close()
+			cleanupCA()
 			mu.Lock()
 			job.Status = "completed"
 			if err != nil {

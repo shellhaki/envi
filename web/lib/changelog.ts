@@ -42,6 +42,18 @@ export const CHANGELOG: ChangelogEntry[] = [
   },
   {
     date: "2026-12-22",
+    title: "Secret proxy is now the default",
+    summary: "Known API keys are proxied automatically. Agent code needs no changes and never sees the value.",
+    changes: [
+      "Saving a known-provider API key (OpenAI, Anthropic, Stripe, GitHub and similar) creates its proxy policy automatically; production still asks the first time.",
+      "Approved agent tasks get a placeholder value plus HTTP(S)_PROXY routing through a local Envi proxy with an ephemeral CA, so normal SDK and curl calls just work.",
+      "Unknown destinations file an approval card naming the host and secret; always-allow creates the policy. Every call leaves a receipt.",
+      "A copy of proxied secrets is sealed to the proxy and leaves end-to-end encryption. Opt any secret out in Secrets, under Secret proxy. Database URLs and signing keys are never proxied.",
+      "New CLI form: envi proxy run --env <id> -- <command>.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Vercel projects get an overview",
     summary: "Linked Vercel projects now open as an overview instead of hiding behind a dropdown.",
     changes: [

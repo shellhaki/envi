@@ -1,6 +1,6 @@
 import { agentInstructions } from "./agent-instructions";
 import { connections, optionalField } from "./connections";
-import { agentProxy } from "./proxy";
+import { agentProxy, agentProxyRoutes } from "./proxy";
 import { agentMint } from "./minted";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
@@ -593,12 +593,12 @@ export async function invoke(c: Ctx) {
     return a;
   }
   // External calls cannot hold the authentication transaction open.
-  if (action === "proxy" || action === "mint") {
+  if (action === "proxy" || action === "mint" || action === "proxy_routes") {
     const a = await deps.db.transaction(authenticate);
     if (!a) return denied(c);
     if (await throttled(c, "agent:" + a.id, 100, 60))
       return fail(c, 429, "limited", "Try again later");
-    return action === "proxy" ? agentProxy(c, a, b) : agentMint(c, a, b);
+    return action === "proxy" ? agentProxy(c, a, b) : action === "proxy_routes" ? agentProxyRoutes(c, a, b) : agentMint(c, a, b);
   }
   try {
     return await deps.db.transaction(async (tx) => {

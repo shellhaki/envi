@@ -98,6 +98,8 @@ CREATE TABLE secrets (
   deleted_at         timestamptz,
   -- Per-secret value rotation: off unless turned on; interval in days; last rotation.
   rotate_enabled       boolean NOT NULL DEFAULT false,
+  -- Transparent proxy opt-out: known-provider API keys are proxyable by default.
+  proxy_opt_out        boolean NOT NULL DEFAULT false,
   rotate_interval_days integer NOT NULL DEFAULT 30,
   rotated_at           timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
@@ -915,6 +917,7 @@ CREATE TABLE agent_proxy_policies (
   header_template text NOT NULL DEFAULT 'Bearer {secret}',
   rate_per_minute integer NOT NULL DEFAULT 60 CHECK(rate_per_minute BETWEEN 1 AND 600),
   allow_production boolean NOT NULL DEFAULT false,
+  source text NOT NULL DEFAULT 'manual' CHECK(source IN ('manual','auto','approved')),
   created_by uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),

@@ -10,7 +10,7 @@ import Select from "@/components/select";
 type Policy = {
   id: string; agent: string; secret_name: string; host: string;
   methods: string[]; path_prefix: string; header_name: string;
-  rate_per_minute: number; allow_production: boolean; is_production?: boolean;
+  rate_per_minute: number; allow_production: boolean; is_production?: boolean; source?: string;
 };
 type Card = {
   id: string; agent: string; secret_name: string; host: string;
@@ -26,6 +26,7 @@ type Data = {
   configured: boolean; policies: Policy[]; pending: Card[];
   receipts: Receipt[]; connections: { connection: string; agent: string }[];
   secret_names: string[];
+  secrets?: { name: string; proxy_opt_out: boolean; provider_host: string | null }[];
 };
 type Props = {
   env: string;
@@ -107,6 +108,14 @@ export default function SecretProxy({ env, api }: Props) {
         <strong>Secret proxy</strong>
         <span>Agents call APIs with a secret they never see</span>
       </header>
+      <p className={styles.proxyNote}>
+        On by default for known API keys (OpenAI, Anthropic, Stripe, GitHub and
+        similar): saving one creates its proxy policy automatically, and agent
+        tasks get a placeholder while Envi attaches the real value server-side.
+        That means a copy of those secrets is sealed to the proxy and leaves
+        end-to-end encryption. Opt any secret out below. Production always
+        asks the first time. Database URLs and signing keys are never proxied.
+      </p>
       {!data.configured && (
         <p className={styles.proxyNote}>
           The proxy is not configured on this instance yet (ENVI_PROXY_PRIVATE_KEY).
@@ -116,7 +125,7 @@ export default function SecretProxy({ env, api }: Props) {
         <article key={card.id} className={styles.taskCard} aria-label={`Proxy request from ${card.agent}`}>
           <div className={styles.taskHead}>
             <strong>
-              Allow {card.agent} to call <code>{card.method} {card.host}{card.path}</code>?
+              Allow {card.agent} to call {card.host} with {card.secret_name}?
             </strong>
             {card.is_production && <span className="badge prod">Production</span>}
           </div>
@@ -144,6 +153,7 @@ export default function SecretProxy({ env, api }: Props) {
               <span>
                 {p.agent} · {p.secret_name} · {p.header_name} · {p.rate_per_minute}/min
                 {p.allow_production ? " · production allowed" : ""}
+                {p.source === "auto" ? " · default policy" : ""}
               </span>
               <button type="button" className="button ghost danger-text" disabled={!!busy}
                 onClick={async () => {
@@ -231,6 +241,26 @@ export default function SecretProxy({ env, api }: Props) {
               </div>
             </form>
           )}
+        </div>
+      )}
+      {(data.secrets ?? []).some((x) => x.provider_host || x.proxy_opt_out) && (
+        <div className={styles.allowedList}>
+          <span>Default proxy per secret</span>
+          {(data.secrets ?? []).filter((x) => x.provider_host || x.proxy_opt_out).map((x) => (
+            <div key={x.name} className={styles.allowedRow}>
+              <code>{x.name}</code>
+              <span>
+                {x.proxy_opt_out ? "Opted out · approved-task flow only"
+                  : `Proxied by default to ${x.provider_host}`}
+              </span>
+              <button type="button" className="button ghost" disabled={!!busy}
+                onClick={() => post(
+                  { decision: "opt_out", secret: x.name, opt_out: !x.proxy_opt_out },
+                  x.proxy_opt_out ? "Proxy default restored" : "Secret opted out of the proxy")}>
+                {x.proxy_opt_out ? "Opt back in" : "Opt out"}
+              </button>
+            </div>
+          ))}
         </div>
       )}
       {receipts.length > 0 && (
