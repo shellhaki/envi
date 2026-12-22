@@ -20,19 +20,24 @@ import { CLOUD_URL, DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 // no-JS content are unchanged -- only its chunk loads separately.
 const InstallTabs = dynamic(() => import("@/components/landing/install-tabs"));
 
-const PEOPLE: { email: string; perm: "read" | "write" | "manage"; pending?: boolean }[] = [
-  { email: "amara@northwind.dev", perm: "manage" },
-  { email: "diego@northwind.dev", perm: "write" },
-  { email: "priya@northwind.dev", perm: "read" },
-  { email: "contractor@studio.io", perm: "read", pending: true },
+export const metadata = {
+  title: "Envi: secrets your agent can use, never see in chat",
+  description: "The secrets manager built for agents. Each agent has an identity, asks before it runs, and leaves a receipt. No keys in chat, no .env files passed around.",
+};
+
+const APPROVALS: { agent: string; task: string; state: "once" | "always" | "waiting"; pending?: boolean }[] = [
+  { agent: "coder", task: "npm run dev", state: "always" },
+  { agent: "reviewer", task: "npm test", state: "once" },
+  { agent: "deployer", task: "deploy production", state: "waiting", pending: true },
 ];
-const PERM_ICON = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
+const APPROVAL_ICON = { once: <Check />, always: <Shield />, waiting: <Clock /> };
+const APPROVAL_LABEL = { once: "Allow once", always: "Always allow", waiting: "Waiting" };
 
 const EVENTS: { kind: "read" | "write" | "delete"; label: string; who: string; target: string; when: string }[] = [
-  { kind: "write", label: "Updated secrets", who: "diego@northwind.dev", target: "production", when: "2m ago" },
-  { kind: "read", label: "Read secrets", who: "Service token · deploy", target: "production", when: "14m ago" },
-  { kind: "delete", label: "Deleted a secret", who: "amara@northwind.dev", target: "staging", when: "1h ago" },
-  { kind: "read", label: "Read secrets", who: "priya@northwind.dev", target: "development", when: "3h ago" },
+  { kind: "write", label: "Task approved", who: "coder · npm run dev", target: "development", when: "2m ago" },
+  { kind: "read", label: "Proxy call allowed", who: "coder · api.stripe.com", target: "production", when: "14m ago" },
+  { kind: "delete", label: "Destination blocked", who: "reviewer · unknown host", target: "staging", when: "1h ago" },
+  { kind: "read", label: "Credential minted", who: "deployer · GitHub, 1h", target: "production", when: "3h ago" },
 ];
 const EVENT_ICON = { read: Eye, write: Pencil, delete: Trash2 };
 
@@ -122,10 +127,10 @@ export default async function Home() {
         <div className="lp-hero-text">
           <a className="source-link" href={GITHUB}><span aria-hidden="true" />Open source on GitHub<ArrowRight /></a>
           <HeroHeadline />
-          <p className="lp-lede">Share encrypted environment variables with your team, track every change, and keep production access separate.</p>
+          <p className="lp-lede">Envi is the secrets manager built for agents. Each agent gets its own identity, asks before it runs, and leaves a receipt. No keys in chat. No .env files passed around.</p>
           <div className="lp-hero-actions">
-            <a className="button accent large" href="#install"><Terminal />Self-host for free</a>
-            <a className="button secondary large" href={CLOUD_URL}><Cloud />Try Envi Cloud</a>
+            <a className="button accent large" href={CLOUD_URL}><Cloud />Start with 3 free agents</a>
+            <a className="button secondary large" href="#install"><Terminal />Self-host for free</a>
           </div>
         </div>
         <DashboardPreview />
@@ -134,11 +139,11 @@ export default async function Home() {
       <ScrollStory>
         <section className="tour">
           <div className="tour-intro">
-            <h2 data-reveal>From local dev<br />to production<span>.</span></h2>
+            <h2 data-reveal>Built for agents,<br />controlled by people<span>.</span></h2>
             <nav className="tour-index" aria-label="Product walkthrough">
-              <a href="#secrets"><Layers />Environments</a>
-              <a href="#access"><Users />Team access</a>
-              <a href="#audit"><History />Audit log</a>
+              <a href="#secrets"><Layers />Agent identity</a>
+              <a href="#access"><Users />Approvals</a>
+              <a href="#audit"><History />Receipts</a>
             </nav>
           </div>
           <div className="tour-steps">
@@ -154,34 +159,34 @@ export default async function Home() {
                 </div>
               </div>
               <div data-reveal>
-                <h3>One project, separate environments</h3>
-                <p>Push your .env file once. Switch environments to run the same app with different values, without swapping files by hand.</p>
-                <a className="story-link" href={`${DOCS}/concepts/projects-and-environments`}>Explore environments <ArrowRight /></a>
+                <h3>Each agent gets an identity</h3>
+                <p>Connect your coder, reviewer and deployer as separate agents, each scoped to the projects and environments it needs. Revoke one without rotating keys for everyone else.</p>
+                <a className="story-link" href={`${DOCS}/agents`}>Meet agent identities <ArrowRight /></a>
               </div>
             </article>
             <article className="tour-step" id="access" tabIndex={-1}>
               <div className="tour-figure" data-reveal aria-hidden="true">
                 <Wiring />
                 <div className="tour-window">
-                  <div className="tour-bar"><Users />Project members</div>
-                  {PEOPLE.map(({ email, perm, pending }) => <div className="tour-line" key={email}>
-                    <span className="tour-avatar">{email[0].toUpperCase()}</span>
-                    <span className="tour-person">{email}</span>
-                    <span className="tour-role">{pending ? <><Clock /> Pending</> : <>{PERM_ICON[perm]} {perm}</>}</span>
+                  <div className="tour-bar"><Shield />Approval requests</div>
+                  {APPROVALS.map(({ agent, task, state }) => <div className="tour-line" key={agent}>
+                    <span className="tour-avatar">{agent[0].toUpperCase()}</span>
+                    <span className="tour-person">{agent} · {task}</span>
+                    <span className="tour-role">{APPROVAL_ICON[state]} {APPROVAL_LABEL[state]}</span>
                   </div>)}
                 </div>
               </div>
               <div data-reveal>
-                <h3>Choose who can change production</h3>
-                <p>Invite teammates by email and grant read, write or manage access. Joining the team alone doesn’t give a developer production access.</p>
-                <a className="story-link" href={`${DOCS}/concepts/access-and-permissions`}>See how permissions work <ArrowRight /></a>
+                <h3>Approve the task, not just the command</h3>
+                <p>When an agent needs secrets, you get a card: allow once, always allow, or deny. If the code or destination changes, Envi asks again. Production always asks.</p>
+                <a className="story-link" href={`${DOCS}/agents`}>See how approvals work <ArrowRight /></a>
               </div>
             </article>
             <article className="tour-step" id="audit" tabIndex={-1}>
               <div className="tour-figure" data-reveal aria-hidden="true">
                 <Wiring />
                 <div className="tour-window">
-                  <div className="tour-bar"><History />Audit log</div>
+                  <div className="tour-bar"><History />Receipts</div>
                   {EVENTS.map((event) => {
                     const Icon = EVENT_ICON[event.kind];
                     return <div className="tour-event" key={event.when}>
@@ -191,8 +196,8 @@ export default async function Home() {
                 </div>
               </div>
               <div data-reveal>
-                <h3>Trace a change back to its source</h3>
-                <p>See which teammate or service token read, updated or deleted a secret. Each entry shows the environment and time.</p>
+                <h3>A receipt for every use</h3>
+                <p>Approvals, proxy calls, blocked destinations and minted credentials are recorded with the agent, scope and time. Secret values never appear in a receipt.</p>
                 <a className="story-link" href={`${DOCS}/web-dashboard`}>Explore the dashboard <ArrowRight /></a>
               </div>
             </article>
@@ -211,20 +216,20 @@ export default async function Home() {
             <LockKeyhole />
           </div>
           <div data-reveal>
-            <h2>How Envi protects<br />your secrets</h2>
+            <h2>How Envi keeps<br />agents in bounds</h2>
             <ul>
-              <li><KeyRound /><div><h3>Encryption per environment</h3><p>Each environment has its own key for encrypting secret values.</p></div></li>
-              <li><MonitorCheck /><div><h3>Device sign-in</h3><p>Approve the CLI in your browser. Your password stays out of the terminal.</p></div></li>
-              <li><Workflow /><div><h3>Scoped service tokens</h3><p>Give a deployment access to the environment it needs, independent of your personal session.</p></div></li>
+              <li><KeyRound /><div><h3>Secret proxy</h3><p>The agent calls an API through Envi. Envi attaches the key server-side and returns only the response, so the value never reaches the agent.</p></div></li>
+              <li><MonitorCheck /><div><h3>Minted credentials</h3><p>For GitHub and AWS, Envi mints a short-lived credential scoped to the job. It expires within the hour instead of living in a config file.</p></div></li>
+              <li><Workflow /><div><h3>Egress allowlist</h3><p>An approved task declares the destinations it may reach. A new destination asks again, and blocked attempts leave a receipt.</p></div></li>
             </ul>
-            <a className="story-link" href={`${DOCS}/concepts/secrets-and-encryption`}>Read about encryption <ArrowRight /></a>
+            <a className="story-link" href={`${DOCS}/agents`}>Read the agent guide <ArrowRight /></a>
           </div>
         </section>
 
         <section className="setup" id="install" tabIndex={-1}>
           <div className="story-heading" data-reveal>
-            <h2>Install Envi</h2>
-            <p>Run the server installer to self-host, or install the CLI to connect to an existing workspace.</p>
+            <h2>Connect your first agent</h2>
+            <p>Install the CLI, connect an agent over MCP, and approve its first task. Self-host Envi, or start on Envi Cloud.</p>
           </div>
           <div data-reveal><InstallTabs /></div>
           <div className="setup-links">
@@ -241,7 +246,7 @@ export default async function Home() {
               <strong>Free</strong>
               <p>Run Envi on your infrastructure.</p>
               <ul>
-                <li><Check />Unlimited people and projects</li>
+                <li><Check />Unlimited people, projects and agents</li>
                 <li><Check />Data stays on your server</li>
                 <li><Check />CLI commands for updates and backups</li>
               </ul>
@@ -252,9 +257,9 @@ export default async function Home() {
               <strong>From $0</strong>
               <p>Let Envi handle hosting and updates.</p>
               <dl className="cloud-rates">
-                <div><dt>Individual</dt><dd>$0 · Just you, no extra seats</dd></div>
+                <div><dt>Individual</dt><dd>$0 · 3 agents, just you</dd></div>
                 <div><dt>PayGo</dt><dd>$0.40 per additional person per month</dd></div>
-                <div><dt>Team</dt><dd>First month free, then $4/month for unlimited members</dd></div>
+                <div><dt>Team</dt><dd>First month free, then $4/month for unlimited members and agents</dd></div>
               </dl>
               <a className="button secondary large" href={`${CLOUD_URL}/auth`}>Start on Envi Cloud <ArrowRight /></a>
             </div>

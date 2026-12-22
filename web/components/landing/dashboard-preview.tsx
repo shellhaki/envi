@@ -8,7 +8,7 @@ import { ChevronDown, Clipboard, CreditCard, Download, Eye, Folder, KeyRound, La
 
 const NAV = [
   [{ label: "Overview", icon: LayoutDashboard }, { label: "Secrets", icon: KeyRound, active: true }, { label: "Projects", icon: Folder }],
-  [{ label: "Access", icon: Users }, { label: "Audit log", icon: ScrollText }],
+  [{ label: "Agents", icon: Users }, { label: "Receipts", icon: ScrollText }],
   [{ label: "Billing", icon: CreditCard }],
 ];
 
