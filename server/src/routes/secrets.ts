@@ -6,6 +6,7 @@ import { fail, forbidden, readBody, readStringMap, param, whoOf, type Ctx } from
 import * as kv from "../services/kv";
 import * as projects from "../services/projects";
 import * as secrets from "../services/secrets";
+import { autoProxyPolicies } from "./proxy";
 
 const isServiceToken = (c: Ctx) => Boolean(c.get("serviceId"));
 const keyMissing = (c: Ctx, err: KeyMissing) => fail(c, 403, "key_required", err.message);
@@ -103,6 +104,7 @@ export async function putSecrets(c: Ctx) {
   const { db } = c.env.deps;
   try {
     await secrets.putMany(c.env.deps, whoOf(c), param(c, "id"), values);
+    if (!isServiceToken(c)) await autoProxyPolicies(c, param(c, "id"), values);
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);
@@ -122,6 +124,7 @@ export async function putSnapshot(c: Ctx) {
   const { db } = c.env.deps;
   try {
     const revision = await secrets.putAll(c.env.deps, whoOf(c), param(c, "id"), body.values, body.expected_revision);
+    if (!isServiceToken(c)) await autoProxyPolicies(c, param(c, "id"), body.values);
     return c.json({ revision });
   } catch (err) {
     if (err instanceof Conflict) return fail(c, 409, "stale_revision", "remote secrets changed; run envi diff or envi pull");

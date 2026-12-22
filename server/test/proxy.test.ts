@@ -199,3 +199,75 @@ test("secret proxy: production needs explicit policy, allow once is single-use, 
   expect((await tool(prodReq)).status).toBe(429);
   expect(upstream).toBe(2);
 });
+
+test("transparent default: known provider auto-policy, routes, opt-out, non-proxyable", async () => {
+  const deps = await testDeps({ proxyPrivateKey: proxyKey } as never);
+  const owner = await newUser(deps);
+  const { project, env } = await newProject(deps, owner);
+  const { key: token } = (await call(deps, "/agents", {
+    token: owner.token, method: "POST",
+    body: { org: owner.orgId, action: "create", name: "coder",
+      projects: [{ project: project.ID, runtime: true }] },
+  })).json;
+  // Manager saves known-provider + non-proxyable secrets: no policy form.
+  expect((await call(deps, "/environments/" + env.ID + "/secrets", {
+    token: owner.token, method: "PUT",
+    body: { OPENAI_API_KEY: "fixture-openai-value", DATABASE_URL: "postgres://fixture" },
+  })).status).toBe(204);
+  const route = "/environments/" + env.ID + "/proxy";
+  const list = (await call(deps, route, { token: owner.token })).json;
+  expect(list.policies).toHaveLength(1);
+  expect(list.policies[0]).toMatchObject({
+    secret_name: "OPENAI_API_KEY", host: "api.openai.com", source: "auto",
+    allow_production: false,
+  });
+  expect(JSON.stringify(list)).not.toContain("fixture-openai-value");
+  expect(list.secrets.find((s: { name: string }) => s.name === "DATABASE_URL").provider_host).toBeNull();
+
+  const routes = (await call(deps, "/agent/proxy_routes", {
+    token, method: "POST", body: { environment: env.ID },
+  })).json;
+  expect(routes.routes).toEqual([expect.objectContaining({
+    host: "api.openai.com", secret: "OPENAI_API_KEY",
+  })]);
+
+  // Default policy: call runs with no approval card, value attached upstream.
+  let sentAuth = "";
+  (deps as never as { fetchFn: unknown }).fetchFn = async (_url: string, init: RequestInit) => {
+    sentAuth = new Headers(init.headers).get("authorization") ?? "";
+    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const ok = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.openai.com/v1/models" },
+  });
+  expect(ok.status).toBe(200);
+  expect(sentAuth).toBe("Bearer fixture-openai-value");
+  expect(JSON.stringify(ok.json)).not.toContain("fixture-openai-value");
+
+  // Unknown destination for a known secret files a card naming host + secret.
+  const unknown = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.other.example.com/v1/models" },
+  });
+  expect(unknown.status).toBe(403);
+  expect(unknown.json.message).toContain("api.other.example.com");
+  expect(unknown.json.message).toContain("OPENAI_API_KEY");
+
+  // Opt-out deletes policies and blocks the proxy for that secret.
+  expect((await call(deps, route, {
+    token: owner.token, method: "POST",
+    body: { decision: "opt_out", secret: "OPENAI_API_KEY", opt_out: true },
+  })).status).toBe(200);
+  const after = (await call(deps, route, { token: owner.token })).json;
+  expect(after.policies).toHaveLength(0);
+  const blocked = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.openai.com/v1/models" },
+  });
+  expect(blocked.status).toBe(403);
+  expect(blocked.json.error).toBe("proxy_opted_out");
+});

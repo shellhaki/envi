@@ -46,8 +46,8 @@ Core pieces:
 
 ## Secret proxy
 
-A manager opts one secret in for one agent in Dashboard → Secrets → Secret proxy, with allowed host, methods, path prefix, header template, rate limit and explicit production allowance. Outside policy, an approval card appears. Every call leaves a receipt without the value.
-Important: opting in seals a copy to the proxy key, so that one secret leaves end-to-end encryption by explicit choice. Only public https URLs on port 443 are called; private and metadata addresses are refused and redirects are not followed. Rotating the secret needs a fresh policy.
+On by default for known API keys (OpenAI, Anthropic, Stripe, GitHub and similar): saving one creates its proxy policy automatically, agent tasks receive a placeholder, and a local transparent proxy (HTTP_PROXY/HTTPS_PROXY, ephemeral CA trusted only by the task) forwards calls to Envi, which attaches the real value server-side. No code changes. Unknown destinations file an approval card; always-allow creates the policy. Production asks the first time. A manager can opt any secret out in Dashboard → Secrets → Secret proxy, and can still add manual policies for other hosts. Every call leaves a receipt without the value.
+Important: default proxying seals a copy of known-provider API keys to the proxy key, so those secrets leave end-to-end encryption; the dashboard states this and offers per-secret opt-out. Only public https URLs on port 443 are called; private and metadata addresses are refused and redirects are not followed. Rotating the secret needs a fresh policy.
 
 ## Minted credentials
 
@@ -65,7 +65,7 @@ Self-hosted Envi is free and unlimited. Run it on your infrastructure; data stay
 
 ## Security model, honestly
 
-- Secrets are end-to-end encrypted by default. The explicit exceptions are proxy and minted-credential policies, where a manager opts one secret or provider config in and a copy is sealed to the server key. The UI states this at opt-in.
+- Secrets are end-to-end encrypted by default. The exceptions are default/manual proxy policies for API keys and minted-credential policies, where a copy is sealed to the server key. The UI states this and proxy opt-out is per secret.
 - Approval binds to a fingerprint of command plus working tree, not just a command name. Changing code voids "always allow" and asks again.
 - Production is a separate grant and always asks.
 - Receipts and cards show names, scopes and destinations, never values.
