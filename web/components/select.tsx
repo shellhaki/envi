@@ -46,7 +46,7 @@ const SelectOptionRow = memo(function SelectOptionRow({
  * read through FormData, exactly like the native element it replaces.
  */
 export default function Select({
-  options, value, onChange, name, placeholder = "Select…", disabled, ariaLabel,
+  options, value, onChange, name, placeholder = "Select…", disabled, ariaLabel, className, onCreate, createLabel = "Create +",
 }: {
   options: SelectOption[];
   value?: string;
@@ -55,6 +55,9 @@ export default function Select({
   placeholder?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  className?: string;
+  onCreate?: () => void;
+  createLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<"down" | "up">("down");
@@ -151,7 +154,7 @@ export default function Select({
   }
 
   return (
-    <div className="select" ref={root} onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(); }}>
+    <div className={"select" + (className ? " " + className : "")} ref={root} onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(); }}>
       {name && <input type="hidden" name={name} value={value ?? ""} />}
       <button
         type="button"
@@ -173,7 +176,12 @@ export default function Select({
 
       {open && (
         <div className="select-menu" data-placement={placement} role="listbox" id={menuId} ref={menu} aria-label={ariaLabel}>
-          {options.length === 0 && <div className="select-option" aria-disabled="true">No options</div>}
+          {onCreate && <div className="select-option select-create" role="option" aria-selected="false"
+            onPointerDown={preventMenuPointerDefault}
+            onClick={() => { close(); onCreate(); }}>
+            <span className="select-label">{createLabel}</span>
+          </div>}
+          {options.length === 0 && !onCreate && <div className="select-option" aria-disabled="true">No options</div>}
           {options.map((option, i) => (
             <SelectOptionRow
               key={option.value}

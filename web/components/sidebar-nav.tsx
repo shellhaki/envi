@@ -5,7 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { Fragment, useContext, memo, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import MobileSidebar from "./mobile-sidebar";
-import { Activity, Bot, Check, ChevronDown, CreditCard, Folder, KeyRound, Layers, LayoutDashboard, Plus, ScrollText, Users } from "lucide-react";
+import { Bot, Check, ChevronDown, CreditCard, Folder, Layers, LayoutDashboard, Plus, ScrollText, Settings, Users } from "lucide-react";
 import { ProjectNavigation } from "./project-navigation";
 
 // One destination, one home. On desktop the icon rail carries the product
@@ -17,12 +17,10 @@ import { ProjectNavigation } from "./project-navigation";
 const items = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
   { href: "/dashboard/projects", label: "Projects", icon: Folder, group: "Workspace" },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Layers, group: "Workspace" },
   { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, group: "Workspace" },
-  { href: "/dashboard/secrets", label: "Secrets", icon: KeyRound, group: "Project" },
-  { href: "/dashboard/sharing", label: "Access", icon: Users, group: "Project" },
-  { href: "/dashboard/activity", label: "Audit log", icon: ScrollText, group: "Project" },
-  { href: "/dashboard/insights", label: "Insights", icon: Activity, group: "Project" },
+  { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, group: "Workspace" },
+  { href: "/settings", label: "Settings", icon: Settings, group: "Workspace" },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Layers, group: "Administration" },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard, group: "Administration" },
 ];
 
@@ -37,14 +35,8 @@ export function navGroups({ billing, admin, mobile }: { billing: boolean; admin:
     ...items.filter((item) => billing || item.href !== "/dashboard/billing"),
     ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, group: "Administration" }] : []),
   ];
-  if (!mobile) {
-    const administration = shown.filter((item) => item.group === "Administration");
-    return [
-      { label: null, items: shown.filter((item) => item.href === "/dashboard/projects") },
-      ...(administration.length ? [{ label: "Administration", items: administration }] : []),
-    ];
-  }
-  return ["Workspace", "Project", "Administration"]
+  if (!mobile) return [{ label: null, items: shown.filter((item) => item.group === "Workspace") }];
+  return ["Workspace", "Administration"]
     .map((label) => ({ label, items: shown.filter((item) => item.group === label) }))
     .filter((group) => group.items.length > 0);
 }
@@ -129,7 +121,7 @@ export default function SidebarNav({ billing = true, admin = false, mobile = fal
           {group.items.map((item) => {
             // "/dashboard" must match exactly; the rest match their subtree.
             const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href.split("?")[0]);
-            return item.href === "/dashboard/projects"
+            return item.href === "/dashboard/projects" && !mobile
               ? <ProjectsNav key={item.href} active={active} />
               : scope && (!scope.id || scope.error) && item.group === "Project"
                 ? <Link key={item.href} href="/dashboard/projects" title="Select a project" aria-label={item.label + " — Select a project"}><item.icon aria-hidden="true"/><span className="nav-label">{item.label}</span></Link>

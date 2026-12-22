@@ -37,7 +37,9 @@ import { NeedsYou, ReceiptList, useApprovals } from "./approvals";
 export default function Agents() {
   const scope = useContext(ProjectNavigation);
   const [filter, setFilter] = useState("");
-  const [projectOnly, setProjectOnly] = useState(false);
+  const [projectScoped] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scope") === "project");
+  const [projectOnly, setProjectOnly] = useState(projectScoped);
   // Workspace scope is the default (?scope=workspace from the sidebar):
   // the fleet is never filtered to one project unless the user asks.
   const [tab, setTab] = useState("Activity");
@@ -341,10 +343,15 @@ export default function Agents() {
   }
   return (
     <main id="main-content" className={styles.page + " product-page agent-page"}>
+      {projectScoped && scope?.id && <nav className="project-tabs" aria-label="Project sections">
+        {[["Secrets","/dashboard/secrets"],["Access","/dashboard/sharing"],["Audit log","/dashboard/activity"],["Insights","/dashboard/insights"],["Settings","/dashboard/settings"]].map(([label,href]) =>
+          <Link key={href} href={href + "?project=" + scope.id}>{label}</Link>)}
+        <Link href={"/dashboard/agents?scope=project&project=" + scope.id} className="active" aria-current="page">Agents</Link>
+      </nav>}
       <header>
         <div>
           <h1>Agents</h1>
-          <p>Each agent scoped, receipted and revocable. Approvals first, then the fleet.</p>
+          <p>{projectScoped && scope?.id ? "Agents connected to " + (scope.options.find((o) => o.value === scope.id)?.label ?? "this project") + "." : "Each agent scoped, receipted and revocable. Approvals first, then the fleet."}</p>
           {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
         {data && data.orgs.length > 1 && (
@@ -599,7 +606,7 @@ export default function Agents() {
                     </button>
                   ))}
                 </div>
-                {scope?.id && (
+                {scope?.id && !projectScoped && (
                   <label className={styles.only}>
                     <input
                       type="checkbox"
