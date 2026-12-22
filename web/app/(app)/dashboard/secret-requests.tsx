@@ -24,6 +24,7 @@ type TaskCard = {
   fingerprint: string;
   secret_names: string[];
   changed_files?: string[];
+  egress_hosts?: string[];
   reason?: string;
   environment?: string;
   is_production?: boolean;
@@ -34,6 +35,7 @@ const reasonText: Record<string, string> = {
   changed: "The code this command runs changed since it was approved.",
   new_secret: "It asks for a secret it was not approved for before.",
   production: "Production tasks ask every run. Secrets are exposed to the code as it changes while it runs.",
+  new_destination: "It wants to reach a destination that was not approved before.",
 };
 type Props = {
   env: string;
@@ -47,6 +49,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const [rows, setRows] = useState<Request[]>([]);
   const [cards, setCards] = useState<TaskCard[]>([]);
   const [allowed, setAllowed] = useState<TaskCard[]>([]);
+  const [receipts, setReceipts] = useState<{id:string;agent:string;task_name:string;host:string;port:number;outcome:string}[]>([]);
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   const [guide, setGuide] = useState("");
@@ -63,11 +66,12 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
     const refresh = () => {
       if (document.hidden || pending) return;
       pending = true;
-      api<{ pending: TaskCard[]; allowed: TaskCard[] }>(cardsUrl)
+      api<{ pending: TaskCard[]; allowed: TaskCard[]; egress_receipts?: typeof receipts }>(cardsUrl)
         .then((data) => {
           if (active) {
             setCards(list(data.pending));
             setAllowed(list(data.allowed));
+            setReceipts(list(data.egress_receipts ?? []));
           }
         })
         .catch(() => {});
@@ -197,7 +201,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
 
   const required = rows.filter((r) => !r.optional);
   const waiting = required.filter((r) => !r.filled || (r.runtime && !r.authorized));
-  if (!rows.length && !cards.length && !allowed.length && !error) return null;
+  if (!rows.length && !cards.length && !allowed.length && !receipts.length && !error) return null;
   return (
     <section className={styles.requests}>
       <header>
@@ -221,6 +225,10 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
             Secrets: {card.secret_names.join(", ")}
           </p>
           <p className={styles.taskReason}>{reasonText[card.reason ?? "new"]}</p>
+          <p className={styles.changedFiles}>
+            Destinations: {card.egress_hosts?.length ? card.egress_hosts.join(", ") : "none declared"}
+            {" "}· Envi blocks other destinations for clients honouring proxy settings. Raw sockets can bypass this; it is not a firewall.
+          </p>
           {!!card.changed_files?.length && (
             <p className={styles.changedFiles}>
               Changed: {card.changed_files.slice(0, 8).join(", ")}
@@ -249,11 +257,22 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           {allowed.map((card) => (
             <div key={card.id} className={styles.allowedRow}>
               <code>{card.command}</code>
-              <span>{card.agent} · {card.secret_names.join(", ")}</span>
+              <span>{card.agent} · {card.secret_names.join(", ")}{card.egress_hosts?.length ? " · " + card.egress_hosts.join(", ") : ""}</span>
               <button type="button" className="button ghost danger-text" disabled={!!busy}
                 onClick={() => decide(card, "revoke")}>
                 Revoke
               </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {receipts.length > 0 && (
+        <div className={styles.allowedList}>
+          <span>Recent egress calls</span>
+          {receipts.slice(0, 10).map((r) => (
+            <div key={r.id} className={styles.allowedRow}>
+              <code>{r.host}:{r.port}</code>
+              <span>{r.agent} · {r.task_name} · {r.outcome}</span>
             </div>
           ))}
         </div>
@@ -301,6 +320,10 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
             Secrets: {card.secret_names.join(", ")}
           </p>
           <p className={styles.taskReason}>{reasonText[card.reason ?? "new"]}</p>
+          <p className={styles.changedFiles}>
+            Destinations: {card.egress_hosts?.length ? card.egress_hosts.join(", ") : "none declared"}
+            {" "}· Envi blocks other destinations for clients honouring proxy settings. Raw sockets can bypass this; it is not a firewall.
+          </p>
           {!!card.changed_files?.length && (
             <p className={styles.changedFiles}>
               Changed: {card.changed_files.slice(0, 8).join(", ")}
@@ -329,7 +352,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           {allowed.map((card) => (
             <div key={card.id} className={styles.allowedRow}>
               <code>{card.command}</code>
-              <span>{card.agent} · {card.secret_names.join(", ")}</span>
+              <span>{card.agent} · {card.secret_names.join(", ")}{card.egress_hosts?.length ? " · " + card.egress_hosts.join(", ") : ""}</span>
               <button type="button" className="button ghost danger-text" disabled={!!busy}
                 onClick={() => decide(card, "revoke")}>
                 Revoke

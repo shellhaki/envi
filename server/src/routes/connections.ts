@@ -20,6 +20,22 @@ const sealedBoxes = (rows: Row[], keys: { runnable: boolean }[]) =>
     name: r.name,
     box: r.sealed_value.toString("base64"),
   }));
+// Egress destinations are exact host:port pairs. No schemes, paths,
+// credentials or wildcards: what a person approves is what the wrapper allows.
+const egressHosts = (v: unknown): string[] | null => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 50) return null;
+  const out = new Set<string>();
+  for (const item of v) {
+    if (typeof item !== "string") return null;
+    const m = item.trim().toLowerCase().match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)(?::([0-9]{1,5}))?$/);
+    if (!m) return null;
+    const port = m[2] ? Number(m[2]) : 443;
+    if (port < 1 || port > 65535) return null;
+    out.add(m[1] + ":" + port);
+  }
+  return [...out].sort();
+};
 
 export async function connections(
   c: Ctx,
@@ -76,6 +92,19 @@ export async function connections(
     [agent.id, env],
   );
   if (!conn) return denied(c);
+  if (action === "egress_receipt") {
+    const hosts = egressHosts([typeof b.host === "string" && b.port ? b.host + ":" + b.port : b.host]);
+    if (!hosts?.length || typeof b.task_name !== "string" || !b.task_name.trim() || b.task_name.length > 128 ||
+        !["allowed", "blocked"].includes(b.outcome))
+      return fail(c, 400, "invalid", "Send task_name, host, port and outcome (allowed or blocked)");
+    const [host, port] = hosts[0].split(":");
+    await tx.exec(
+      "INSERT INTO agent_egress_receipts(connection_id,environment_id,task_name,host,port,outcome) VALUES($1,$2,$3,$4,$5,$6)",
+      [conn.id, env, b.task_name, host, Number(port), b.outcome],
+    );
+    await audit(env + "/" + b.task_name + "/" + b.outcome + "/" + hosts[0]);
+    return c.json({ ok: true });
+  }
   if (action === "placeholders") {
     if (
       !Array.isArray(b.keys) ||
@@ -169,6 +198,9 @@ export async function connections(
     )
       return fail(c, 403, "task_approval_required",
         "This task needs approval bound to its code. Update the Envi CLI and run it again.");
+    const egress = egressHosts(task.egress);
+    if (!egress)
+      return fail(c, 400, "invalid", "Egress destinations must be exact host:port pairs, for example api.stripe.com:443");
     const where = await tx.one(
       "SELECT e.name environment,e.is_production,p.name project,p.id project_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE e.id=$1",
       [env],
@@ -179,13 +211,16 @@ export async function connections(
     );
     const sameSecrets = allowed &&
       JSON.stringify([...allowed.secret_names].sort()) === JSON.stringify(secretNames);
-    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && !where!.is_production) {
+    const approvedEgress: string[] = allowed?.egress_hosts ?? [];
+    const egressOk = egress.every((h) => approvedEgress.includes(h));
+    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && egressOk && !where!.is_production) {
       await audit(env);
-      return c.json({ boxes: sealedBoxes(rows, keys) });
+      return c.json({ boxes: sealedBoxes(rows, keys), egress: { hosts: egress } });
     }
     const reason = where!.is_production ? "production"
       : !allowed ? "new"
-      : allowed.fingerprint !== task.fingerprint ? "changed" : "new_secret";
+      : allowed.fingerprint !== task.fingerprint ? "changed"
+      : !sameSecrets ? "new_secret" : "new_destination";
     // Expire stale open requests so a forgotten card never approves later.
     await tx.exec(
       "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND status IN ('pending','approved_once') AND expires_at<=now()",
@@ -197,7 +232,8 @@ export async function connections(
         ORDER BY created_at DESC LIMIT 1`,
       [conn.id, env, task.name, task.fingerprint],
     );
-    if (open && JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames)) {
+    if (open && (JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames) ||
+        JSON.stringify([...(open.egress_hosts ?? [])].sort()) !== JSON.stringify(egress))) {
       // The secret set changed under an open card: that card no longer
       // describes this run, so it cannot approve or deny it.
       await tx.exec("UPDATE agent_task_requests SET status='expired' WHERE id=$1", [open.id]);
@@ -211,7 +247,7 @@ export async function connections(
       );
       if (claimed) {
         await audit(env);
-        return c.json({ boxes: sealedBoxes(rows, keys) });
+        return c.json({ boxes: sealedBoxes(rows, keys), egress: { hosts: egress } });
       }
       return fail(c, 403, "task_approval_required", "That approval was already used. Run the task again to ask afresh.");
     }
@@ -227,13 +263,13 @@ export async function connections(
       if (recent!.n >= 20)
         return fail(c, 429, "limited", "Too many task approval requests recently. Answer the pending cards in Secrets first.");
       request = await tx.one(
-        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason,egress_hosts)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
          ON CONFLICT (connection_id,environment_id,task_name,fingerprint)
            WHERE status IN ('pending','approved_once','denied') DO NOTHING
          RETURNING *`,
         [conn.id, env, task.name, JSON.stringify(task.argv), task.fingerprint,
-         secretNames, task.changed_files ?? [], reason],
+         secretNames, task.changed_files ?? [], reason, egress],
       );
       if (request) {
         await tx.exec(
@@ -404,7 +440,7 @@ export async function taskApprovals(c: Ctx) {
   }
   const pendingRows = await deps.db.query(
     `SELECT r.id,a.name agent,r.task_name,r.argv,r.fingerprint,r.secret_names,
-            r.changed_files,r.reason,r.created_at,r.expires_at,
+            r.changed_files,r.egress_hosts,r.reason,r.created_at,r.expires_at,
             e.name environment,e.is_production,p.name project
        FROM agent_task_requests r
        JOIN agent_connections ac ON ac.id=r.connection_id
@@ -417,7 +453,7 @@ export async function taskApprovals(c: Ctx) {
     [env],
   );
   const allowedRows = await deps.db.query(
-    `SELECT t.id,a.name agent,t.task_name,t.argv,t.fingerprint,t.secret_names,
+    `SELECT t.id,a.name agent,t.task_name,t.argv,t.fingerprint,t.secret_names,t.egress_hosts,
             t.approved_by,t.created_at,t.updated_at
        FROM agent_task_approvals t
        JOIN agent_connections ac ON ac.id=t.connection_id
@@ -425,8 +461,16 @@ export async function taskApprovals(c: Ctx) {
       WHERE t.environment_id=$1 ORDER BY t.task_name`,
     [env],
   );
+  const receipts = await deps.db.query(
+    `SELECT r.id,a.name agent,r.task_name,r.host,r.port,r.outcome,r.created_at
+       FROM agent_egress_receipts r
+       JOIN agent_connections ac ON ac.id=r.connection_id
+       JOIN agents a ON a.id=ac.agent_id
+      WHERE r.environment_id=$1 ORDER BY r.created_at DESC LIMIT 50`,
+    [env],
+  );
   const shape = (r: Row) => ({ ...r, command: (r.argv as string[]).join(" ") });
-  return c.json({ pending: pendingRows.map(shape), allowed: allowedRows.map(shape) });
+  return c.json({ pending: pendingRows.map(shape), allowed: allowedRows.map(shape), egress_receipts: receipts });
 }
 
 // decideTaskApproval answers a card: once, always (store the fingerprint),
@@ -476,12 +520,12 @@ export async function decideTaskApproval(c: Ctx) {
     );
     if (b.decision === "always")
       await tx.exec(
-        `INSERT INTO agent_task_approvals(connection_id,environment_id,task_name,argv,fingerprint,secret_names,approved_by)
-         VALUES($1,$2,$3,$4,$5,$6,$7)
+        `INSERT INTO agent_task_approvals(connection_id,environment_id,task_name,argv,fingerprint,secret_names,approved_by,egress_hosts)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8)
          ON CONFLICT(connection_id,environment_id,task_name) DO UPDATE SET
            argv=excluded.argv,fingerprint=excluded.fingerprint,
-           secret_names=excluded.secret_names,approved_by=excluded.approved_by,updated_at=now()`,
-        [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user],
+           secret_names=excluded.secret_names,approved_by=excluded.approved_by,egress_hosts=excluded.egress_hosts,updated_at=now()`,
+        [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user, r.egress_hosts ?? []],
       );
     await tx.exec(
       "INSERT INTO agent_events(agent_id,actor_id,action,target) VALUES($1,$2,$3,$4)",

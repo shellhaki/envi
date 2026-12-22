@@ -529,6 +529,7 @@ export async function invoke(c: Ctx) {
           "placeholders",
           "readiness",
           "runtime",
+          "egress_receipt",
         ].includes(action)
       )
         return connections(c, tx, a, action, b);
