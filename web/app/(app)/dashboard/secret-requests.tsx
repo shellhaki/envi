@@ -52,6 +52,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const [receipts, setReceipts] = useState<{id:string;agent:string;task_name:string;host:string;port:number;outcome:string}[]>([]);
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [guide, setGuide] = useState("");
   const [busy, setBusy] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -202,8 +203,13 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const required = rows.filter((r) => !r.optional);
   const waiting = required.filter((r) => !r.filled || (r.runtime && !r.authorized));
   if (!rows.length && !cards.length && !allowed.length && !receipts.length && !error) return null;
+  const complete = rows.length > 0 && rows.every(r => r.filled && (!r.runtime || r.authorized)) && !cards.length && !error;
   return (
-    <section className={styles.requests}>
+    <>
+      {complete && <button className="completed-requests" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Hide" : "Show"} completed requests ({rows.length})
+      </button>}
+      <section className={styles.requests} hidden={complete && !expanded}>
       <header>
         <KeyRound />
         <strong>Agent requests</strong>
@@ -436,5 +442,6 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
         </form>
       ))}
     </section>
+    </>
   );
 }

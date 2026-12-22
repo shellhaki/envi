@@ -1192,13 +1192,6 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
    Responsive
    ========================================================================== */
 @media (max-width: 900px) {
-  /* iOS Safari zooms the viewport whenever a focused form control has a
-     font-size below 16px — which then leaves the page scrolled sideways and
-     looking broken. 16px on the controls is the actual fix; clamping
-     user-scalable in the viewport meta would "work" by disabling pinch-zoom
-     entirely, which is an accessibility regression, not a fix. */
-  .auth-form input, .dialog input, .dialog select, .dialog textarea,
-  .settings-content input, .context-bar select, .panel-search input,
   .select-trigger, .select-option { font-size: 16px; }
 
   .site-header nav, .welcome { display: none; }

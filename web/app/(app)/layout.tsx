@@ -1,7 +1,8 @@
 import { ConfirmationProvider } from "@/components/confirmation";
 import "@/components/toast.css";
 import { ToastProvider } from "@/components/toast";
-import type { Metadata } from "next";
+import "../mobile-forms.css";
+import type { Metadata, Viewport } from "next";
 import ThemeHead from "@/components/theme-head";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -19,6 +20,8 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
 });
+
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   title: "Envi Dashboard",

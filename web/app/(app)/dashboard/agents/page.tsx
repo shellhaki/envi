@@ -62,7 +62,7 @@ export default function Agents() {
   const [limitMessage, setLimitMessage] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [selectedCount, setSelectedCount] = useState(0);
+  const [selectedCount, setSelectedCount] = useState(projectScoped ? 1 : 0);
   const [projectFilter, setProjectFilter] = useState("");
   const [workspace, setWorkspace] = useState("");
   const [selected, select] = useState("");
@@ -146,7 +146,8 @@ export default function Agents() {
       drawerReturn.current?.focus({ preventScroll: true });
     };
   }, [drawerOpen]);
-  const org = workspace || data?.orgs[0]?.id;
+  const currentProject = projectScoped ? data?.projects.find(p => p.id === scope?.id) : undefined;
+  const org = projectScoped ? currentProject?.org_id : workspace || data?.orgs[0]?.id;
   const agents = data?.agents.filter((a) => a.org_id === org) ?? [];
   const orgEntry = data?.orgs.find((o) => o.id === org);
   const agentLimit = orgEntry?.agent_limit ?? null;
@@ -189,7 +190,7 @@ export default function Agents() {
     setLimitMessage("");
     setAddingAgent(false);
     setProjectFilter("");
-    setSelectedCount(0);
+    setSelectedCount(projectScoped ? 1 : 0);
     setConnecting(false);
     setEditor(undefined);
     const url = new URL(location.href);
@@ -294,7 +295,7 @@ export default function Agents() {
         setTab("Activity");
         setCopied("");
         setFilter("");
-        setProjectOnly(false);
+        setProjectOnly(projectScoped);
         setProject("");
         select(result.id);
       }
@@ -351,10 +352,10 @@ export default function Agents() {
       <header>
         <div>
           <h1>Agents</h1>
-          <p>{projectScoped && scope?.id ? "Agents connected to " + (scope.options.find((o) => o.value === scope.id)?.label ?? "this project") + "." : "Each agent scoped, receipted and revocable. Approvals first, then the fleet."}</p>
+          <p>{projectScoped && scope?.id ? "Agents connected to " + (scope.options.find((o) => o.value === scope.id)?.label ?? "this project") + "." : "Review requests, project access and key activity."}</p>
           {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
-        {data && data.orgs.length > 1 && (
+        {data && !projectScoped && data.orgs.length > 1 && (
           <Select
             ariaLabel="Workspace"
             disabled={busy || !!key}
@@ -528,6 +529,7 @@ export default function Agents() {
                               <input
                                 type="checkbox"
                                 name="projects"
+                                defaultChecked={p.id === currentProject?.id}
                                 value={p.id}
                                 onChange={(event) => {
                                   const form = event.currentTarget.form!;
@@ -627,8 +629,8 @@ export default function Agents() {
               </div>
               {!visibleAgents.length && (
                 <section className={styles.empty}>
-                  <h2>No matching agents</h2>
-                  <p>Try another search or filter. Nothing is hidden by the current view beyond that.</p>
+                  <h2>{projectOnly && !filter && fleetFilter === "all" ? "No agents connected" : "No matching agents"}</h2>
+                  <p>{projectOnly && !filter && fleetFilter === "all" ? "Create an agent or connect one from the workspace Agents page." : "Try another name or status."}</p>
                 </section>
               )}
               {view === "cards" && visibleAgents.length > 0 && (

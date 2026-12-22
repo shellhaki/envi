@@ -10,13 +10,15 @@ Check **Needs attention** for pending agent requests. Select **Review** to check
 
 ## Choosing a project and environment
 
-Switch projects in the sidebar. Choose an environment above the secret list to see its values and [agent requests](/agents). Requests in other environments stay separate.
+Open **Projects** and select a project. Use the project name in the header to switch projects while keeping the current tab. The folder beside it returns to the project list. Choose an environment above the secret list to see its values and [agent requests](/agents). Requests in other environments stay separate.
 
 Production environments carry a `PRODUCTION` badge next to the picker, so you know before you edit anything that you're in the one that matters.
 
-**New environment** adds another to the current project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
+Open the environment picker and select **Create +** to add an environment to this project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
 
 ## Secrets
+
+Pending requests appear above the table. Expand **Show completed requests** to review finished requests or **Agent policies** to manage proxy and minted credentials when available. Open **Encrypted .env files** below the table for local setup.
 
 The full key/value table for the selected environment. Values are masked by default; reveal one at a time, or copy a value directly without ever displaying it on screen. Revealing is per environment — switch to another and everything is masked again, so a value never stays on screen because of something you opened somewhere else.
 

@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Dashboard navigation refinements",
+    summary: "Switch projects from the header, keep the current tab and reach project sections on mobile.",
+    changes: [
+      "Open Integrations directly from the rail and find account actions even with the rail collapsed.",
+      "Completed agent requests, policies and encrypted file setup now expand on demand.",
+      "Use the keyboard to create environments from the picker.",
+      "Mobile forms keep field text readable on focus and wrap controls on narrow screens.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Dashboard navigation stops repeating itself",
     summary: "Each destination now lives in one place: the icon rail switches product areas, the sidebar holds your projects and administration.",
     changes: [

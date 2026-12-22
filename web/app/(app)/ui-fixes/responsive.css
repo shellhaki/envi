@@ -1,13 +1,5 @@
 /* responsive: owned by the responsive agent. Use design tokens only. */
 
-/* iOS focus-zoom guard, extended to the controls globals.css's <=900px list
-   omits: .palette-input inherits the 14px body size and the inline-edit /
-   quick-add inputs are 12.5px, so focusing any of them zooms the page
-   sideways on iPhone. Same 16px fix, same breakpoint as globals.css. */
-@media (max-width: 900px) {
-  .palette-input, .inline-edit input, .quick-add input { font-size: 16px; }
-}
-
 /* Secrets/access rows: this file owns the stacked collapse at <=640px.
    dashboard-workspace.css enlarges row icon buttons to 40px at <=900px,
    which leaves both tables overflowing between 561-640px (secrets needs

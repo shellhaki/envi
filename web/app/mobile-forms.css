@@ -1,0 +1,39 @@
+/* Keep a stable text size before and during focus, including landscape phones.
+   Component font shorthands can load after this shared rule on route changes. */
+@media (max-width: 900px), (any-pointer: coarse) {
+  :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+      select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+    font-size: max(16px, 1rem) !important;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    scroll-margin-block: 16px;
+  }
+
+  .code-input input { font-size: max(20px, 1rem) !important; }
+
+  :is(form, fieldset, dialog, [role="dialog"]),
+  :is(form, dialog, [role="dialog"]) :is(label, fieldset, .field, .select, .dialog-actions, .input-with-button) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :is(form, dialog, [role="dialog"]) :is(.select, .field, .input-with-button, textarea) {
+    max-inline-size: 100%;
+  }
+
+  .dialog-backdrop > .dialog {
+    max-inline-size: 100%;
+    scroll-padding-block: 12px;
+  }
+  .dialog-backdrop > .dialog:not(.sheet-dialog) > * { flex-shrink: 0; min-width: 0; }
+  .dialog-backdrop .dialog-actions { flex-wrap: wrap; }
+  .dialog-backdrop .dialog-actions .button { max-width: 100%; white-space: normal; }
+  .dialog-backdrop.secret-entry > .dialog { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 620px) {
+  .dialog-backdrop:not(.secret-entry) > .dialog { border-radius: 14px; padding: 18px; }
+  .dialog-backdrop.secret-entry > .dialog { border-radius: 0; padding-inline: 16px; }
+  .dialog-backdrop.secret-entry { padding: 0; }
+}

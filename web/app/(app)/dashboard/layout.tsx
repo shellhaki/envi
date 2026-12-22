@@ -27,7 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const operator = <OperatorLink />;
   const footer = <ProfileMenu name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} />;
   return (
-    <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
+    <Workspace billing={server.billing} myOrg={user.OrganizationID} name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
       navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
       {children}
     </Workspace>
