@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Secret proxy: agents use API keys they never see",
+    summary: "An agent calls an API through Envi, Envi attaches the secret server-side, and only the response comes back.",
+    changes: [
+      "Opt one secret in for one agent with a policy: allowed host, methods and path prefix, header template, rate limit, and an explicit production allowance. Everything else is denied by default.",
+      "A request outside policy shows an approval card in Secrets (allow once, always allow, deny), and every call leaves a receipt naming the agent, secret, destination and outcome, never a value.",
+      "New envi_proxy MCP tool and envi proxy CLI command. Private, loopback and metadata addresses are refused and redirects are not followed.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Task approvals bind to the code, not the command name",
     summary: "An approved agent task now carries a fingerprint of what it runs. Change the code and Envi asks again before secrets move.",
     changes: [

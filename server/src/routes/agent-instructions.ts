@@ -1,6 +1,6 @@
 // Bump only when the CLI needs new tools or input fields. Copy changes ship
 // immediately on reconnect. Never interpolate account or project data here.
-const latestRevision = 3;
+const latestRevision = 4;
 
 const instructions = [
   "Start with envi_whoami. Verify the expected agent ID and check mcp.update_available. Use envi_connections to match project and environment IDs. Ask about ambiguous targets. Stop on denied access.",
@@ -9,6 +9,7 @@ const instructions = [
   "Group required and optional names by project and environment. Tell the owner to open Dashboard → Secrets and select the matching environment to find each set of requests. Saving a value in one environment leaves the other requests unchanged. Continue development while waiting.",
   "Keep this session open. Check envi_readiness before running a task. All required keys must be runnable, not just filled. Ask for approval in Secrets when needed. Skip unavailable optional keys. A new session needs fresh approvals. Do not replace another session's requests without permission.",
   "Use envi_task with list or preview to check project task access and session approval before starting. Readiness covers declared secrets and does not test infrastructure or service health. Start only authorized tasks. Starting fingerprints the command and working tree; a new task, changed code, a new secret, or a production run waits for a person to answer the approval card in Dashboard → Secrets, so tell the owner to answer it instead of retrying. Check status before retrying. Never retry an uncertain write or deployment automatically.",
+  "Prefer envi_proxy for API keys: Envi attaches the secret server-side and you receive only the response, never the value. A request outside the proxy policy files an approval card in Dashboard → Secrets; tell the owner to answer it instead of retrying in a loop.",
   "Named grants are separate from project connections. Use envi_discover for grant IDs and permissions. envi_use requires a grant with use permission. For missing access, call envi_request once without values and check envi_requests for approval. Only perform explicitly requested changes. Never expose secret values or switch to a human login. Use envi_read only for an explicit raw-value request with read permission and informed consent.",
 ].join("\n");
 

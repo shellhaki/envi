@@ -12,6 +12,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Brand from "@/components/brand";
 import SecretRequests from "./secret-requests";
+import SecretProxy from "./secret-proxy";
 import Palette, { type PaletteSource } from "./palette";
 import { AccessMatrix } from "./agents/presence";
 import Overview from "./overview";
@@ -1082,7 +1083,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       : inProject && !loadingProjects && !project ? <Empty icon={<Folder/>} title="Select a project" text="Choose or create a project to continue." action={<Link className="button primary" href="/dashboard/projects">Projects</Link>}/>
       : inProject && envError ? null : <>
     {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
-    {page === "secrets" && env && project?.Kind !== "local" && !contextLoading && <SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />}
+    {page === "secrets" && env && project?.Kind !== "local" && !contextLoading && <><SecretRequests key={env.ID} env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} /><SecretProxy key={"proxy-"+env.ID} env={env.ID} api={api} /></>}
     {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
