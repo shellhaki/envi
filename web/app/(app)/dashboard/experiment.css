@@ -248,3 +248,4 @@
 .product-shell .audit-table .trow strong{color:var(--text);font-weight:500}
 .product-shell .audit-table .trow small{color:var(--faint)}
 @media (max-width:900px){.product-shell,.product-shell.rail-open{grid-template:"topbar" 48px "main" 1fr / minmax(0,1fr)}.product-shell .audit-table .thead{display:none}.product-shell .audit-table .trow{grid-template-columns:1fr 1fr}}
+.product-shell .scope-select .select-caret{width:14px;height:14px;color:var(--secondary)}
