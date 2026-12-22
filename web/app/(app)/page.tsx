@@ -258,7 +258,7 @@ export default async function Home() {
               <p>Let Envi handle hosting and updates.</p>
               <dl className="cloud-rates">
                 <div><dt>Individual</dt><dd>$0 · 3 agents, just you</dd></div>
-                <div><dt>PayGo</dt><dd>$0.40 per additional person per month</dd></div>
+                <div><dt>PayGo</dt><dd>$0.40 per additional person per month, unlimited agents</dd></div>
                 <div><dt>Team</dt><dd>First month free, then $4/month for unlimited members and agents</dd></div>
               </dl>
               <a className="button secondary large" href={`${CLOUD_URL}/auth`}>Start on Envi Cloud <ArrowRight /></a>

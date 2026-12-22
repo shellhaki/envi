@@ -1,4 +1,4 @@
-// Billing decides what an organization owes and whether it may add another person.
+// Billing decides what an organization owes and whether it may add another person or agent.
 // Paystack moves the money; everything about what is owed is decided here, against Envi's own database.
 
 import type { Deps } from "../deps";
@@ -9,8 +9,9 @@ export const PER_MEMBER: Record<string, number> = { USD: 40, NGN: 60000 }; // $0
 export const MINIMUM: Record<string, number> = { USD: 300, NGN: 0 }; // smallest monthly charge worth making
 export const TEAM_PRICE_MINOR: Record<string, number> = { USD: 400, NGN: 10000 }; // $4.00; ₦100.00 TEST price for Paystack testing — restore NGN to 400000 (₦4,000.00) after
 export const MAX_ATTEMPTS = 3; // at once, after 3 days, after 7
+export const FREE_AGENT_LIMIT = 3; // agents included on the free plan
 
-// Refusal is why an organization may not add somebody; the API answers it with 402.
+// Refusal is why an organization may not add somebody or an agent; the API answers it with 402.
 export class Refusal extends Error {
   constructor(public code: string, public plan: string, message: string) {
     super(message);
@@ -167,6 +168,46 @@ export async function allowNewPerson(
   if (extras!.n >= account.payg_cap) {
     throw new Refusal("payg_cap_reached", "payg", `pay as you go is capped at ${account.payg_cap} extra people; Team has no cap`);
   }
+}
+
+// agentLimit is how many agents orgId may hold, or null for unlimited:
+// billing off (self-hosted), Team in good standing, and pay as you go with a
+// saved card are unlimited; everyone else gets the free plan's agents.
+export async function agentLimit(deps: Deps, orgId: string, db: Queryable = deps.db): Promise<number | null> {
+  if (!deps.paystack) return null;
+  const account = await loadAccount(db, orgId);
+  if (teamActive(account, deps.now())) return null;
+  if (account.plan === "payg" && account.card_saved) return null;
+  return FREE_AGENT_LIMIT;
+}
+
+// allowNewAgent throws a Refusal if orgId may not create another agent. It
+// counts non-revoked agents, so revoking or deleting frees a slot, while a
+// suspended or expired agent still counts: it can be resumed or extended.
+// Existing agents over the limit are untouched; only creation is refused.
+// Callers pass their transaction so the lock below is held until the new
+// agent commits there.
+export async function allowNewAgent(deps: Deps, orgId: string, tx: Queryable): Promise<void> {
+  if (!deps.paystack) return;
+  // Lock the organization row before counting, on the caller's transaction:
+  // a concurrent create for the same org waits here until the first commits,
+  // then counts it, so two creates at limit-1 cannot both pass. The billing
+  // row cannot be the lock: a free org may not have one yet.
+  await tx.query(`SELECT id FROM organizations WHERE id = $1 FOR UPDATE`, [orgId]);
+  const account = await loadAccount(tx, orgId);
+  if (teamActive(account, deps.now())) return;
+  if (account.plan === "payg" && account.card_saved) return;
+  const held = await tx.one(
+    `SELECT count(*)::int AS n FROM agents WHERE org_id = $1 AND state <> 'revoked'`,
+    [orgId],
+  );
+  if (held!.n < FREE_AGENT_LIMIT) return;
+  if (account.plan === "payg") {
+    throw new Refusal("payment_required", "payg",
+      "pay as you go needs a saved card for unlimited agents; finish setting it up on the billing page, or upgrade to Team");
+  }
+  throw new Refusal("payment_required", account.plan,
+    `the free plan includes ${FREE_AGENT_LIMIT} agents; upgrade to Team for unlimited agents`);
 }
 
 // recordPerson notes that userId counts for orgId this month.

@@ -10,6 +10,7 @@ import { cipherFor, openDataKey, secretBound } from "../services/keys";
 import { writeVersion, checkSecretMap } from "../services/secrets";
 import type { Queryable } from "../db";
 import { validAccessMinutes } from "../services/access";
+import { agentLimit, allowNewAgent, Refusal } from "../services/billing";
 
 const permissions = [
   "discover",
@@ -94,8 +95,20 @@ export async function dashboard(c: Ctx) {
       ) entry), '[]') AS connections`,
     [c.get("userId")],
   );
+  // Each org carries its agent usage so the dashboard can show the free
+  // plan's counter; agent_limit is null when agents are unlimited.
+  const orgs = await Promise.all(
+    (dashboard!.orgs as { id: string; name: string }[]).map(async (org) => ({
+      ...org,
+      agent_limit: await agentLimit(c.env.deps, org.id),
+      agents_used: (dashboard!.agents as { org_id: string; state: string }[]).filter(
+        (a) => a.org_id === org.id && a.state !== "revoked",
+      ).length,
+    })),
+  );
   return c.json({
     ...dashboard,
+    orgs,
     endpoints: c.env.deps.config.agentEndpoints ?? [],
     permissions,
   });
@@ -215,6 +228,10 @@ export async function manage(c: Ctx) {
             );
             if (allowed.length !== projects.length) return invalid(c);
           }
+          // The free plan's agent limit, checked inside this transaction so
+          // concurrent creates cannot both pass at the limit. A refusal
+          // throws, rolling the transaction back: nothing is stored.
+          await allowNewAgent(deps, org, tx);
           row = await tx.one(
             "INSERT INTO agents(org_id,key_hash,public_key,expires_at,name) VALUES($1,$2,$3,COALESCE(statement_timestamp()+make_interval(mins => $4::integer),'infinity'::timestamptz),$5) RETURNING id",
             [...args, name],
@@ -418,7 +435,8 @@ export async function manage(c: Ctx) {
       await event(tx, id, action, target, user);
       return c.json({ ok: true });
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Refusal) return c.json(error, 402);
     return fail(
       c,
       409,

@@ -28,7 +28,8 @@ export type Dashboard = {
     pending_env: string | null;
   }[];
   endpoints: string[];
-  orgs: Item[];
+  // agent_limit is null when agents are unlimited (paid or self-hosted).
+  orgs: (Item & { agent_limit?: number | null; agents_used?: number })[];
   agents: Agent[];
   roles: (Item & { permissions: string[] })[];
   environments: (Item & { project: string; is_production: boolean })[];

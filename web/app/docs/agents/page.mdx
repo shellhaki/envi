@@ -2,6 +2,8 @@ As an owner or administrator, open **Dashboard → Agents → New agent**. Name 
 
 Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
 
+On Envi Cloud, the free plan includes 3 agents per workspace. The Agents page shows how many are in use; at the limit, **New agent** offers an upgrade instead of the create form. Team and pay as you go (with a saved card) include unlimited agents, and self-hosted instances are unlimited. Revoking or deleting an agent frees its slot. Workspaces that already have more than 3 agents keep using them; only creating another waits for an upgrade or a freed slot.
+
 Turn on **Access expiry** to set a deadline for new MCP requests. Choose 30 minutes, 40 minutes, 1 hour, or a custom duration in minutes. To extend or clear the deadline, use **Edit**. **Suspend** pauses access immediately, and **Resume** restores it while the deadline is still valid.
 
 ## Review requests

@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "3 free agents on Envi Cloud, unlimited on Team",
+    summary: "The free plan now includes 3 agents per workspace, matching the pricing page. Team, pay as you go with a saved card, and self-hosted instances have no agent limit.",
+    changes: [
+      "The Agents page shows free-plan usage (for example, 2 of 3 free agents). At the limit, New agent offers an upgrade to Team instead of the create form.",
+      "Revoking or deleting an agent frees its slot. Workspaces already over 3 agents keep using them; only creating another waits for an upgrade or a freed slot.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "The homepage now says what Envi is for: agents",
     summary: "Secrets manager for your agents and your team. Secrets your agent can use, never see in chat. The landing page leads with agent identity, approvals and receipts.",
     changes: [
