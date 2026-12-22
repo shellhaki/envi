@@ -229,3 +229,5 @@ If two-step verification is enabled, enter the current authenticator code in the
 dialog or choose **Use a recovery key**. Escape cancels verification.
 
 See [the deployment guide](docs/release-042.md) for Vercel setup and the access expiry migrations.
+
+<!-- auto-merge test -->
