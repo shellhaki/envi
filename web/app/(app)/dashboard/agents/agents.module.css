@@ -447,3 +447,41 @@
 @media(max-width: 540px) {
   .agentDialog .connectFooter button { flex: 1 1 auto; }
 }
+
+.usage {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.usage[data-at-limit] { border-color: var(--accent-line); }
+.usageDots { display: inline-flex; gap: 4px; }
+.usageDots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.usageDots span[data-filled] { background: var(--text); border-color: var(--text); }
+.usage[data-at-limit] .usageDots span[data-filled] { background: var(--accent); border-color: var(--accent); }
+.usageUpgrade {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.usageUpgrade:hover { border-color: var(--text); }
+.limitBody { display: grid; gap: 12px; }
+.limitBody p { font-size: 14px; }
+.limitMessage { color: var(--muted); font-size: 13px; }

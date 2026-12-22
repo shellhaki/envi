@@ -30,6 +30,7 @@ import styles from "./agents.module.css";
 import FormDialog from "@/components/form-dialog";
 
 import { load, type Dashboard } from "./model";
+import { AgentLimitBody, AgentUsage } from "./agent-usage";
 
 export default function Agents() {
   const scope = useContext(ProjectNavigation);
@@ -47,6 +48,7 @@ export default function Agents() {
   const [data, setData] = useState<Dashboard>();
   const [project, setProject] = useState("");
   const [addingAgent, setAddingAgent] = useState(false);
+  const [limitMessage, setLimitMessage] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [selectedCount, setSelectedCount] = useState(0);
@@ -122,6 +124,10 @@ export default function Agents() {
   }
   const org = workspace || data?.orgs[0]?.id;
   const agents = data?.agents.filter((a) => a.org_id === org) ?? [];
+  const orgEntry = data?.orgs.find((o) => o.id === org);
+  const agentLimit = orgEntry?.agent_limit ?? null;
+  const agentsUsed = orgEntry?.agents_used ?? agents.filter((a) => a.state !== "revoked").length;
+  const atAgentLimit = agentLimit != null && agentsUsed >= agentLimit;
   const visibleAgents = agents.filter(
     (a) =>
       (!projectOnly || data?.connections.some((c) => c.agent_id === a.id && c.project_id === scope?.id)) &&
@@ -153,6 +159,7 @@ export default function Agents() {
   const grants = data?.grants.filter((g) => g.agent_id === agent?.id) ?? [];
   function closeForm() {
     setError("");
+    setLimitMessage("");
     setAddingAgent(false);
     setProjectFilter("");
     setSelectedCount(0);
@@ -290,7 +297,15 @@ export default function Agents() {
       await refreshAgents();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Check the result before retrying.");
+      // The free plan's agent limit: swap the create form for the upgrade
+      // prompt, with the server's message, instead of a bare error.
+      if (action === "create" && (e as { status?: number })?.status === 402) {
+        setLimitMessage(e instanceof Error ? e.message : "");
+        setError("");
+        void refreshAgents();
+      } else {
+        setError(e instanceof Error ? e.message : "Check the result before retrying.");
+      }
     } finally {
       setBusy(false);
     }
@@ -301,6 +316,7 @@ export default function Agents() {
         <div>
           <h1>Agents</h1>
           <p>Review requests, permissions and key activity.</p>
+          {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
         {data && data.orgs.length > 1 && (
           <Select
@@ -311,6 +327,7 @@ export default function Agents() {
             onChange={(value) => {
               setWorkspace(value);
               setAddingAgent(false);
+              setLimitMessage("");
               select("");
               setEditor(undefined);
               setKey("");
@@ -399,7 +416,18 @@ export default function Agents() {
               <p>Choose New agent to give an assistant access to selected projects.</p>
             </section>
           )}
-          {addingAgent && (
+          {addingAgent && (atAgentLimit || limitMessage) && (
+            <FormDialog
+              key={org + "-limit"}
+              title="Free plan agent limit"
+              close={closeForm}
+              className={styles.agentDialog}
+              busy={busy}
+            >
+              <AgentLimitBody used={agentsUsed} limit={agentLimit} message={limitMessage} onClose={closeForm} />
+            </FormDialog>
+          )}
+          {addingAgent && !atAgentLimit && !limitMessage && (
             <FormDialog
               key={org}
               title="New agent"
