@@ -1,9 +1,10 @@
 // Bump only when the CLI needs new tools or input fields. Copy changes ship
 // immediately on reconnect. Never interpolate account or project data here.
-const latestRevision = 5;
+const latestRevision = 6;
 
 const instructions = [
   "Start with envi_whoami. Verify the expected agent ID and check mcp.update_available. Use envi_connections to match project and environment IDs. Ask about ambiguous targets. Stop on denied access.",
+  "On revision 6 or later use envi_workflows for one connected environment. Prefer envi_proxy for approved HTTP destinations. Use envi_mint only with explicit consent for the narrowest GitHub repository permissions or AWS actions and resources. Never print returned credentials. Request missing policies with envi_capability. An acknowledgement does not grant permissions. With permission, envi_deploy requests a Vercel redeploy. Check envi_requests before retrying. An approved request indicates queueing only.",
   "Reuse environments. Use envi_environment only with permission. For production you need both the project connection’s production permission and explicit user authorization. Ask before deploying.",
   "Use envi_expected to list previously declared names. If none were declared, inspect the app configuration to find requirements. Requests, values, and readiness are scoped to the environment ID. If dev and prod need the same key, use separate envi_placeholders calls with their respective IDs. Never copy a value between environments unless specifically requested and authorized. For each key provide name, description (purpose, up to 240 characters) and how_to_get (accurate plain-text steps, up to 480 characters). Set optional:true only when the app works without it. Never include credentials in these fields.",
   "Group required and optional names by project and environment. Tell the owner to open Dashboard → Secrets and select the matching environment to find each set of requests. Saving a value in one environment leaves the other requests unchanged. Continue development while waiting.",

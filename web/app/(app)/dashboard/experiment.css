@@ -93,10 +93,10 @@
 .product-shell :is(.icon-btn,.icon-button){width:32px;height:32px;min-width:32px;border-radius:8px;display:inline-grid;place-items:center;background:none;border:1px solid transparent;color:var(--secondary);cursor:pointer;transition:background .12s,color .12s;padding:0}
 .product-shell :is(.icon-btn,.icon-button):hover{background:var(--hover);color:var(--text)}
 .product-shell :is(.icon-btn,.icon-button) svg{width:16px;height:16px}
-.product-shell .product-main :is(input,textarea){background:var(--input);border:1px solid var(--line-strong);border-radius:8px;min-height:34px;padding:6px 12px;color:var(--text);font-size:14px;transition:border-color .15s,box-shadow .15s}
-.product-shell .product-main :is(input,textarea)::placeholder{color:var(--faint)}
-.product-shell .product-main :is(input,textarea):hover{border-color:var(--line-hover)}
-.product-shell .product-main :is(input,textarea):focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px rgba(255,155,61,.25)}
+.product-shell .product-main :is(input:where(:not([type=checkbox],[type=radio])),textarea){background:var(--input);border:1px solid var(--line-strong);border-radius:8px;min-height:34px;padding:6px 12px;color:var(--text);font-size:14px;transition:border-color .15s,box-shadow .15s}
+.product-shell .product-main :is(input:where(:not([type=checkbox],[type=radio])),textarea)::placeholder{color:var(--faint)}
+.product-shell .product-main :is(input:where(:not([type=checkbox],[type=radio])),textarea):hover{border-color:var(--line-hover)}
+.product-shell .product-main :is(input:where(:not([type=checkbox],[type=radio])),textarea):focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px rgba(255,155,61,.25)}
 .product-shell label{font-size:13px;font-weight:500}
 .product-shell .product-main .select-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:34px;padding:6px 12px;background:var(--input);border:1px solid var(--line-strong);border-radius:8px;color:var(--text);font-size:14px;cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s}
 .product-shell .product-main .select-trigger:hover{border-color:var(--line-hover)}
@@ -211,11 +211,11 @@
 .product-shell.rail-open .profile-rail .user-meta{opacity:1}
 .product-shell .profile-rail .user-meta strong{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .product-shell .profile-rail .user-meta small{font-size:12px;color:var(--tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.product-shell .profile-rail .profile-menu-popup{position:absolute;left:0;bottom:calc(100% + 8px);width:220px;z-index:70;background:#202020;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.65);padding:8px;animation:exp-menu .16s cubic-bezier(.22,1,.36,1) both}
+.product-shell .profile-rail .profile-menu-popup{position:absolute;right:auto;left:0;bottom:calc(100% + 8px);width:220px;z-index:70;background:#202020;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.65);padding:8px;animation:exp-menu .16s cubic-bezier(.22,1,.36,1) both}
 .product-shell .profile-topbar{position:relative;flex:none}
 .product-shell .profile-topbar .user-chip{width:32px;height:32px;padding:0;border-radius:50%;background:none;border:none;cursor:pointer;display:grid;place-items:center}
 .product-shell .profile-topbar .avatar{width:32px;height:32px;border-radius:50%;border:1px solid var(--line-strong);background:linear-gradient(145deg,#7a3c00,#2a1500);color:#ffd9ae;font-weight:600;font-size:12px;display:grid;place-items:center}
-.product-shell .profile-topbar .profile-menu-popup{position:absolute;right:0;top:calc(100% + 8px);width:220px;z-index:70;background:#202020;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.65);padding:8px;animation:exp-menu .16s cubic-bezier(.22,1,.36,1) both}
+.product-shell .profile-topbar .profile-menu-popup{position:absolute;left:auto;bottom:auto;right:0;top:calc(100% + 8px);width:min(220px,90vw);z-index:70;background:#202020;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,.65);padding:8px;animation:exp-menu .16s cubic-bezier(.22,1,.36,1) both}
 .product-shell .profile-menu-popup :is(a,button){display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border-radius:8px;background:none;border:none;color:var(--secondary);font-size:14px;text-align:left;cursor:pointer;text-decoration:none}
 .product-shell .profile-menu-popup :is(a,button):hover{background:var(--active);color:var(--text)}
 /* GitHub-style project / environment picker: no border box. */

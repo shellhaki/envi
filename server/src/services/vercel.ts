@@ -123,7 +123,7 @@ export async function syncVercelEnvironments(deps: Deps) {
       if (!job) return false;
       try {
         const changes = await syncEnvironment(deps, tx, settings, job);
-        if (job.applied_revision !== job.revision || changes) {
+        if (job.applied_revision !== job.revision || changes || job.needs_redeploy) {
           await tx.exec("INSERT INTO vercel_sync_runs(mapping_id,result,detail) VALUES($1,'Synced',$2)",
             [job.id, changes + (changes === 1 ? " change" : " changes") + (job.redeploy && (job.needs_redeploy || changes) ? " · Redeploy requested" : "")]);
         }

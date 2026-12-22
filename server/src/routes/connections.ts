@@ -223,7 +223,7 @@ export async function connections(
       : !sameSecrets ? "new_secret" : "new_destination";
     // Expire stale open requests so a forgotten card never approves later.
     await tx.exec(
-      "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND status IN ('pending','approved_once') AND expires_at<=now()",
+      "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND status IN ('pending','approved_once') AND (expires_at<=now() OR session_id IN (SELECT id FROM agent_sessions WHERE ended_at IS NOT NULL OR seen_at<=now()-interval '60 seconds'))",
       [conn.id, env, task.name],
     );
     let open: Row | null | undefined = await tx.one(
@@ -242,8 +242,8 @@ export async function connections(
     if (open?.status === "approved_once") {
       // Claim the single use atomically: a concurrent retry must not reuse it.
       const claimed = await tx.one(
-        "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' RETURNING id",
-        [open.id],
+        "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
+        [open.id,c.req.header("X-Envi-Session") ?? null],
       );
       if (claimed) {
         await audit(env);
@@ -263,13 +263,13 @@ export async function connections(
       if (recent!.n >= 20)
         return fail(c, 429, "limited", "Too many task approval requests recently. Answer the pending cards in Secrets first.");
       request = await tx.one(
-        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason,egress_hosts)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason,egress_hosts,session_id)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
          ON CONFLICT (connection_id,environment_id,task_name,fingerprint)
            WHERE status IN ('pending','approved_once','denied') DO NOTHING
          RETURNING *`,
         [conn.id, env, task.name, JSON.stringify(task.argv), task.fingerprint,
-         secretNames, task.changed_files ?? [], reason, egress],
+         secretNames, task.changed_files ?? [], reason, egress, c.req.header("X-Envi-Session") ?? null],
       );
       if (request) {
         await tx.exec(
@@ -439,7 +439,7 @@ export async function taskApprovals(c: Ctx) {
     return denied(c);
   }
   const pendingRows = await deps.db.query(
-    `SELECT r.id,a.name agent,r.task_name,r.argv,r.fingerprint,r.secret_names,
+    `SELECT r.id,a.id agent_id,a.name agent,r.task_name,r.argv,r.fingerprint,r.secret_names,
             r.changed_files,r.egress_hosts,r.reason,r.created_at,r.expires_at,
             e.name environment,e.is_production,p.name project
        FROM agent_task_requests r
@@ -448,6 +448,9 @@ export async function taskApprovals(c: Ctx) {
        JOIN environments e ON e.id=r.environment_id
        JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
       WHERE r.environment_id=$1 AND r.status='pending' AND r.expires_at>now()
+          AND ac.project_id=e.project_id AND (NOT e.is_production OR ac.production)
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id
+            AND s.agent_id=a.id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds')) AND ac.runtime
         AND a.state='active' AND a.expires_at>now()
       ORDER BY r.created_at`,
     [env],
@@ -462,7 +465,7 @@ export async function taskApprovals(c: Ctx) {
     [env],
   );
   const receipts = await deps.db.query(
-    `SELECT r.id,a.name agent,r.task_name,r.host,r.port,r.outcome,r.created_at
+    `SELECT r.id,a.id agent_id,a.name agent,r.task_name,r.host,r.port,r.outcome,r.created_at
        FROM agent_egress_receipts r
        JOIN agent_connections ac ON ac.id=r.connection_id
        JOIN agents a ON a.id=ac.agent_id
@@ -505,13 +508,18 @@ export async function decideTaskApproval(c: Ctx) {
       return c.json({ ok: true });
     }
     const r = await tx.one(
-      `SELECT r.*,ac.agent_id FROM agent_task_requests r
+      `SELECT r.*,ac.agent_id,(SELECT is_production FROM environments WHERE id=r.environment_id) AS production FROM agent_task_requests r
          JOIN agent_connections ac ON ac.id=r.connection_id
         WHERE r.id=$1 AND r.environment_id=$2 AND r.status='pending' AND r.expires_at>now()
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id AND s.agent_id=ac.agent_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
+          AND EXISTS (SELECT 1 FROM agents a JOIN environments e ON e.id=r.environment_id
+            WHERE a.id=ac.agent_id AND a.state='active' AND a.expires_at>now()
+            AND e.project_id=ac.project_id AND (NOT e.is_production OR ac.production)) AND ac.runtime
         FOR UPDATE OF r`,
       [b.id, env],
     );
     if (!r) return fail(c, 409, "changed", "This request was already answered or expired. Refresh Secrets.");
+    if (r.production && b.decision === "always") return invalid(c);
     const status = b.decision === "once" ? "approved_once"
       : b.decision === "always" ? "approved_always" : "denied";
     await tx.exec(

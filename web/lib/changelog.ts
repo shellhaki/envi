@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Review agent work by project",
+    summary: "See active sessions, review requests in one inbox and queue Vercel redeploys with approval.",
+    changes: [
+      "Review scoped requests, enable browser alerts and end a session or suspend the entire agent.",
+      "Copy the setup prompt after saving the key. MCP revision 6 adds capability requests and workflow discovery for GitHub, AWS, HTTP and Vercel.",
+      "Switch between horizontal Settings tabs. The account menu stays on screen and expiry switches keep their shape in dialogs.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Dashboard navigation refinements",
     summary: "Switch projects from the header, keep the current tab and reach project sections on mobile.",
     changes: [

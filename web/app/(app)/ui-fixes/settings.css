@@ -1,11 +1,33 @@
-/* settings: owned by the settings agent. Use design tokens only. */
-
-/* Section nav links meet the 40px touch target at every width. */
-.settings-page aside a {
-  min-height: 40px;
+.settings-tabs {
+  display: flex;
+  position: relative;
+  gap: 8px;
+  padding-inline: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--line);
+}
+.settings-tabs button {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 12px;
+  min-height: 46px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
 }
+.settings-tabs button:hover, .settings-tabs button[aria-selected=true] { color: var(--text); }
+.settings-tabs button[aria-selected=true] { border-bottom-color: var(--accent); font-weight: 600; }
+.settings-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.settings-content [role=tabpanel] { min-width: 0; }
+.settings-content [role=tabpanel][hidden] { display: none; }
 
 /* Name and its state badge share one row. */
 .key-name-row {
@@ -81,16 +103,6 @@
 }
 
 @media (max-width: 560px) {
-  /* The section nav is a horizontal strip here: keep every link one line and
-     44px tall. No mask fade: it would stay faded over the last link even
-     fully scrolled, reading as disabled. */
-  .settings-page aside a {
-    flex: none;
-    white-space: nowrap;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
   .settings-page .button {
     min-height: 44px;
   }

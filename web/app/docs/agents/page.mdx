@@ -1,4 +1,4 @@
-As an owner or administrator, open **Dashboard → Agents → New agent**. Name the agent and choose its projects and permissions in the dialog. You can also connect projects later. Select **Create agent** and copy the key before choosing **Done**.
+As an owner or administrator, open **Dashboard → Agents → New agent**. Name the agent and choose its projects and permissions in the dialog. You can also connect projects later. Select **Create agent** and copy the key before choosing **Next · Setup prompt**.
 
 Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
 
@@ -6,7 +6,25 @@ On Envi Cloud, the free plan includes 3 agents per workspace. The Agents page sh
 
 Turn on **Access expiry** to set a deadline for new MCP requests. Choose 30 minutes, 40 minutes, 1 hour, or a custom duration in minutes. To extend or clear the deadline, use **Edit**. **Suspend** pauses access immediately, and **Resume** restores it while the deadline is still valid.
 
+## Sessions and activity
+
+Open an agent’s **Activity** tab to see connected MCP sessions, when they started and their latest check-in. The CLI checks in every 15 seconds. A session disappears after 60 seconds without contact. The dashboard refreshes activity every 10 seconds while visible. A connected session can be idle. Task completion and failure events are reports from the CLI.
+
+**End session** blocks that session on the server. The CLI cancels its local task context on a failed check-in. The agent key can still start a new session. **End all & suspend** also disables new connections across every project until you resume the agent. Previously issued credentials and external jobs can outlive the session. Revoke those credentials at the provider where supported.
+
 ## Review requests
+
+The **Approval inbox** in Agents combines task, proxy, credential, deployment and access requests. A project view shows requests for its environments. Use workspace Agents for general requests. Check the exact destination and scope before deciding. Production tasks require a fresh approval on each run.
+
+On supported browsers, **Enable alerts** shows a generic notification while Agents is open and active. This setting applies to this browser. It does not deliver background push when the page is closed. With email configured, workspace owners and admins also receive a review link for the first pending access or deployment request, rate limited per agent. Sign in to decide.
+
+## Request a capability
+
+Use `envi_workflows` with an environment ID from `envi_connections` to list configured GitHub and AWS scopes, HTTP destinations and Vercel availability. Use `envi_mint` for an authorized GitHub or AWS credential, or `envi_proxy` for an HTTP call with a server-held secret.
+
+If a policy is missing, call `envi_capability` with the environment ID, capability, resource name and reason. Choose `task.run`, `http.proxy`, `github.token`, `aws.session` or `secret.use`. Keep values out of these fields. Acknowledging a request leaves permissions unchanged. An administrator must configure access separately. Recheck workflows before continuing.
+
+## Review a named grant
 
 Open **Overview → Needs attention** and select **Review**. Check the agent, project, environment, secret name and expiration. **Allow one read** lets the agent retrieve a raw value once. It can retain a copy. To supply a missing value instead, open **Secrets** for the requested environment.
 

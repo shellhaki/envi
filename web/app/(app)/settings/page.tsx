@@ -1,3 +1,4 @@
+import Sections from "./sections";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, LogOut, Mail, Palette, UserCog } from "@/components/icons";
@@ -11,15 +12,12 @@ import { ThemePreference } from "@/components/theme-toggle";
 import { needsSecuring } from "@/lib/secure-account";
 import { account, instance } from "@/lib/server-api";
 
-// Settings: one card per area (account, security, API keys, appearance, this device). Rows say where
-// things stand; anything that takes more than a click opens in a side sheet.
 export default async function SettingsPage() {
   const [user, server] = await Promise.all([account(), instance()]);
   if (!user) redirect("/auth");
   if (!user.Onboarded) redirect("/welcome");
   if (needsSecuring(user, server)) redirect("/secure-account");
   const selfHosted = server.sign_in === "password";
-  const sections = [["account", "Account"], ["security", "Security"], ["api-keys", "API keys"], ["agents", "Agents"], ["appearance", "Appearance"], ["device", "This device"]];
   return (
     <div className="settings-page">
       <header>
@@ -27,16 +25,14 @@ export default async function SettingsPage() {
         <Link className="button ghost" href="/dashboard"><ArrowLeft />Dashboard</Link>
       </header>
       <main>
-        <aside aria-label="Settings sections">
-          {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
-        </aside>
         <div className="settings-content">
           <div className="settings-title">
             <h1>Settings</h1>
             <p>Your account on {selfHosted ? "this Envi instance" : "Envi Cloud"}.</p>
           </div>
 
-          <section id="account" className="settings-card">
+          <Sections>
+          <section className="settings-card">
             <div className="settings-card-head"><h2>Account</h2></div>
             <div className="settings-rows">
               <div className="settings-row">
@@ -47,19 +43,19 @@ export default async function SettingsPage() {
             </div>
           </section>
 
-          <section id="security" className="settings-card">
+          <section className="settings-card">
             <div className="settings-card-head"><h2>Security</h2><p>Each environment&apos;s values are sealed with its own key. Only your password, through your session, or a service token opens them.</p></div>
             {selfHosted
               ? <div className="settings-card-body"><p>At least 10 characters. Forgot it? Your admin can give you a new one.</p><ChangePassword /></div>
               : <SecuritySettings twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} />}
           </section>
 
-          <section id="api-keys" className="settings-card">
+          <section className="settings-card">
             <div className="settings-card-head"><h2>API keys</h2><p>For scripts and tools that act as you. Service tokens for CI and one-environment access live on each project.</p></div>
             <div className="settings-card-body"><ApiKeys /></div>
           </section>
 
-          <section id="agents" className="settings-card">
+          <section className="settings-card">
             <div className="settings-card-head"><h2>Agents</h2></div>
             <div className="settings-rows">
               <div className="settings-row">
@@ -72,7 +68,7 @@ export default async function SettingsPage() {
             </div>
           </section>
 
-          <section id="appearance" className="settings-card">
+          <section className="settings-card">
             <div className="settings-card-head"><h2>Appearance</h2></div>
             <div className="settings-rows">
               <div className="settings-row">
@@ -83,7 +79,7 @@ export default async function SettingsPage() {
             </div>
           </section>
 
-          <section id="device" className="settings-card">
+          <section className="settings-card">
             <div className="settings-card-head"><h2>This device</h2></div>
             <div className="settings-rows">
               <div className="settings-row">
@@ -93,6 +89,7 @@ export default async function SettingsPage() {
               </div>
             </div>
           </section>
+          </Sections>
         </div>
       </main>
     </div>

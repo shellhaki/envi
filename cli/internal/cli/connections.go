@@ -305,10 +305,14 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			err := cmd.Wait()
 			proxy.close()
 			mu.Lock()
-			defer mu.Unlock()
 			job.Status = "completed"
 			if err != nil {
 				job.Status = "failed"
+			}
+			result := job.Status
+			mu.Unlock()
+			if client.session != "" {
+				_, _ = client.call(session, "task_result", map[string]string{"environment": in.Environment, "task": in.Task, "result": result})
 			}
 		}()
 		return nil, map[string]string{"status": "started"}, nil

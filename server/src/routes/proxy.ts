@@ -152,7 +152,7 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
   await deps.db.exec(
     `UPDATE agent_proxy_requests SET status='expired'
       WHERE connection_id=$1 AND environment_id=$2 AND status IN ('pending','approved_once')
-        AND expires_at<=now()`,
+        AND (expires_at<=now() OR session_id IN (SELECT id FROM agent_sessions WHERE ended_at IS NOT NULL OR seen_at<=now()-interval '60 seconds'))`,
     [conn.id, env],
   );
   let openReq = await deps.db.one(
@@ -164,8 +164,8 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
   );
   if (openReq?.status === "approved_once" && openReq.sealed_value) {
     const claimed = await deps.db.one(
-      "UPDATE agent_proxy_requests SET status='consumed' WHERE id=$1 AND status='approved_once' RETURNING id",
-      [openReq.id],
+      "UPDATE agent_proxy_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
+      [openReq.id,c.req.header("X-Envi-Session") ?? null],
     );
     if (!claimed)
       return fail(c, 403, "proxy_approval_required", "That approval was already used. Ask again.");
@@ -196,12 +196,12 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
     if (recent!.n >= 20)
       return fail(c, 429, "limited", "Too many proxy approval requests recently. Answer the pending cards in Secrets first.");
     openReq = await deps.db.one(
-      `INSERT INTO agent_proxy_requests(connection_id,environment_id,secret_name,host,method,path,reason)
-       VALUES($1,$2,$3,$4,$5,$6,$7)
+      `INSERT INTO agent_proxy_requests(connection_id,environment_id,secret_name,host,method,path,reason,session_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (connection_id,environment_id,secret_name,host,method,path)
          WHERE status IN ('pending','approved_once','denied') DO NOTHING
        RETURNING *`,
-      [conn.id, env, name, url.hostname, method, path, reason],
+      [conn.id, env, name, url.hostname, method, path, reason, c.req.header("X-Envi-Session") ?? null],
     );
     if (openReq) {
       const managers = await deps.db.query(
@@ -272,7 +272,7 @@ export async function listProxy(c: Ctx) {
          JOIN environments e ON e.id=pol.environment_id
         WHERE pol.environment_id=$1 ORDER BY pol.secret_name,pol.host`, [env]),
     deps.db.query(
-      `SELECT r.id,a.name agent,r.secret_name,r.host,r.method,r.path,r.reason,
+      `SELECT r.id,a.id agent_id,a.name agent,r.secret_name,r.host,r.method,r.path,r.reason,
               r.created_at,r.expires_at,e.name environment,e.is_production,p.name project
          FROM agent_proxy_requests r
          JOIN agent_connections ac ON ac.id=r.connection_id
@@ -280,10 +280,13 @@ export async function listProxy(c: Ctx) {
          JOIN environments e ON e.id=r.environment_id
          JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
         WHERE r.environment_id=$1 AND r.status='pending' AND r.expires_at>now()
+          AND ac.project_id=e.project_id AND (NOT e.is_production OR ac.production)
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id
+            AND s.agent_id=a.id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
           AND a.state='active' AND a.expires_at>now()
         ORDER BY r.created_at`, [env]),
     deps.db.query(
-      `SELECT r.id,a.name agent,r.secret_name,r.host,r.method,r.path,r.outcome,
+      `SELECT r.id,a.id agent_id,a.name agent,r.secret_name,r.host,r.method,r.path,r.outcome,
               r.status_code,r.created_at
          FROM agent_proxy_receipts r
          JOIN agent_connections ac ON ac.id=r.connection_id
@@ -336,7 +339,11 @@ export async function manageProxy(c: Ctx) {
     const r = await deps.db.one(
       `SELECT r.*,ac.agent_id FROM agent_proxy_requests r
          JOIN agent_connections ac ON ac.id=r.connection_id
-        WHERE r.id=$1 AND r.environment_id=$2 AND r.status='pending' AND r.expires_at>now()`,
+        WHERE r.id=$1 AND r.environment_id=$2 AND r.status='pending' AND r.expires_at>now()
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id AND s.agent_id=ac.agent_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
+          AND EXISTS (SELECT 1 FROM agents a JOIN environments e ON e.id=r.environment_id
+            WHERE a.id=ac.agent_id AND a.state='active' AND a.expires_at>now()
+            AND e.project_id=ac.project_id AND (NOT e.is_production OR ac.production))`,
       [b.id, env],
     );
     if (!r) return fail(c, 409, "changed", "This request was already answered or expired. Refresh Secrets.");
@@ -354,7 +361,7 @@ export async function manageProxy(c: Ctx) {
       const done = await deps.db.one(
         `UPDATE agent_proxy_requests SET status='approved_once',sealed_value=$2,version_id=$3,
            decided_by=$4,decided_at=now()
-          WHERE id=$1 AND status='pending' RETURNING id`,
+          WHERE id=$1 AND status='pending' AND expires_at>now() RETURNING id`,
         [r.id, sealed.sealed, sealed.versionId, user],
       );
       if (!done) return fail(c, 409, "changed", "This request was already answered. Refresh Secrets.");
@@ -363,7 +370,10 @@ export async function manageProxy(c: Ctx) {
     // always: a policy for exactly this host, method and path.
     const envRow = await deps.db.one(
       "SELECT is_production FROM environments WHERE id=$1", [env]);
-    await deps.db.transaction(async (tx) => {
+    return deps.db.transaction(async (tx) => {
+      const claimed = await tx.one("SELECT id FROM agent_proxy_requests WHERE id=$1 AND status='pending' AND expires_at>now() FOR UPDATE", [r.id]);
+      if (!claimed) return fail(c,409,"changed","Request expired or already answered.");
+
       await tx.exec(
         `INSERT INTO agent_proxy_policies(connection_id,environment_id,secret_name,sealed_value,version_id,
            host,methods,path_prefix,allow_production,created_by)
@@ -378,8 +388,8 @@ export async function manageProxy(c: Ctx) {
         "UPDATE agent_proxy_requests SET status='approved_always',decided_by=$2,decided_at=now() WHERE id=$1",
         [r.id, user],
       );
+      return c.json({ ok: true });
     });
-    return c.json({ ok: true });
   }
 
   // Direct policy creation from the Secrets tab form.

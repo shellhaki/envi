@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { filterAgents, sparkline, waitingFor } from "./fleet";
-import type { Agent } from "./model";
+import { projectFleet, filterAgents, sparkline, waitingFor } from "./fleet";
+import type { Agent, Dashboard } from "./model";
 
 const agent = (id: string, name: string, state: string): Agent => ({
   id, name, state, org_id: "org", access_status: state, expires_at: null, last_used_at: null,
@@ -41,4 +41,22 @@ describe("agents fleet", () => {
     expect(counts.get("2")).toBe(0);
     expect(counts.get("3")).toBe(1);
   });
+});
+
+test("a shared agent only carries requests in the selected project", () => {
+  const result = projectFleet({
+    projects: [{ id: "p", org_id: "org" }],
+    agents,
+    connections: [{ agent_id:"1", project_id:"p" }],
+    environments: [{ id:"dev", project_id:"p" }, { id:"prod", project_id:"other" }],
+    grants: [{ id:"g", agent_id:"1", environment_id:"dev" }],
+    requests: [
+      {id:"general", agent_id:"1"},
+      {id:"wrong", agent_id:"1", environment_id:"prod"},
+      {id:"right", agent_id:"1", environment_id:"dev"},
+      {id:"named", agent_id:"1", grant_id:"g"},
+    ]
+  } as unknown as Dashboard, "p");
+  expect(result.requests.map(r => r.id)).toEqual(["right","named"]);
+  expect(waitingFor(agents, [], [{agent:"coder",agent_id:"3"}]).get("3")).toBe(1);
 });

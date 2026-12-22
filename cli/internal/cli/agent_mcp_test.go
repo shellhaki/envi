@@ -24,7 +24,7 @@ func TestAgentInstructions(t *testing.T) {
 				_, _ = w.Write([]byte(test.response))
 			}))
 			defer server.Close()
-			client := agentToolClient{server.URL, "envi_agent_test", server.Client()}
+			client := agentToolClient{server.URL, "envi_agent_test", server.Client(), ""}
 			if got := client.instructions(); got != test.want {
 				t.Errorf("instructions: %q", got)
 			}

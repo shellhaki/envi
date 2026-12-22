@@ -246,10 +246,10 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
               onClick={() => decide(card, "once")}>
               {busy === card.id ? "Working…" : "Allow once"}
             </button>
-            <button type="button" className="button secondary" disabled={!!busy}
+            {!card.is_production && <button type="button" className="button secondary" disabled={!!busy}
               onClick={() => decide(card, "always")}>
               Always allow this
-            </button>
+            </button>}
             <button type="button" className="button ghost danger-text" disabled={!!busy}
               onClick={() => decide(card, "deny")}>
               Deny
@@ -341,10 +341,10 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
               onClick={() => decide(card, "once")}>
               {busy === card.id ? "Working…" : "Allow once"}
             </button>
-            <button type="button" className="button secondary" disabled={!!busy}
+            {!card.is_production && <button type="button" className="button secondary" disabled={!!busy}
               onClick={() => decide(card, "always")}>
               Always allow this
-            </button>
+            </button>}
             <button type="button" className="button ghost danger-text" disabled={!!busy}
               onClick={() => decide(card, "deny")}>
               Deny
