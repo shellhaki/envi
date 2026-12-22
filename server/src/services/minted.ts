@@ -63,35 +63,40 @@ export function validConfig(provider: Provider, config: unknown): Scope | null {
     region: c.region, role_arn: c.role_arn };
 }
 
-// scopeWithin is deny-by-default: every requested repo, permission level,
-// action and resource must already be in the policy scope.
-export function scopeWithin(provider: Provider, policy: Scope, want: Scope): boolean {
-  if (provider === "github") {
-    const repos = policy.repositories as string[];
-    if (!(want.repositories as string[]).every((r) => repos.includes(r))) return false;
-    const perms = policy.permissions as Scope;
-    return Object.entries(want.permissions as Scope).every(([k, v]) =>
-      perms[k] === "write" || perms[k] === v);
-  }
-  return (want.actions as string[]).every((a) => (policy.actions as string[]).includes(a)) &&
-    (want.resources as string[]).every((r) => (policy.resources as string[]).includes(r));
+// A policy scope is either one flat scope (written directly by a manager, or
+// before grants existed) or { grants: [scope, ...] }: the exact scopes a
+// person approved one at a time. Grants are never unioned field by field —
+// approving s3:GetObject on bucket A and later s3:PutObject on bucket B must
+// not silently allow GetObject on B or PutObject on A (the cross-product).
+export function policyGrants(policy: Scope): Scope[] {
+  return Array.isArray(policy.grants) ? policy.grants as Scope[] : [policy];
 }
 
-export function mergeScope(provider: Provider, policy: Scope, want: Scope): Scope {
-  if (provider === "github") {
-    const permissions = { ...(policy.permissions as Scope) };
-    for (const [k, v] of Object.entries(want.permissions as Scope))
-      if (v === "write" || !permissions[k]) permissions[k] = v;
-    return {
-      repositories: [...new Set([...(policy.repositories as string[]),
-        ...(want.repositories as string[])])],
-      permissions,
-    };
-  }
-  return {
-    actions: [...new Set([...(policy.actions as string[]), ...(want.actions as string[])])],
-    resources: [...new Set([...(policy.resources as string[]), ...(want.resources as string[])])],
-  };
+// scopeWithin is deny-by-default: the whole request must fit inside one
+// approved grant — every repo, permission level, action and resource.
+export function scopeWithin(provider: Provider, policy: Scope, want: Scope): boolean {
+  return policyGrants(policy).some((grant) => {
+    if (provider === "github") {
+      const repos = grant.repositories as string[];
+      if (!Array.isArray(repos) ||
+          !(want.repositories as string[]).every((r) => repos.includes(r))) return false;
+      const perms = grant.permissions as Scope;
+      return !!perms && Object.entries(want.permissions as Scope).every(([k, v]) =>
+        perms[k] === "write" || perms[k] === v);
+    }
+    return Array.isArray(grant.actions) && Array.isArray(grant.resources) &&
+      (want.actions as string[]).every((a) => (grant.actions as string[]).includes(a)) &&
+      (want.resources as string[]).every((r) => (grant.resources as string[]).includes(r));
+  });
+}
+
+// mergeScope records an approved scope as its own grant beside the existing
+// ones, so "always allow this" widens the policy by exactly what was shown.
+export function mergeScope(_provider: Provider, policy: Scope, want: Scope): Scope {
+  const grants = policyGrants(policy);
+  const key = (scope: Scope) => JSON.stringify(scope);
+  if (!grants.some((grant) => key(grant) === key(want))) grants.push(want);
+  return { grants };
 }
 
 export const scopeHash = (scope: Scope, ttl: number) =>

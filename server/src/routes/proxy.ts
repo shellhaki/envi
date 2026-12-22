@@ -109,9 +109,16 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
   );
   if (!conn) return denied(c);
   const opted = await deps.db.one(
-    "SELECT (to_jsonb(secrets)->>'proxy_opt_out')::boolean AS proxy_opt_out FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
+    "SELECT (to_jsonb(secrets)->>'proxy_opt_out')::boolean AS proxy_opt_out,current_version_id FROM secrets WHERE environment_id=$1 AND key_name=$2 AND deleted_at IS NULL",
     [env, name]);
-  if (opted?.proxy_opt_out) {
+  // A deleted (or never-filled) secret has nothing to attach: the sealed copy
+  // in a policy or an approved-once card must never outlive the secret itself.
+  if (!opted?.current_version_id) {
+    await receipt(c, conn.id, env, name, url.hostname, method, url.pathname, "denied");
+    return fail(c, 403, "proxy_secret_unavailable",
+      "That secret does not exist in this environment, so the proxy cannot attach it.");
+  }
+  if (opted.proxy_opt_out) {
     await receipt(c, conn.id, env, name, url.hostname, method, url.pathname, "denied");
     return fail(c, 403, "proxy_opted_out",
       "A manager opted this secret out of the proxy. It stays on the approved-task flow.");
@@ -122,7 +129,11 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
       AND secret_name=$3 AND host=$4`,
     [conn.id, env, name, url.hostname],
   );
-  const matches = policy && policy.methods.includes(method) &&
+  // The sealed value must be the secret's current version. A rotation that
+  // did not refresh the policy makes it stale: fall through to a fresh card
+  // instead of sending the old value upstream.
+  const matches = policy && policy.version_id === opted.current_version_id &&
+    policy.methods.includes(method) &&
     pathMatches(policy.path_prefix, path) &&
     (!conn.is_production || policy.allow_production);
 
@@ -163,13 +174,21 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
         AND (expires_at<=now() OR session_id IN (SELECT id FROM agent_sessions WHERE ended_at IS NOT NULL OR seen_at<=now()-interval '60 seconds'))`,
     [conn.id, env],
   );
-  let openReq = await deps.db.one(
+  let openReq: Row | null | undefined = await deps.db.one(
     `SELECT * FROM agent_proxy_requests WHERE connection_id=$1 AND environment_id=$2
       AND secret_name=$3 AND host=$4 AND method=$5 AND path=$6
       AND status IN ('pending','approved_once','denied')
       ORDER BY created_at DESC LIMIT 1`,
     [conn.id, env, name, url.hostname, method, path],
   );
+  if (openReq?.status === "approved_once" && openReq.version_id !== opted.current_version_id) {
+    // Approved for a version that has since rotated: expire it and file a
+    // fresh card below rather than spending the approval on a stale value.
+    await deps.db.exec(
+      "UPDATE agent_proxy_requests SET status='expired',sealed_value=NULL WHERE id=$1 AND status='approved_once'",
+      [openReq.id]);
+    openReq = null;
+  }
   if (openReq?.status === "approved_once" && openReq.sealed_value) {
     const claimed = await deps.db.one(
       "UPDATE agent_proxy_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
@@ -220,7 +239,7 @@ export async function agentProxy(c: Ctx, agent: Row, b: Row) {
                           WHERE p.id=$1 AND m.role IN ('owner','admin')
                          UNION SELECT g.subject_user_id FROM active_access_grants g
                           WHERE g.project_id=$1 AND g.permission='manage'
-                            AND (g.environment_id IS NULL OR g.environment_id=$2))`,
+                            AND (g.environment_id=$2 OR (g.environment_id IS NULL AND NOT COALESCE((SELECT is_production FROM environments WHERE id=$2), false))))`,
         [conn.project_id, env],
       );
       deps.background(
@@ -521,9 +540,14 @@ export async function agentProxyRoutes(c: Ctx, agent: Row, b: Row) {
       " WHERE p.kind='cloud' AND a.state='active' AND a.expires_at>now() AND a.id=$1 AND e.id=$2",
     [agent.id, b.environment]);
   if (!conn) return denied(c);
+  // Deleted secrets drop out; a stale-version policy still routes, so the
+  // placeholder is set and the call files a fresh card instead of leaking.
   const policies = await deps.db.query(
-    `SELECT secret_name,host,methods,path_prefix,source FROM agent_proxy_policies
-      WHERE connection_id=$1 AND environment_id=$2 ORDER BY host,secret_name`,
+    `SELECT pol.secret_name,pol.host,pol.methods,pol.path_prefix,pol.source
+       FROM agent_proxy_policies pol
+       JOIN secrets s ON s.environment_id=pol.environment_id AND s.key_name=pol.secret_name
+        AND s.deleted_at IS NULL
+      WHERE pol.connection_id=$1 AND pol.environment_id=$2 ORDER BY pol.host,pol.secret_name`,
     [conn.id, b.environment]);
   const secrets = await deps.db.query(
     `SELECT key_name FROM secrets WHERE environment_id=$1 AND deleted_at IS NULL

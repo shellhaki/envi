@@ -71,8 +71,11 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     if (access_token && refresh_token) store.set(sessionCookie, createSession(access_token, refresh_token, expires_in), sessionOptions);
     return Response.json(rest, { status: response.status });
   }
-  const responseHeaders = new Headers({ "Content-Type": response.headers.get("content-type") || "application/json" });
-  if (path === "/agents" || path === "/vault/activity" || path.startsWith("/vault/personal/") || path.startsWith("/vault/business/")) responseHeaders.set("Cache-Control", "no-store");
+  // Everything through here is account data; none of it may sit in a cache.
+  const responseHeaders = new Headers({
+    "Content-Type": response.headers.get("content-type") || "application/json",
+    "Cache-Control": "no-store",
+  });
   return new Response(response.body, { status: response.status, headers: responseHeaders });
 }
 export const GET = handle; export const POST = handle; export const PUT = handle; export const PATCH = handle; export const DELETE = handle;

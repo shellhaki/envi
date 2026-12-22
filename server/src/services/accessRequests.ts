@@ -94,7 +94,7 @@ export async function listRequests(deps: Deps, userId: string): Promise<AccessRe
        LEFT JOIN environments e ON e.id = r.environment_id
       WHERE r.status = 'pending'
         AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $1 AND m.role IN ('owner', 'admin'))
-          OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = r.environment_id)))
+          OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1 AND g.permission = 'manage' AND (g.environment_id = r.environment_id OR (g.environment_id IS NULL AND NOT COALESCE((SELECT is_production FROM environments WHERE id = r.environment_id), false)))))
       ORDER BY r.created_at`,
     [userId],
   );
@@ -190,7 +190,7 @@ async function notifyManagers(deps: Deps, requestId: string) {
   const managers = await deps.db.query(
     `SELECT DISTINCT u.email FROM users u
       WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id = m.org_id WHERE p.id = $1 AND m.role IN ('owner', 'admin')
-                     UNION SELECT g.subject_user_id FROM active_access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = NULLIF($2::text, '')::uuid))`,
+                     UNION SELECT g.subject_user_id FROM active_access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id = NULLIF($2::text, '')::uuid OR (g.environment_id IS NULL AND NOT COALESCE((SELECT is_production FROM environments WHERE id = NULLIF($2::text, '')::uuid), false))))`,
     [r!.project_id, r!.environment_id ?? ""],
   );
   const failed = await deps.mailer

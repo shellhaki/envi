@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { oauthStateCookie, oauthStateOptions, stateFromAuthorizeUrl } from "@/lib/github-oauth-state";
 import { parseSafeNext } from "@/lib/safe-next";
 import { upstream } from "@/lib/server-api";
 
@@ -8,8 +10,11 @@ export async function GET(request: Request) {
   const next = parseSafeNext(url.searchParams.get("next")) ?? "";
   const response = await upstream("/auth/github/start", { method: "POST", body: JSON.stringify({ next }) }).catch(() => null);
   const reply = await response?.json().catch(() => ({})) as { url?: string };
-  if (!response?.ok || typeof reply.url !== "string") {
+  const state = typeof reply.url === "string" ? stateFromAuthorizeUrl(reply.url) : null;
+  if (!response?.ok || typeof reply.url !== "string" || !state) {
     return Response.redirect(new URL("/auth?error=github", request.url));
   }
+  // Bind the state to this browser; the callback refuses any other state.
+  (await cookies()).set(oauthStateCookie, state, oauthStateOptions);
   return Response.redirect(reply.url);
 }

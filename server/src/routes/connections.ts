@@ -283,7 +283,7 @@ export async function connections(
                             WHERE p.id=$1 AND m.role IN ('owner','admin')
                            UNION SELECT g.subject_user_id FROM active_access_grants g
                             WHERE g.project_id=$1 AND g.permission='manage'
-                              AND (g.environment_id IS NULL OR g.environment_id=$2))`,
+                              AND (g.environment_id=$2 OR (g.environment_id IS NULL AND NOT COALESCE((SELECT is_production FROM environments WHERE id=$2), false))))`,
           [where!.project_id, env],
         );
         const deps = c.env.deps;

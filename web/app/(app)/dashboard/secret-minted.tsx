@@ -36,13 +36,15 @@ type Props = {
   api: <T>(url: string, init?: RequestInit) => Promise<T>;
 };
 
-const scopeText = (scope: Record<string, unknown>) =>
-  Object.entries(scope)
-    .map(([k, v]) => `${k}: ${Array.isArray(v)
-      ? v.join(", ")
-      : Object.entries(v as Record<string, unknown>)
-          .map(([a, b]) => `${a} ${b}`).join(", ")}`)
-    .join(" · ");
+const scopeText = (scope: Record<string, unknown>): string =>
+  Array.isArray(scope.grants)
+    ? (scope.grants as Record<string, unknown>[]).map(scopeText).join("  |  ")
+    : Object.entries(scope)
+        .map(([k, v]) => `${k}: ${Array.isArray(v)
+          ? v.join(", ")
+          : Object.entries(v as Record<string, unknown>)
+              .map(([a, b]) => `${a} ${b}`).join(", ")}`)
+        .join(" · ");
 
 // SecretMinted is the Secrets-tab home of minted credentials: pending cards,
 // policies, active mints and receipts. Provider config is sealed to the

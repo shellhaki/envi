@@ -230,20 +230,23 @@ async function manageExec(deps: Deps, userId: string, projectId: string, stateme
 // canManage: an org owner or admin, or anyone with a manage grant. A non-empty envId must belong to the project.
 // A manage grant scoped to one environment manages only that environment; project-wide operations
 // (envId "") require a grant with no environment, so an env-scoped manager cannot list, revoke or
-// remove collaborators project-wide, nor invite to another environment.
+// remove collaborators project-wide, nor invite to another environment. A project-wide grant
+// manages every non-production environment but never production (the same rule allow() applies
+// to reading secrets): production needs a grant scoped to that environment, or an owner/admin.
 export async function canManage(db: Queryable, projectId: string, userId: string, envId: string, requirePermanent = false): Promise<boolean> {
   const row = await db
     .one(
       `SELECT EXISTS (
          SELECT 1 FROM projects p
+           LEFT JOIN environments e ON e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id
           WHERE p.id = $1
+            AND (NULLIF($3::text, '') IS NULL OR e.id IS NOT NULL)
             AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
               OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
                 AND (NOT $4::boolean OR g.expires_at IS NULL)
-                AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
-                AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
-            AND (NULLIF($3::text, '') IS NULL
-              OR EXISTS (SELECT 1 FROM environments e WHERE e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id))
+                AND ((NULLIF($3::text, '') IS NULL AND g.environment_id IS NULL)
+                  OR g.environment_id = e.id
+                  OR (g.environment_id IS NULL AND e.id IS NOT NULL AND NOT e.is_production))))
        ) AS ok`,
       [projectId, userId || null, envId, requirePermanent],
     )

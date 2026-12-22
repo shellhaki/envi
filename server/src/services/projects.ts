@@ -300,19 +300,21 @@ export function canWrite(db: Db, userId: string, projectId: string) {
 // canManage: an org owner or admin, or anyone with a manage grant. Same semantics as
 // invitations.canManage: project-wide operations (envId "") require an org owner/admin or a
 // manage grant with no environment; a non-empty envId (which must belong to the project) also
-// allows a manage grant scoped to that environment. Default envId is project-wide so existing
-// callers that omit it get the strict behaviour.
+// allows a manage grant scoped to that environment, and a project-wide grant covers it only
+// when it is not production. Default envId is project-wide so existing callers that omit it
+// get the strict behaviour.
 export function canManage(db: Db, userId: string, projectId: string, envId = "") {
   return exists(db,
     `SELECT EXISTS (
        SELECT 1 FROM projects p
-         WHERE p.id = $1
-           AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
-             OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
-                   AND (g.environment_id IS NULL OR g.environment_id = NULLIF($3::text, '')::uuid)
-                   AND (NULLIF($3::text, '') IS NOT NULL OR g.environment_id IS NULL)))
-           AND (NULLIF($3::text, '') IS NULL
-             OR EXISTS (SELECT 1 FROM environments e WHERE e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id))
+         LEFT JOIN environments e ON e.id = NULLIF($3::text, '')::uuid AND e.project_id = p.id
+        WHERE p.id = $1
+          AND (NULLIF($3::text, '') IS NULL OR e.id IS NOT NULL)
+          AND (EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = p.org_id AND m.user_id = $2 AND m.role IN ('owner', 'admin'))
+            OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $2 AND g.permission = 'manage'
+                  AND ((NULLIF($3::text, '') IS NULL AND g.environment_id IS NULL)
+                    OR g.environment_id = e.id
+                    OR (g.environment_id IS NULL AND e.id IS NOT NULL AND NOT e.is_production))))
      ) AS ok`, [projectId, userId || null, envId || ""]);
 }
 
