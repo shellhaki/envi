@@ -13,7 +13,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
     title: "The homepage now says what Envi is for: agents",
-    summary: "Secrets your agent can use, never see in chat. The landing page leads with agent identity, approvals and receipts.",
+    summary: "Secrets manager for your agents and your team. Secrets your agent can use, never see in chat. The landing page leads with agent identity, approvals and receipts.",
     changes: [
       "New hero and product walkthrough: each agent gets an identity, tasks are approved on a card, and every use leaves a receipt.",
       "The protection section now covers the secret proxy, minted credentials and the egress allowlist. Pricing states 3 free agents on Individual and unlimited agents on Team.",

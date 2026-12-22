@@ -21,8 +21,8 @@ import { CLOUD_URL, DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 const InstallTabs = dynamic(() => import("@/components/landing/install-tabs"));
 
 export const metadata = {
-  title: "Envi: secrets your agent can use, never see in chat",
-  description: "The secrets manager built for agents. Each agent has an identity, asks before it runs, and leaves a receipt. No keys in chat, no .env files passed around.",
+  title: "Envi: secrets manager for your agents and your team",
+  description: "Secrets your agent can use, never see in chat. Each agent has an identity, asks before it runs, and leaves a receipt. No keys in chat, no .env files passed around.",
 };
 
 const APPROVALS: { agent: string; task: string; state: "once" | "always" | "waiting"; pending?: boolean }[] = [
@@ -127,7 +127,7 @@ export default async function Home() {
         <div className="lp-hero-text">
           <a className="source-link" href={GITHUB}><span aria-hidden="true" />Open source on GitHub<ArrowRight /></a>
           <HeroHeadline />
-          <p className="lp-lede">Envi is the secrets manager built for agents. Each agent gets its own identity, asks before it runs, and leaves a receipt. No keys in chat. No .env files passed around.</p>
+          <p className="lp-lede">Secrets your agent can use. Never see in chat. Each agent gets its own identity, asks before it runs, and leaves a receipt.</p>
           <div className="lp-hero-actions">
             <a className="button accent large" href={CLOUD_URL}><Cloud />Start with 3 free agents</a>
             <a className="button secondary large" href="#install"><Terminal />Self-host for free</a>
