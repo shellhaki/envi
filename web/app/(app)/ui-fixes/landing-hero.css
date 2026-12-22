@@ -162,7 +162,7 @@
   grid-area: topbar; display: flex; align-items: center; gap: 10px; padding: 0 14px;
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.dp-window .dp-logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; }
+.dp-window .dp-logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 6px; }
 .dp-window .dp-logo img { border-radius: 5px; }
 .dp-window .dp-org-avatar {
   width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 5px;
@@ -271,8 +271,15 @@
   .site-page .home-hero .dp-window { width: 94%; }
   .dp-strands { height: 230px; }
   .dp-window .dp-crumb { display: none; }
-  .site-page .home-hero .dp-window .dp-main { padding: 16px 12px; }
-  .dp-window .dp-ptabs span { padding: 8px 9px; font-size: 12.5px; }
+  /* Narrower rail and tabs so all six project tabs fit the phone window
+     instead of scrolling off its right edge. */
+  .site-page .home-hero .dp-stage .dp-window { grid-template-columns: 40px minmax(0, 1fr); }
+  .dp-window .dp-rail { width: 40px; }
+  .dp-window .dp-rail-item { margin: 0 4px; padding: 0 5px; }
+  .dp-window .dp-rail-account { padding: 8px 6px; }
+  .site-page .home-hero .dp-window .dp-main { padding: 16px 10px; }
+  .dp-window .dp-ptabs { gap: 0; }
+  .dp-window .dp-ptabs span { padding: 8px 3px; font-size: 11px; }
   .dp-window .dp-toolbar { grid-template-columns: 1fr; }
   .dp-window .dp-select { display: none; }
   .dp-window .dp-actions .icon-button, .dp-window .cell-actions { display: none; }

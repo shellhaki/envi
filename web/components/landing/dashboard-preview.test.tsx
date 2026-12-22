@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import DashboardPreview from "./dashboard-preview";
 
@@ -26,6 +27,16 @@ test("the preview mirrors the current dashboard shell", () => {
   expect([...tabs.matchAll(/>(Secrets|Access|Audit log|Insights|Settings|Agents)</g)].map((m) => m[1]))
     .toEqual(["Secrets", "Access", "Audit log", "Insights", "Settings", "Agents"]);
   expect(preview).toContain('class="active">Secrets<');
+});
+
+test("the wide hero keeps the rail column so main is not clipped under it", () => {
+  // home-story.css loads after landing-hero.css; its wide-screen preview rule
+  // once collapsed the window to one column (the old preview hid its sidebar
+  // there), sliding the project page under the absolute rail.
+  const css = readFileSync(new URL("../../app/(app)/home-story.css", import.meta.url), "utf8");
+  const wide = css.slice(css.indexOf("@media (min-width: 1080px)"));
+  expect(wide).toContain("grid-template-columns: 48px minmax(0, 1fr)");
+  expect(wide).not.toMatch(/\.dp-window \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
 });
 
 test("the hero has a static dotted fallback before motion starts", () => {

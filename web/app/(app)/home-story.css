@@ -299,10 +299,27 @@
   .site-page .home-hero .dp-window {
     height: auto;
     width: 100%;
-    grid-template-columns: minmax(0, 1fr);
+    /* Keep the rail column: collapsing to one column (the old preview hid
+       its sidebar here) slides the project page under the absolute rail. */
+    grid-template-columns: 48px minmax(0, 1fr);
     outline: 4px solid color-mix(in srgb, var(--text) 5%, transparent);
   }
-  .home-hero .dp-window .dp-side { display: none; }
   .home-hero .dp-window .data-table .trow:nth-of-type(n + 6) { display: none; }
-  .home-hero .dp-window .dp-main { padding: 20px; }
+  .site-page .home-hero .dp-window .dp-main { padding: 20px; }
+  /* The window is only as wide as the hero's right column here, so the
+     topbar search gives up its wide-layout minimum instead of squeezing
+     the logo and breadcrumb out. */
+  .home-hero .dp-window .dp-top-search { min-width: 140px; }
+}
+/* Until the window is wide enough for the full tab row at desktop padding,
+   tighten the tabs so all six stay readable instead of scrolling off. */
+@media (min-width: 1080px) and (max-width: 1500px) {
+  .home-hero .dp-window .dp-ptabs span { padding: 10px; }
+}
+/* Just above the two-column breakpoint the window is ~490-580px: drop the
+   Feedback link and tighten the tabs further. */
+@media (min-width: 1080px) and (max-width: 1240px) {
+  .home-hero .dp-window .dp-top-link { display: none; }
+  .home-hero .dp-window .dp-top-search { min-width: 120px; }
+  .home-hero .dp-window .dp-ptabs span { padding: 10px 8px; font-size: 12.5px; }
 }
