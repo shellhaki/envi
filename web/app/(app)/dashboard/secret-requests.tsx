@@ -16,6 +16,25 @@ type Request = {
   filled: boolean;
   authorized: boolean;
 };
+type TaskCard = {
+  id: string;
+  agent: string;
+  task_name: string;
+  command: string;
+  fingerprint: string;
+  secret_names: string[];
+  changed_files?: string[];
+  reason?: string;
+  environment?: string;
+  is_production?: boolean;
+  project?: string;
+};
+const reasonText: Record<string, string> = {
+  new: "This task has not been approved before.",
+  changed: "The code this command runs changed since it was approved.",
+  new_secret: "It asks for a secret it was not approved for before.",
+  production: "Production tasks ask every run. Secrets are exposed to the code as it changes while it runs.",
+};
 type Props = {
   env: string;
   revision: number;
@@ -26,6 +45,8 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const ask = useConfirmation();
   const notify = useNotify();
   const [rows, setRows] = useState<Request[]>([]);
+  const [cards, setCards] = useState<TaskCard[]>([]);
+  const [allowed, setAllowed] = useState<TaskCard[]>([]);
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   const [guide, setGuide] = useState("");
@@ -34,6 +55,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
   const [entered, setEntered] = useState<string[]>([]);
   const fields = useRef(new Map<string, HTMLInputElement>());
   const url = "/environments/" + env + "/placeholders";
+  const cardsUrl = "/environments/" + env + "/task-approvals";
   useEffect(() => {
     if (busy) return;
     let active = true;
@@ -41,6 +63,14 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
     const refresh = () => {
       if (document.hidden || pending) return;
       pending = true;
+      api<{ pending: TaskCard[]; allowed: TaskCard[] }>(cardsUrl)
+        .then((data) => {
+          if (active) {
+            setCards(list(data.pending));
+            setAllowed(list(data.allowed));
+          }
+        })
+        .catch(() => {});
       api<Request[]>(url)
         .then((data) => {
           if (active) {
@@ -67,7 +97,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [api, url, revision, busy, attempt]);
+  }, [api, url, cardsUrl, revision, busy, attempt]);
 
   const checked = rows.filter((r) => selected.includes(r.id));
   const drafts = (checked.length ? checked : rows).filter((r) => !r.filled && entered.includes(r.id));
@@ -138,9 +168,36 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
       setBusy("");
     }
   }
+  async function decide(card: TaskCard, decision: "once" | "always" | "deny" | "revoke") {
+    if (busy) return;
+    if (decision === "deny" && !await ask({
+      title: `Deny ${card.agent} running "${card.command}"?`,
+      description: "This exact code will be refused without asking again. Changed code asks as a new request.",
+      action: "Deny task", tone: "danger",
+    })) return;
+    if (decision === "revoke" && !await ask({
+      title: `Revoke "${card.command}"?`,
+      description: `${card.agent} will need a fresh approval before this task receives secrets again.`,
+      action: "Revoke approval", tone: "danger",
+    })) return;
+    setBusy(card.id);
+    try {
+      await api(cardsUrl, { method: "POST", body: JSON.stringify({ id: card.id, decision }) });
+      setCards((old) => old.filter((c) => c.id !== card.id));
+      if (decision === "revoke") setAllowed((old) => old.filter((c) => c.id !== card.id));
+      notify(decision === "once" ? "Allowed once" : decision === "always"
+        ? "Always allowed for this exact code" : decision === "deny" ? "Task denied" : "Approval revoked");
+      retry((n) => n + 1);
+    } catch (e) {
+      notify((e as Error).message || "Request failed", "error");
+    } finally {
+      setBusy("");
+    }
+  }
+
   const required = rows.filter((r) => !r.optional);
   const waiting = required.filter((r) => !r.filled || (r.runtime && !r.authorized));
-  if (!rows.length && !error) return null;
+  if (!rows.length && !cards.length && !allowed.length && !error) return null;
   return (
     <section className={styles.requests}>
       <header>
@@ -153,6 +210,54 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           </>
         ) : <span>All optional</span>}
       </header>
+      {cards.map((card) => (
+        <article key={card.id} className={styles.taskCard} aria-label={`Approval request from ${card.agent}`}>
+          <div className={styles.taskHead}>
+            <strong>Allow {card.agent} to run <code>{card.command}</code>?</strong>
+            {card.is_production && <span className="badge prod">Production</span>}
+          </div>
+          <p>
+            {card.project && <>{card.project} · {card.environment} · </>}
+            Secrets: {card.secret_names.join(", ")}
+          </p>
+          <p className={styles.taskReason}>{reasonText[card.reason ?? "new"]}</p>
+          {!!card.changed_files?.length && (
+            <p className={styles.changedFiles}>
+              Changed: {card.changed_files.slice(0, 8).join(", ")}
+              {card.changed_files.length > 8 && ` and ${card.changed_files.length - 8} more`}
+            </p>
+          )}
+          <div className={styles.taskActions}>
+            <button type="button" className="button accent" disabled={!!busy}
+              onClick={() => decide(card, "once")}>
+              {busy === card.id ? "Working…" : "Allow once"}
+            </button>
+            <button type="button" className="button secondary" disabled={!!busy}
+              onClick={() => decide(card, "always")}>
+              Always allow this
+            </button>
+            <button type="button" className="button ghost danger-text" disabled={!!busy}
+              onClick={() => decide(card, "deny")}>
+              Deny
+            </button>
+          </div>
+        </article>
+      ))}
+      {allowed.length > 0 && (
+        <div className={styles.allowedList}>
+          <span>Approved tasks</span>
+          {allowed.map((card) => (
+            <div key={card.id} className={styles.allowedRow}>
+              <code>{card.command}</code>
+              <span>{card.agent} · {card.secret_names.join(", ")}</span>
+              <button type="button" className="button ghost danger-text" disabled={!!busy}
+                onClick={() => decide(card, "revoke")}>
+                Revoke
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {rows.length > 1 && (
         <div className={styles.toolbar}>
           <label>
@@ -185,7 +290,55 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           }}
         >
           <div className={styles.identity}>
-            {rows.length > 1 && (
+            {cards.map((card) => (
+        <article key={card.id} className={styles.taskCard} aria-label={`Approval request from ${card.agent}`}>
+          <div className={styles.taskHead}>
+            <strong>Allow {card.agent} to run <code>{card.command}</code>?</strong>
+            {card.is_production && <span className="badge prod">Production</span>}
+          </div>
+          <p>
+            {card.project && <>{card.project} · {card.environment} · </>}
+            Secrets: {card.secret_names.join(", ")}
+          </p>
+          <p className={styles.taskReason}>{reasonText[card.reason ?? "new"]}</p>
+          {!!card.changed_files?.length && (
+            <p className={styles.changedFiles}>
+              Changed: {card.changed_files.slice(0, 8).join(", ")}
+              {card.changed_files.length > 8 && ` and ${card.changed_files.length - 8} more`}
+            </p>
+          )}
+          <div className={styles.taskActions}>
+            <button type="button" className="button accent" disabled={!!busy}
+              onClick={() => decide(card, "once")}>
+              {busy === card.id ? "Working…" : "Allow once"}
+            </button>
+            <button type="button" className="button secondary" disabled={!!busy}
+              onClick={() => decide(card, "always")}>
+              Always allow this
+            </button>
+            <button type="button" className="button ghost danger-text" disabled={!!busy}
+              onClick={() => decide(card, "deny")}>
+              Deny
+            </button>
+          </div>
+        </article>
+      ))}
+      {allowed.length > 0 && (
+        <div className={styles.allowedList}>
+          <span>Approved tasks</span>
+          {allowed.map((card) => (
+            <div key={card.id} className={styles.allowedRow}>
+              <code>{card.command}</code>
+              <span>{card.agent} · {card.secret_names.join(", ")}</span>
+              <button type="button" className="button ghost danger-text" disabled={!!busy}
+                onClick={() => decide(card, "revoke")}>
+                Revoke
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {rows.length > 1 && (
               <input type="checkbox" aria-label={`Select ${r.key_name} from ${r.agent}`}
                 checked={selected.includes(r.id)} disabled={!!busy}
                 onChange={() => setSelected((ids) => ids.includes(r.id)

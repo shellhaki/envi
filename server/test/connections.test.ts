@@ -3,6 +3,16 @@ import { call, newProject, newUser, testDeps } from "./helpers";
 import { newKeyPair, open } from "../src/envelope";
 import { secretBound } from "../src/services/keys";
 
+
+// approveTask answers the pending card a runtime attempt filed, always-allow.
+async function approveTask(deps: any, token: string, env: string) {
+  const route = "/environments/" + env + "/task-approvals";
+  const list = (await call(deps, route, { token })).json;
+  for (const request of list.pending)
+    await call(deps, route, { token, method: "POST", body: { id: request.id, decision: "always" } });
+}
+const taskBody = { name: "dev", argv: ["npm", "run", "dev"], fingerprint: "a".repeat(64), changed_files: [] };
+
 test("project setup leaves values missing until a human fills them and binds task access to a session", async () => {
   const deps = await testDeps(),
     owner = await newUser(deps),
@@ -41,6 +51,7 @@ test("project setup leaves values missing until a human fills them and binds tas
   const input = {
     environment,
     recipient,
+    task: taskBody,
     keys: [{ name: "MAIL_KEY", description: "Send confirmation mail" }],
   };
   const route = "/environments/" + environment + "/placeholders";
@@ -73,6 +84,8 @@ test("project setup leaves values missing until a human fills them and binds tas
       .status,
   ).toBe(409);
   expect((await tool("readiness", input)).json.ready).toBe(true);
+  expect((await tool("runtime", input)).status).toBe(403); // task card first
+  await approveTask(deps, owner.token, environment);
   const out = await tool("runtime", input);
   expect(out.text).not.toContain("fixture-marker");
   expect(
@@ -157,7 +170,7 @@ test("optional requests stay visible without blocking approved tasks", async () 
   const recipient = Buffer.from(newKeyPair().publicKey).toString("base64");
   const tool = (action: string, keys?: object[]) =>
     call(deps, "/agent/" + action, { token: key, method: "POST",
-      body: { environment: env.ID, recipient, keys } });
+      body: { environment: env.ID, recipient, keys, task: taskBody } });
   const route = "/environments/" + env.ID + "/placeholders";
   const optional = { name: "ANALYTICS_KEY", optional: true };
   const guide = { description: "Tracks signups", how_to_get: "Ask the workspace owner" };
@@ -182,6 +195,8 @@ test("optional requests stay visible without blocking approved tasks", async () 
   expect((await call(deps, "/me", { token: owner.token })).json.AutoApproveAgentTasks).toBe(true);
   expect((await save({ id: rows[0].id, value: "mail", runtime: "default" })).status).toBe(200);
   expect((await tool("readiness")).json.ready).toBe(true);
+  expect((await tool("runtime")).status).toBe(403); // task card first
+  await approveTask(deps, owner.token, env.ID);
   expect((await tool("runtime")).json.boxes).toHaveLength(1);
   expect((await preference(false)).status).toBe(204);
   expect((await save({ id: rows[1].id, value: "analytics", runtime: "default" })).status).toBe(200);
@@ -191,6 +206,8 @@ test("optional requests stay visible without blocking approved tasks", async () 
   expect((await tool("runtime")).status).toBe(403);
   await tool("placeholders", [optional]);
   expect((await save({ id: rows[1].id, existing: true, runtime: true })).status).toBe(200);
+  expect((await tool("runtime")).status).toBe(403); // new secret on the task
+  await approveTask(deps, owner.token, env.ID);
   expect((await tool("runtime")).json.boxes).toHaveLength(2);
 });
 

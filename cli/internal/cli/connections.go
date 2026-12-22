@@ -11,8 +11,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -107,7 +109,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	})
 	var mu sync.Mutex
 	running := map[[2]string]*taskState{}
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "List local tasks or preview a task for an environment. Use start, status or stop for execution. Preview reveals variable names only and never runs the task."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "List local tasks or preview a task for an environment. Use start, status or stop for execution. Start fingerprints the command and working tree; a person may need to approve that exact code in Dashboard → Secrets, and start waits for their decision. Preview reveals variable names only and never runs the task."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
 		if in.Action == "list" || in.Action == "preview" {
 			state, err := readiness(ctx, "readiness", in.Environment, nil)
 			if err != nil {
@@ -173,9 +175,76 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		if in.Action != "start" || len(argv) == 0 || current != nil && current.Status == "running" {
 			return nil, nil, errors.New("choose an available idle task")
 		}
-		data, err := client.call(ctx, "runtime", map[string]string{"environment": in.Environment, "recipient": recipient})
+		// The wrapper fingerprints what the task will run before asking for
+		// secrets. If a person must approve this exact code, wait for their
+		// decision in Secrets instead of failing.
+		cwd, err := os.Getwd()
 		if err != nil {
 			return nil, nil, err
+		}
+		fingerprint, changed, err := taskFingerprint(cwd, argv)
+		if err != nil {
+			return nil, nil, err
+		}
+		wait := 5 * time.Minute
+		if raw := os.Getenv("ENVI_TASK_APPROVAL_TIMEOUT_SECONDS"); raw != "" {
+			if seconds, err := strconv.Atoi(raw); err == nil && seconds >= 0 && seconds <= 3600 {
+				wait = time.Duration(seconds) * time.Second
+			}
+		}
+		deadline := time.Now().Add(wait)
+		var data []byte
+		for {
+			status, body, err := client.callRaw(ctx, "runtime", map[string]any{
+				"environment": in.Environment, "recipient": recipient,
+				"task": map[string]any{
+					"name": in.Task, "argv": argv,
+					"fingerprint": fingerprint, "changed_files": changed,
+				},
+			})
+			if err != nil {
+				return nil, nil, err
+			}
+			if status == 200 {
+				data = body
+				break
+			}
+			var refusal struct {
+				Message  string `json:"message"`
+				Approval struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				} `json:"approval"`
+			}
+			_ = json.Unmarshal(body, &refusal)
+			if refusal.Approval.Status == "denied" {
+				return nil, nil, errors.New("A person denied this exact task in Secrets. Do not retry it unchanged")
+			}
+			if refusal.Approval.Status != "pending" {
+				if refusal.Message != "" {
+					return nil, nil, errors.New(refusal.Message)
+				}
+				return nil, nil, errors.New("Task access is unavailable. Check project task permissions and required approvals with envi_readiness")
+			}
+			if time.Now().After(deadline) {
+				return nil, nil, errors.New("Still waiting for a person to approve this task in Dashboard → Secrets. Ask them to answer the card, then start it again")
+			}
+			select {
+			case <-ctx.Done():
+				return nil, nil, ctx.Err()
+			case <-time.After(3 * time.Second):
+			}
+			// The code may have changed while waiting; approval binds to the
+			// fingerprint that was approved, so recompute before each retry.
+			fingerprint, changed, err = taskFingerprint(cwd, argv)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		// Approval bound to the fingerprint above; if the tree moved after it
+		// was granted, do not run different code on that approval.
+		if again, _, err := taskFingerprint(cwd, argv); err != nil || again != fingerprint {
+			return nil, nil, errors.New("The code changed after approval. Start the task again so the new code can be approved")
 		}
 		var result struct{ Boxes []struct{ Name, Box string } }
 		if json.Unmarshal(data, &result) != nil || result.Boxes == nil {
