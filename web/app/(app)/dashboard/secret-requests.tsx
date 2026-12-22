@@ -71,7 +71,7 @@ export default function SecretRequests({ env, revision, api, reload }: Props) {
           if (active) {
             setCards(list(data.pending));
             setAllowed(list(data.allowed));
-            setReceipts(list(data.egress_receipts));
+            setReceipts(list(data.egress_receipts ?? []));
           }
         })
         .catch(() => {});
