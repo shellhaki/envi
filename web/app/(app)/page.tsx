@@ -104,14 +104,14 @@ export default async function Home() {
             <a href="#secrets"><Layers />Product</a>
             <a href="#pricing"><CreditCard />Pricing</a>
             <a href={DOCS}><BookOpen />Docs</a>
-            <Link href="/download"><Monitor />Desktop</Link>
-            <Link href="/blog"><FileText />Blog</Link>
-            <Link href="/changelog"><History />Changelog</Link>
+            <Link prefetch={false} href="/download"><Monitor />Desktop</Link>
+            <Link prefetch={false} href="/blog"><FileText />Blog</Link>
+            <Link prefetch={false} href="/changelog"><History />Changelog</Link>
             <a href={CLOUD_URL}><Cloud />Envi Cloud</a>
           </nav>
         </MobileSidebar>
         <Brand />
-        <nav aria-label="Primary"><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link href="/download">Desktop</Link><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link></nav>
+        <nav aria-label="Primary"><a href="#install">Self-host</a><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Desktop</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
         <div className="header-actions">
           <a className="icon-button repo-button" href={GITHUB} aria-label="Envi on GitHub"><GitHubMark /></a>
           <ThemeToggle />
@@ -268,8 +268,8 @@ export default async function Home() {
 
         <footer className="home-end" data-reveal>
           <Brand />
-          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link href="/download">Desktop</Link><a href="#install">Self-host</a></nav>
-          <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link href="/blog">Blog</Link><Link href="/changelog">Changelog</Link><Link href="/support">Support</Link></nav>
+          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Desktop</Link><a href="#install">Self-host</a></nav>
+          <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link><Link prefetch={false} href="/support">Support</Link></nav>
           <a className="story-link" href={GITHUB}>GitHub <ArrowUpRight /></a>
         </footer>
       </ScrollStory>
