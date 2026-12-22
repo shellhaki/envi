@@ -1,0 +1,24 @@
+# Staging experiment (branch experiment/dashboard-supabase-ui): isolated from production.
+# Same Next.js/OpenNext app as wrangler.toml, but a separate Worker, route and API.
+# Backend is a self-hosted Envi instance on the boxd machine (password sign-in, no billing/OAuth).
+# Deploy: opennextjs-cloudflare build && wrangler deploy --config wrangler.staging.toml
+# The one secret, ENVI_SESSION_SECRET, is set on this Worker only with:
+#   wrangler secret put ENVI_SESSION_SECRET --config wrangler.staging.toml
+name = "envi-web-staging"
+main = ".open-next/worker.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+routes = [
+  { pattern = "staging.envisecrets.com", custom_domain = true },
+]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[observability]
+enabled = true
+
+[vars]
+ENVI_API_URL = "https://envi-staging-api.nikka.boxd.sh"
+ENVI_ENVIRONMENT = "staging"

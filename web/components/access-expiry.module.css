@@ -4,8 +4,9 @@
   min-width: 0;
 }
 
-.switch {
-  display: flex;
+label.switch:has(> input[role="switch"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -29,12 +30,14 @@
   line-height: 1.45;
 }
 
-.switch input[type="checkbox"] {
+label.switch input[type="checkbox"][role="switch"] {
   appearance: none;
   position: relative;
   flex: 0 0 36px;
   width: 36px;
+  box-sizing: border-box;
   min-height: 20px;
+  max-height: 20px;
   height: 20px;
   margin: 0;
   padding: 0;
@@ -55,7 +58,7 @@
   background: var(--muted);
 }
 
-.switch input:checked {
+label.switch input[type="checkbox"][role="switch"]:checked {
   background: var(--accent);
   border-color: var(--accent);
 }

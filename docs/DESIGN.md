@@ -219,3 +219,7 @@ The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a ce
 section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
 and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
 the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.
+
+## Account and agent controls
+
+Settings uses a horizontal, keyboard-navigable tab strip with one visible panel. Keep the selected section in the URL fragment. On narrow screens only the tab strip scrolls horizontally. Account menus align to the right edge of topbar triggers and open above rail triggers. Text field sizing excludes switches. Distinguish recent MCP check-ins, CLI-reported task outcomes and queued deployment decisions.

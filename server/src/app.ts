@@ -154,6 +154,7 @@ app.post("/vault/portals/:id/logins/:login/confirm", vaultLogins.confirm);
 // Projects and environments
 app.post("/projects", signedIn, projects.createProject);
 app.get("/projects", signedIn, projects.listProjects);
+app.patch("/projects/:id", signedIn, projects.updateProject);
 app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);

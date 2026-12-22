@@ -669,13 +669,13 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .settings-content .toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .settings-content .toggle input { width: auto; }
 .auth-form label, .dialog label, .settings-content label { display: grid; gap: 7px; font-size: 12px; font-weight: 500; color: var(--text-2); }
-.auth-form input, .dialog input, .dialog select, .dialog textarea, .settings-content input, .context-bar select, .panel-search input {
+.auth-form input, .dialog input:where(:not([role=switch])), .dialog select, .dialog textarea, .settings-content input, .context-bar select, .panel-search input {
   height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r);
   background: var(--surface); color: var(--text); font-size: 13px;
   transition: border-color .15s ease;
 }
 .dialog textarea { height: auto; min-height: 120px; padding: 10px 12px; resize: vertical; font-family: var(--font-inter), system-ui, sans-serif; font-size: 12px; letter-spacing: 0; line-height: 1.55; }
-.auth-form input:focus, .dialog input:focus, .dialog select:focus, .dialog textarea:focus, .settings-content input:focus, .context-bar select:focus, .panel-search input:focus {
+.auth-form input:focus, .dialog input:where(:not([role=switch])):focus, .dialog select:focus, .dialog textarea:focus, .settings-content input:focus, .context-bar select:focus, .panel-search input:focus {
   outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-weak);
 }
 /* The key of a secret being edited: shown for context, not up for changing —
@@ -1145,10 +1145,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
    ========================================================================== */
 .settings-page > header { height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .settings-page > header > div { display: flex; align-items: center; gap: 10px; }
-.settings-page > main { max-width: 1040px; margin: 48px auto 96px; padding: 0 24px; display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 48px; }
-.settings-page aside { position: sticky; top: 24px; display: grid; align-content: start; gap: 2px; }
-.settings-page aside a { padding: 8px 10px; border-radius: var(--r-sm); color: var(--muted); font-size: 13px; transition: background .12s ease, color .12s ease; }
-.settings-page aside a:hover { background: var(--surface-2); color: var(--text); }
+.settings-page > main { max-width: 1040px; margin: 48px auto 96px; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); }
 .settings-content { display: grid; gap: 20px; min-width: 0; }
 .settings-title h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; letter-spacing: var(--tracking-tighter); }
 .settings-title p { margin: 0; color: var(--muted); }
@@ -1192,13 +1189,6 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
    Responsive
    ========================================================================== */
 @media (max-width: 900px) {
-  /* iOS Safari zooms the viewport whenever a focused form control has a
-     font-size below 16px — which then leaves the page scrolled sideways and
-     looking broken. 16px on the controls is the actual fix; clamping
-     user-scalable in the viewport meta would "work" by disabling pinch-zoom
-     entirely, which is an accessibility regression, not a fix. */
-  .auth-form input, .dialog input, .dialog select, .dialog textarea,
-  .settings-content input, .context-bar select, .panel-search input,
   .select-trigger, .select-option { font-size: 16px; }
 
   .site-header nav, .welcome { display: none; }
@@ -1294,11 +1284,9 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   .auth-box h1 { font-size: 28px; }
   .settings-page > header { padding: 0 16px; }
   .settings-page > main { grid-template-columns: 1fr; margin-top: 24px; gap: 20px; padding: 0 16px; }
-  .settings-page aside { position: static; display: flex; overflow: auto; scrollbar-width: none; }
   .settings-row { grid-template-columns: 32px minmax(0, 1fr); padding: 14px 16px; }
   .settings-row-action { grid-column: 2; justify-content: flex-start; }
   .settings-card-head, .settings-card-body { padding-left: 16px; padding-right: 16px; }
-  .settings-page aside::-webkit-scrollbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }

@@ -12,6 +12,36 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Review agent work by project",
+    summary: "See active sessions, review requests in one inbox and queue Vercel redeploys with approval.",
+    changes: [
+      "Review scoped requests, enable browser alerts and end a session or suspend the entire agent.",
+      "Copy the setup prompt after saving the key. MCP revision 6 adds capability requests and workflow discovery for GitHub, AWS, HTTP and Vercel.",
+      "Switch between horizontal Settings tabs. The account menu stays on screen and expiry switches keep their shape in dialogs.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Dashboard navigation refinements",
+    summary: "Switch projects from the header, keep the current tab and reach project sections on mobile.",
+    changes: [
+      "Open Integrations directly from the rail and find account actions even with the rail collapsed.",
+      "Completed agent requests, policies and encrypted file setup now expand on demand.",
+      "Use the keyboard to create environments from the picker.",
+      "Mobile forms keep field text readable on focus and wrap controls on narrow screens.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Dashboard navigation stops repeating itself",
+    summary: "Each destination now lives in one place: the icon rail switches product areas, the sidebar holds your projects and administration.",
+    changes: [
+      "The sidebar no longer repeats Overview, Secrets, Access, Audit log, Insights, Agents and Integrations next to the icon rail, and New project appears once instead of twice.",
+      "Agents gets its own bot icon, distinct from Users, and the operator Instance link sits under Administration without its own heading. On mobile the drawer still lists every destination, grouped as Workspace, Project and Administration.",
+    ],
+  },
+  {
+    date: "2026-12-22",
     title: "Secret proxy is now the default",
     summary: "Known API keys are proxied automatically. Agent code needs no changes and never sees the value.",
     changes: [

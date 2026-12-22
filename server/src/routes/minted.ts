@@ -131,7 +131,7 @@ export async function agentMint(c: Ctx, agent: Row, b: Row) {
   await deps.db.exec(
     `UPDATE agent_mint_requests SET status='expired'
       WHERE connection_id=$1 AND environment_id=$2 AND status IN ('pending','approved_once')
-        AND expires_at<=now()`,
+        AND (expires_at<=now() OR session_id IN (SELECT id FROM agent_sessions WHERE ended_at IS NOT NULL OR seen_at<=now()-interval '60 seconds'))`,
     [conn.id, env],
   );
   let openReq = await deps.db.one(
@@ -143,8 +143,8 @@ export async function agentMint(c: Ctx, agent: Row, b: Row) {
   );
   if (openReq?.status === "approved_once") {
     const claimed = await deps.db.one(
-      "UPDATE agent_mint_requests SET status='consumed' WHERE id=$1 AND status='approved_once' RETURNING id",
-      [openReq.id],
+      "UPDATE agent_mint_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
+      [openReq.id,c.req.header("X-Envi-Session") ?? null],
     );
     if (!claimed)
       return fail(c, 403, "mint_approval_required", "That approval was already used. Ask again.");
@@ -169,12 +169,12 @@ export async function agentMint(c: Ctx, agent: Row, b: Row) {
     if (recent!.n >= 20)
       return fail(c, 429, "limited", "Too many mint approval requests recently. Answer the pending cards in Secrets first.");
     openReq = await deps.db.one(
-      `INSERT INTO agent_mint_requests(policy_id,connection_id,environment_id,provider,name,scope,scope_hash,ttl_seconds,reason)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      `INSERT INTO agent_mint_requests(policy_id,connection_id,environment_id,provider,name,scope,scope_hash,ttl_seconds,reason,session_id)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        ON CONFLICT (connection_id,environment_id,provider,name,scope_hash)
          WHERE status IN ('pending','approved_once','denied') DO NOTHING
        RETURNING *`,
-      [policy.id, conn.id, env, provider, name, JSON.stringify(sc), hash, ttl, reason],
+      [policy.id, conn.id, env, provider, name, JSON.stringify(sc), hash, ttl, reason, c.req.header("X-Envi-Session") ?? null],
     );
     if (openReq) {
       const managers = await deps.db.query(
@@ -220,7 +220,7 @@ export async function listMinted(c: Ctx) {
          JOIN environments e ON e.id=pol.environment_id
         WHERE pol.environment_id=$1 ORDER BY pol.provider,pol.name`, [env]),
     deps.db.query(
-      `SELECT r.id,a.name agent,r.provider,r.name,r.scope,r.ttl_seconds,r.reason,
+      `SELECT r.id,a.id agent_id,a.name agent,r.provider,r.name,r.scope,r.ttl_seconds,r.reason,
               r.created_at,r.expires_at,e.name environment,e.is_production,p.name project
          FROM agent_mint_requests r
          JOIN agent_connections ac ON ac.id=r.connection_id
@@ -228,6 +228,9 @@ export async function listMinted(c: Ctx) {
          JOIN environments e ON e.id=r.environment_id
          JOIN projects p ON p.id=e.project_id AND p.org_id=a.org_id
         WHERE r.environment_id=$1 AND r.status='pending' AND r.expires_at>now()
+          AND ac.project_id=e.project_id AND (NOT e.is_production OR ac.production)
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id
+            AND s.agent_id=a.id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
           AND a.state='active' AND a.expires_at>now()
         ORDER BY r.created_at`, [env]),
     deps.db.query(
@@ -237,7 +240,7 @@ export async function listMinted(c: Ctx) {
          JOIN agents a ON a.id=ac.agent_id
         WHERE m.environment_id=$1 ORDER BY m.created_at DESC LIMIT 50`, [env]),
     deps.db.query(
-      `SELECT r.id,a.name agent,r.provider,r.name,r.scope,r.outcome,r.created_at
+      `SELECT r.id,a.id agent_id,a.name agent,r.provider,r.name,r.scope,r.outcome,r.created_at
          FROM agent_mint_receipts r
          JOIN agent_connections ac ON ac.id=r.connection_id
          JOIN agents a ON a.id=ac.agent_id
@@ -297,8 +300,12 @@ export async function manageMinted(c: Ctx) {
   }
   if (["once", "always", "deny"].includes(b.decision) && id(b.id)) {
     const r = await deps.db.one(
-      `SELECT * FROM agent_mint_requests
-        WHERE id=$1 AND environment_id=$2 AND status='pending' AND expires_at>now()`,
+      `SELECT r.* FROM agent_mint_requests r JOIN agent_connections ac ON ac.id=r.connection_id
+        WHERE r.id=$1 AND r.environment_id=$2 AND r.status='pending' AND r.expires_at>now()
+          AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id AND s.agent_id=ac.agent_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
+          AND EXISTS (SELECT 1 FROM agents a JOIN environments e ON e.id=r.environment_id
+            WHERE a.id=ac.agent_id AND a.state='active' AND a.expires_at>now()
+            AND e.project_id=ac.project_id AND (NOT e.is_production OR ac.production))`,
       [b.id, env],
     );
     if (!r) return fail(c, 409, "changed", "This request was already answered or expired. Refresh Secrets.");
@@ -312,7 +319,7 @@ export async function manageMinted(c: Ctx) {
     if (b.decision === "once") {
       const done = await deps.db.one(
         `UPDATE agent_mint_requests SET status='approved_once',decided_by=$2,decided_at=now()
-          WHERE id=$1 AND status='pending' RETURNING id`,
+          WHERE id=$1 AND status='pending' AND expires_at>now() RETURNING id`,
         [r.id, user],
       );
       if (!done) return fail(c, 409, "changed", "This request was already answered. Refresh Secrets.");
@@ -325,7 +332,10 @@ export async function manageMinted(c: Ctx) {
     if (!policy) return denied(c);
     const envRow = await deps.db.one(
       "SELECT is_production FROM environments WHERE id=$1", [env]);
-    await deps.db.transaction(async (tx) => {
+    return deps.db.transaction(async (tx) => {
+      const claimed = await tx.one("SELECT id FROM agent_mint_requests WHERE id=$1 AND status='pending' AND expires_at>now() FOR UPDATE", [r.id]);
+      if (!claimed) return fail(c,409,"changed","Request expired or already answered.");
+
       await tx.exec(
         `UPDATE agent_mint_policies SET scope=$2,
            allow_production=allow_production OR $3,updated_at=now() WHERE id=$1`,
@@ -336,8 +346,8 @@ export async function manageMinted(c: Ctx) {
         "UPDATE agent_mint_requests SET status='approved_always',decided_by=$2,decided_at=now() WHERE id=$1",
         [r.id, user],
       );
+      return c.json({ ok: true });
     });
-    return c.json({ ok: true });
   }
 
   // Direct policy creation from the Secrets tab form.

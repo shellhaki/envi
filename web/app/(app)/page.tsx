@@ -21,6 +21,9 @@ import { CLOUD_URL, DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 // no-JS content are unchanged -- only its chunk loads separately.
 const InstallTabs = dynamic(() => import("@/components/landing/install-tabs"));
 
+// Instance routing is determined at request time, including on self-hosted installs.
+export const revalidate = 0;
+
 export const metadata = {
   title: "Envi: secrets manager for your agents and your team",
   description: "Secrets your agent can use, never see in chat. Each agent has an identity, asks before it runs, and leaves a receipt. No keys in chat, no .env files passed around.",

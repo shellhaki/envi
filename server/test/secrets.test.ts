@@ -51,6 +51,15 @@ describe("projects and environments", () => {
     expect((await call(deps, "/projects", { token: stranger.token })).json).toEqual([]);
   });
 
+  test("project can be renamed, strangers cannot", async () => {
+    const deps = await testDeps(); const user = await newUser(deps); const stranger = await newUser(deps);
+    const { project } = await newProject(deps, user, "old");
+    const renamed = await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: user.token, body: { name: "new", description: "d" } });
+    expect(renamed.status).toBe(200); expect(renamed.json.Name).toBe("new"); expect(renamed.json.Description).toBe("d");
+    expect((await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: stranger.token, body: { name: "x" } })).status).toBe(403);
+    expect((await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: user.token, body: { name: " " } })).status).toBe(400);
+  });
+
   test("deleting a project removes it", async () => {
     const deps = await testDeps();
     const user = await newUser(deps);

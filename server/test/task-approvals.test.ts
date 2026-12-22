@@ -93,6 +93,16 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
   const prod = await tool("runtime", task(fp("a")));
   expect(prod.status).toBe(403);
   expect(prod.json.approval.reason).toBe("production");
+  expect((await decide(prod.json.approval.id, "always")).status).toBe(400);
+  const sid = crypto.randomUUID();
+  const managed = (action: string, body: object = {}) => call(deps, "/agent/" + action, {
+    token, method:"POST", body, headers: {"X-Envi-Session":sid},
+  });
+  expect((await managed("whoami")).status).toBe(200);
+  const scoped = await managed("runtime", task(fp("f")));
+  expect((await decide(scoped.json.approval.id,"once")).status).toBe(200);
+  expect((await tool("runtime",task(fp("f")))).status).toBe(403);
+  expect((await managed("runtime",task(fp("f")))).status).toBe(200);
 
   // Revoking the allowlist entry makes the original fingerprint ask again.
   await deps.db.exec("UPDATE environments SET is_production=false WHERE id=$1", [env.ID]);

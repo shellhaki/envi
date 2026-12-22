@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LogOut } from "@/components/icons";
 import { useRouter } from "next/navigation";
 
-export default function LogoutButton() {
+export default function LogoutButton({ menuItem = false }: { menuItem?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const notify = useNotify();
@@ -26,7 +26,7 @@ export default function LogoutButton() {
 
   return (
     <>
-      <button type="button" aria-label={pending ? "Signing out" : "Sign out"} title="Sign out" disabled={pending} aria-busy={pending} onClick={signOut}>
+      <button type="button" role={menuItem ? "menuitem" : undefined} aria-label={pending ? "Signing out" : "Sign out"} title="Sign out" disabled={pending} aria-busy={pending} onClick={signOut}>
         <LogOut aria-hidden="true" />
         <span className="logout-label">{pending ? "Signing out…" : "Sign out"}</span>
       </button>

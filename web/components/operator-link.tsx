@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { Gauge } from "@/components/icons";
+import { Gauge } from "lucide-react";
 import { OperatorNavLink } from "@/components/sidebar-nav";
 import { upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
@@ -26,13 +26,12 @@ export default async function OperatorLink() {
   }).catch(() => null);
   if (!response?.ok) return null;
 
+  // No group label of its own: Instance sits under Administration in the
+  // sidebar, next to Users/Billing.
   return (
-    <>
-      <span className="sidebar-label">Operator</span>
-      <OperatorNavLink>
-        <Gauge aria-hidden="true" />
-        <span className="nav-label">Instance</span>
-      </OperatorNavLink>
-    </>
+    <OperatorNavLink>
+      <Gauge aria-hidden="true" />
+      <span className="nav-label">Instance</span>
+    </OperatorNavLink>
   );
 }

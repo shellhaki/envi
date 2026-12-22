@@ -62,16 +62,22 @@ export async function dashboard(c: Ctx) {
        FROM agents WHERE org_id IN (SELECT org_id FROM managed) ORDER BY name
       ) entry), '[]') AS agents,
       COALESCE((SELECT json_agg(entry) FROM (
+        SELECT s.id,s.agent_id,s.started_at,s.seen_at FROM agent_sessions s JOIN agents a ON a.id=s.agent_id
+        WHERE a.id IN (SELECT id FROM owned) AND a.state='active' AND a.expires_at>now()
+          AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds' ORDER BY s.seen_at DESC
+      ) entry), '[]') AS sessions,
+      COALESCE((SELECT json_agg(entry) FROM (
         SELECT * FROM agent_roles WHERE org_id IN (SELECT org_id FROM managed)
       ) entry), '[]') AS roles,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT e.id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
+        SELECT e.id,e.project_id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
       ) entry), '[]') AS environments,
       COALESCE((SELECT json_agg(entry) FROM (
         SELECT id,agent_id,environment_id,secret_name,role_id,repository,approval FROM agent_grants WHERE agent_id IN (SELECT id FROM owned)
       ) entry), '[]') AS grants,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT id,agent_id,grant_id,action,reason,expires_at FROM agent_requests WHERE agent_id IN (SELECT id FROM owned) AND status='pending' AND expires_at>now()
+        SELECT id,agent_id,grant_id,action,reason,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id IN (SELECT id FROM agents WHERE id IN (SELECT id FROM owned) AND state='active' AND expires_at>now()) AND status='pending' AND expires_at>now()
+          AND (session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=session_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
       ) entry), '[]') AS requests,
       COALESCE((SELECT json_agg(entry) FROM (
         SELECT * FROM agent_events WHERE agent_id IN (SELECT id FROM owned) ORDER BY created_at DESC LIMIT 100
@@ -250,6 +256,7 @@ export async function manage(c: Ctx) {
             [...args, b.agent, b.expires_in_minutes !== undefined || days !== undefined],
           );
           if (!row) return denied(c);
+          await tx.exec("UPDATE agent_sessions SET ended_at=now() WHERE agent_id=$1 AND ended_at IS NULL",[b.agent]);
           await tx.exec("DELETE FROM agent_connections WHERE agent_id=$1", [
             row.id,
           ]);
@@ -269,7 +276,12 @@ export async function manage(c: Ctx) {
       if (!agent) return denied(c);
       const id = agent.id;
       let target = "identity";
-      if (action === "edit_agent") {
+      if (action === "end_session" && uuid(b.session)) {
+        const ended=await tx.one("UPDATE agent_sessions SET ended_at=now() WHERE id=$1 AND agent_id=$2 AND ended_at IS NULL RETURNING id",[b.session,id]);
+        if (!ended) return invalid(c);
+        await expireDecisions(tx,ended.id);
+        target=ended.id;
+      } else if (action === "edit_agent") {
         if (!label(name)) return invalid(c);
         if (b.expires_in_minutes === undefined) {
           await tx.exec("UPDATE agents SET name=$2 WHERE id=$1", [id, name]);
@@ -292,6 +304,13 @@ export async function manage(c: Ctx) {
           [b.connection, id, production, create_env, runtime],
         );
         if (!connection) return denied(c);
+        for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"]) {
+          await tx.exec(`UPDATE ${table} r SET status='expired' FROM environments e
+            WHERE r.connection_id=$1 AND e.id=r.environment_id AND r.status IN ('pending','approved_once')
+            AND ((e.is_production AND NOT $2) OR $3)`, [b.connection,production,table==="agent_task_requests" && !runtime]);
+        }
+        if (!production) await tx.exec("DELETE FROM agent_requests WHERE connection_id=$1 AND environment_id IN (SELECT id FROM environments WHERE is_production)",[b.connection]);
+        if (!runtime) await tx.exec("DELETE FROM agent_task_approvals WHERE connection_id=$1",[b.connection]);
         if (!production || !runtime) {
           // Keep the request and session recipient. Require fresh approval
           // for values that go out of scope and are later allowed again.
@@ -340,8 +359,13 @@ export async function manage(c: Ctx) {
           "UPDATE agents SET state=$2,key_hash=CASE WHEN $2='revoked' THEN NULL ELSE key_hash END WHERE id=$1",
           [id, state],
         );
-        if (state !== "active")
+        if (state !== "active") {
+          await tx.exec("UPDATE agent_sessions SET ended_at=now() WHERE agent_id=$1 AND ended_at IS NULL",[id]);
           await tx.exec("DELETE FROM agent_requests WHERE agent_id=$1", [id]);
+          for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"])
+            await tx.exec(`UPDATE ${table} SET status='expired' WHERE connection_id IN
+              (SELECT id FROM agent_connections WHERE agent_id=$1) AND status IN ('pending','approved_once')`,[id]);
+        }
         if (state === "revoked") {
           await tx.exec("DELETE FROM agent_connections WHERE agent_id=$1", [
             id,
@@ -423,10 +447,31 @@ export async function manage(c: Ctx) {
           return denied(c);
         target = b.grant;
       } else if (["approve", "deny"].includes(action) && uuid(b.request)) {
+        const pending = await tx.one(`SELECT r.* FROM agent_requests r JOIN agents a ON a.id=r.agent_id
+          WHERE r.id=$1 AND r.agent_id=$2 AND r.status='pending' AND r.expires_at>now()
+            AND a.state='active' AND a.expires_at>now()
+            AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
+            AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM environments e WHERE e.project_id=$3
+              AND e.id=COALESCE(r.environment_id,(SELECT environment_id FROM agent_grants WHERE id=r.grant_id))))
+          FOR UPDATE OF r`,[b.request,id,b.project ?? null]);
+        if (!pending) return invalid(c);
+        if (pending.action==="deploy" && action==="approve") {
+          const queued=await tx.one(`UPDATE vercel_environments ve SET needs_redeploy=true,checked_at=NULL
+            FROM environments e JOIN agent_connections ac ON ac.project_id=e.project_id
+            JOIN vercel_projects vp ON vp.project_id=e.project_id
+            JOIN vercel_installations vi ON vi.id=vp.installation_id
+            WHERE ve.id=$1 AND ve.environment_id=$2 AND e.id=ve.environment_id AND ve.project_id=e.project_id
+              AND ac.id=$3 AND ac.agent_id=$4 AND vi.org_id=$5 AND ve.target=$6 AND ve.target!='development'
+              AND (NOT e.is_production OR ac.production) AND (ve.target!='production' OR (ac.production AND e.is_production))
+              AND ve.enabled AND ve.redeploy AND ve.error IS NULL RETURNING ve.id`,
+            [pending.mapping_id,pending.environment_id,pending.connection_id,id,org,pending.resource]);
+          if (!queued) return fail(c,409,"changed","Deployment settings changed. Review the integration.");
+          await event(tx,id,"redeploy_queued",pending.environment_id+"/"+pending.resource,user);
+        }
         if (
           !(await tx.exec(
-            "UPDATE agent_requests SET status=$3 WHERE agent_id=$1 AND id=$2 AND status='pending' AND expires_at>now()",
-            [id, b.request, action === "approve" ? "approved" : "denied"],
+            "UPDATE agent_requests SET status=$3 WHERE agent_id=$1 AND id=$2 AND status='pending' AND expires_at>now() AND EXISTS(SELECT 1 FROM agents WHERE id=$1 AND state='active' AND expires_at>now()) AND ($4::uuid IS NULL OR environment_id IN (SELECT id FROM environments WHERE project_id=$4) OR grant_id IN (SELECT g.id FROM agent_grants g JOIN environments e ON e.id=g.environment_id WHERE g.agent_id=$1 AND e.project_id=$4))",
+            [id, b.request, action === "approve" ? "approved" : "denied", b.project ?? null],
           ))
         )
           return invalid(c);
@@ -509,6 +554,12 @@ async function workflow(
   };
 }
 
+async function expireDecisions(tx: Queryable, session: string) {
+  await tx.exec("UPDATE agent_requests SET status='expired' WHERE session_id=$1 AND status IN ('approved','pending')",[session]);
+  for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"])
+    await tx.exec(`UPDATE ${table} SET status='expired' WHERE session_id=$1 AND status IN ('pending','approved_once')`, [session]);
+}
+
 export async function invoke(c: Ctx) {
   c.header("Cache-Control", "no-store");
   const deps = c.env.deps,
@@ -519,13 +570,31 @@ export async function invoke(c: Ctx) {
   if (!key) return denied(c);
   const b = await c.req.json().catch(() => null);
   if (!b || typeof b !== "object") return invalid(c);
-  // The proxy calls upstream APIs, so it runs outside the transaction below:
-  // a slow upstream must not hold a database transaction open.
+  const session = c.req.header("X-Envi-Session");
+  if (session !== undefined && !uuid(session)) return invalid(c);
+  const digest = await hashToken(key);
+  async function authenticate(tx: Queryable) {
+    const a = await tx.one(
+      "UPDATE agents SET last_used_at=CASE WHEN $2 THEN last_used_at ELSE statement_timestamp() END WHERE key_hash=$1 AND state='active' AND expires_at>clock_timestamp() RETURNING id,name,org_id,NULLIF(expires_at,'infinity') AS expires_at",
+      [digest, action === "heartbeat" || action === "session_end"]);
+    if (!a || !session) return a;
+    if (action === "whoami") {
+      const created = await tx.one("INSERT INTO agent_sessions(id,agent_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",[session,a.id]);
+      if (created) await event(tx,a.id,"session_started",session);
+    }
+    const ok = await tx.one(`UPDATE agent_sessions SET seen_at=now(),ended_at=CASE WHEN $3 THEN now() ELSE NULL END
+      WHERE id=$1 AND agent_id=$2 AND ended_at IS NULL AND seen_at>now()-interval '60 seconds' RETURNING id`,
+      [session,a.id,action==="session_end"]);
+    if (!ok) return null;
+    if (action==="session_end") {
+      await expireDecisions(tx,session);
+      await event(tx,a.id,"session_ended",session);
+    }
+    return a;
+  }
+  // External calls cannot hold the authentication transaction open.
   if (action === "proxy" || action === "mint" || action === "proxy_routes") {
-    const a = await deps.db.one(
-      "UPDATE agents SET last_used_at=statement_timestamp() WHERE key_hash=$1 AND state='active' AND expires_at>clock_timestamp() RETURNING id,name,org_id",
-      [await hashToken(key)],
-    );
+    const a = await deps.db.transaction(authenticate);
     if (!a) return denied(c);
     if (await throttled(c, "agent:" + a.id, 100, 60))
       return fail(c, 429, "limited", "Try again later");
@@ -533,14 +602,24 @@ export async function invoke(c: Ctx) {
   }
   try {
     return await deps.db.transaction(async (tx) => {
-      const a = await tx.one(
-        "UPDATE agents SET last_used_at=statement_timestamp() WHERE key_hash=$1 AND state='active' AND expires_at>clock_timestamp() RETURNING id,name,org_id,NULLIF(expires_at,'infinity') AS expires_at",
-        [await hashToken(key)],
-      );
+      const a = await authenticate(tx);
       if (!a) return denied(c);
       const id = a.id;
+      if (session && (action === "heartbeat" || action === "session_end")) {
+        if (await throttled(c, "session:" + session, 20, 60))
+          return fail(c, 429, "limited", "Try again later");
+        return c.json({ok:true});
+      }
       if (await throttled(c, "agent:" + id, 100, 60))
         return fail(c, 429, "limited", "Try again later");
+
+      if (session && action === "task_result" && uuid(b.environment) && typeof b.task === "string" && b.task.trim() && b.task.length <= 128 &&
+          ["completed","failed"].includes(b.result)) {
+        if (!await tx.one(`SELECT 1 FROM agent_connections ac JOIN environments e ON e.project_id=ac.project_id
+          WHERE ac.agent_id=$1 AND ac.runtime AND e.id=$2 AND (NOT e.is_production OR ac.production)`,[id,b.environment])) return denied(c);
+        await event(tx,id,"reported_"+b.result,b.environment+"/"+b.task+"/"+session);
+        return c.json({ok:true});
+      }
       if (
         [
           "connections",
@@ -578,16 +657,69 @@ export async function invoke(c: Ctx) {
       if (action === "requests")
         return c.json({
           requests: await tx.query(
-            "SELECT id,grant_id,action,status,expires_at FROM agent_requests WHERE agent_id=$1 AND expires_at>now()",
+            "SELECT id,grant_id,action,status,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id=$1 AND expires_at>now()",
             [id],
           ),
         });
+      async function alertOwners(request: string) {
+        const recipients = await tx.query(`SELECT DISTINCT u.email FROM users u JOIN memberships m ON m.user_id=u.id
+          WHERE m.org_id=$1 AND m.role IN ('owner','admin') AND NOT EXISTS (
+          SELECT 1 FROM agent_requests r WHERE r.agent_id=$2 AND r.id<>$3 AND r.status='pending' AND r.expires_at>now())`,[a!.org_id,id,request]);
+        if (!recipients.length || await throttled(c,"agent-inbox:"+id,1,300)) return;
+        const url=deps.config.webUrl.replace(/\/+$/,"")+"/dashboard/agents?scope=workspace&agent="+id+"&request="+request;
+        deps.background(deps.mailer.sendMany(recipients.map(({email})=>({
+          to:email, subject:"Envi · An agent request needs review",
+          text:"Open your signed-in approval inbox to review this request. "+url,
+          html:'<p>An agent request needs review.</p><a href="'+url.replaceAll("&","&amp;")+'">Review in Envi</a>'
+        }))).catch(()=>0));
+      }
+      if (action === "workflows") {
+        if (!uuid(b.environment)) return invalid(c);
+        const connection = await tx.one(`SELECT ac.id,e.is_production FROM agent_connections ac
+          JOIN environments e ON e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id
+          WHERE ac.agent_id=$1 AND e.id=$2 AND p.org_id=$3 AND p.kind='cloud'
+          AND (NOT e.is_production OR ac.production)`,[id,b.environment,a.org_id]);
+        if (!connection) return denied(c);
+        const args=[connection.id,b.environment];
+        const mint=await tx.query("SELECT provider,name,scope,max_ttl_seconds,allow_production FROM agent_mint_policies WHERE connection_id=$1 AND environment_id=$2",args);
+        const proxy=await tx.query("SELECT secret_name,host,methods,path_prefix,allow_production FROM agent_proxy_policies WHERE connection_id=$1 AND environment_id=$2",args);
+        const vercel=await tx.one("SELECT target FROM vercel_environments WHERE environment_id=$1 AND enabled AND redeploy AND error IS NULL AND target IN ('preview','production') AND (target!='production' OR $2)",[b.environment,connection.is_production]);
+        return c.json({environment:b.environment,production:connection.is_production,mint,proxy,vercel:vercel??null});
+      }
+      if (action === "capability" || action === "deploy") {
+        if (!uuid(b.environment) || !label(b.reason)) return invalid(c);
+        const conn = await tx.one(`SELECT ac.id,e.is_production FROM agent_connections ac
+          JOIN environments e ON e.project_id=ac.project_id JOIN projects p ON p.id=e.project_id
+          WHERE ac.agent_id=$1 AND e.id=$2 AND p.org_id=$3 AND p.kind='cloud'
+          AND (NOT e.is_production OR ac.production) FOR SHARE OF ac,e`,[id,b.environment,a.org_id]);
+        if (!conn) return denied(c);
+        let capability=b.capability, resource=b.resource, mapping=null;
+        if (action==="deploy") {
+          const ve=await tx.one(`SELECT id,target FROM vercel_environments WHERE environment_id=$1
+            AND enabled AND redeploy AND error IS NULL AND target IN ('preview','production')
+            AND (target!='production' OR $2) FOR SHARE`,[b.environment,conn.is_production]);
+          if (!ve) return denied(c);
+          capability="vercel.redeploy";
+          resource=ve.target;
+          mapping=ve.id;
+        } else if (!["task.run","http.proxy","github.token","aws.session","secret.use"].includes(capability)
+          || !label(resource)) return invalid(c);
+        const existing=await tx.one(`SELECT id FROM agent_requests WHERE agent_id=$1 AND environment_id=$2
+          AND capability=$3 AND resource=$4 AND status='pending' AND expires_at>now()`,[id,b.environment,capability,resource]);
+        if (existing) return c.json({status:"pending",request:existing.id},202);
+        const req=await tx.one(`INSERT INTO agent_requests(agent_id,connection_id,environment_id,action,capability,resource,reason,mapping_id)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[id,conn.id,b.environment,action,capability,resource,b.reason,mapping]);
+        await event(tx,id,"pending",b.environment+"/"+capability);
+        await alertOwners(req!.id);
+        return c.json({status:"pending",request:req!.id},202);
+      }
       if (action === "request" && label(b.reason)) {
         const req = await tx.one(
           "INSERT INTO agent_requests(agent_id,action,reason) VALUES($1,'access',$2) RETURNING id",
           [id, b.reason],
         );
         await event(tx, id, "request", req!.id);
+        await alertOwners(req!.id);
         return c.json(req, 202);
       }
       const grant = grants.find((g) => g.id === b.grant);
@@ -622,14 +754,14 @@ export async function invoke(c: Ctx) {
         return invalid(c);
       if (grant.approval) {
         // A decision only authorizes this exact payload. Never persist a proposed value.
-        const tag = writing
+        const tag = writing || session
           ? createHmac("sha256", key)
-              .update(JSON.stringify([target, action, b.value]))
+              .update(JSON.stringify([target, action, writing ? b.value : null, session ?? null]))
               .digest("hex")
           : "";
         if (!b.request) {
           const req = await tx.one(
-            "INSERT INTO agent_requests(agent_id,grant_id,action,reason,argument_tag) VALUES($1,$2,$3,$4,$5) RETURNING id",
+            "INSERT INTO agent_requests(agent_id,grant_id,action,reason,argument_tag,session_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
             [
               id,
               target,
@@ -640,10 +772,11 @@ export async function invoke(c: Ctx) {
                 "/" +
                 name +
                 (action === "use" ? " → " + grant.repository : ""),
-              tag,
+              tag, session ?? null,
             ],
           );
           await event(tx, id, "pending", target);
+        await alertOwners(req!.id);
           return c.json({ status: "pending", request: req!.id }, 202);
         }
         if (

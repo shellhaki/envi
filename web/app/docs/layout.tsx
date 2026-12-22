@@ -1,6 +1,7 @@
 import "@/components/toast.css";
 import { ToastProvider } from "@/components/toast";
-import type { Metadata } from "next";
+import "../mobile-forms.css";
+import type { Metadata, Viewport } from "next";
 import ThemeHead from "@/components/theme-head";
 import { Inter } from "next/font/google";
 import DocsShell from "@/components/docs/docs-shell";
@@ -9,6 +10,8 @@ import "./docs.css";
 import "../(app)/ui-fixes/docs-shell.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   title: { default: "Envi Docs", template: "%s · Envi Docs" },

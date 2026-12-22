@@ -54,6 +54,9 @@ Connect with the Envi CLI as a local stdio MCP server: `envi mcp`, with `ENVI_AG
 | `envi_use` | Check a configured service status using a grant, without seeing the credential. |
 | `envi_read` | Reveal a raw value. Only when the user explicitly asks and accepts the client may retain it. |
 | `envi_create` / `envi_update` / `envi_delete` | Named secret writes with the matching grant. Confirm ambiguous targets first. |
+| `envi_workflows` | List configured mint scopes, proxy destinations and eligible Vercel target for one environment. Use existing mint and proxy tools within policy. |
+| `envi_capability` | Ask for task.run, github.token, aws.session, http.proxy or secret.use with an environment ID, resource and short reason. Acknowledgement alone changes no permissions. |
+| `envi_deploy` | Request a Vercel redeploy for a mapped environment with a short reason. Check the decision with envi_requests and verify completion in Vercel. |
 | `envi_request` / `envi_requests` | Ask the owner for access once, then check the decision. |
 | `envi_activity` | Recent actions for one grant. Report outcomes without values. |
 

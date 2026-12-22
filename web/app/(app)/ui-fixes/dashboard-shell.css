@@ -148,7 +148,7 @@
 .product-shell .ig-section h2 { font-weight: 600; font-size: 21px; letter-spacing: -.035em; }
 .product-shell .ov-stats > div:first-child { padding-inline-start: 18px; }
 @media (max-width: 900px) {
-  .product-shell .product-page .project-tabs { display: none; }
+
 }
 @media (max-width: 640px) {
   .product-shell .ov-stats { grid-template-columns: 1fr 1fr; }

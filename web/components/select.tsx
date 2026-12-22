@@ -46,7 +46,7 @@ const SelectOptionRow = memo(function SelectOptionRow({
  * read through FormData, exactly like the native element it replaces.
  */
 export default function Select({
-  options, value, onChange, name, placeholder = "Select…", disabled, ariaLabel,
+  options, value, onChange, name, placeholder = "Select…", disabled, ariaLabel, className, onCreate, createLabel = "Create +",
 }: {
   options: SelectOption[];
   value?: string;
@@ -55,6 +55,9 @@ export default function Select({
   placeholder?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  className?: string;
+  onCreate?: () => void;
+  createLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<"down" | "up">("down");
@@ -69,17 +72,17 @@ export default function Select({
   // Seed the highlight when opening rather than syncing it from an effect —
   // an effect would set state during render-commit for no added benefit.
   const openMenu = useCallback(() => {
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setActive(onCreate && !options.length ? -1 : Math.max(0, options.findIndex((o) => o.value === value)));
     // Flip up when the menu would run past the viewport bottom (inside a
     // modal near the screen edge it otherwise clips under the dialog).
     const rect = trigger.current?.getBoundingClientRect();
     if (rect) {
-      const needed = Math.min(268, options.length * 42 + 10);
+      const needed = Math.min(268, (options.length + Number(!!onCreate)) * 42 + 10);
       const below = window.innerHeight - rect.bottom;
       setPlacement(below < needed + 12 && rect.top > below ? "up" : "down");
     }
     setOpen(true);
-  }, [options, value]);
+  }, [options, value, onCreate]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,8 +117,8 @@ export default function Select({
     // index away — no need to collect the whole list on every arrow
     // press. "instant" keeps it in view on the keypress frame instead
     // of smooth-scrolling after the highlight.
-    menu.current?.children[active]?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
-  }, [open, active]);
+    menu.current?.children[active + Number(!!onCreate)]?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
+  }, [open, active, onCreate]);
 
   const pick = useCallback((option: SelectOption) => {
     if (disabled) return;
@@ -139,19 +142,20 @@ export default function Select({
       if ((e.key === "Home" || e.key === "End") && !open) return;
       e.preventDefault();
       if (!open) { openMenu(); return; }
-      if (e.key === "Enter" || e.key === " ") { const o = options[active]; if (o) pick(o); return; }
+      if (e.key === "Enter" || e.key === " ") { if (active === -1 && onCreate) { close(); onCreate(); return; } const o = options[active]; if (o) pick(o); return; }
       if (options.length === 0) return;
-      if (e.key === "Home") { setActive(0); return; }
+      if (e.key === "Home") { setActive(onCreate ? -1 : 0); return; }
       if (e.key === "End") { setActive(options.length - 1); return; }
       setActive((i) => {
         const next = e.key === "ArrowDown" ? i + 1 : i - 1;
-        return (next + options.length) % options.length;
+        const first = onCreate ? -1 : 0;
+        return next < first ? options.length - 1 : next >= options.length ? first : next;
       });
     }
   }
 
   return (
-    <div className="select" ref={root} onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(); }}>
+    <div className={"select" + (className ? " " + className : "")} ref={root} onBlur={(e) => { if (open && !root.current?.contains(e.relatedTarget as Node | null)) close(); }}>
       {name && <input type="hidden" name={name} value={value ?? ""} />}
       <button
         type="button"
@@ -164,7 +168,7 @@ export default function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-activedescendant={open && options[active] ? `${menuId}-option-${active}` : undefined}
+        aria-activedescendant={open && onCreate && active === -1 ? menuId + "-create" : open && options[active] ? `${menuId}-option-${active}` : undefined}
         aria-label={ariaLabel}
       >
         <span className="select-value">{selected?.label ?? placeholder}</span>
@@ -173,7 +177,12 @@ export default function Select({
 
       {open && (
         <div className="select-menu" data-placement={placement} role="listbox" id={menuId} ref={menu} aria-label={ariaLabel}>
-          {options.length === 0 && <div className="select-option" aria-disabled="true">No options</div>}
+          {onCreate && <div id={menuId + "-create"} onPointerMove={() => setActive(-1)} className={"select-option select-create" + (active === -1 ? " active" : "")} role="option" aria-selected="false"
+            onPointerDown={preventMenuPointerDefault}
+            onClick={() => { close(); onCreate(); }}>
+            <span className="select-label">{createLabel}</span>
+          </div>}
+          {options.length === 0 && !onCreate && <div className="select-option" aria-disabled="true">No options</div>}
           {options.map((option, i) => (
             <SelectOptionRow
               key={option.value}

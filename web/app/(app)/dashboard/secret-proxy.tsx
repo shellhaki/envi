@@ -5,6 +5,7 @@ import { useNotify } from "@/components/toast";
 import { useState, useEffect } from "react";
 import { ShieldCheck } from "@/components/icons";
 import styles from "./requests.module.css";
+import Select from "@/components/select";
 
 type Policy = {
   id: string; agent: string; secret_name: string; host: string;
@@ -201,18 +202,10 @@ export default function SecretProxy({ env, api }: Props) {
                 approved requests server-side; the agent only receives responses.
               </p>
               <label>Agent
-                <select value={form.connection} required
-                  onChange={(e) => setForm({ ...form, connection: e.target.value })}>
-                  {connections.map((c) => (
-                    <option key={c.connection} value={c.connection}>{c.agent}</option>
-                  ))}
-                </select>
+                <Select ariaLabel="Agent" value={form.connection} onChange={(v) => setForm({ ...form, connection: v })} options={connections.map((c) => ({ value: c.connection, label: c.agent }))} />
               </label>
               <label>Secret
-                <select value={form.secret} required
-                  onChange={(e) => setForm({ ...form, secret: e.target.value })}>
-                  {secret_names.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
+                <Select ariaLabel="Secret" value={form.secret} onChange={(v) => setForm({ ...form, secret: v })} options={secret_names.map((n) => ({ value: n, label: n }))} />
               </label>
               <label>Host
                 <input required placeholder="api.stripe.com" value={form.host}

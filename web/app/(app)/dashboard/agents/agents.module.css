@@ -443,7 +443,7 @@
 .keyContent { display: grid; gap: 16px; }
 .page .empty { display: grid; justify-items: center; text-align: center; padding: 44px 20px; }
 .page .empty h2 { margin: 14px 0 4px; }
-.agentDialog .connectFooter { position: sticky; bottom: -1px; background: var(--surface); }
+.agentDialog .connectFooter { position: sticky; bottom: 0; background: var(--surface); padding-bottom: 12px; margin-bottom: -12px; }
 @media(max-width: 540px) {
   .agentDialog .connectFooter button { flex: 1 1 auto; }
 }
@@ -563,3 +563,12 @@
   .needsActions > button { flex: 1 1 100px; font-size: 13.5px; padding-inline: 8px; }
 }
 .page .agentCard header > :first-child { margin-right: 0; }
+
+/* Keep the last field clear of the action row when the keyboard reduces space. */
+@media (max-width: 620px), (max-height: 520px) {
+  .agentDialog .connectFooter { position: static; margin-bottom: 0; padding-bottom: 0; }
+}
+
+.sessions { padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.sessions p { font-size: .8125rem; margin: .5rem 0 0; overflow-wrap: anywhere; }
+.needsCard { overflow-wrap: anywhere; min-width: 0; }

@@ -5,7 +5,7 @@ const views = new Set(["/dashboard", "/dashboard/projects", "/dashboard/secrets"
   "/dashboard/sharing", "/dashboard/activity", "/dashboard/insights"]);
 
 export function navigateWorkspace(href: string, event: { preventDefault(): void }) {
-  if (!views.has(location.pathname) || !views.has(href)) return;
+  if (!views.has(location.pathname) || !views.has(href.split("?")[0])) return;
   event.preventDefault();
   if (location.pathname + location.search !== href) {
     window.history.pushState(null, "", href);

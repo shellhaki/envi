@@ -1,12 +1,9 @@
 import "./studio.css";
-import Image from "next/image";
-import Link from "next/link";
+import "./experiment.css";
 import { redirect } from "next/navigation";
-import Brand from "@/components/brand";
 import ProfileMenu from "@/components/profile-menu";
 import OperatorLink from "@/components/operator-link";
 import SidebarNav from "@/components/sidebar-nav";
-import SidebarToggle from "@/components/sidebar-toggle";
 import { accountStatus, firstName, instance } from "@/lib/server-api";
 import { needsSecuring } from "@/lib/secure-account";
 import { initials } from "@/lib/utils";
@@ -30,18 +27,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const operator = <OperatorLink />;
   const footer = <ProfileMenu name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} />;
   return (
-    <Workspace myOrg={user.OrganizationID} name={firstName(user.Email)} instance={server.sign_in === "password"} admin={admin}
-      sidebar={<aside className="product-sidebar">
-        <div className="sidebar-head">
-          <Brand />
-          <Image className="brand-mark" src="/envi-icon.png" alt="" width={30} height={30} />
-        </div>
-        <SidebarNav billing={server.billing} admin={admin}>
-          {operator}
-        </SidebarNav>
-        {footer}
-        <SidebarToggle />
-      </aside>}
+    <Workspace billing={server.billing} myOrg={user.OrganizationID} name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
       navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
       {children}
     </Workspace>
