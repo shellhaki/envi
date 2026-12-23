@@ -22,23 +22,24 @@ export default function SecuritySettings({ twoFactor, rememberDevices, keyInSess
   const close = () => { setOpen(""); router.refresh(); };
 
   return <>
-    {!keyInSession && <p className="settings-note" id="key-session-note">{auth ? "Sign out and in again" : "You signed in with an emailed code. Sign in with your password"} to change two-step sign-in or your recovery key.</p>}
+    {!keyInSession && <p className="settings-note" id="key-session-note">{auth ? "Sign out and in again" : "You signed in with an emailed code. Sign in with your password"} to change {auth && !twoFactor ? "" : "two-step sign-in or "}your recovery key.</p>}
     <div className="settings-rows">
-      <Row title={auth ? "Password, name and picture" : "Password"} text={auth ? "Shared by every Envi product." : "It never leaves your device."}>
+      <Row title="Password" text={auth ? "Shared by every Envi product." : "It never leaves your device."}>
         {auth
-          ? <a className="button secondary" href={`${auth}/account`}>Open Envi account</a>
+          ? <a className="button secondary" href={`${auth}/account`}>Change password</a>
           : <button className="button secondary" onClick={() => setOpen("password")}>Change</button>}
       </Row>
-      <Row title="Two-step sign-in" 
+      {/* On Envi Cloud, new authenticators wait for Envi Authenticator. People who have one keep it, and can turn it off. */}
+      {(!auth || twoFactor) && <Row title="Two-step sign-in"
         text="Asks for a code from your authenticator app after the emailed code.">
         {twoFactor
           ? <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("two-step-off")}>Turn off</button>
           : <button className="button primary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("two-step")}>Set up</button>}
-      </Row>
+      </Row>}
       {twoFactor && <Row title="Remember devices" text="Skip the authenticator code for 30 days on browsers and terminals you have used. Turning this off forgets them all.">
         <Switch on={rememberDevices} label="Remember devices for 30 days" />
       </Row>}
-      <Row title="Recovery key" text="Resets a forgotten password and signs you in without your phone.">
+      <Row title="Recovery key" text={auth ? "Opens your secrets after a password reset." : "Resets a forgotten password and signs you in without your phone."}>
         <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("recovery")}>Replace</button>
       </Row>
     </div>

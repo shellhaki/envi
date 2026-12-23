@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
+import Avatar from "./avatar";
 import LogoutButton from "./logout-button";
 
 // The profile row is the only account control in the sidebar foot: clicking
 // it opens Settings and Sign out, instead of separate gear/sign-out rows.
-export default function ProfileMenu({ name, email, initials, variant = "sidebar", expanded = false }: { name: string; email: string; initials: string; variant?: "sidebar" | "rail" | "topbar"; expanded?: boolean }) {
+export default function ProfileMenu({ name, email, initials, picture, variant = "sidebar", expanded = false }: { name: string; email: string; initials: string; picture?: string | null; variant?: "sidebar" | "rail" | "topbar"; expanded?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -39,7 +40,7 @@ export default function ProfileMenu({ name, email, initials, variant = "sidebar"
       <button ref={trigger} type="button" className="user-chip" title={email}
         aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${email}`}
         onClick={() => setOpen(!open)}>
-        <span className="avatar" aria-hidden="true">{initials}</span>
+        <Avatar picture={picture} initials={initials} />
         {variant !== "topbar" && <span className="user-meta"><strong>{name}</strong><small>{email}</small></span>}
       </button>
       {open && (

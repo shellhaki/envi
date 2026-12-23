@@ -17,7 +17,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       "Sign in with your password and an emailed code. Your password never leaves your browser.",
       "If you already chose a password, it still works. If you never did, use Forgot password once to set one.",
-      "Two-step sign-in, recovery keys, API keys and signed-in terminals work as before.",
+      "Your username and picture show in the dashboard. Change them in Settings.",
+      "You no longer need an authenticator app to use Envi Cloud. If you set one up, it still works, and you can turn it off in Settings.",
+      "Recovery keys, API keys and signed-in terminals work as before.",
       "Reset your password? Your recovery key opens your secrets again.",
       "envi auth --email no longer works on Envi Cloud. Run envi auth and approve it in your browser.",
       "Self-hosted instances keep their own sign-in.",

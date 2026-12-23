@@ -196,6 +196,8 @@ html[data-theme=dark] .brand-logo-dark { display: block; }
   width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%;
   background: var(--surface-3); color: var(--text); font-size: 11px; font-weight: 600; letter-spacing: 0;
 }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar.large { width: 48px; height: 48px; font-size: 15px; }
 
 /* ============================================================================
    Marketing site
@@ -1128,6 +1130,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 .settings-row-text strong { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; }
 .settings-row-text small { color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .settings-row-action { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.settings-picture { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .settings-note { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .sheet-form .settings-note, .dialog .settings-note { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
 .settings-signout button { min-height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-strong); border-radius: var(--r); background: transparent; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; transition: background .15s ease; }

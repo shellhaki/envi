@@ -92,6 +92,9 @@ app.post("/me/totp/confirm", signedIn, account.confirmTotp);
 app.post("/me/totp/disable", signedIn, account.disableTotp);
 app.put("/me/agent-tasks", signedIn, account.agentTasks);
 app.put("/me/security", signedIn, account.updateSecurity);
+app.put("/me/username", signedIn, account.setUsername);
+app.put("/me/picture", signedIn, account.setPicture);
+app.delete("/me/picture", signedIn, account.removePicture);
 
 // Vault personal workspace
 app.get("/vault/personal/items", signedIn, vault.vaultOwner, vaultPersonal.list);

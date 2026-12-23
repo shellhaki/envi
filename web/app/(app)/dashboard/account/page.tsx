@@ -2,12 +2,14 @@ import Sections from "./sections";
 import { redirect } from "next/navigation";
 import ApiKeys from "@/components/api-keys";
 import ChangePassword from "@/components/change-password";
+import ProfileSettings from "@/components/profile-settings";
 import LogoutButton from "@/components/logout-button";
 import SecuritySettings from "@/components/security/security-settings";
 import AgentTaskPreference from "@/components/security/agent-task-preference";
 import { ThemePreference } from "@/components/theme-toggle";
 import { needsSecuring } from "@/lib/secure-account";
-import { account, instance } from "@/lib/server-api";
+import { account, displayName, instance } from "@/lib/server-api";
+import { initials } from "@/lib/utils";
 
 export default async function SettingsPage() {
   const [user, server] = await Promise.all([account(), instance()]);
@@ -22,6 +24,7 @@ export default async function SettingsPage() {
 
         <Sections>
         <section className="settings-card settings-rows">
+          {server.auth && <ProfileSettings username={user.Username ?? null} picture={user.Picture ?? null} initials={initials(displayName(user))} />}
           <div className="settings-row">
             <span className="settings-row-text"><strong>Email address</strong><small>{user.Email}</small></span>
             {user.Role === "admin" && <span className="settings-row-action"><span className="badge">Admin</span></span>}

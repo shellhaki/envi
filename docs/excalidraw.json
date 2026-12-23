@@ -4,11 +4,11 @@
  "source": "https://excalidraw.com",
  "elements": [
   {
-   "id": "rec750",
+   "id": "rec753",
    "type": "rectangle",
    "x": -140,
    "y": -260,
-   "width": 14468.2,
+   "width": 14485.0,
    "height": 15944.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -23,9 +23,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 900867112,
+   "seed": 1003482362,
    "version": 1,
-   "versionNonce": 309235876,
+   "versionNonce": 797418538,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1,
@@ -33,7 +33,7 @@
    "locked": false
   },
   {
-   "id": "lin752",
+   "id": "lin755",
    "type": "line",
    "x": 1932.8000000000002,
    "y": -40,
@@ -50,9 +50,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 435990459,
+   "seed": 655720846,
    "version": 1,
-   "versionNonce": 613031648,
+   "versionNonce": 895676394,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -76,7 +76,7 @@
    "polygon": false
   },
   {
-   "id": "lin753",
+   "id": "lin756",
    "type": "line",
    "x": 3382.4,
    "y": -40,
@@ -93,9 +93,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1003482362,
+   "seed": 1728657016,
    "version": 1,
-   "versionNonce": 797418538,
+   "versionNonce": 721179825,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -119,7 +119,7 @@
    "polygon": false
   },
   {
-   "id": "lin754",
+   "id": "lin757",
    "type": "line",
    "x": 8275.0,
    "y": -40,
@@ -136,9 +136,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1941152464,
+   "seed": 388289972,
    "version": 1,
-   "versionNonce": 1487965984,
+   "versionNonce": 1275793265,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -1337,8 +1337,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n170 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n170 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n173 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n173 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3703,8 +3703,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 170 · api.envisecrets.com",
-   "originalText": "API endpoints · 170 · api.envisecrets.com",
+   "text": "API endpoints · 173 · api.envisecrets.com",
+   "originalText": "API endpoints · 173 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -3754,7 +3754,7 @@
    "type": "rectangle",
    "x": 8395.0,
    "y": 200,
-   "width": 862.8,
+   "width": 879.6,
    "height": 146.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -3899,7 +3899,7 @@
    "type": "rectangle",
    "x": 8395.0,
    "y": 386.75,
-   "width": 862.8,
+   "width": 879.6,
    "height": 321.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4044,8 +4044,8 @@
    "type": "rectangle",
    "x": 8395.0,
    "y": 748.5,
-   "width": 862.8,
-   "height": 339.25,
+   "width": 879.6,
+   "height": 444.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#eebefa",
@@ -4151,8 +4151,8 @@
    "type": "text",
    "x": 8419.0,
    "y": 836.25,
-   "width": 378.0,
-   "height": 227.5,
+   "width": 831.6,
+   "height": 332.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -4174,8 +4174,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/agent-tasks   [Auth]\n      ↳ user session, body {enabled: boolean}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
-   "originalText": "GET   /me               [Auth]\nGET   /me/salt          [Auth]\nPOST  /me/recovery-key  [Auth]\nPOST  /me/totp/start    [Auth]\nPOST  /me/totp/confirm  [Auth]\n      ↳ body {code}\nPOST  /me/totp/disable  [Auth]\n      ↳ body {code}\nPUT   /me/agent-tasks   [Auth]\n      ↳ user session, body {enabled: boolean}\nPUT   /me/security      [Auth]\n      ↳ body {remember_devices}\nPOST  /me/onboarded     [Auth]",
+   "text": "GET     /me               [Auth]\nGET     /me/salt          [Auth]\nPOST    /me/recovery-key  [Auth]\nPOST    /me/totp/start    [Auth]\nPOST    /me/totp/confirm  [Auth]\n        ↳ body {code}\nPOST    /me/totp/disable  [Auth]\n        ↳ body {code}\nPUT     /me/agent-tasks   [Auth]\n        ↳ user session, body {enabled: boolean}\nPUT     /me/security      [Auth]\n        ↳ body {remember_devices}\nPUT     /me/username      [Auth]\n        ↳ user session, body {username}\nPUT     /me/picture       [Auth]\n        ↳ user session, body {picture} (PNG, JPEG or WebP as base64url, up to 1,000,000 characters)\nDELETE  /me/picture       [Auth]\n        ↳ user session\nPOST    /me/onboarded     [Auth]",
+   "originalText": "GET     /me               [Auth]\nGET     /me/salt          [Auth]\nPOST    /me/recovery-key  [Auth]\nPOST    /me/totp/start    [Auth]\nPOST    /me/totp/confirm  [Auth]\n        ↳ body {code}\nPOST    /me/totp/disable  [Auth]\n        ↳ body {code}\nPUT     /me/agent-tasks   [Auth]\n        ↳ user session, body {enabled: boolean}\nPUT     /me/security      [Auth]\n        ↳ body {remember_devices}\nPUT     /me/username      [Auth]\n        ↳ user session, body {username}\nPUT     /me/picture       [Auth]\n        ↳ user session, body {picture} (PNG, JPEG or WebP as base64url, up to 1,000,000 characters)\nDELETE  /me/picture       [Auth]\n        ↳ user session\nPOST    /me/onboarded     [Auth]",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -4188,8 +4188,8 @@
    "id": "rec97",
    "type": "rectangle",
    "x": 8395.0,
-   "y": 1127.75,
-   "width": 862.8,
+   "y": 1232.75,
+   "width": 879.6,
    "height": 794.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4200,7 +4200,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card02387"
+    "card02492"
    ],
    "frameId": null,
    "roundness": {
@@ -4219,7 +4219,7 @@
    "id": "tex98",
    "type": "text",
    "x": 8419.0,
-   "y": 1151.75,
+   "y": 1256.75,
    "width": 266.20000000000005,
    "height": 27.5,
    "angle": 0,
@@ -4231,7 +4231,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02387"
+    "card02492"
    ],
    "frameId": null,
    "roundness": null,
@@ -4257,7 +4257,7 @@
    "id": "tex99",
    "type": "text",
    "x": 8419.0,
-   "y": 1185.25,
+   "y": 1290.25,
    "width": 0.0,
    "height": 16.25,
    "angle": 0,
@@ -4269,7 +4269,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02387"
+    "card02492"
    ],
    "frameId": null,
    "roundness": null,
@@ -4295,7 +4295,7 @@
    "id": "tex100",
    "type": "text",
    "x": 8419.0,
-   "y": 1215.5,
+   "y": 1320.5,
    "width": 814.8,
    "height": 682.5,
    "angle": 0,
@@ -4307,7 +4307,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card02387"
+    "card02492"
    ],
    "frameId": null,
    "roundness": null,
@@ -4333,8 +4333,8 @@
    "id": "rec101",
    "type": "rectangle",
    "x": 8395.0,
-   "y": 1962.0,
-   "width": 862.8,
+   "y": 2067.0,
+   "width": 879.6,
    "height": 251.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4345,7 +4345,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card03222"
+    "card03327"
    ],
    "frameId": null,
    "roundness": {
@@ -4364,7 +4364,7 @@
    "id": "tex102",
    "type": "text",
    "x": 8419.0,
-   "y": 1986.0,
+   "y": 2091.0,
    "width": 169.4,
    "height": 27.5,
    "angle": 0,
@@ -4376,7 +4376,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03222"
+    "card03327"
    ],
    "frameId": null,
    "roundness": null,
@@ -4402,7 +4402,7 @@
    "id": "tex103",
    "type": "text",
    "x": 8419.0,
-   "y": 2019.5,
+   "y": 2124.5,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -4414,7 +4414,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03222"
+    "card03327"
    ],
    "frameId": null,
    "roundness": null,
@@ -4440,7 +4440,7 @@
    "id": "tex104",
    "type": "text",
    "x": 8419.0,
-   "y": 2049.75,
+   "y": 2154.75,
    "width": 302.4,
    "height": 140.0,
    "angle": 0,
@@ -4452,7 +4452,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03222"
+    "card03327"
    ],
    "frameId": null,
    "roundness": null,
@@ -4478,8 +4478,8 @@
    "id": "rec105",
    "type": "rectangle",
    "x": 8395.0,
-   "y": 2253.75,
-   "width": 862.8,
+   "y": 2358.75,
+   "width": 879.6,
    "height": 391.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4490,7 +4490,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card03513"
+    "card03618"
    ],
    "frameId": null,
    "roundness": {
@@ -4509,7 +4509,7 @@
    "id": "tex106",
    "type": "text",
    "x": 8419.0,
-   "y": 2277.75,
+   "y": 2382.75,
    "width": 350.90000000000003,
    "height": 27.5,
    "angle": 0,
@@ -4521,7 +4521,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03513"
+    "card03618"
    ],
    "frameId": null,
    "roundness": null,
@@ -4547,7 +4547,7 @@
    "id": "tex107",
    "type": "text",
    "x": 8419.0,
-   "y": 2311.25,
+   "y": 2416.25,
    "width": 78.0,
    "height": 16.25,
    "angle": 0,
@@ -4559,7 +4559,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03513"
+    "card03618"
    ],
    "frameId": null,
    "roundness": null,
@@ -4585,7 +4585,7 @@
    "id": "tex108",
    "type": "text",
    "x": 8419.0,
-   "y": 2341.5,
+   "y": 2446.5,
    "width": 747.6,
    "height": 280.0,
    "angle": 0,
@@ -4597,7 +4597,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03513"
+    "card03618"
    ],
    "frameId": null,
    "roundness": null,
@@ -4623,19 +4623,19 @@
    "id": "rec109",
    "type": "rectangle",
    "x": 8395.0,
-   "y": 2685.5,
-   "width": 862.8,
-   "height": 216.75,
+   "y": 2790.5,
+   "width": 879.6,
+   "height": 356.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#ffd8a8",
+   "backgroundColor": "#eebefa",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card03945"
+    "card04050"
    ],
    "frameId": null,
    "roundness": {
@@ -4654,8 +4654,8 @@
    "id": "tex110",
    "type": "text",
    "x": 8419.0,
-   "y": 2709.5,
-   "width": 84.7,
+   "y": 2814.5,
+   "width": 254.10000000000002,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -4666,7 +4666,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03945"
+    "card04050"
    ],
    "frameId": null,
    "roundness": null,
@@ -4678,8 +4678,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Billing",
-   "originalText": "Billing",
+   "text": "Operator (admin area)",
+   "originalText": "Operator (admin area)",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -4692,8 +4692,8 @@
    "id": "tex111",
    "type": "text",
    "x": 8419.0,
-   "y": 2743.0,
-   "width": 78.0,
+   "y": 2848.0,
+   "width": 62.4,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -4704,7 +4704,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03945"
+    "card04050"
    ],
    "frameId": null,
    "roundness": null,
@@ -4716,8 +4716,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "billing.ts",
-   "originalText": "billing.ts",
+   "text": "admin.ts",
+   "originalText": "admin.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -4730,9 +4730,9 @@
    "id": "tex112",
    "type": "text",
    "x": 8419.0,
-   "y": 2773.25,
-   "width": 369.59999999999997,
-   "height": 105.0,
+   "y": 2878.25,
+   "width": 697.1999999999999,
+   "height": 245.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -4742,7 +4742,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card03945"
+    "card04050"
    ],
    "frameId": null,
    "roundness": null,
@@ -4754,8 +4754,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
-   "originalText": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
+   "text": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
+   "originalText": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -4767,7 +4767,7 @@
   {
    "id": "rec113",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 200,
    "width": 3970.7999999999997,
    "height": 216.75,
@@ -4798,7 +4798,7 @@
   {
    "id": "tex114",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 224,
    "width": 375.1,
    "height": 27.5,
@@ -4836,7 +4836,7 @@
   {
    "id": "tex115",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 257.5,
    "width": 54.6,
    "height": 16.25,
@@ -4874,7 +4874,7 @@
   {
    "id": "tex116",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 287.75,
    "width": 495.59999999999997,
    "height": 105.0,
@@ -4912,7 +4912,7 @@
   {
    "id": "rec117",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 456.75,
    "width": 3970.7999999999997,
    "height": 181.75,
@@ -4943,7 +4943,7 @@
   {
    "id": "tex118",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 480.75,
    "width": 375.1,
    "height": 27.5,
@@ -4981,7 +4981,7 @@
   {
    "id": "tex119",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 514.25,
    "width": 85.8,
    "height": 16.25,
@@ -5019,7 +5019,7 @@
   {
    "id": "tex120",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 544.5,
    "width": 1411.2,
    "height": 70.0,
@@ -5057,7 +5057,7 @@
   {
    "id": "rec121",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 678.5,
    "width": 3970.7999999999997,
    "height": 234.25,
@@ -5088,7 +5088,7 @@
   {
    "id": "tex122",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 702.5,
    "width": 302.5,
    "height": 27.5,
@@ -5126,7 +5126,7 @@
   {
    "id": "tex123",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 736.0,
    "width": 54.6,
    "height": 16.25,
@@ -5164,7 +5164,7 @@
   {
    "id": "tex124",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 766.25,
    "width": 352.8,
    "height": 122.5,
@@ -5202,7 +5202,7 @@
   {
    "id": "rec125",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 952.75,
    "width": 3970.7999999999997,
    "height": 601.75,
@@ -5233,7 +5233,7 @@
   {
    "id": "tex126",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 976.75,
    "width": 290.40000000000003,
    "height": 27.5,
@@ -5271,7 +5271,7 @@
   {
    "id": "tex127",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 1010.25,
    "width": 0.0,
    "height": 16.25,
@@ -5309,7 +5309,7 @@
   {
    "id": "tex128",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 1040.5,
    "width": 646.8,
    "height": 490.0,
@@ -5347,7 +5347,7 @@
   {
    "id": "rec129",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 1594.5,
    "width": 3970.7999999999997,
    "height": 531.75,
@@ -5378,7 +5378,7 @@
   {
    "id": "tex130",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 1618.5,
    "width": 302.5,
    "height": 27.5,
@@ -5416,7 +5416,7 @@
   {
    "id": "tex131",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 1652.0,
    "width": 85.8,
    "height": 16.25,
@@ -5454,7 +5454,7 @@
   {
    "id": "tex132",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 1682.25,
    "width": 420.0,
    "height": 420.0,
@@ -5492,7 +5492,7 @@
   {
    "id": "rec133",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 2166.25,
    "width": 3970.7999999999997,
    "height": 181.75,
@@ -5523,7 +5523,7 @@
   {
    "id": "tex134",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2190.25,
    "width": 169.4,
    "height": 27.5,
@@ -5561,7 +5561,7 @@
   {
    "id": "tex135",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2223.75,
    "width": 78.0,
    "height": 16.25,
@@ -5599,7 +5599,7 @@
   {
    "id": "tex136",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2254.0,
    "width": 520.8,
    "height": 70.0,
@@ -5637,7 +5637,7 @@
   {
    "id": "rec137",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 2388.0,
    "width": 3970.7999999999997,
    "height": 234.25,
@@ -5668,7 +5668,7 @@
   {
    "id": "tex138",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2412.0,
    "width": 181.50000000000003,
    "height": 27.5,
@@ -5706,7 +5706,7 @@
   {
    "id": "tex139",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2445.5,
    "width": 78.0,
    "height": 16.25,
@@ -5744,7 +5744,7 @@
   {
    "id": "tex140",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2475.75,
    "width": 621.6,
    "height": 122.5,
@@ -5782,7 +5782,7 @@
   {
    "id": "rec141",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 2662.25,
    "width": 3970.7999999999997,
    "height": 181.75,
@@ -5813,7 +5813,7 @@
   {
    "id": "tex142",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2686.25,
    "width": 108.9,
    "height": 27.5,
@@ -5851,7 +5851,7 @@
   {
    "id": "tex143",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2719.75,
    "width": 78.0,
    "height": 16.25,
@@ -5889,7 +5889,7 @@
   {
    "id": "tex144",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2750.0,
    "width": 327.59999999999997,
    "height": 70.0,
@@ -5927,7 +5927,7 @@
   {
    "id": "rec145",
    "type": "rectangle",
-   "x": 9297.8,
+   "x": 9314.6,
    "y": 2884.0,
    "width": 3970.7999999999997,
    "height": 566.75,
@@ -5958,7 +5958,7 @@
   {
    "id": "tex146",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2908.0,
    "width": 193.60000000000002,
    "height": 27.5,
@@ -5996,7 +5996,7 @@
   {
    "id": "tex147",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2941.5,
    "width": 0.0,
    "height": 16.25,
@@ -6034,7 +6034,7 @@
   {
    "id": "tex148",
    "type": "text",
-   "x": 9321.8,
+   "x": 9338.6,
    "y": 2971.75,
    "width": 3922.7999999999997,
    "height": 455.0,
@@ -6072,7 +6072,7 @@
   {
    "id": "rec149",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 200,
    "width": 879.6,
    "height": 461.75,
@@ -6103,7 +6103,7 @@
   {
    "id": "tex150",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 224,
    "width": 399.3,
    "height": 27.5,
@@ -6141,7 +6141,7 @@
   {
    "id": "tex151",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 257.5,
    "width": 54.6,
    "height": 16.25,
@@ -6179,7 +6179,7 @@
   {
    "id": "tex152",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 287.75,
    "width": 688.8,
    "height": 350.0,
@@ -6217,7 +6217,7 @@
   {
    "id": "rec153",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 701.75,
    "width": 879.6,
    "height": 234.25,
@@ -6248,7 +6248,7 @@
   {
    "id": "tex154",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 725.75,
    "width": 96.80000000000001,
    "height": 27.5,
@@ -6286,7 +6286,7 @@
   {
    "id": "tex155",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 759.25,
    "width": 54.6,
    "height": 16.25,
@@ -6324,7 +6324,7 @@
   {
    "id": "tex156",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 789.5,
    "width": 386.4,
    "height": 122.5,
@@ -6362,7 +6362,7 @@
   {
    "id": "rec157",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 976.0,
    "width": 879.6,
    "height": 794.25,
@@ -6393,7 +6393,7 @@
   {
    "id": "tex158",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1000.0,
    "width": 290.40000000000003,
    "height": 27.5,
@@ -6431,7 +6431,7 @@
   {
    "id": "tex159",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1033.5,
    "width": 0.0,
    "height": 16.25,
@@ -6469,7 +6469,7 @@
   {
    "id": "tex160",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1063.75,
    "width": 831.6,
    "height": 682.5,
@@ -6507,7 +6507,7 @@
   {
    "id": "rec161",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 1810.25,
    "width": 879.6,
    "height": 566.75,
@@ -6538,7 +6538,7 @@
   {
    "id": "tex162",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1834.25,
    "width": 84.7,
    "height": 27.5,
@@ -6576,7 +6576,7 @@
   {
    "id": "tex163",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1867.75,
    "width": 78.0,
    "height": 16.25,
@@ -6614,7 +6614,7 @@
   {
    "id": "tex164",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 1898.0,
    "width": 579.6,
    "height": 455.0,
@@ -6652,7 +6652,7 @@
   {
    "id": "rec165",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 2417.0,
    "width": 879.6,
    "height": 234.25,
@@ -6683,7 +6683,7 @@
   {
    "id": "tex166",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2441.0,
    "width": 338.8,
    "height": 27.5,
@@ -6721,7 +6721,7 @@
   {
    "id": "tex167",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2474.5,
    "width": 85.8,
    "height": 16.25,
@@ -6759,7 +6759,7 @@
   {
    "id": "tex168",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2504.75,
    "width": 453.59999999999997,
    "height": 122.5,
@@ -6797,13 +6797,13 @@
   {
    "id": "rec169",
    "type": "rectangle",
-   "x": 13308.599999999999,
+   "x": 13325.4,
    "y": 2691.25,
    "width": 879.6,
-   "height": 356.75,
+   "height": 216.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
-   "backgroundColor": "#eebefa",
+   "backgroundColor": "#ffd8a8",
    "fillStyle": "solid",
    "strokeWidth": 2,
    "strokeStyle": "solid",
@@ -6828,9 +6828,9 @@
   {
    "id": "tex170",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2715.25,
-   "width": 254.10000000000002,
+   "width": 84.7,
    "height": 27.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -6853,8 +6853,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Operator (admin area)",
-   "originalText": "Operator (admin area)",
+   "text": "Billing",
+   "originalText": "Billing",
    "fontSize": 22,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6866,9 +6866,9 @@
   {
    "id": "tex171",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2748.75,
-   "width": 62.4,
+   "width": 78.0,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#495057",
@@ -6891,8 +6891,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "admin.ts",
-   "originalText": "admin.ts",
+   "text": "billing.ts",
+   "originalText": "billing.ts",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6904,10 +6904,10 @@
   {
    "id": "tex172",
    "type": "text",
-   "x": 13332.599999999999,
+   "x": 13349.4,
    "y": 2779.0,
-   "width": 697.1999999999999,
-   "height": 245.0,
+   "width": 369.59999999999997,
+   "height": 105.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6929,8 +6929,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
-   "originalText": "GET     /admin/whoami         [Operator]\nGET     /admin/stats          [Manage]\nPOST    /admin/expenses       [Manage]\n        ↳ body {amount_minor, currency, category, description, spent_on, recurring}\nDELETE  /admin/expenses/:id   [Manage]\n        ↳ path id\nGET     /admin/operators      [Manage]\nPOST    /admin/operators      [Manage]\n        ↳ body {email, name, role} (admin or announcer)\nDELETE  /admin/operators/:id  [Manage]\n        ↳ path id\nGET     /admin/announcements  [Announce]\nPOST    /admin/announcements  [Announce]\n        ↳ body {subject, body, confirm: true}",
+   "text": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
+   "originalText": "GET   /billing                   [Owner]\nPOST  /billing/team              [Owner]\nPOST  /billing/invoices/:id/pay  [Owner]\n      ↳ path id\nPOST  /webhooks/paystack         [Signature]\n      ↳ raw body",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -27920,7 +27920,7 @@
    "type": "text",
    "x": 2486.0,
    "y": 1043.0,
-   "width": 304.2,
+   "width": 296.4,
    "height": 81.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -27943,8 +27943,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Sign in with Envi Auth, on Envi Cloud.\ntables: user_keys, users\nuses: keys, login, passwords, sessions,\ntwoFactor, workspace\ntalks to: Postgres, Redis",
-   "originalText": "Sign in with Envi Auth, on Envi Cloud.\ntables: user_keys, users\nuses: keys, login, passwords, sessions,\ntwoFactor, workspace\ntalks to: Postgres, Redis",
+   "text": "Sign in with Envi Auth, on Envi Cloud.\ntables: user_keys, users\nuses: keys, login, passwords, profile,\nsessions, twoFactor, workspace\ntalks to: Postgres, Redis",
+   "originalText": "Sign in with Envi Auth, on Envi Cloud.\ntables: user_keys, users\nuses: keys, login, passwords, profile,\nsessions, twoFactor, workspace\ntalks to: Postgres, Redis",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -29243,7 +29243,7 @@
    "x": 2466.0,
    "y": 1718.75,
    "width": 383.2,
-   "height": 172.5,
+   "height": 123.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -29253,7 +29253,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/projects.ts"
+    "svc_services/profile.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -29273,7 +29273,7 @@
    "type": "text",
    "x": 2486.0,
    "y": 1736.75,
-   "width": 220.00000000000003,
+   "width": 209.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -29284,7 +29284,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/projects.ts"
+    "svc_services/profile.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29296,8 +29296,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/projects.ts",
-   "originalText": "services/projects.ts",
+   "text": "services/profile.ts",
+   "originalText": "services/profile.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -29311,8 +29311,8 @@
    "type": "text",
    "x": 2486.0,
    "y": 1771.75,
-   "width": 343.2,
-   "height": 97.5,
+   "width": 288.59999999999997,
+   "height": 48.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -29322,7 +29322,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/projects.ts"
+    "svc_services/profile.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29334,8 +29334,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\nuses: keyNames\ntalks to: Postgres",
-   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\nuses: keyNames\ntalks to: Postgres",
+   "text": "Usernames and pictures on Envi Cloud.\nuses: enviAuth\ntalks to: Redis",
+   "originalText": "Usernames and pictures on Envi Cloud.\nuses: enviAuth\ntalks to: Redis",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -29350,7 +29350,7 @@
    "x": 2879.2000000000003,
    "y": 1840.0,
    "width": 383.2,
-   "height": 107.5,
+   "height": 172.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -29360,7 +29360,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/proxy.ts"
+    "svc_services/projects.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -29380,6 +29380,113 @@
    "type": "text",
    "x": 2899.2000000000003,
    "y": 1858.0,
+   "width": 220.00000000000003,
+   "height": 25.0,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/projects.ts"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1738230715,
+   "version": 1,
+   "versionNonce": 23698169,
+   "isDeleted": false,
+   "boundElements": null,
+   "updated": 1,
+   "link": null,
+   "locked": false,
+   "text": "services/projects.ts",
+   "originalText": "services/projects.ts",
+   "fontSize": 20,
+   "fontFamily": 5,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.25
+  },
+  {
+   "id": "tex695",
+   "type": "text",
+   "x": 2899.2000000000003,
+   "y": 1893.0,
+   "width": 343.2,
+   "height": 97.5,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/projects.ts"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 1040602908,
+   "version": 1,
+   "versionNonce": 1846957777,
+   "isDeleted": false,
+   "boundElements": null,
+   "updated": 1,
+   "link": null,
+   "locked": false,
+   "text": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\nuses: keyNames\ntalks to: Postgres",
+   "originalText": "Projects and their environments, and who may\nsee or change them.\ntables: audit_events, environments,\nmemberships, projects, secrets\nuses: keyNames\ntalks to: Postgres",
+   "fontSize": 13,
+   "fontFamily": 3,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.25
+  },
+  {
+   "id": "rec696",
+   "type": "rectangle",
+   "x": 2466.0,
+   "y": 1872.5,
+   "width": 383.2,
+   "height": 107.5,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#fff4e6",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/proxy.ts"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 1808846099,
+   "version": 1,
+   "versionNonce": 981677561,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "tex697",
+   "type": "text",
+   "x": 2486.0,
+   "y": 1890.5,
    "width": 187.00000000000003,
    "height": 25.0,
    "angle": 0,
@@ -29395,9 +29502,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1738230715,
+   "seed": 981855953,
    "version": 1,
-   "versionNonce": 23698169,
+   "versionNonce": 779557847,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -29414,10 +29521,10 @@
    "lineHeight": 1.25
   },
   {
-   "id": "tex695",
+   "id": "tex698",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 1893.0,
+   "x": 2486.0,
+   "y": 1925.5,
    "width": 210.6,
    "height": 32.5,
    "angle": 0,
@@ -29433,9 +29540,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 1040602908,
+   "seed": 533501493,
    "version": 1,
-   "versionNonce": 1846957777,
+   "versionNonce": 1949497246,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -29452,7 +29559,7 @@
    "lineHeight": 1.25
   },
   {
-   "id": "rec696",
+   "id": "rec699",
    "type": "rectangle",
    "x": 2052.8,
    "y": 1881.25,
@@ -29473,9 +29580,9 @@
    "roundness": {
     "type": 3
    },
-   "seed": 1808846099,
+   "seed": 1857697249,
    "version": 1,
-   "versionNonce": 981677561,
+   "versionNonce": 1344386081,
    "isDeleted": false,
    "boundElements": [],
    "updated": 1,
@@ -29483,7 +29590,7 @@
    "locked": false
   },
   {
-   "id": "tex697",
+   "id": "tex700",
    "type": "text",
    "x": 2072.8,
    "y": 1899.25,
@@ -29502,9 +29609,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 981855953,
+   "seed": 1115867204,
    "version": 1,
-   "versionNonce": 779557847,
+   "versionNonce": 420334741,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -29521,7 +29628,7 @@
    "lineHeight": 1.25
   },
   {
-   "id": "tex698",
+   "id": "tex701",
    "type": "text",
    "x": 2072.8,
    "y": 1934.25,
@@ -29540,9 +29647,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 533501493,
+   "seed": 1802084104,
    "version": 1,
-   "versionNonce": 1949497246,
+   "versionNonce": 1041083421,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -29559,117 +29666,10 @@
    "lineHeight": 1.25
   },
   {
-   "id": "rec699",
-   "type": "rectangle",
-   "x": 2466.0,
-   "y": 1921.25,
-   "width": 383.2,
-   "height": 172.5,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "#fff4e6",
-   "fillStyle": "solid",
-   "strokeWidth": 2,
-   "strokeStyle": "solid",
-   "roughness": 0,
-   "opacity": 100,
-   "groupIds": [
-    "svc_services/secrets.ts"
-   ],
-   "frameId": null,
-   "roundness": {
-    "type": 3
-   },
-   "seed": 1857697249,
-   "version": 1,
-   "versionNonce": 1344386081,
-   "isDeleted": false,
-   "boundElements": [],
-   "updated": 1,
-   "link": null,
-   "locked": false
-  },
-  {
-   "id": "tex700",
-   "type": "text",
-   "x": 2486.0,
-   "y": 1939.25,
-   "width": 209.00000000000003,
-   "height": 25.0,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 1,
-   "opacity": 100,
-   "groupIds": [
-    "svc_services/secrets.ts"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1115867204,
-   "version": 1,
-   "versionNonce": 420334741,
-   "isDeleted": false,
-   "boundElements": null,
-   "updated": 1,
-   "link": null,
-   "locked": false,
-   "text": "services/secrets.ts",
-   "originalText": "services/secrets.ts",
-   "fontSize": 20,
-   "fontFamily": 5,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.25
-  },
-  {
-   "id": "tex701",
-   "type": "text",
-   "x": 2486.0,
-   "y": 1974.25,
-   "width": 319.8,
-   "height": 97.5,
-   "angle": 0,
-   "strokeColor": "#1e1e1e",
-   "backgroundColor": "transparent",
-   "fillStyle": "solid",
-   "strokeWidth": 1,
-   "strokeStyle": "solid",
-   "roughness": 1,
-   "opacity": 100,
-   "groupIds": [
-    "svc_services/secrets.ts"
-   ],
-   "frameId": null,
-   "roundness": null,
-   "seed": 1802084104,
-   "version": 1,
-   "versionNonce": 1041083421,
-   "isDeleted": false,
-   "boundElements": null,
-   "updated": 1,
-   "link": null,
-   "locked": false,
-   "text": "Every value is stored encrypted.\ntables: audit_events, environments,\nkey_envelopes, projects, secret_versions,\nsecrets\nuses: access, keys, rotation\ntalks to: Postgres",
-   "originalText": "Every value is stored encrypted.\ntables: audit_events, environments,\nkey_envelopes, projects, secret_versions,\nsecrets\nuses: access, keys, rotation\ntalks to: Postgres",
-   "fontSize": 13,
-   "fontFamily": 3,
-   "textAlign": "left",
-   "verticalAlign": "top",
-   "containerId": null,
-   "autoResize": true,
-   "lineHeight": 1.25
-  },
-  {
    "id": "rec702",
    "type": "rectangle",
-   "x": 2879.2000000000003,
-   "y": 1977.5,
+   "x": 2052.8,
+   "y": 2002.5,
    "width": 383.2,
    "height": 172.5,
    "angle": 0,
@@ -29681,7 +29681,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/serviceTokens.ts"
+    "svc_services/secrets.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -29699,9 +29699,9 @@
   {
    "id": "tex703",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 1995.5,
-   "width": 275.0,
+   "x": 2072.8,
+   "y": 2020.5,
+   "width": 209.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -29712,7 +29712,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/serviceTokens.ts"
+    "svc_services/secrets.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29724,8 +29724,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/serviceTokens.ts",
-   "originalText": "services/serviceTokens.ts",
+   "text": "services/secrets.ts",
+   "originalText": "services/secrets.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -29737,9 +29737,9 @@
   {
    "id": "tex704",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2030.5,
-   "width": 335.4,
+   "x": 2072.8,
+   "y": 2055.5,
+   "width": 319.8,
    "height": 97.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -29750,7 +29750,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/serviceTokens.ts"
+    "svc_services/secrets.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29762,8 +29762,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Service tokens are credentials bound to one\nenvironment, for CI and servers.\ntables: api_tokens, environments,\nkey_envelopes, memberships, projects,\nservice_identities\ntalks to: Postgres",
-   "originalText": "Service tokens are credentials bound to one\nenvironment, for CI and servers.\ntables: api_tokens, environments,\nkey_envelopes, memberships, projects,\nservice_identities\ntalks to: Postgres",
+   "text": "Every value is stored encrypted.\ntables: audit_events, environments,\nkey_envelopes, projects, secret_versions,\nsecrets\nuses: access, keys, rotation\ntalks to: Postgres",
+   "originalText": "Every value is stored encrypted.\ntables: audit_events, environments,\nkey_envelopes, projects, secret_versions,\nsecrets\nuses: access, keys, rotation\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -29775,10 +29775,10 @@
   {
    "id": "rec705",
    "type": "rectangle",
-   "x": 2052.8,
-   "y": 2002.5,
+   "x": 2466.0,
+   "y": 2010.0,
    "width": 383.2,
-   "height": 140.0,
+   "height": 172.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -29788,7 +29788,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/sessions.ts"
+    "svc_services/serviceTokens.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -29806,9 +29806,9 @@
   {
    "id": "tex706",
    "type": "text",
-   "x": 2072.8,
-   "y": 2020.5,
-   "width": 220.00000000000003,
+   "x": 2486.0,
+   "y": 2028.0,
+   "width": 275.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -29819,7 +29819,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/sessions.ts"
+    "svc_services/serviceTokens.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29831,8 +29831,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/sessions.ts",
-   "originalText": "services/sessions.ts",
+   "text": "services/serviceTokens.ts",
+   "originalText": "services/serviceTokens.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -29844,10 +29844,10 @@
   {
    "id": "tex707",
    "type": "text",
-   "x": 2072.8,
-   "y": 2055.5,
-   "width": 218.4,
-   "height": 65.0,
+   "x": 2486.0,
+   "y": 2063.0,
+   "width": 335.4,
+   "height": 97.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -29857,7 +29857,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/sessions.ts"
+    "svc_services/serviceTokens.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29869,8 +29869,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Access and refresh tokens.\ntables: api_tokens, sessions\nuses: keys\ntalks to: Postgres",
-   "originalText": "Access and refresh tokens.\ntables: api_tokens, sessions\nuses: keys\ntalks to: Postgres",
+   "text": "Service tokens are credentials bound to one\nenvironment, for CI and servers.\ntables: api_tokens, environments,\nkey_envelopes, memberships, projects,\nservice_identities\ntalks to: Postgres",
+   "originalText": "Service tokens are credentials bound to one\nenvironment, for CI and servers.\ntables: api_tokens, environments,\nkey_envelopes, memberships, projects,\nservice_identities\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -29882,10 +29882,10 @@
   {
    "id": "rec708",
    "type": "rectangle",
-   "x": 2466.0,
-   "y": 2123.75,
+   "x": 2879.2000000000003,
+   "y": 2042.5,
    "width": 383.2,
-   "height": 156.25,
+   "height": 140.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -29895,7 +29895,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/twoFactor.ts"
+    "svc_services/sessions.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -29913,9 +29913,9 @@
   {
    "id": "tex709",
    "type": "text",
-   "x": 2486.0,
-   "y": 2141.75,
-   "width": 231.00000000000003,
+   "x": 2899.2000000000003,
+   "y": 2060.5,
+   "width": 220.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -29926,7 +29926,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/twoFactor.ts"
+    "svc_services/sessions.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29938,8 +29938,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/twoFactor.ts",
-   "originalText": "services/twoFactor.ts",
+   "text": "services/sessions.ts",
+   "originalText": "services/sessions.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -29951,10 +29951,10 @@
   {
    "id": "tex710",
    "type": "text",
-   "x": 2486.0,
-   "y": 2176.75,
-   "width": 312.0,
-   "height": 81.25,
+   "x": 2899.2000000000003,
+   "y": 2095.5,
+   "width": 218.4,
+   "height": 65.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -29964,7 +29964,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/twoFactor.ts"
+    "svc_services/sessions.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -29976,8 +29976,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Two-step sign-in.\ntables: recovery_codes, trusted_devices,\nusers\nuses: keys, login\ntalks to: Postgres, Redis",
-   "originalText": "Two-step sign-in.\ntables: recovery_codes, trusted_devices,\nusers\nuses: keys, login\ntalks to: Postgres, Redis",
+   "text": "Access and refresh tokens.\ntables: api_tokens, sessions\nuses: keys\ntalks to: Postgres",
+   "originalText": "Access and refresh tokens.\ntables: api_tokens, sessions\nuses: keys\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -29990,7 +29990,7 @@
    "id": "rec711",
    "type": "rectangle",
    "x": 2052.8,
-   "y": 2172.5,
+   "y": 2205.0,
    "width": 383.2,
    "height": 156.25,
    "angle": 0,
@@ -30002,7 +30002,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultActivity.ts"
+    "svc_services/twoFactor.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30021,8 +30021,8 @@
    "id": "tex712",
    "type": "text",
    "x": 2072.8,
-   "y": 2190.5,
-   "width": 275.0,
+   "y": 2223.0,
+   "width": 231.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30033,7 +30033,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultActivity.ts"
+    "svc_services/twoFactor.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30045,8 +30045,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultActivity.ts",
-   "originalText": "services/vaultActivity.ts",
+   "text": "services/twoFactor.ts",
+   "originalText": "services/twoFactor.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30059,8 +30059,8 @@
    "id": "tex713",
    "type": "text",
    "x": 2072.8,
-   "y": 2225.5,
-   "width": 335.4,
+   "y": 2258.0,
+   "width": 312.0,
    "height": 81.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30071,7 +30071,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultActivity.ts"
+    "svc_services/twoFactor.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30083,8 +30083,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Append and list agency events using a fixed\nset of non-secret metadata.\ntables: vault_activity, vault_clients,\nvault_sample_logins, vault_websites\ntalks to: Postgres",
-   "originalText": "Append and list agency events using a fixed\nset of non-secret metadata.\ntables: vault_activity, vault_clients,\nvault_sample_logins, vault_websites\ntalks to: Postgres",
+   "text": "Two-step sign-in.\ntables: recovery_codes, trusted_devices,\nusers\nuses: keys, login\ntalks to: Postgres, Redis",
+   "originalText": "Two-step sign-in.\ntables: recovery_codes, trusted_devices,\nusers\nuses: keys, login\ntalks to: Postgres, Redis",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30096,10 +30096,10 @@
   {
    "id": "rec714",
    "type": "rectangle",
-   "x": 2879.2000000000003,
-   "y": 2180.0,
+   "x": 2466.0,
+   "y": 2212.5,
    "width": 383.2,
-   "height": 253.75,
+   "height": 156.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30109,7 +30109,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusiness.ts"
+    "svc_services/vaultActivity.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30127,8 +30127,8 @@
   {
    "id": "tex715",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2198.0,
+   "x": 2486.0,
+   "y": 2230.5,
    "width": 275.0,
    "height": 25.0,
    "angle": 0,
@@ -30140,7 +30140,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusiness.ts"
+    "svc_services/vaultActivity.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30152,8 +30152,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultBusiness.ts",
-   "originalText": "services/vaultBusiness.ts",
+   "text": "services/vaultActivity.ts",
+   "originalText": "services/vaultActivity.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30165,10 +30165,10 @@
   {
    "id": "tex716",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2233.0,
-   "width": 343.2,
-   "height": 178.75,
+   "x": 2486.0,
+   "y": 2265.5,
+   "width": 335.4,
+   "height": 81.25,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30178,7 +30178,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusiness.ts"
+    "svc_services/vaultActivity.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30190,8 +30190,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Scope company-owned sample vaults to their\nowner, staff memberships and explicit vault\ngrants.\ntables: users, vault_business_companies,\nvault_business_grants,\nvault_business_group_people,\nvault_business_groups,\nvault_business_invitations,\nvault_business_items, vault_business_people,\nvault_business_vaults\ntalks to: Postgres",
-   "originalText": "Scope company-owned sample vaults to their\nowner, staff memberships and explicit vault\ngrants.\ntables: users, vault_business_companies,\nvault_business_grants,\nvault_business_group_people,\nvault_business_groups,\nvault_business_invitations,\nvault_business_items, vault_business_people,\nvault_business_vaults\ntalks to: Postgres",
+   "text": "Append and list agency events using a fixed\nset of non-secret metadata.\ntables: vault_activity, vault_clients,\nvault_sample_logins, vault_websites\ntalks to: Postgres",
+   "originalText": "Append and list agency events using a fixed\nset of non-secret metadata.\ntables: vault_activity, vault_clients,\nvault_sample_logins, vault_websites\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30203,10 +30203,10 @@
   {
    "id": "rec717",
    "type": "rectangle",
-   "x": 2466.0,
-   "y": 2310.0,
+   "x": 2879.2000000000003,
+   "y": 2212.5,
    "width": 383.2,
-   "height": 205.0,
+   "height": 253.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30216,7 +30216,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessActivity.ts"
+    "svc_services/vaultBusiness.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30234,9 +30234,9 @@
   {
    "id": "tex718",
    "type": "text",
-   "x": 2486.0,
-   "y": 2328.0,
-   "width": 363.00000000000006,
+   "x": 2899.2000000000003,
+   "y": 2230.5,
+   "width": 275.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30247,7 +30247,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessActivity.ts"
+    "svc_services/vaultBusiness.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30259,8 +30259,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultBusinessActivity.ts",
-   "originalText": "services/vaultBusinessActivity.ts",
+   "text": "services/vaultBusiness.ts",
+   "originalText": "services/vaultBusiness.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30272,10 +30272,10 @@
   {
    "id": "tex719",
    "type": "text",
-   "x": 2486.0,
-   "y": 2363.0,
+   "x": 2899.2000000000003,
+   "y": 2265.5,
    "width": 343.2,
-   "height": 130.0,
+   "height": 178.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30285,7 +30285,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessActivity.ts"
+    "svc_services/vaultBusiness.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30297,8 +30297,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Append and query a fixed set of Business\nactivity metadata without storing item\ncontents.\ntables: users, vault_business_activity,\nvault_business_groups, vault_business_items,\nvault_business_vaults\nuses: vaultBusiness\ntalks to: Postgres",
-   "originalText": "Append and query a fixed set of Business\nactivity metadata without storing item\ncontents.\ntables: users, vault_business_activity,\nvault_business_groups, vault_business_items,\nvault_business_vaults\nuses: vaultBusiness\ntalks to: Postgres",
+   "text": "Scope company-owned sample vaults to their\nowner, staff memberships and explicit vault\ngrants.\ntables: users, vault_business_companies,\nvault_business_grants,\nvault_business_group_people,\nvault_business_groups,\nvault_business_invitations,\nvault_business_items, vault_business_people,\nvault_business_vaults\ntalks to: Postgres",
+   "originalText": "Scope company-owned sample vaults to their\nowner, staff memberships and explicit vault\ngrants.\ntables: users, vault_business_companies,\nvault_business_grants,\nvault_business_group_people,\nvault_business_groups,\nvault_business_invitations,\nvault_business_items, vault_business_people,\nvault_business_vaults\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30311,7 +30311,7 @@
    "id": "rec720",
    "type": "rectangle",
    "x": 2052.8,
-   "y": 2358.75,
+   "y": 2391.25,
    "width": 383.2,
    "height": 205.0,
    "angle": 0,
@@ -30323,7 +30323,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessInvites.ts"
+    "svc_services/vaultBusinessActivity.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30342,8 +30342,8 @@
    "id": "tex721",
    "type": "text",
    "x": 2072.8,
-   "y": 2376.75,
-   "width": 352.0,
+   "y": 2409.25,
+   "width": 363.00000000000006,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30354,7 +30354,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessInvites.ts"
+    "svc_services/vaultBusinessActivity.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30366,8 +30366,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultBusinessInvites.ts",
-   "originalText": "services/vaultBusinessInvites.ts",
+   "text": "services/vaultBusinessActivity.ts",
+   "originalText": "services/vaultBusinessActivity.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30380,8 +30380,8 @@
    "id": "tex722",
    "type": "text",
    "x": 2072.8,
-   "y": 2411.75,
-   "width": 335.4,
+   "y": 2444.25,
+   "width": 343.2,
    "height": 130.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30392,7 +30392,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultBusinessInvites.ts"
+    "svc_services/vaultBusinessActivity.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30404,8 +30404,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Issue and spend company-scoped invitations\nwithout changing Envi account sessions.\ntables: users, vault_business_companies,\nvault_business_invitations,\nvault_business_people\nuses: vaultBusiness, vaultBusinessActivity,\nvaultLinks\ntalks to: Postgres, Resend",
-   "originalText": "Issue and spend company-scoped invitations\nwithout changing Envi account sessions.\ntables: users, vault_business_companies,\nvault_business_invitations,\nvault_business_people\nuses: vaultBusiness, vaultBusinessActivity,\nvaultLinks\ntalks to: Postgres, Resend",
+   "text": "Append and query a fixed set of Business\nactivity metadata without storing item\ncontents.\ntables: users, vault_business_activity,\nvault_business_groups, vault_business_items,\nvault_business_vaults\nuses: vaultBusiness\ntalks to: Postgres",
+   "originalText": "Append and query a fixed set of Business\nactivity metadata without storing item\ncontents.\ntables: users, vault_business_activity,\nvault_business_groups, vault_business_items,\nvault_business_vaults\nuses: vaultBusiness\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30417,10 +30417,10 @@
   {
    "id": "rec723",
    "type": "rectangle",
-   "x": 2879.2000000000003,
-   "y": 2463.75,
+   "x": 2466.0,
+   "y": 2398.75,
    "width": 383.2,
-   "height": 172.5,
+   "height": 205.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30430,7 +30430,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultClients.ts"
+    "svc_services/vaultBusinessInvites.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30448,9 +30448,9 @@
   {
    "id": "tex724",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2481.75,
-   "width": 264.0,
+   "x": 2486.0,
+   "y": 2416.75,
+   "width": 352.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30461,7 +30461,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultClients.ts"
+    "svc_services/vaultBusinessInvites.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30473,8 +30473,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultClients.ts",
-   "originalText": "services/vaultClients.ts",
+   "text": "services/vaultBusinessInvites.ts",
+   "originalText": "services/vaultBusinessInvites.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30486,10 +30486,10 @@
   {
    "id": "tex725",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2516.75,
-   "width": 327.59999999999997,
-   "height": 97.5,
+   "x": 2486.0,
+   "y": 2451.75,
+   "width": 335.4,
+   "height": 130.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30499,7 +30499,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultClients.ts"
+    "svc_services/vaultBusinessInvites.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30511,8 +30511,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Store agency client and website details in\nthe signed-in person's Vault workspace.\ntables: vault_clients,\nvault_website_publications, vault_websites\nuses: vaultActivity\ntalks to: Postgres",
-   "originalText": "Store agency client and website details in\nthe signed-in person's Vault workspace.\ntables: vault_clients,\nvault_website_publications, vault_websites\nuses: vaultActivity\ntalks to: Postgres",
+   "text": "Issue and spend company-scoped invitations\nwithout changing Envi account sessions.\ntables: users, vault_business_companies,\nvault_business_invitations,\nvault_business_people\nuses: vaultBusiness, vaultBusinessActivity,\nvaultLinks\ntalks to: Postgres, Resend",
+   "originalText": "Issue and spend company-scoped invitations\nwithout changing Envi account sessions.\ntables: users, vault_business_companies,\nvault_business_invitations,\nvault_business_people\nuses: vaultBusiness, vaultBusinessActivity,\nvaultLinks\ntalks to: Postgres, Resend",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30524,10 +30524,10 @@
   {
    "id": "rec726",
    "type": "rectangle",
-   "x": 2466.0,
-   "y": 2545.0,
+   "x": 2879.2000000000003,
+   "y": 2496.25,
    "width": 383.2,
-   "height": 107.5,
+   "height": 172.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30537,7 +30537,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLinks.ts"
+    "svc_services/vaultClients.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30555,9 +30555,9 @@
   {
    "id": "tex727",
    "type": "text",
-   "x": 2486.0,
-   "y": 2563.0,
-   "width": 242.00000000000003,
+   "x": 2899.2000000000003,
+   "y": 2514.25,
+   "width": 264.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30568,7 +30568,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLinks.ts"
+    "svc_services/vaultClients.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30580,8 +30580,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultLinks.ts",
-   "originalText": "services/vaultLinks.ts",
+   "text": "services/vaultClients.ts",
+   "originalText": "services/vaultClients.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30593,10 +30593,10 @@
   {
    "id": "tex728",
    "type": "text",
-   "x": 2486.0,
-   "y": 2598.0,
-   "width": 319.8,
-   "height": 32.5,
+   "x": 2899.2000000000003,
+   "y": 2549.25,
+   "width": 327.59999999999997,
+   "height": 97.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30606,7 +30606,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLinks.ts"
+    "svc_services/vaultClients.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30618,8 +30618,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Generate invitation links from configured\nVault origins.",
-   "originalText": "Generate invitation links from configured\nVault origins.",
+   "text": "Store agency client and website details in\nthe signed-in person's Vault workspace.\ntables: vault_clients,\nvault_website_publications, vault_websites\nuses: vaultActivity\ntalks to: Postgres",
+   "originalText": "Store agency client and website details in\nthe signed-in person's Vault workspace.\ntables: vault_clients,\nvault_website_publications, vault_websites\nuses: vaultActivity\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30632,9 +30632,9 @@
    "id": "rec729",
    "type": "rectangle",
    "x": 2052.8,
-   "y": 2593.75,
+   "y": 2626.25,
    "width": 383.2,
-   "height": 237.5,
+   "height": 107.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30644,7 +30644,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLogins.ts"
+    "svc_services/vaultLinks.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30663,8 +30663,8 @@
    "id": "tex730",
    "type": "text",
    "x": 2072.8,
-   "y": 2611.75,
-   "width": 253.00000000000003,
+   "y": 2644.25,
+   "width": 242.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30675,7 +30675,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLogins.ts"
+    "svc_services/vaultLinks.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30687,8 +30687,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultLogins.ts",
-   "originalText": "services/vaultLogins.ts",
+   "text": "services/vaultLinks.ts",
+   "originalText": "services/vaultLinks.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30701,9 +30701,9 @@
    "id": "tex731",
    "type": "text",
    "x": 2072.8,
-   "y": 2646.75,
-   "width": 343.2,
-   "height": 162.5,
+   "y": 2679.25,
+   "width": 319.8,
+   "height": 32.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30713,7 +30713,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultLogins.ts"
+    "svc_services/vaultLinks.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30725,8 +30725,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Manage sample logins, explicit per-contact\ngrants and single-use email confirmation for\naccess.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity\ntalks to: Postgres, Redis, Resend",
-   "originalText": "Manage sample logins, explicit per-contact\ngrants and single-use email confirmation for\naccess.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity\ntalks to: Postgres, Redis, Resend",
+   "text": "Generate invitation links from configured\nVault origins.",
+   "originalText": "Generate invitation links from configured\nVault origins.",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30738,10 +30738,10 @@
   {
    "id": "rec732",
    "type": "rectangle",
-   "x": 2879.2000000000003,
-   "y": 2666.25,
+   "x": 2466.0,
+   "y": 2633.75,
    "width": 383.2,
-   "height": 140.0,
+   "height": 237.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30751,7 +30751,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonal.ts"
+    "svc_services/vaultLogins.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30769,9 +30769,9 @@
   {
    "id": "tex733",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2684.25,
-   "width": 275.0,
+   "x": 2486.0,
+   "y": 2651.75,
+   "width": 253.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30782,7 +30782,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonal.ts"
+    "svc_services/vaultLogins.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30794,8 +30794,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultPersonal.ts",
-   "originalText": "services/vaultPersonal.ts",
+   "text": "services/vaultLogins.ts",
+   "originalText": "services/vaultLogins.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30807,10 +30807,10 @@
   {
    "id": "tex734",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2719.25,
-   "width": 304.2,
-   "height": 65.0,
+   "x": 2486.0,
+   "y": 2686.75,
+   "width": 343.2,
+   "height": 162.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30820,7 +30820,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonal.ts"
+    "svc_services/vaultLogins.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30832,8 +30832,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Store each owner's private selection of\nfictional login and note examples.\ntables: vault_personal_samples\ntalks to: Postgres",
-   "originalText": "Store each owner's private selection of\nfictional login and note examples.\ntables: vault_personal_samples\ntalks to: Postgres",
+   "text": "Manage sample logins, explicit per-contact\ngrants and single-use email confirmation for\naccess.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity\ntalks to: Postgres, Redis, Resend",
+   "originalText": "Manage sample logins, explicit per-contact\ngrants and single-use email confirmation for\naccess.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity\ntalks to: Postgres, Redis, Resend",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30845,10 +30845,10 @@
   {
    "id": "rec735",
    "type": "rectangle",
-   "x": 2466.0,
-   "y": 2682.5,
+   "x": 2879.2000000000003,
+   "y": 2698.75,
    "width": 383.2,
-   "height": 205.0,
+   "height": 140.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30858,7 +30858,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonalShared.ts"
+    "svc_services/vaultPersonal.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30876,9 +30876,9 @@
   {
    "id": "tex736",
    "type": "text",
-   "x": 2486.0,
-   "y": 2700.5,
-   "width": 341.0,
+   "x": 2899.2000000000003,
+   "y": 2716.75,
+   "width": 275.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30889,7 +30889,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonalShared.ts"
+    "svc_services/vaultPersonal.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30901,8 +30901,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultPersonalShared.ts",
-   "originalText": "services/vaultPersonalShared.ts",
+   "text": "services/vaultPersonal.ts",
+   "originalText": "services/vaultPersonal.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -30914,10 +30914,10 @@
   {
    "id": "tex737",
    "type": "text",
-   "x": 2486.0,
-   "y": 2735.5,
-   "width": 319.8,
-   "height": 130.0,
+   "x": 2899.2000000000003,
+   "y": 2751.75,
+   "width": 304.2,
+   "height": 65.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -30927,7 +30927,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPersonalShared.ts"
+    "svc_services/vaultPersonal.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -30939,8 +30939,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Keep shared Personal vaults separate from\neach person's private sample selections.\ntables: users, vault_personal_samples,\nvault_personal_shared,\nvault_personal_shared_access,\nvault_personal_shared_items\nuses: vaultLinks, vaultPersonal\ntalks to: Postgres, Resend",
-   "originalText": "Keep shared Personal vaults separate from\neach person's private sample selections.\ntables: users, vault_personal_samples,\nvault_personal_shared,\nvault_personal_shared_access,\nvault_personal_shared_items\nuses: vaultLinks, vaultPersonal\ntalks to: Postgres, Resend",
+   "text": "Store each owner's private selection of\nfictional login and note examples.\ntables: vault_personal_samples\ntalks to: Postgres",
+   "originalText": "Store each owner's private selection of\nfictional login and note examples.\ntables: vault_personal_samples\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -30952,10 +30952,10 @@
   {
    "id": "rec738",
    "type": "rectangle",
-   "x": 2879.2000000000003,
-   "y": 2836.25,
+   "x": 2052.8,
+   "y": 2763.75,
    "width": 383.2,
-   "height": 237.5,
+   "height": 205.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -30965,7 +30965,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPortal.ts"
+    "svc_services/vaultPersonalShared.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -30983,9 +30983,9 @@
   {
    "id": "tex739",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2854.25,
-   "width": 253.00000000000003,
+   "x": 2072.8,
+   "y": 2781.75,
+   "width": 341.0,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -30996,7 +30996,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPortal.ts"
+    "svc_services/vaultPersonalShared.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31008,8 +31008,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vaultPortal.ts",
-   "originalText": "services/vaultPortal.ts",
+   "text": "services/vaultPersonalShared.ts",
+   "originalText": "services/vaultPersonalShared.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -31021,10 +31021,10 @@
   {
    "id": "tex740",
    "type": "text",
-   "x": 2899.2000000000003,
-   "y": 2889.25,
-   "width": 343.2,
-   "height": 162.5,
+   "x": 2072.8,
+   "y": 2816.75,
+   "width": 319.8,
+   "height": 130.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -31034,7 +31034,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vaultPortal.ts"
+    "svc_services/vaultPersonalShared.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31046,8 +31046,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Verify invited client inboxes and serve only\ntheir website's published snapshot.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity, vaultLinks,\nvaultLogins\ntalks to: Postgres, Redis, Resend",
-   "originalText": "Verify invited client inboxes and serve only\ntheir website's published snapshot.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity, vaultLinks,\nvaultLogins\ntalks to: Postgres, Redis, Resend",
+   "text": "Keep shared Personal vaults separate from\neach person's private sample selections.\ntables: users, vault_personal_samples,\nvault_personal_shared,\nvault_personal_shared_access,\nvault_personal_shared_items\nuses: vaultLinks, vaultPersonal\ntalks to: Postgres, Resend",
+   "originalText": "Keep shared Personal vaults separate from\neach person's private sample selections.\ntables: users, vault_personal_samples,\nvault_personal_shared,\nvault_personal_shared_access,\nvault_personal_shared_items\nuses: vaultLinks, vaultPersonal\ntalks to: Postgres, Resend",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -31059,10 +31059,10 @@
   {
    "id": "rec741",
    "type": "rectangle",
-   "x": 2052.8,
-   "y": 2861.25,
+   "x": 2879.2000000000003,
+   "y": 2868.75,
    "width": 383.2,
-   "height": 205.0,
+   "height": 237.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -31072,7 +31072,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercel.ts"
+    "svc_services/vaultPortal.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -31090,9 +31090,9 @@
   {
    "id": "tex742",
    "type": "text",
-   "x": 2072.8,
-   "y": 2879.25,
-   "width": 198.00000000000003,
+   "x": 2899.2000000000003,
+   "y": 2886.75,
+   "width": 253.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -31103,7 +31103,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercel.ts"
+    "svc_services/vaultPortal.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31115,8 +31115,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vercel.ts",
-   "originalText": "services/vercel.ts",
+   "text": "services/vaultPortal.ts",
+   "originalText": "services/vaultPortal.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -31128,10 +31128,10 @@
   {
    "id": "tex743",
    "type": "text",
-   "x": 2072.8,
-   "y": 2914.25,
-   "width": 312.0,
-   "height": 130.0,
+   "x": 2899.2000000000003,
+   "y": 2921.75,
+   "width": 343.2,
+   "height": 162.5,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -31141,7 +31141,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercel.ts"
+    "svc_services/vaultPortal.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31153,8 +31153,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Vercel installations import projects and\nsync explicitly enabled environments.\ntables: environments, secret_versions,\nsecrets, vercel_environments,\nvercel_installations, vercel_projects,\nvercel_sync_runs, vercel_variables\nuses: access, keys\ntalks to: Postgres",
-   "originalText": "Vercel installations import projects and\nsync explicitly enabled environments.\ntables: environments, secret_versions,\nsecrets, vercel_environments,\nvercel_installations, vercel_projects,\nvercel_sync_runs, vercel_variables\nuses: access, keys\ntalks to: Postgres",
+   "text": "Verify invited client inboxes and serve only\ntheir website's published snapshot.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity, vaultLinks,\nvaultLogins\ntalks to: Postgres, Redis, Resend",
+   "originalText": "Verify invited client inboxes and serve only\ntheir website's published snapshot.\ntables: vault_clients, vault_portal_invites,\nvault_portal_sessions,\nvault_sample_login_grants,\nvault_sample_logins,\nvault_website_publications, vault_websites\nuses: login, vaultActivity, vaultLinks,\nvaultLogins\ntalks to: Postgres, Redis, Resend",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -31167,7 +31167,7 @@
    "id": "rec744",
    "type": "rectangle",
    "x": 2466.0,
-   "y": 2917.5,
+   "y": 2901.25,
    "width": 383.2,
    "height": 205.0,
    "angle": 0,
@@ -31179,7 +31179,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercelImport.ts"
+    "svc_services/vercel.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -31198,8 +31198,8 @@
    "id": "tex745",
    "type": "text",
    "x": 2486.0,
-   "y": 2935.5,
-   "width": 264.0,
+   "y": 2919.25,
+   "width": 198.00000000000003,
    "height": 25.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -31210,7 +31210,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercelImport.ts"
+    "svc_services/vercel.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31222,8 +31222,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "services/vercelImport.ts",
-   "originalText": "services/vercelImport.ts",
+   "text": "services/vercel.ts",
+   "originalText": "services/vercel.ts",
    "fontSize": 20,
    "fontFamily": 5,
    "textAlign": "left",
@@ -31236,8 +31236,8 @@
    "id": "tex746",
    "type": "text",
    "x": 2486.0,
-   "y": 2970.5,
-   "width": 335.4,
+   "y": 2954.25,
+   "width": 312.0,
    "height": 130.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
@@ -31248,7 +31248,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "svc_services/vercelImport.ts"
+    "svc_services/vercel.ts"
    ],
    "frameId": null,
    "roundness": null,
@@ -31260,8 +31260,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Review and import selected Vercel variables\nwithout returning values to the browser.\ntables: environments, memberships, secrets,\nvercel_environments, vercel_installations,\nvercel_projects, vercel_sync_runs,\nvercel_variables\nuses: access, keys, secrets, vercel\ntalks to: Postgres",
-   "originalText": "Review and import selected Vercel variables\nwithout returning values to the browser.\ntables: environments, memberships, secrets,\nvercel_environments, vercel_installations,\nvercel_projects, vercel_sync_runs,\nvercel_variables\nuses: access, keys, secrets, vercel\ntalks to: Postgres",
+   "text": "Vercel installations import projects and\nsync explicitly enabled environments.\ntables: environments, secret_versions,\nsecrets, vercel_environments,\nvercel_installations, vercel_projects,\nvercel_sync_runs, vercel_variables\nuses: access, keys\ntalks to: Postgres",
+   "originalText": "Vercel installations import projects and\nsync explicitly enabled environments.\ntables: environments, secret_versions,\nsecrets, vercel_environments,\nvercel_installations, vercel_projects,\nvercel_sync_runs, vercel_variables\nuses: access, keys\ntalks to: Postgres",
    "fontSize": 13,
    "fontFamily": 3,
    "textAlign": "left",
@@ -31274,9 +31274,9 @@
    "id": "rec747",
    "type": "rectangle",
    "x": 2052.8,
-   "y": 3096.25,
+   "y": 2998.75,
    "width": 383.2,
-   "height": 140.0,
+   "height": 205.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#fff4e6",
@@ -31286,7 +31286,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "svc_services/workspace.ts"
+    "svc_services/vercelImport.ts"
    ],
    "frameId": null,
    "roundness": {
@@ -31305,7 +31305,114 @@
    "id": "tex748",
    "type": "text",
    "x": 2072.8,
-   "y": 3114.25,
+   "y": 3016.75,
+   "width": 264.0,
+   "height": 25.0,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/vercelImport.ts"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 603020768,
+   "version": 1,
+   "versionNonce": 1482408878,
+   "isDeleted": false,
+   "boundElements": null,
+   "updated": 1,
+   "link": null,
+   "locked": false,
+   "text": "services/vercelImport.ts",
+   "originalText": "services/vercelImport.ts",
+   "fontSize": 20,
+   "fontFamily": 5,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.25
+  },
+  {
+   "id": "tex749",
+   "type": "text",
+   "x": 2072.8,
+   "y": 3051.75,
+   "width": 335.4,
+   "height": 130.0,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "fillStyle": "solid",
+   "strokeWidth": 1,
+   "strokeStyle": "solid",
+   "roughness": 1,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/vercelImport.ts"
+   ],
+   "frameId": null,
+   "roundness": null,
+   "seed": 64363712,
+   "version": 1,
+   "versionNonce": 49302208,
+   "isDeleted": false,
+   "boundElements": null,
+   "updated": 1,
+   "link": null,
+   "locked": false,
+   "text": "Review and import selected Vercel variables\nwithout returning values to the browser.\ntables: environments, memberships, secrets,\nvercel_environments, vercel_installations,\nvercel_projects, vercel_sync_runs,\nvercel_variables\nuses: access, keys, secrets, vercel\ntalks to: Postgres",
+   "originalText": "Review and import selected Vercel variables\nwithout returning values to the browser.\ntables: environments, memberships, secrets,\nvercel_environments, vercel_installations,\nvercel_projects, vercel_sync_runs,\nvercel_variables\nuses: access, keys, secrets, vercel\ntalks to: Postgres",
+   "fontSize": 13,
+   "fontFamily": 3,
+   "textAlign": "left",
+   "verticalAlign": "top",
+   "containerId": null,
+   "autoResize": true,
+   "lineHeight": 1.25
+  },
+  {
+   "id": "rec750",
+   "type": "rectangle",
+   "x": 2466.0,
+   "y": 3136.25,
+   "width": 383.2,
+   "height": 140.0,
+   "angle": 0,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "#fff4e6",
+   "fillStyle": "solid",
+   "strokeWidth": 2,
+   "strokeStyle": "solid",
+   "roughness": 0,
+   "opacity": 100,
+   "groupIds": [
+    "svc_services/workspace.ts"
+   ],
+   "frameId": null,
+   "roundness": {
+    "type": 3
+   },
+   "seed": 900867112,
+   "version": 1,
+   "versionNonce": 309235876,
+   "isDeleted": false,
+   "boundElements": [],
+   "updated": 1,
+   "link": null,
+   "locked": false
+  },
+  {
+   "id": "tex751",
+   "type": "text",
+   "x": 2486.0,
+   "y": 3154.25,
    "width": 231.00000000000003,
    "height": 25.0,
    "angle": 0,
@@ -31321,9 +31428,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 603020768,
+   "seed": 1258392736,
    "version": 1,
-   "versionNonce": 1482408878,
+   "versionNonce": 1073855900,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -31340,10 +31447,10 @@
    "lineHeight": 1.25
   },
   {
-   "id": "tex749",
+   "id": "tex752",
    "type": "text",
-   "x": 2072.8,
-   "y": 3149.25,
+   "x": 2486.0,
+   "y": 3189.25,
    "width": 319.8,
    "height": 65.0,
    "angle": 0,
@@ -31359,9 +31466,9 @@
    ],
    "frameId": null,
    "roundness": null,
-   "seed": 64363712,
+   "seed": 435990459,
    "version": 1,
-   "versionNonce": 49302208,
+   "versionNonce": 613031648,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,
@@ -31378,7 +31485,7 @@
    "lineHeight": 1.25
   },
   {
-   "id": "tex751",
+   "id": "tex754",
    "type": "text",
    "x": -80,
    "y": -210,
@@ -31395,9 +31502,9 @@
    "groupIds": [],
    "frameId": null,
    "roundness": null,
-   "seed": 1258392736,
+   "seed": 1941152464,
    "version": 1,
-   "versionNonce": 1073855900,
+   "versionNonce": 1487965984,
    "isDeleted": false,
    "boundElements": null,
    "updated": 1,

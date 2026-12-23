@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Terminal } from "lucide-react";
 import Brand from "@/components/brand";
 import { parseSafeNext } from "@/lib/safe-next";
-import { account, firstName, instance } from "@/lib/server-api";
+import { account, displayName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
 import AuthForm from "./auth-form";
 import CopyCommand from "./copy-command";
@@ -30,7 +30,7 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   let body;
   if (user) {
     body = <>
-      <h1>Welcome back, {firstName(user.Email)}</h1>
+      <h1>Welcome back, {displayName(user)}</h1>
       <p>Your Envi session is active.</p>
       <Link className="button accent large" href={safeNext ?? "/dashboard"}>{safeNext ? "Continue" : "Go to dashboard"}</Link>
       <Link className="text-link" href="/">Return home</Link>

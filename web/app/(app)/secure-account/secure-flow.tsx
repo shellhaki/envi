@@ -119,7 +119,7 @@ export default function SecureFlow({ needsPassword, needsTwoFactor, needsRecover
       {step === "done" && <div className="secure-done">
         <span className="done-mark"><Check /></span>
         <h1 ref={headingRef} tabIndex={-1}>Your account is secure</h1>
-        <p>Next time, sign in with your {needsPassword ? "email, " : "email, password, "}the emailed code{needsTwoFactor ? " and a code from your authenticator app" : ""}.</p>
+        <p>Next time, sign in with your {needsPassword ? "email" : "email, password"}{needsTwoFactor ? ", the emailed code and a code from your authenticator app" : " and the emailed code"}.</p>
         <button className="button accent large" onClick={() => { router.push("/dashboard"); router.refresh(); }}>Go to your dashboard</button>
       </div>}
     </section>

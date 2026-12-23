@@ -12,6 +12,7 @@ import { Expired, decode } from "./passwords";
 import { Forbidden, Invalid } from "../errors";
 import { createUserKeys, hasUserKeys, openUserKey, openWithRecoveryKey, phase, rewrapUserKey } from "./keys";
 import { claimOnce } from "./login";
+import { forgetProfile } from "./profile";
 import { endAllSessions } from "./sessions";
 import { backfillLoginSecret, checkLoginTotp, deviceTrusted, totpEnabled } from "./twoFactor";
 import { provision } from "./workspace";
@@ -24,13 +25,13 @@ export const enviAuthOn = (deps: Deps) => Boolean(!deps.users && deps.config.env
 
 // --- talking to Auth -----------------------------------------------------------------
 
-async function authApi(deps: Deps, path: string, form: [string, string][]): Promise<Response> {
+export async function authApi(deps: Deps, path: string, form: [string, string][], timeout = 10_000): Promise<Response> {
   const { apiUrl, clientId, clientSecret } = deps.config.enviAuth;
   return fetch(apiUrl + path, {
     method: "POST",
     headers: { Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(form).toString(),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeout),
   });
 }
 
@@ -84,6 +85,7 @@ export async function finishSignIn(deps: Deps, input: { code: string; state: str
   if (!reply.sealed_kek) throw new Invalid("Envi Auth sent no key; sign in again with your password");
 
   const userId = await findUser(deps, claims);
+  await forgetProfile(deps, claims.sub);
   const { clientId, handoffKey } = deps.config.enviAuth;
   const privateKey = decode(handoffKey, 32, "ENVI_AUTH_HANDOFF_KEY");
   const kek = await open(privateKey, Buffer.from(reply.sealed_kek, "base64url"), `handoff|${clientId}|${claims.email}`);

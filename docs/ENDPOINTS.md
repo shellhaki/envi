@@ -122,7 +122,7 @@ Source: `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise), `Onboarded` (whether the welcome screen is done), `PasswordSet`, `DefaultPassword` (still on the re-encryption script's random password), `TwoFactor`, `RememberDevices`, `AutoApproveAgentTasks`, and `KeyInSession` (whether this session holds the person's key, which values under data keys need), and `HasRecoveryKey`. Needs a user session; a service token has no user. |
+| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise), `Onboarded` (whether the welcome screen is done), `PasswordSet`, `DefaultPassword` (still on the re-encryption script's random password), `TwoFactor`, `RememberDevices`, `AutoApproveAgentTasks`, and `KeyInSession` (whether this session holds the person's key, which values under data keys need), `HasRecoveryKey`, and `Username` and `Picture` from Envi Auth (up to 5 minutes old; null on self-hosted instances or when Auth can't be reached). Needs a user session; a service token has no user. |
 | GET | `/me/salt` | Auth | none | The salt and Argon2id settings for your own password, so this device can derive its keys (to prove the current password when changing it). 404 without a password of your own. |
 | POST | `/me/recovery-key` | Auth | none | Makes a new recovery key and returns `{recovery_key}` once; the old one stops working. 409 `password_session_required` from a session without the key. |
 | POST | `/me/totp/start` | Auth | none | A new authenticator secret, `{secret, uri}` (`otpauth://` for a QR code), kept pending and sealed to your public key. 409 `password_session_required` without a password. |
@@ -130,6 +130,9 @@ Source: `account.ts`
 | POST | `/me/totp/disable` | Auth | body `{code}` | Turns two-step sign-in off after a current code; deletes recovery codes and remembered devices. |
 | PUT | `/me/agent-tasks` | Auth | user session, body `{enabled: boolean}` | Automatically approve newly filled requests for the requesting session when the project allows tasks. Defaults on. Does not modify earlier approvals. |
 | PUT | `/me/security` | Auth | body `{remember_devices}` | Whether a device that passed every step may skip the authenticator code for 30 days. Off by default; turning it off forgets every remembered device. |
+| PUT | `/me/username` | Auth | user session, body `{username}` | Changes your username at Envi Auth, for every Envi product. 409 `username_taken` or `username_cooldown` (one change every 30 days). 404 without an Envi Auth account. |
+| PUT | `/me/picture` | Auth | user session, body `{picture}` (PNG, JPEG or WebP as base64url, up to 1,000,000 characters) | Changes your picture at Envi Auth, for every Envi product. 404 without an Envi Auth account. |
+| DELETE | `/me/picture` | Auth | user session | Removes your picture. |
 | POST | `/me/onboarded` | Auth | none | Marks the welcome screen done. Idempotent. |
 
 ## Vault Personal workspace

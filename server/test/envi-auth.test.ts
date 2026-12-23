@@ -12,12 +12,14 @@ const on = {
 
 // A stand-in for Envi Auth: it knows one person at a time and answers what the real one answers.
 type Person = { sub: string; email: string; kek: Uint8Array };
+const noProfile = (_path: string, _form: URLSearchParams) => Response.json({ username: null, picture: null });
 const auth = {
   person: null as Person | null,
   nonce: "",
   changes: [] as { id: string; sealed: string }[],
   status: { active: true, sessions_valid_after: 0 },
   down: false,
+  profile: noProfile,
   calls: [] as { path: string; form: URLSearchParams }[],
 };
 const realFetch = globalThis.fetch;
@@ -29,6 +31,7 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const form = new URLSearchParams(String(init?.body));
   auth.calls.push({ path: url.pathname, form });
   if (url.pathname === "/account-status") return Response.json(auth.status);
+  if (url.pathname.startsWith("/profile")) return auth.profile(url.pathname, form);
   if (url.pathname !== "/token") return Response.json({ ok: true });
   if (form.get("code") !== "good") return Response.json({ error: "invalid_grant" }, { status: 400 });
   const { sub, email, kek } = auth.person!;
@@ -42,7 +45,7 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 
 beforeEach(() => {
   globalThis.fetch = fakeFetch as typeof fetch;
-  Object.assign(auth, { person: null, nonce: "", changes: [], status: { active: true, sessions_valid_after: 0 }, down: false, calls: [] });
+  Object.assign(auth, { person: null, nonce: "", changes: [], status: { active: true, sessions_valid_after: 0 }, down: false, profile: noProfile, calls: [] });
 });
 afterEach(async () => setPhase(await testDeps(), "master"));
 afterAll(() => void (globalThis.fetch = realFetch));
@@ -272,6 +275,51 @@ describe("sign in with Envi Auth", () => {
     expect((await post(deps, "/auth/refresh", { refresh_token: session.json.refresh_token })).status).toBe(200);
     auth.status = { active: false, sessions_valid_after: 0 };
     expect((await post(deps, "/auth/api-key", { key })).status).toBe(401);
+  });
+
+  test("the account shows its username and picture from Auth, and changes them there", async () => {
+    const deps = await testDeps(on);
+    const who = person(`profile-${crypto.randomUUID()}@example.com`);
+    const kept = { username: "ada", picture: null as string | null };
+    auth.profile = (path, form) => {
+      expect(form.get("sub")).toBe(who.sub);
+      if (form.get("username") === "taken") return Response.json({ error: "username_taken", error_description: "That username is taken." }, { status: 409 });
+      if (path === "/profile/username") kept.username = form.get("username")!;
+      if (path === "/profile/picture") kept.picture = form.get("picture") ? "https://auth.test/pictures/1" : null;
+      return Response.json(kept);
+    };
+    const token = (await signIn(deps, who)).json.access_token;
+    const change = (method: string, path: string, body?: object, by = token) => call(deps, path, { method, body, token: by });
+    expect(await me(deps, token)).toMatchObject({ Username: "ada", Picture: null });
+    expect((await me(deps, token)).auth_id).toBeUndefined();
+    const asked = () => auth.calls.filter((c) => c.path === "/profile").length;
+    expect(asked()).toBe(1); // the second read was kept
+
+    expect((await change("PUT", "/me/username", { username: "ada_l" })).status).toBe(204);
+    expect((await change("PUT", "/me/picture", { picture: "aGk" })).status).toBe(204);
+    expect(await me(deps, token)).toMatchObject({ Username: "ada_l", Picture: "https://auth.test/pictures/1" });
+    expect((await change("DELETE", "/me/picture")).status).toBe(204);
+    expect((await me(deps, token)).Picture).toBeNull();
+
+    const taken = await change("PUT", "/me/username", { username: "taken" });
+    expect([taken.status, taken.json]).toEqual([409, { code: "username_taken", error: "That username is taken." }]);
+    expect((await change("PUT", "/me/picture", {})).status).toBe(400);
+    expect((await change("PUT", "/me/picture", { picture: "a".repeat(1_000_001) })).status).toBe(413);
+
+    // An API key can't change who someone appears to be.
+    const made = await post(deps, "/me/api-keys", { name: "ci", permission: "read" }, token);
+    const session = await post(deps, "/auth/api-key", { key: made.json.key ?? made.json.secret ?? made.json.token });
+    expect((await change("PUT", "/me/username", { username: "bot" }, session.json.access_token)).status).toBe(403);
+  });
+
+  test("the account still loads while Auth is down, and accounts without Envi Auth have no profile to change", async () => {
+    const deps = await testDeps(on);
+    const { json } = await signIn(deps, person(`quiet-${crypto.randomUUID()}@example.com`));
+    auth.down = true;
+    expect(await me(deps, json.access_token)).toMatchObject({ Username: null, Picture: null, KeyInSession: true });
+    expect((await call(deps, "/me/username", { method: "PUT", token: json.access_token, body: { username: "ada" } })).status).toBe(503);
+    const plain = await testDeps();
+    expect((await call(plain, "/me/username", { method: "PUT", token: (await newUser(plain)).token, body: { username: "ada" } })).status).toBe(404);
   });
 
   test("signing out ends the Auth session too", async () => {
