@@ -27,21 +27,8 @@ export default function ScrollStory({ children }: { children: ReactNode }) {
       }
     }
 
-    const chapters = container.querySelectorAll<HTMLElement>(".tour-step");
-    const links = container.querySelectorAll<HTMLAnchorElement>(".tour-index a");
-    const track = new IntersectionObserver(() => {
-      const line = window.innerHeight * 0.46;
-      const current = Array.from(chapters).find((step) => step.getBoundingClientRect().bottom > line)
-        ?? chapters[chapters.length - 1];
-      for (const link of links) {
-        if (link.hash === "#" + current?.id) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-      }
-    }, { rootMargin: "-45% 0px -53% 0px" });
-    chapters.forEach((step) => track.observe(step));
     return () => {
       reveal.disconnect();
-      track.disconnect();
       blocks.forEach((block) => block.classList.remove("awaiting-reveal", "in-view"));
     };
   }, []);

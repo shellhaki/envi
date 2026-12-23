@@ -22,9 +22,9 @@ type ApiKey = {
 const SECRET_REVEAL_MS = 60_000;
 
 const PERMISSIONS = [
-  { value: "read", label: "Read — view secrets" },
-  { value: "write", label: "Write — view and change secrets" },
-  { value: "manage", label: "Manage — everything you can do" },
+  { value: "read", label: "Read: view secrets" },
+  { value: "write", label: "Write: view and change secrets" },
+  { value: "manage", label: "Manage: everything you can do" },
 ];
 
 const EXPIRY = [
@@ -172,7 +172,7 @@ export default function ApiKeys() {
       {created && (
         <div className="key-reveal" tabIndex={-1} ref={revealRef} aria-labelledby="key-reveal-title">
           <strong id="key-reveal-title">{created.name} is ready</strong>
-          <p>Copy it now. This is the only time it is shown, because only a hash of it is stored.</p>
+          <p>Copy it now. Envi won&apos;t show it again.</p>
           <div className="key-secret">
             <code>{created.secret}</code>
             <button type="button" className="button secondary" onClick={() => copy(created.secret ?? "")}>
@@ -231,7 +231,7 @@ export default function ApiKeys() {
       ) : keys.length === 0 ? (
         <div className="key-empty">
           <strong>No API keys yet</strong>
-          <span>Scripts and tools sign in with a key instead of your password.</span>
+          <span>A key lets a script or tool act as you.</span>
         </div>
       ) : (
         <ul className="key-list">
@@ -243,7 +243,7 @@ export default function ApiKeys() {
                   {expired(key) && <span className="badge pending">Expired</span>}
                 </span>
                 <small>
-                  {key.permission} · {describeExpiry(key)} · {describeLastUsed(key)}
+                  {key.permission}, {describeExpiry(key)}, {describeLastUsed(key)}
                 </small>
               </span>
               <button

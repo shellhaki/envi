@@ -1,7 +1,6 @@
 "use client";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Lock, MonitorSmartphone, Smartphone } from "@/components/icons";
 import RecoveryKey from "@/components/recovery-key";
 import Sheet from "@/components/sheet";
 import { api } from "@/lib/api";
@@ -23,22 +22,22 @@ export default function SecuritySettings({ twoFactor, rememberDevices, keyInSess
   const close = () => { setOpen(""); router.refresh(); };
 
   return <>
-    {!keyInSession && <p className="settings-note" id="key-session-note">You signed in with an emailed code, so changing your password is the one setting available here; it asks for the current one. The rest need a session holding your key.</p>}
+    {!keyInSession && <p className="settings-note" id="key-session-note">You signed in with an emailed code. Sign in with your password to change two-step sign-in or your recovery key.</p>}
     <div className="settings-rows">
-      <Row icon={Lock} title="Password" text="Unlocks the keys that protect your secrets. It never leaves your device.">
+      <Row title="Password" text="It never leaves your device.">
         <button className="button secondary" onClick={() => setOpen("password")}>Change</button>
       </Row>
-      <Row icon={Smartphone} title="Two-step sign-in" badge={twoFactor ? <span className="badge success">On</span> : <span className="badge">Off</span>}
-        text={(twoFactor ? "A code from your authenticator app after the emailed code." : "Ask for a code from your phone too, so a stolen inbox isn't enough on its own.") + (!keyInSession ? " Needs a session holding your key." : "")}>
+      <Row title="Two-step sign-in" 
+        text="Asks for a code from your authenticator app after the emailed code.">
         {twoFactor
-          ? <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Needs a session holding your key." : undefined} onClick={() => setOpen("two-step-off")}>Turn off</button>
-          : <button className="button primary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Needs a session holding your key." : undefined} onClick={() => setOpen("two-step")}>Set up</button>}
+          ? <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("two-step-off")}>Turn off</button>
+          : <button className="button primary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("two-step")}>Set up</button>}
       </Row>
-      {twoFactor && <Row icon={MonitorSmartphone} title="Remember devices" text="A browser or terminal that passed every step skips the authenticator code for 30 days. Turning this off forgets them all.">
+      {twoFactor && <Row title="Remember devices" text="Skip the authenticator code for 30 days on browsers and terminals you have used. Turning this off forgets them all.">
         <Switch on={rememberDevices} label="Remember devices for 30 days" />
       </Row>}
-      <Row icon={KeyRound} title="Recovery key" text="Resets a forgotten password and gets you past a lost phone. Lost it? Make a new one; the old one stops working.">
-        <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Needs a session holding your key." : undefined} onClick={() => setOpen("recovery")}>Make a new one</button>
+      <Row title="Recovery key" text="Resets a forgotten password and signs you in without your phone.">
+        <button className="button secondary" disabled={!keyInSession} aria-describedby={!keyInSession ? "key-session-note" : undefined} title={!keyInSession ? "Sign in with your password first." : undefined} onClick={() => setOpen("recovery")}>Replace</button>
       </Row>
     </div>
 
@@ -49,10 +48,9 @@ export default function SecuritySettings({ twoFactor, rememberDevices, keyInSess
   </>;
 }
 
-function Row({ icon: Icon, title, text, badge, children }: { icon: typeof Lock; title: string; text: string; badge?: React.ReactNode; children: React.ReactNode }) {
+function Row({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
   return <div className="settings-row">
-    <span className="settings-row-icon"><Icon /></span>
-    <span className="settings-row-text"><strong>{title}{badge}</strong><small>{text}</small></span>
+    <span className="settings-row-text"><strong>{title}</strong><small>{text}</small></span>
     <span className="settings-row-action">{children}</span>
   </div>;
 }
@@ -65,7 +63,7 @@ function Switch({ on, label }: { on: boolean; label: string }) {
     if (busy) return;
     setBusy(true); setError(""); setValue(next);
     try { await api("/me/security", { method: "PUT", body: JSON.stringify({ remember_devices: next }) }); router.refresh(); }
-    catch { setValue(!next); setError("Couldn't save — check your connection and try again."); }
+    catch { setValue(!next); setError("Couldn't save. Check your connection and try again."); }
     finally { setBusy(false); }
   }
   return <span className="switch-control">
@@ -126,10 +124,10 @@ function NewKey({ onDone }: { onDone: () => void }) {
     void make();
   }
   return <div className="sheet-form">
-    <p className="settings-note">Your current recovery key stops working as soon as the new one is made. Make sure you can save the new one now.</p>
+    <p className="settings-note">Your current key stops working as soon as the new one is made. Have a safe place ready to save it.</p>
     {confirming && !error && <p className="form-error" role="alert">Replace your current key now? The old key stops working immediately.</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    <button type="button" className={confirming ? "button danger large" : "button primary large"} disabled={busy} onClick={requestMake}>{busy ? "Making it..." : confirming ? "Replace current key — old key stops working" : "Make a new recovery key"}</button>
+    <button type="button" className={confirming ? "button danger large" : "button primary large"} disabled={busy} onClick={requestMake}>{busy ? "Making it..." : confirming ? "Replace current key" : "Make a new recovery key"}</button>
     {confirming && <button type="button" className="button secondary large" disabled={busy} onClick={() => setConfirming(false)}>Keep current key</button>}
   </div>;
 }

@@ -4,19 +4,21 @@ import { useConfirmation } from "@/components/confirmation";
 import { useNotify } from "@/components/toast";
 import { api } from "@/lib/api";
 import { relativeTime } from "@/lib/utils";
+import ApprovalCard from "../approval-card";
 import type { Agent, Dashboard } from "./model";
 import styles from "./agents.module.css";
 
 // One pending decision from an environment endpoint. Names and scopes only,
 // never secret values, matching what the Secrets tab cards show.
-export type ApprovalCard = {
+export type Approval = {
   key: string;
   kind: "task" | "proxy" | "minted";
   env: string;
   id: string;
   agent_id?: string; agent: string;
   title: string;
-  detail: string;
+  reason: string;
+  facts: [name: string, value: string | undefined][];
   production: boolean;
 };
 
@@ -58,7 +60,11 @@ const scopeText = (scope: Record<string, unknown>) =>
       `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" && v
         ? Object.entries(v as Record<string, unknown>).map(([a, b]) => `${a} ${b}`).join(", ")
         : String(v)}`)
-    .join(" · ");
+    .join("; ");
+
+const providerNames: Record<string, string> = { github: "GitHub", aws: "AWS" };
+const place = (card: { project?: string; environment?: string }) =>
+  card.project ? `${card.project} / ${card.environment}` : undefined;
 
 const endpoints = { task: "task-approvals", proxy: "proxy", minted: "minted" } as const;
 
@@ -66,7 +72,7 @@ const endpoints = { task: "task-approvals", proxy: "proxy", minted: "minted" } a
 // the workspace, using the same endpoints the Secrets tab uses per
 // environment. Failures for one environment never hide the others.
 export function useApprovals(envIds: string[]) {
-  const [cards, setCards] = useState<ApprovalCard[]>([]);
+  const [cards, setCards] = useState<Approval[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [partial, setPartial] = useState(false);
   const key = [...envIds].sort().join(",");
@@ -82,7 +88,7 @@ export function useApprovals(envIds: string[]) {
       setPartial(false);
       return;
     }
-    const nextCards: ApprovalCard[] = [];
+    const nextCards: Approval[] = [];
     const nextReceipts: Receipt[] = [];
     let failed = false;
     const jobs = envs.flatMap((env) => [
@@ -92,21 +98,21 @@ export function useApprovals(envIds: string[]) {
         for (const card of data.pending ?? [])
           nextCards.push({
             key: `task-${env}-${card.id}`, kind: "task", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
-            title: `Allow ${card.agent} to run "${card.command}"?`,
-            detail: [
-              taskReason[card.reason ?? "new"],
-              card.changed_files?.length ? `Changed: ${card.changed_files.slice(0, 4).join(", ")}` : "",
-              `Secrets: ${card.secret_names.join(", ")}`,
-              card.egress_hosts?.length ? `Destinations: ${card.egress_hosts.join(", ")}` : "Destinations: none declared",
-              card.project ? `${card.project} · ${card.environment}` : "",
-            ].filter(Boolean).join(" "),
+            title: `Allow ${card.agent} to run ${card.command}?`,
+            reason: taskReason[card.reason ?? "new"],
+            facts: [
+              ["Secrets", card.secret_names.join(", ")],
+              ["Destinations", card.egress_hosts?.join(", ") || "None declared"],
+              ["Changed", card.changed_files?.slice(0, 4).join(", ")],
+              ["Environment", place(card)],
+            ],
             production: !!card.is_production,
           });
         for (const receipt of data.egress_receipts ?? [])
           nextReceipts.push({
             key: `egress-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent,
-            at: receipt.created_at, label: receipt.outcome === "blocked" ? "Destination blocked" : "Egress call",
-            detail: `${receipt.host}:${receipt.port} · ${receipt.task_name} · ${receipt.outcome}`,
+            at: receipt.created_at, label: receipt.outcome === "blocked" ? "Destination blocked" : "Destination allowed",
+            detail: `${receipt.host}:${receipt.port} from ${receipt.task_name}`,
           });
       }),
       api<{ pending: ProxyCard[]; receipts: { id: string; agent_id?: string; agent: string; secret_name: string; host: string; method: string; path: string; outcome: string; status_code?: number; created_at: string }[] }>(
@@ -115,20 +121,22 @@ export function useApprovals(envIds: string[]) {
         for (const card of data.pending ?? [])
           nextCards.push({
             key: `proxy-${env}-${card.id}`, kind: "proxy", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
-            title: `Allow ${card.agent} to call ${card.method} ${card.host}${card.path}?`,
-            detail: [
-              card.reason === "production"
-                ? "Production proxy calls need a policy that explicitly allows production."
-                : "This destination is not in the proxy policy for this secret.",
-              `Secret: ${card.secret_name}, attached server-side. The agent never sees it.`,
-              card.project ? `${card.project} · ${card.environment}` : "",
-            ].filter(Boolean).join(" "),
+            title: `Allow ${card.agent} to call ${card.host}?`,
+            reason: card.reason === "production"
+              ? "Production proxy calls need a policy that explicitly allows production."
+              : "This destination is not in the proxy policy for this secret.",
+            facts: [
+              ["Request", `${card.method} ${card.path}`],
+              ["Secret", `${card.secret_name}, never sent to the agent`],
+              ["Environment", place(card)],
+            ],
             production: !!card.is_production,
           });
         for (const receipt of data.receipts ?? [])
           nextReceipts.push({
-            key: `proxy-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent, label: "Proxy call",
-            detail: `${receipt.method} ${receipt.host}${receipt.path} · ${receipt.outcome}${receipt.status_code ? ` · ${receipt.status_code}` : ""}`,
+            key: `proxy-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent,
+            label: `Proxy call ${receipt.outcome}${receipt.status_code ? ` (${receipt.status_code})` : ""}`,
+            detail: `${receipt.method} ${receipt.host}${receipt.path}`,
             at: receipt.created_at,
           });
       }),
@@ -138,20 +146,22 @@ export function useApprovals(envIds: string[]) {
         for (const card of data.pending ?? [])
           nextCards.push({
             key: `minted-${env}-${card.id}`, kind: "minted", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
-            title: `Allow ${card.agent} to mint ${card.provider} ${card.name}?`,
-            detail: [
-              card.reason === "production"
-                ? "Production mints need a policy that explicitly allows production."
-                : "This scope is outside the mint policy for this agent.",
-              `${scopeText(card.scope)} · expires in ${Math.round(card.ttl_seconds / 60)} min`,
-              card.project ? `${card.project} · ${card.environment}` : "",
-            ].filter(Boolean).join(" "),
+            title: `Allow ${card.agent} to mint ${card.name}?`,
+            reason: card.reason === "production"
+              ? "Production credentials need a policy that allows production."
+              : "This scope is outside the policy for this agent.",
+            facts: [
+              ["Provider", providerNames[card.provider] ?? card.provider],
+              ["Scope", scopeText(card.scope)],
+              ["Lifetime", `${Math.round(card.ttl_seconds / 60)} minutes`],
+              ["Environment", place(card)],
+            ],
             production: !!card.is_production,
           });
         for (const receipt of data.receipts ?? [])
           nextReceipts.push({
-            key: `minted-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent, label: "Credential request",
-            detail: `${receipt.provider} ${receipt.name} · ${receipt.outcome}`,
+            key: `minted-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent, label: `Credential ${receipt.outcome}`,
+            detail: receipt.name,
             at: receipt.created_at,
           });
       }),
@@ -181,8 +191,9 @@ export function useApprovals(envIds: string[]) {
   return loaded === key ? { cards, receipts, partial, refresh } : { cards: [], receipts: [], partial: false, refresh };
 }
 
-// NeedsYou is the black approval strip at the top of Agents. It collapses
-// entirely when nothing is waiting.
+const LIMIT = 6;
+
+// NeedsYou lists every request waiting for a person at the top of Agents.
 export function NeedsYou({
   requests, agents, review,
   cards,
@@ -192,16 +203,17 @@ export function NeedsYou({
   requests: Dashboard["requests"];
   agents: Agent[];
   review: (request: Dashboard["requests"][number], button: HTMLButtonElement) => void;
-  cards: ApprovalCard[];
+  cards: Approval[];
   partial: boolean;
   refresh: () => Promise<void>;
 }) {
   const ask = useConfirmation();
   const notify = useNotify();
   const [busy, setBusy] = useState("");
+  const [all, setAll] = useState(false);
   if (!cards.length && !requests.length && !partial) return null;
 
-  async function decide(card: ApprovalCard, decision: "once" | "always" | "deny") {
+  async function decide(card: Approval, decision: "once" | "always" | "deny") {
     if (busy) return;
     if (
       decision === "deny" &&
@@ -258,69 +270,49 @@ export function NeedsYou({
     }
   }
 
+  const total = cards.length + requests.length;
+  const shownRequests = all ? requests : requests.slice(0, LIMIT);
   return (
     <section className={styles.needsYou} aria-label="Approvals waiting for you">
-      <h2>
-        Approval inbox · {cards.length + requests.length}
-      </h2>
+      <h2>Waiting for approval</h2>
       {partial && (
         <p className={styles.needsPartial} role="status">
           Some environments could not be checked. Approvals there may be missing from this list.
         </p>
       )}
       <div className={styles.needsGrid}>
-        {requests.map(r => <article key={r.id} className={styles.needsCard}>
-          <h3>{agents.find(a => a.id === r.agent_id)?.name} · {r.capability ?? r.action}</h3>
+        {shownRequests.map(r => <article key={r.id} className={styles.needsCard}>
+          <h3>{agents.find(a => a.id === r.agent_id)?.name} asks for {r.capability ?? r.action}</h3>
           <p>{r.reason}</p>
           <button className="button secondary" onClick={e => review(r,e.currentTarget)}>Review request</button>
         </article>)}
-        {cards.map((card) => (
-          <article key={card.key} className={styles.needsCard}>
-            <p className={styles.needsKind}>
-              {card.agent} · {card.kind === "task" ? "task approval" : card.kind === "proxy" ? "secret proxy" : "minted credential"}
-              {card.production && <span className="badge prod">Production</span>}
-            </p>
-            <h3>{card.title}</h3>
-            <p>{card.detail}</p>
-            <div className={styles.needsActions}>
-              <button
-                type="button"
-                className="button accent"
-                disabled={!!busy}
-                onClick={() => decide(card, "once")}
-              >
-                {busy === card.key ? "Working…" : "Allow once"}
-              </button>
-              {!(card.kind === "task" && card.production) && <button
-                type="button"
-                className={styles.needsSecondary}
-                disabled={!!busy}
-                onClick={() => decide(card, "always")}
-              >
-                Always allow this
-              </button>}
-              <button
-                type="button"
-                className={styles.needsDeny}
-                disabled={!!busy}
-                onClick={() => decide(card, "deny")}
-              >
-                Deny
-              </button>
-            </div>
-          </article>
+        {cards.slice(0, all ? undefined : LIMIT - shownRequests.length).map((card) => (
+          <div key={card.key} className={styles.needsCard}>
+            <ApprovalCard
+              label={`Approval request from ${card.agent}`}
+              title={card.title}
+              production={card.production}
+              reason={card.reason}
+              facts={card.facts}
+              always={!(card.kind === "task" && card.production)}
+              disabled={!!busy}
+              working={busy === card.key}
+              decide={(decision) => decide(card, decision)}
+            />
+          </div>
         ))}
       </div>
+      {!all && total > LIMIT && <button type="button" className="button ghost" onClick={() => setAll(true)}>Show all {total}</button>}
     </section>
   );
 }
 
-// ReceiptList is the drawer's proxy, minted and egress receipts for one agent.
+// ReceiptList is one agent's recent proxy calls, credentials and destinations.
 export function ReceiptList({ receipts }: { receipts: Receipt[] }) {
   if (!receipts.length) return null;
   return (
-    <div className={styles.receipts}>
-      <h3>Proxy, minted and egress receipts</h3>
+    <details className={styles.receipts}>
+      <summary>Recent calls and credentials</summary>
       {receipts.slice(0, 12).map((receipt) => (
         <div key={receipt.key} className={styles.receipt}>
           <div>
@@ -334,6 +326,6 @@ export function ReceiptList({ receipts }: { receipts: Receipt[] }) {
           )}
         </div>
       ))}
-    </div>
+    </details>
   );
 }

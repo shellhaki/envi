@@ -1,15 +1,12 @@
 "use client";
 
 import { Children, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { UserRound, ShieldCheck, KeyRound, Bot, Palette, Monitor } from "lucide-react";
 
 const sections = [
-  ["account", "Account", UserRound],
-  ["security", "Security", ShieldCheck],
-  ["api-keys", "API keys", KeyRound],
-  ["agents", "Agents", Bot],
-  ["appearance", "Appearance", Palette],
-  ["device", "This device", Monitor],
+  ["account", "Account"],
+  ["security", "Security"],
+  ["api-keys", "API keys"],
+  ["agents", "Agents"],
 ] as const;
 
 function subscribe(update: () => void) {
@@ -30,7 +27,7 @@ export default function Sections({ children }: { children: ReactNode }) {
   const panels = Children.toArray(children);
   return <>
     <div className="settings-tabs" ref={list} role="tablist" aria-label="Settings sections">
-      {sections.map(([id, label, Icon], index) => (
+      {sections.map(([id, label], index) => (
         <button type="button" role="tab" id={"tab-" + id} key={id}
           aria-selected={active === index} tabIndex={active === index ? 0 : -1}
           aria-controls={"panel-" + id} onClick={() => { location.hash = id; }}
@@ -43,7 +40,7 @@ export default function Sections({ children }: { children: ReactNode }) {
             (list.current?.children[next] as HTMLButtonElement).focus();
             location.hash = sections[next][0];
           }}>
-          <Icon aria-hidden="true" size={16} />{label}
+          {label}
         </button>
       ))}
     </div>

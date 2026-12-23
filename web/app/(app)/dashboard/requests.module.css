@@ -3,7 +3,6 @@
   overflow-wrap: anywhere;
   font-size: 14px;
 }
-.requests header,
 .requests form {
   display: flex;
   align-items: center;
@@ -11,22 +10,9 @@
   padding: 16px 0;
   flex-wrap: wrap;
 }
-.requests header {
-  padding: 10px 0 18px;
-  letter-spacing: -0.02em;
-}
-.requests strong {
-  font-size: 16px;
-  margin-right: auto;
-}
 .requests svg {
   width: 17px;
   height: 17px;
-}
-.requests progress {
-  width: 92px;
-  height: 6px;
-  accent-color: var(--accent-deep);
 }
 .requests form {
   border-top: 1px solid var(--line);
@@ -58,8 +44,7 @@
     flex-basis: 100%;
     max-width: 100%;
   }
-  .requests header, .requests form { padding: 14px 0; }
-  .requests progress { display: none; }
+  .requests form { padding: 14px 0; }
 }
 
 .keyName {
@@ -156,23 +141,6 @@
   display: grid;
   gap: 8px;
 }
-.taskHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.taskHead strong { font-size: 15px; margin: 0; }
-.taskHead code {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 2px 7px;
-  overflow-wrap: anywhere;
-}
-.taskCard p { margin: 0; }
-.taskReason { color: var(--warning); font-weight: 500; }
-.changedFiles { overflow-wrap: anywhere; }
 .taskActions {
   display: flex;
   gap: 8px;
@@ -185,13 +153,10 @@
   display: grid;
   gap: 8px;
 }
-.allowedList > span {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  color: var(--faint);
-}
+.allowedList h3 { font-size: 14px; font-weight: 600; }
+.outcome { text-transform: capitalize; }
+.requests .allowedRow .outcome { flex: none; margin: 0; }
+.requests .outcome[data-blocked] { color: var(--danger); }
 .allowedRow {
   display: flex;
   align-items: center;
@@ -203,7 +168,6 @@
 .allowedRow span { color: var(--muted); margin-right: auto; }
 @container (max-width: 519px) {
   .taskCard, .allowedList { padding: 14px 0; }
-  .taskActions button { flex: 1 1 130px; }
 }
 .proxyNote { padding: 12px 0; margin: 0; }
 
@@ -235,3 +199,5 @@
 .policyEditor > button { margin-bottom: 8px; }
 .requests .policyEditor .proxyForm { border: 0; padding-top: 0; }
 .requests .proxyForm > p { background: var(--surface-2); padding: 12px; border-radius: var(--r); }
+
+.requests > article:first-of-type { padding-top: 0; border-top: 0; }

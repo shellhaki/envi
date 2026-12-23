@@ -2,7 +2,7 @@ Connect a Vercel team to an Envi workspace, then choose which projects to import
 
 ## Connect a team
 
-1. As a workspace owner or admin, open [Integrations](https://cloud.envisecrets.com/dashboard/integrations) and choose **Deployment platforms → Vercel**.
+1. As a workspace owner or admin, open [Integrations](https://cloud.envisecrets.com/dashboard/integrations) and find **Vercel**.
 2. Check the workspace. Paste your team dashboard URL, such as `https://vercel.com/acme`, or enter just the team slug, `acme`. Choose **Connect**.
 3. In Vercel, choose **Specific Projects** and grant access to the projects you want.
 4. Back in Envi, confirm the workspace and choose **Import selected projects**. Open **Projects** to see the imported projects with separate Development, Preview and Production environments.
@@ -54,4 +54,4 @@ envi vercel push --env preview --only MAIL_API_KEY,MAIL_FROM
 
 Enable sync and redeploy on a mapped Preview or Production environment. Connect the agent to the project. Production also requires production access. Check the target with `envi_workflows`, then call `envi_deploy` with the environment ID and a short reason.
 
-An owner or administrator reviews the target in **Agents → Approval inbox**. **Queue redeploy** rechecks access and schedules the next sync to redeploy the latest eligible ready deployment for that target. It cannot select an arbitrary commit or create the first deployment. Multiple requests can share one sync. Check `envi_requests` for the decision, then Integrations and Vercel for the actual result.
+An owner or administrator reviews the target in **Agents → Waiting for approval**. **Queue redeploy** rechecks access and schedules the next sync to redeploy the latest eligible ready deployment for that target. It cannot select an arbitrary commit or create the first deployment. Multiple requests can share one sync. Check `envi_requests` for the decision, then Integrations and Vercel for the actual result.

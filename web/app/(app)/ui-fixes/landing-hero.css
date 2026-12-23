@@ -73,15 +73,7 @@
 
 /* Scattered tiles (B): the place name is now visible text before the tag,
    styled as a light pill to sit beside the black tag pill. */
-.lp-scatter-name {
-  position: relative; z-index: 1; margin: 0 0 0 -12px; padding: 4px 10px;
-  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface);
-  color: var(--text-2); font: 500 11px var(--font-inter), system-ui, sans-serif; white-space: nowrap;
-}
 /* Stacked layout (A #46): drop the desktop 40px top offset on the tag. */
-@media (max-width: 860px) {
-  .lp-scatter-tag { margin: 0 0 0 -12px; }
-}
 /* Snappy (landing-snappy): below-fold stages skip their paint work until
    scrolled near. Intrinsic sizes match the fixed heights already in place
    (dp-window 720px desktop / 640px <=900px above; lp-scatter min-height
@@ -93,10 +85,8 @@
   .dp-stage { contain-intrinsic-size: auto 640px; }
 }
 @media (min-width: 861px) {
-  .lp-scatter { content-visibility: auto; contain-intrinsic-size: auto 640px; }
   /* Tiles already animate transform; declaring it keeps each shadowed tile
      on its own composited layer instead of repainting shadows per frame. */
-  .lp-scatter-tiles li { will-change: transform; }
 }
 
 
@@ -109,13 +99,6 @@
   overflow: hidden;
 }
 .home-hero .lp-hero-text { position: relative; z-index: 1; text-align: center; padding: 0 20px; }
-.home-hero .source-link {
-  display: inline-flex; align-items: center; gap: 9px; min-height: 36px;
-  color: var(--text-2); font-size: 13px; font-weight: 500;
-}
-.source-link span { width: 7px; height: 7px; background: var(--accent-grad-diag); }
-.source-link svg { width: 14px; height: 14px; }
-.source-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .home-hero .lp-rotator {
   margin: 16px auto 0; max-width: none; min-height: 0;
   font-size: clamp(48px, 6.4vw, 88px); letter-spacing: -.05em; line-height: 1.04;
@@ -249,7 +232,7 @@
 .dp-window .dp-select { justify-content: space-between; color: var(--text-2); }
 .dp-window .panel { margin-top: 14px; background: var(--surface); border-color: var(--line); border-radius: var(--r-lg); }
 .dp-window .data-table > :is(.thead, .trow) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 100px; }
-.dp-window .thead { min-height: 38px; background: rgba(255, 255, 255, .02); font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; }
+.dp-window .thead { min-height: 38px; background: rgba(255, 255, 255, .02); }
 .dp-window .trow { min-height: 48px; }
 .dp-window .trow > code { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12.5px; }
 .dp-window .trow .val { letter-spacing: .08em; }
@@ -311,7 +294,7 @@ canvas.dp-strands[data-moving] + svg.dp-strands { visibility: hidden; }
    Intrinsic sizes are close to the rendered heights and `auto` remembers
    the real height after first render, so anchors and scrollbar stay
    stable. Once rendered, every section is exactly as before. */
-.site-page .tour { content-visibility: auto; contain-intrinsic-size: auto 1900px; }
+.site-page .tour { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
 .site-page .protection { content-visibility: auto; contain-intrinsic-size: auto 720px; }
 .site-page .setup { content-visibility: auto; contain-intrinsic-size: auto 860px; }
 .site-page .hosting { content-visibility: auto; contain-intrinsic-size: auto 760px; }

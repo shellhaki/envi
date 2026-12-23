@@ -1,22 +1,21 @@
 "use client";
-import { navigateWorkspace } from "@/lib/workspace-navigation";
 import { ProjectNavigation, ProjectSwitcher } from "@/components/project-navigation";
 import { useConfirmation } from "@/components/confirmation";
 import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-expiry";
-import NavIndicator from "@/components/nav-indicator";
 import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Server, Activity, ArrowRight, CreditCard, ArrowUpDown, Bot, Check, ChevronDown, ChevronsLeft, ChevronsRight, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Settings, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import { Server, Activity, ArrowRight, CreditCard, ArrowUpDown, Bot, Check, ChevronDown, ChevronsLeft, ChevronsRight, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Settings, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
 import ProfileMenu from "@/components/profile-menu";
 import { ClipboardEvent, FormEvent, Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import PeopleSearch from "./people-search";
+import ProjectTabs from "./project-tabs";
 import SecretTools from "./secret-tools";
 import Palette, { type PaletteSource } from "./palette";
 import { AccessMatrix } from "./agents/presence";
-import Overview from "./overview";
+import Overview, { actionLabel } from "./overview";
 import LocalProjectPanel from "./local-project";
 import Select from "@/components/select";
 import Toast, { useNotify } from "@/components/toast";
@@ -39,50 +38,20 @@ type Collaborator = {
 type Page = "rotation" | "overview" | "secrets" | "projects" | "sharing" | "activity" | "audit" | "insights" | "settings";
 type Rotation = { enabled: boolean; interval_days: number; rotated_at?: string };
 
-const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
-
 import { api } from "@/lib/api";
 import { list as checkedList, useResource } from "./resource";
 
-const TITLES: Record<Page, string> = { rotation: "Rotation", overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", audit: "Audit logs", insights: "Insights", settings: "Settings" };
-const SUBTITLES: Record<Page, string> = {
-  overview: "Your workspace at a glance.",
-  secrets: "Manage keys and values for the selected environment.",
-  projects: "Pick a project to open its secrets.",
-  sharing: "Who can open this project.",
-  activity: "Every read and change in this project.",
-  audit: "Every read and change across the workspace, with its project.",
-  rotation: "Manage scheduled value changes for this environment.",
-  insights: "Secret health across your projects. Free on every plan.",
-  settings: "Rename this project, manage its environments, or delete it.",
-
-};
-function actionLabel(a: string) {
-  const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret", "file_key.create": "Created .env encryption key", "file_key.read": "Fetched .env encryption key" };
-  return m[a] || a.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-}
+const TITLES: Record<Page, string> = { rotation: "Rotation", overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", audit: "Audit log", insights: "Insights", settings: "Settings" };
 
 // The dashboard pages are thin routes; Workspace lives in the layout and reads
 // the path, so switching pages keeps every loaded list instead of refetching
 // the project -> environment -> secrets waterfall from scratch.
 const PAGES: Record<string, Page> = { "/dashboard/rotation": "rotation", "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/audit": "audit", "/dashboard/insights": "insights", "/dashboard/settings": "settings" };
-// Tabs inside one project: secrets, who can open them, what changed, health,
-// and where they sync. Overview and Projects stay outside any one project.
-const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
-  { page: "secrets", path: "/dashboard/secrets", label: "Secrets" },
-  { page: "rotation", path: "/dashboard/rotation", label: "Rotation" },
-  { page: "sharing", path: "/dashboard/sharing", label: "Access" },
-  { page: "activity", path: "/dashboard/activity", label: "Audit log" },
-  { page: "insights", path: "/dashboard/insights", label: "Insights" },
-  { page: "settings", path: "/dashboard/settings", label: "Settings" },
-
-];
-
 const PALETTE_PAGES: PaletteSource["pages"] = [
   { label: "Overview", path: "/dashboard", keywords: "page home workspace" },
   { label: "Projects", path: "/dashboard/projects", keywords: "page list open project" },
   { label: "Agents", path: "/dashboard/agents?scope=workspace", keywords: "mcp identities roles approvals workspace" },
-  { label: "Audit logs", path: "/dashboard/audit", keywords: "page audit log events workspace" },
+  { label: "Audit log", path: "/dashboard/audit", keywords: "page audit log events workspace" },
   { label: "Settings", path: "/settings", keywords: "account security api keys appearance" },
   { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync vercel" },
 ];
@@ -541,7 +510,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       .finally(() => { if (isCurrent()) setLoadingEvents(false); });
   }, [myOrg, page, project]);
   useEffect(() => {
-    if (page !== "activity" && page !== "audit" && page !== "insights") return;
+    if (page !== "activity" && page !== "audit") return;
     return scheduleLoad(() => loadEvents());
   }, [page, loadEvents]);
 
@@ -599,13 +568,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     if (!org) throw new Error("Workspace unavailable.");
     return checkedList(await api<Event[]>("/orgs/" + org + "/audit-events"));
   }, [myOrg]);
-  const getCount = useCallback(async () => {
-    const summary = await api<{ secrets: number }>("/projects?summary=counts");
-    if (!Number.isSafeInteger(summary?.secrets) || summary.secrets < 0) throw new Error("Secret count unavailable.");
-    return summary.secrets;
-  }, []);
   const audit = useResource(overview ? getAudit : null);
-  const count = useResource(overview && !projectsError ? getCount : null);
 
   const projectEvents = project ? events.filter((x) => x.project_id === project.ID) : [];
   const eventsPending = loadingEvents && !projectEvents.length;
@@ -1022,7 +985,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     { href: "/dashboard", label: "Overview", icon: Home, active: path === "/dashboard" },
     { href: "/dashboard/projects", label: "Projects", icon: Folder, active: projectScopedAgents || path.startsWith("/dashboard/projects") || (inProject && !ownRoute) },
     { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, active: path === "/dashboard/agents" && !projectScopedAgents },
-    { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, active: path === "/dashboard/audit" },
+    { href: "/dashboard/audit", label: "Audit log", icon: ScrollText, active: path === "/dashboard/audit" },
     { href: "/dashboard/integrations", label: "Integrations", icon: Layers, active: path === "/dashboard/integrations" },
     ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, active: path === "/dashboard/users" }] : []),
     ...(!instance ? [{ href: "/dashboard/self-host", label: "Self-host", icon: Server, active: path === "/dashboard/self-host" }] : []),
@@ -1088,32 +1051,24 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   </ProjectNavigation.Provider>;
   if (ownRoute) return shell();
   return shell(<main className="product-page" id="main-content" tabIndex={-1}>
-    {inProject && project && <nav className="project-tabs" aria-label="Project sections">
-      <NavIndicator />
-      {PROJECT_TABS.map((t) => <Link key={t.path} href={t.path + "?project=" + project.ID} onNavigate={event => navigateWorkspace(t.path + "?project=" + project.ID, event)} className={page === t.page ? "active" : undefined} aria-current={page === t.page ? "page" : undefined}>{t.label}</Link>)}
-      <Link href={"/dashboard/agents?scope=project&project=" + project.ID} className={undefined}>Agents</Link>
-    </nav>}
+    {inProject && project && <ProjectTabs project={project.ID} path={path} />}
 
     {page === "overview" ? null : <div className="page-title">
-      <div><h1>{TITLES[page]}</h1><p>{SUBTITLES[page]}</p></div>
+      <h1>{TITLES[page]}</h1>
       {titleAction}
     </div>}
 
-    {showContext && project && <><ScopeStrip envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")}/>
-    </>}
+    {showContext && project && <><ScopeStrip envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")}>
+      {page === "secrets" && env && !contextLoading && <SecretTools key={env.ID} project={project.ID} scope={project.Name + " / " + env.Name + (env.Production ? " (production)" : "")}
+        env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />}
+    </ScopeStrip></>}
     {needsEnvironment && envError && <StaleError title="Couldn't load environments" message={envError} stale={false} onRetry={() => void loadEnv()} />}
 
     {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
 
-    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={count.data ?? null} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} countError={count.error} retryCount={count.retry} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }} />}
+    {page === "overview" && <Overview canCreate={canCreate} loading={loadingProjects} projects={projects} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }} />}
     {!inProject && page === "projects" && <>
       <div className="library-bar">
-        <div className="library-heading">
-          <h2>Project library</h2>
-          {!loadingProjects && !projectsError && <span className="library-count" role="status">
-            {visibleProjects.length}<span> project{visibleProjects.length === 1 ? "" : "s"}</span>
-          </span>}
-        </div>
         <div className="panel-search library-search"><Search /><input type="search" placeholder="Search projects" value={projectQuery} onChange={(e) => setProjectQuery(e.target.value)} aria-label="Search projects" /></div>
         <div role="group" aria-label="Project view" className="view-switch">
           <button className="icon-button" aria-label="Grid view" title="Grid view" aria-pressed={!listView} onClick={() => setListView(false)}><LayoutGrid /></button>
@@ -1124,17 +1079,13 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         : visibleProjects.length ? <>{projectsError && <StaleError title="Couldn't load projects" message={projectsError} onRetry={() => void loadProjects()} />}<div className={listView ? "project-grid project-list" : "project-grid"}>
           {visibleProjects.map((p) => {
             const deletable = p.OrgID === myOrg;
-            return <div key={p.ID} className={"project-card item" + (p.ID === project?.ID ? " active" : "") + (deletable ? " deletable" : "")}>
+            return <div key={p.ID} className={"project-card item" + (deletable ? " deletable" : "")}>
               {/* Siblings, not nested: a button inside a button is invalid, and
                   it folds the delete label into the card's accessible name. */}
-              <button type="button" className="project-select" aria-pressed={p.ID === project?.ID} onClick={() => { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); }}>
-                <span className="proj-top">
-                  <span className="proj-icon"><Folder aria-hidden="true" /></span>
-                  {p.ID === project?.ID && <span className="badge selected">Selected</span>}
-                </span>
+              <button type="button" className="project-select" onClick={() => { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); }}>
                 <strong>{p.Name}</strong>
-                {(p.Description || p.HasFileKey) && <span className="proj-desc">{[p.Description, p.HasFileKey && "Encrypted .env key"].filter(Boolean).join(" · ")}</span>}
-                <span className="proj-meta"><Layers aria-hidden="true" />{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
+                {p.Description && <span className="proj-desc">{p.Description}</span>}
+                <span className="proj-meta">{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
               </button>
               {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
             </div>;
@@ -1153,18 +1104,12 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       : !env ? <Empty icon={<Folder/>} title="No environment" text="Create an environment to set up rotation."/>
       : rotationFailed.length ? <StaleError title="Schedules unavailable" message="Refresh to check your rotation settings." stale={false} onRetry={() => setRotationReload(n => n+1)} />
       : <RotationList key={env.ID} values={snap.values} policies={rotations} busy={rotationBusy} change={toggleRotation} rotate={rotateNow} href={"/dashboard/secrets?project="+project.ID} />)}
-    {page === "secrets" && env && project && !contextLoading && <div className="agent-tools" key={env.ID}>
-      <SecretTools project={project.ID} scope={project.Name + " / " + env.Name + (env.Production ? " (production)" : "")}
-        env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />
-    </div>}
     {page === "secrets" && project && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="panel-head">
         <div className="panel-search"><Search /><input ref={filterInput} aria-keyshortcuts="/" placeholder="Filter keys   /" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter keys" type="search" onKeyDown={e => { if (e.key === "Escape") setQuery(""); }} /></div>
         <div className="panel-tools">
-          {!loadingSecrets && !contextLoading && !secretsError && env && <span className="badge">Rev {snap.revision}</span>}
-          <button className="button ghost" title={sort === "az" ? "Sorted A to Z" : "Sorted Z to A"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}><ArrowUpDown />{sort === "az" ? "A–Z" : "Z–A"}</button>
           {keys.length > 0 && <button className="button ghost" onClick={toggleAll}>{reveal.size === keys.length ? <EyeOff /> : <Eye />}{reveal.size === keys.length ? "Hide all" : "Show all"}</button>}
           <RefreshButton onClick={() => loadSecrets()} busy={loadingSecrets} />
           {/* Disabled while loading as well as when empty: `snap` still holds
@@ -1189,7 +1134,9 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       </div>
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
       {contextLoading || loadingSecrets ? <Skeleton rows={4}/> : keys.length ? <div className="data-table secrets-table">
-        <div className="thead"><span>Key</span><span>Value</span><span>Rotation</span><span /></div>
+        <div className="thead">
+          <button type="button" className="sort-head" aria-label={sort === "az" ? "Sort keys Z to A" : "Sort keys A to Z"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}>Key<ArrowUpDown aria-hidden="true" /></button>
+          <span>Value</span><span>Rotation</span><span /></div>
         {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
         {keys.length > visibleSecrets && <div className="trow show-more-row"><span>{keys.length - visibleSecrets} more key{keys.length - visibleSecrets === 1 ? "" : "s"}</span><span><button className="button secondary" onClick={() => setVisibleSecrets((n) => n + 100)}>Show more</button></span><span /><span /></div>}
         {project && env && <div className="trow quick-add">
@@ -1231,16 +1178,18 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         <div className="thead"><span>Collaborator</span><span>Role</span><span>Project access</span><span /></div>
         {rows.map((c) => <div className="trow" key={c.id}>
           <span>{c.email}</span>
-          <span className="perm-cell">{PERM_ICON[c.permission]}{c.permission}</span>
+          <span>{c.permission[0].toUpperCase() + c.permission.slice(1)}</span>
           <span className="access-cell">
             <span className="val">{c.environment_id ? (envs.find((e) => e.ID === c.environment_id)?.Name ?? "One environment") : "All non-production"}</span>
-            <span className={`badge ${c.status === "active" ? "success" : "pending"}`}>
-              {{ active: "Active", pending: "Invited", disabled: "Disabled", expired: "Expired" }[c.status]}
-            </span>
+            {c.status !== "active" && <span className="badge pending">
+              {{ pending: "Invited", disabled: "Disabled", expired: "Expired" }[c.status]}
+            </span>}
             {c.status === "pending"
-              ? <small>{c.access_minutes ? `${c.access_minutes} min after acceptance` : "No access expiry"}
-                  {c.expires_at && ` · Invite open until ${new Date(c.expires_at).toLocaleDateString()}`}</small>
-              : c.expires_at && <small>Deadline {new Date(c.expires_at).toLocaleString()}</small>}
+              ? <>
+                  {c.access_minutes && <small>Access lasts {c.access_minutes} min after acceptance</small>}
+                  {c.expires_at && <small>Invitation expires {new Date(c.expires_at).toLocaleDateString()}</small>}
+                </>
+              : c.expires_at && <small>Expires {new Date(c.expires_at).toLocaleString()}</small>}
           </span>
           <div className="cell-actions">
             {c.can_edit_access && <button type="button" className="icon-btn" title="Manage access"
@@ -1255,43 +1204,22 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       </>}
     </section>}
 
-    {page === "activity" && <section className="panel">
-      {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={projectEvents.length > 0} onRetry={() => loadEvents()} />}{projectEvents.length ? <Timeline events={projectEvents} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes in this project will show up here." />}</>}
-    </section>}
-    {page === "audit" && <section className="panel">
-      {loadingEvents && !events.length ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load audit logs" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <div className="data-table audit-table">
-        <div className="thead"><span>Event</span><span>Project</span><span>Actor</span><span>Target</span><span>When</span></div>
-        {events.map((x, i) => <div className="trow" key={i}>
-          <strong>{actionLabel(x.action)}</strong>
-          <span>{x.project_name || "Workspace"}{x.environment_name ? <small> / {x.environment_name}</small> : null}</span>
-          <span>{x.actor || "Service token"}</span>
-          <span>{x.target_type}{x.target_id ? <> · <code>{x.target_id.slice(0, 8)}</code></> : null}</span>
-          <time dateTime={x.created_at} title={new Date(x.created_at).toLocaleString()}>{relativeTime(x.created_at)}</time>
-        </div>)}
-      </div> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes across the workspace will show up here." />}</>}
-    </section>}
-
+    {page === "activity" && <AuditLog events={projectEvents} loading={eventsPending} error={eventsError} retry={loadEvents} />}
+    {page === "audit" && <AuditLog workspace events={events} loading={loadingEvents && !events.length} error={eventsError} retry={loadEvents} />}
 
     {page === "settings" && project && <ProjectSettings key={project.ID} project={project} envs={envs}
       onSaved={(updated) => { setProjects((prev) => prev.map((x) => x.ID === updated.ID ? { ...x, ...updated } : x)); setProject((prev) => prev?.ID === updated.ID ? { ...prev, ...updated } : prev); notify("Project settings saved."); }}
       onDelete={() => setDeleting(project)} onDeleteEnv={(e) => setDeletingEnv(e)} onEnvSaved={() => void loadEnv()} notify={notify} setError={setError} />}
-    {page === "insights" && <>
-      <div className="stat-cards">
-        <Stat icon={<KeyRound />} label="Secrets in this environment" value={secretsError ? "—" : secretCount} loading={contextLoading || loadingSecrets}
-          action={secretsError ? <button className="button ghost" onClick={() => loadSecrets()} aria-label="Retry loading secrets"><RefreshCw />Retry</button> : undefined} />
-        <Stat icon={<Layers />} label="Environments" value={envs.length} loading={contextLoading} />
-        <Stat icon={<RotateCw />} label="Rotation on"
-          value={secretsError ? "—" : `${Object.values(rotations).filter((r) => r.enabled).length} of ${secretCount - rotationFailed.length}${rotationFailed.length ? ` · ${rotationFailed.length} unknown` : ""}`}
-          loading={contextLoading || loadingSecrets || loadingRotations}
-          action={secretsError ? <button className="button ghost" onClick={() => loadSecrets()} aria-label="Retry loading secrets"><RefreshCw />Retry</button> : rotationFailed.length ? <button className="button ghost" onClick={() => setRotationReload((n) => n + 1)} aria-label="Retry loading rotation schedules"><RefreshCw />Retry</button> : undefined} />
-        <Stat icon={<Users />} label="Collaborators" value={collaboratorsError ? "—" : collaborators.length} loading={contextLoading || loadingCollaborators}
-          action={collaboratorsError ? <button className="button ghost" onClick={() => loadCollaborators()} aria-label="Retry loading collaborators"><RefreshCw />Retry</button> : undefined} />
-      </div>
-      <section className="panel">
-        <div className="panel-head"><h2>Recent changes</h2><Link className="button ghost" href={project ? "/dashboard/activity?project=" + project.ID : "/dashboard/activity"}>Audit log<ArrowRight /></Link></div>
-        {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={projectEvents.length > 0} onRetry={() => loadEvents()} />}{projectEvents.length ? <Timeline events={projectEvents.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
-      </section>
-    </>}
+    {page === "insights" && project && <div className="insight-list">
+      <Insight href={"/dashboard/secrets?project=" + project.ID} label="Secrets in this environment" loading={contextLoading || loadingSecrets}
+        value={secretsError ? undefined : secretCount} retry={loadSecrets} />
+      <Insight href={"/dashboard/rotation?project=" + project.ID} label="Secrets with rotation on" loading={contextLoading || loadingSecrets || loadingRotations}
+        value={secretsError || rotationFailed.length ? undefined : Object.values(rotations).filter((r) => r.enabled).length}
+        retry={() => secretsError ? loadSecrets() : setRotationReload((n) => n + 1)} />
+      <Insight href={"/dashboard/settings?project=" + project.ID} label="Environments" loading={contextLoading} value={envs.length} />
+      <Insight href={"/dashboard/sharing?project=" + project.ID} label="People with access" loading={contextLoading || loadingCollaborators}
+        value={collaboratorsError ? undefined : collaborators.length} retry={loadCollaborators} />
+    </div>}
 
     </>}
 
@@ -1380,8 +1308,8 @@ function RequestRow({ request: r, decide }: {
   const [busy, setBusy] = useState(false);
   const act = async (approve: boolean, minutes?: number | null) => { setBusy(true); await decide(r, approve, permission, minutes); setBusy(false); };
   return <div className="trow">
-    <span>{r.email}<small className="val"> · <time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString()}>{relativeTime(r.created_at)}</time></small></span>
-    <span>{r.project_name}{r.environment_name ? ` · ${r.environment_name}` : ""}</span>
+    <span>{r.email}<small><time dateTime={r.created_at} title={new Date(r.created_at).toLocaleString()}>{relativeTime(r.created_at)}</time></small></span>
+    <span>{r.project_name}{r.environment_name ? ` / ${r.environment_name}` : ""}</span>
     <form className="request-access-form" onSubmit={(event) => {
       event.preventDefault();
       void act(true, accessMinutes(new FormData(event.currentTarget)));
@@ -1402,7 +1330,7 @@ function RequestRow({ request: r, decide }: {
 function StaleError({ title, message, onRetry, stale = true }: { title: string; message: string; onRetry: () => void; stale?: boolean }) {
   return <div className="load-error" role="alert">
     <strong>{title}</strong>
-    <p>{message} {stale ? "Showing the last loaded list — it may be out of date." : "Check your connection and try again."}</p>
+    <p>{message} {stale ? "Showing the last loaded list. It may be out of date." : "Check your connection and try again."}</p>
     <button className="button secondary" onClick={onRetry}><RefreshCw />Retry</button>
   </div>;
 }
@@ -1411,27 +1339,31 @@ function Empty({ icon, title, text, action }: { icon: React.ReactNode; title: st
   return <div className="empty"><div className="empty-icon">{icon}</div><strong>{title}</strong><p>{text}</p>{action}</div>;
 }
 
-// Placeholder rows shaped like the content they stand in for, so the page
-// reads as "arriving" rather than stalled, and nothing shifts when it lands.
-function Stat({ icon, label, value, loading, action }: { icon: React.ReactNode; label: string; value: React.ReactNode; loading: boolean; action?: React.ReactNode }) {
-  return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <Skeleton/> : <><strong>{value}</strong>{action}</>}</div>;
+// Insight is one count and the page where you act on it. No value means the read failed.
+function Insight({ href, label, value, loading, retry }: { href: string; label: string; value?: number; loading: boolean; retry?: () => void }) {
+  if (!loading && value === undefined) return <div className="insight-row">
+    <span>{label}</span><button type="button" className="button ghost" onClick={retry} aria-label={`Retry loading ${label.toLowerCase()}`}><RefreshCw />Retry</button>
+  </div>;
+  return <Link className="insight-row" href={href}><span>{label}</span>{loading ? <Skeleton /> : <strong>{value}</strong>}<ArrowRight aria-hidden="true" /></Link>;
 }
 
-function Timeline({ events }: { events: Event[] }) {
-  return <div className="timeline">
-    {events.map((x, i) => {
-      const kind = x.action.includes("delete") ? "delete" : x.action.includes("write") ? "write" : "read";
-      const Icon = kind === "delete" ? Trash2 : kind === "write" ? Pencil : Eye;
-      return <div className="activity-item" key={i}>
-        <div className={"activity-icon " + kind}><Icon /></div>
-        <div className="activity-body">
-          <strong>{actionLabel(x.action)}</strong>
-          <small>{x.actor || "Service token"} · {x.target_type}{x.target_id && <> · <code>{x.target_id.slice(0, 8)}</code></>}</small>
-        </div>
-        <time className="activity-when" dateTime={x.created_at} title={new Date(x.created_at).toLocaleString()}>{relativeTime(x.created_at)}</time>
-      </div>;
-    })}
-  </div>;
+// AuditLog lists recorded reads and changes. The workspace log also names the project.
+function AuditLog({ events, loading, error, retry, workspace = false }: {
+  events: Event[]; loading: boolean; error: string; retry: () => void; workspace?: boolean;
+}) {
+  if (loading) return <Skeleton rows={4} />;
+  return <>
+    {error && <StaleError title="Couldn't load the audit log" message={error} stale={events.length > 0} onRetry={retry} />}
+    {events.length ? <div className={"data-table audit-table" + (workspace ? " workspace" : "")}>
+      <div className="thead"><span>Event</span>{workspace && <span>Project</span>}<span>Actor</span><span>When</span></div>
+      {events.map((x, i) => <div className="trow" key={i}>
+        <strong title={x.target_id ? `${x.target_type} ${x.target_id}` : x.target_type}>{actionLabel(x.action)}</strong>
+        {workspace && <span>{x.project_name || "Workspace"}{x.environment_name && ` / ${x.environment_name}`}</span>}
+        <span>{x.actor || "Service token"}</span>
+        <time dateTime={x.created_at} title={new Date(x.created_at).toLocaleString()}>{relativeTime(x.created_at)}</time>
+      </div>)}
+    </div> : !error && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes and deletes show up here." />}
+  </>;
 }
 
 // Dialogs: focus the first field on open, trap Tab inside, Escape closes
@@ -1464,10 +1396,10 @@ function useDialogA11y(formRef: { current: HTMLFormElement | null }, onClose: ()
   };
 }
 
-const DIALOG_META: Record<string, { title: string; sub?: string }> = {
+const DIALOG_META: Record<string, { title: string }> = {
   project: { title: "New project" },
-  share: { title: "Invite collaborator", sub: "They'll get an email with a link to accept. Separate several addresses with commas." },
-  environment: { title: "New environment", sub: "A separate set of secrets in this project." },
+  share: { title: "Invite collaborator", },
+  environment: { title: "New environment", },
   member: { title: "Manage collaborator access" },
 };
 function Dialog({ type, close, submit, member }: {
@@ -1494,16 +1426,15 @@ function Dialog({ type, close, submit, member }: {
       catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
       <header><h2 id={titleId}>{meta.title}</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
-      {meta.sub && <p className="dialog-sub">{meta.sub}</p>}
       {member && <>
-        <p className="dialog-sub">{member.email} · {member.permission} access</p>
+        <p className="dialog-sub">{member.email} has {member.permission} access</p>
         <AccessSwitch name="member_enabled" label="Access enabled" defaultChecked={member.status !== "disabled"}
           hint="Turn off to pause all this collaborator’s grants in this project." />
         <AccessExpiry expiresAt={member.expires_at ?? null} hint="The timer applies to this grant and starts when you save." />
       </>}
-      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label></>}
-      {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
-      {type === "share" && <><Field name="email" label="Emails" placeholder="teammate@company.com, other@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read — view and pull" }, { value: "write", label: "Write — push and change" }, { value: "manage", label: "Manage — invite and manage access" }]} /></div></>}
+      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" /></label></>}
+      {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Each person needs their own access grant.</span></label></>}
+      {type === "share" && <><Field name="email" label="Emails, separated by commas" placeholder="teammate@company.com, other@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read: view and pull" }, { value: "write", label: "Write: push and change" }, { value: "manage", label: "Manage: invite and manage access" }]} /></div></>}
       {type === "share" && <AccessExpiry hint="The timer starts when the invitation is accepted." />}
       {error && <p className="form-error">{error}</p>}
       <button className="button primary" disabled={busy}>{busy && <span className="spinner" />}{busy ? "Saving..." : type === "share" ? "Send invitation" : "Save"}</button>
@@ -1528,19 +1459,19 @@ function ProjectSettings({ project, envs, onSaved, onDelete, onDeleteEnv, onEnvS
         catch (x) { setError((x as Error).message); } finally { setBusy(false); }
       }}>
         <label>Project name<input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" /></label>
-        <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this project holds" autoComplete="off" /></label>
+        <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} autoComplete="off" /></label>
         <div className="settings-actions"><button className="button primary" disabled={!dirty || !name.trim() || busy}>{busy ? "Saving..." : "Save changes"}</button></div>
       </form>
     </section>
     <section className="panel settings-panel" aria-labelledby="settings-envs">
-      <div className="panel-head"><h2 id="settings-envs">Environments</h2><span className="badge">{envs.length}</span></div>
+      <div className="panel-head"><h2 id="settings-envs">Environments</h2></div>
       <div className="settings-envs">{envs.map((env) => <EnvSettingsRow key={env.ID} env={env} canDelete={envs.length > 1}
         onDelete={() => onDeleteEnv(env)} onSaved={(newName) => { notify(`Environment renamed to ${newName}.`); onEnvSaved(); }} setError={setError} />)}
       </div>
     </section>
     <section className="panel settings-panel danger-zone" aria-labelledby="settings-danger">
-      <div className="panel-head"><h2 id="settings-danger">Danger zone</h2></div>
-      <div className="danger-row"><div><strong>Delete this project</strong>
+      <div className="panel-head"><h2 id="settings-danger">Delete project</h2></div>
+      <div className="danger-row"><div>
         <p>Its environments, secrets, history and collaborator access go with it. This can&apos;t be undone.</p></div>
         <button type="button" className="button danger" onClick={onDelete}>Delete project</button></div>
     </section>
@@ -1556,7 +1487,7 @@ function EnvSettingsRow({ env, canDelete, onDelete, onSaved, setError }: { env: 
     catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }}>
     <input aria-label={`Environment name ${env.Name}`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-    {env.Production && <span className="badge">Production</span>}
+    {env.Production && <span className="prod-mark">Production</span>}
     <span className="settings-env-actions">
       <button className="button secondary" disabled={name.trim() === env.Name || !name.trim() || busy}>{busy ? "Saving..." : "Rename"}</button>
       <button type="button" className="button danger-ghost" disabled={!canDelete} title={canDelete ? `Delete ${env.Name}` : "A project needs at least one environment"} onClick={onDelete}>Delete</button>
@@ -1628,7 +1559,6 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
 
   // Nothing picked yet means the current environment: the chips start there.
   const target = selected ?? (envId ? [envId] : []);
-  const targetNames = target.map((id) => envs.find((e) => e.id === id)?.name ?? "an environment").join(", ");
 
   function toggleEnv(id: string) {
     setSelected((prev) => {
@@ -1703,11 +1633,10 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   return <div className="dialog-backdrop secret-entry" onMouseDown={tryClose}>
     <form ref={formRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onDialogKeyDown} onMouseDown={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); add(); }}>
       <header><h2 id={titleId}>Add secrets</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
-      <p className="dialog-sub">Add as many as you like, then save them together{targetNames ? ` to ${targetNames}` : ""}. Paste KEY=value lines to queue them at once.</p>
       {envs.length > 1 && <div className="field">
         <span>Environments</span>
         <div className="env-chips">
-          {envs.map((e) => <button key={e.id} type="button" className={"badge" + (target.includes(e.id) ? " selected" : "")}
+          {envs.map((e) => <button key={e.id} type="button" className="env-chip"
             aria-pressed={target.includes(e.id)} title={target.includes(e.id) ? `Saving to ${e.name}` : `Also save to ${e.name}`} onClick={() => toggleEnv(e.id)}>{e.name}</button>)}
         </div>
       </div>}
@@ -1718,7 +1647,6 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
           onDrop={(e) => { e.preventDefault(); setDragging(false); void readDroppedFile(e.dataTransfer.files?.[0]); }}>
           <UploadCloud />
           <strong>{fileName || "Drop a .env file or click to choose"}</strong>
-          <small>KEY=VALUE lines · comments and quotes supported</small>
           <input type="file" accept=".env,text/plain" hidden onChange={(e) => void readDroppedFile(e.target.files?.[0])} />
         </label>
         <label>Or paste contents<textarea value={fileText} onChange={(e) => setFileText(e.target.value)} placeholder={"API_KEY=sk_live_...\nDATABASE_URL=postgres://..."} /></label>
@@ -1729,16 +1657,16 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
         </div>
       </> : <>
         <label>Key<input ref={keyInput} autoComplete="off" spellCheck={false} value={key}
-          onChange={(e) => { setKey(e.target.value); setRotate(undefined); }} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
+          onChange={(e) => { setKey(e.target.value); setRotate(undefined); }} onPaste={onKeyPaste} placeholder="API_KEY, or paste .env lines" /></label>
         <div className="field">
+          <label>Value
+          <textarea value={value} onChange={(e) => { resetRotation(); setValue(e.target.value); }} placeholder="secret value"
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
           <div className={schedule.controls}>
             <label>Length<input type="number" min={16} max={256} value={length} onChange={e => setLength(e.target.value)} /></label>
             <button type="button" className="button secondary" disabled={!Number.isInteger(+length) || +length < 16 || +length > 256}
               onClick={() => { setValue(generateSecret(+length)); setGenerated(true); setRotate(undefined); }}>Generate</button>
           </div>
-          <label>Value
-          <textarea value={value} onChange={(e) => { resetRotation(); setValue(e.target.value); }} placeholder="secret value"
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
           {eligible && <div className={schedule.controls}><label><input type="checkbox" checked={selectedRotation} onChange={e => setRotate(e.target.checked)} />Enable rotation every 30 days</label></div>}
           {eligible && <p className="dialog-sub">Existing schedules keep their frequency. Only rotate values you manage. Envi cannot update the issuing provider.</p>}
         </div>
@@ -1754,7 +1682,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
           <button type="button" className="pending-key" title="Edit" onClick={() => edit(k)}>{k}</button>
           <span className="pending-value">{v ? "•".repeat(Math.min(v.length, 12)) : "empty"}</span>
           {queuedRotation[k] === true && <span className="badge">Rotation on</span>}
-          {k in existing && <span className="badge pending">replaces</span>}
+          {k in existing && <span className="badge pending">Replaces</span>}
           <button type="button" className="icon-btn danger" title={`Remove ${k}`} onClick={() => remove(k)}><Trash2 /></button>
         </li>)}
       </ul>}
@@ -1787,14 +1715,13 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
       try { await onImport(parsed); close(); } catch (x) { setBusy(false); setError((x as Error).message); }
     }}>
       <header><h2 id={titleId}>Import .env</h2><button type="button" onClick={tryClose} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
-      <p className="dialog-sub">Parsed keys are merged into {projectName || "the selected project"}; existing keys with the same name are overwritten.</p>
+      <p className="dialog-sub">Keys that already exist in {projectName || "the selected project"} are replaced.</p>
       <label className={"dropzone" + (dragging ? " dragging" : "")}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); void readDroppedFile(e.dataTransfer.files?.[0]); }}>
         <UploadCloud />
         <strong>{fileName || "Drop a .env file or click to choose"}</strong>
-        <small>KEY=VALUE lines · comments and quotes supported</small>
         <input type="file" accept=".env,text/plain" hidden onChange={(e) => void readDroppedFile(e.target.files?.[0])} />
       </label>
       <label>Or paste contents<textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"API_KEY=sk_live_...\nDATABASE_URL=postgres://..."} /></label>
@@ -1804,9 +1731,9 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
   </div>;
 }
 
-function ScopeStrip({envs,env,contextLoading,envError,onEnvChange,create}:{
+function ScopeStrip({envs,env,contextLoading,envError,onEnvChange,create,children}:{
   envs:Env[];env?:Env;contextLoading:boolean;envError:string;
-  onEnvChange:(id:string)=>void;create:()=>void;
+  onEnvChange:(id:string)=>void;create:()=>void;children?:React.ReactNode;
 }) {
   const envOptions = envs.map(e=>({value:e.ID,label:e.Name}));
   return <div className="scope-strip">
@@ -1816,6 +1743,7 @@ function ScopeStrip({envs,env,contextLoading,envError,onEnvChange,create}:{
         value={env?.ID || ""} options={envOptions} onChange={onEnvChange}
         onCreate={create} createLabel="Create +" />
       {env?.Production && <span className="prod-mark">Production</span>}
+      {children && <div className="scope-tools">{children}</div>}
     </div>;
 }
 
@@ -1834,13 +1762,13 @@ function RotationList({values,policies,busy,change,rotate,href}: {
   if (keys.some(k => !Object.hasOwn(policies,k))) return <Skeleton rows={4}/>;
   const active = keys.filter(k => policies[k].enabled);
   return <>
-    <p className={schedule.note}>Envi replaces local values when the environment key is available. Update any services that use the old value. Provider-issued keys must be rotated at the provider.</p>
+    <p className={schedule.note}>Rotation replaces the value in Envi only. Update services that use the old value, and rotate provider-issued keys at the provider.</p>
     {!active.length ? <Empty icon={<RotateCw/>} title="No scheduled rotations" text="Turn on rotation next to an eligible key in Secrets." action={<Link className="button secondary" href={href}>Open Secrets</Link>}/> :
       <div className={schedule.list}>{active.map(k => {
         const policy = policies[k];
         const eligible = canRotate(k,values[k]);
         return <div key={k} className={schedule.row}>
-          <div><code>{k}</code><p>{eligible ? policy.rotated_at ? "Last rotated " + new Date(policy.rotated_at).toLocaleString() : "Hasn’t rotated yet" : "Ineligible value · turn off this schedule"}</p></div>
+          <div><code>{k}</code><p>{eligible ? policy.rotated_at ? "Last rotated " + new Date(policy.rotated_at).toLocaleString() : "Hasn’t rotated yet" : "This value can’t be rotated. Turn off this schedule."}</p></div>
           <div className={schedule.controls}>
             {eligible && <Frequency key={policy.interval_days} name={k} days={policy.interval_days} busy={busy.has(k)} save={n=>change(k,n)}/>}
             {eligible && <button className="button secondary" disabled={busy.has(k)} onClick={()=>rotate(k)}>Rotate now</button>}

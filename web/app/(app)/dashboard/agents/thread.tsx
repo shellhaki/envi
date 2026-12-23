@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, ShieldQuestion, UserRound, X } from "lucide-react";
 import { useConfirmation } from "@/components/confirmation";
 import { relativeTime } from "@/lib/utils";
-import { AgentMark, scopeFor } from "./presence";
+import { scopeFor } from "./presence";
 import type { Agent, Dashboard } from "./model";
 import styles from "./agents.module.css";
 
@@ -58,13 +57,13 @@ export default function Thread({
       <span className="sr-only" aria-live="polite">
         {agent.name}, {agent.access_status}, {pending.length} pending requests
       </span>
-      {pending.map((r) => {
+      {pending.map((r, index) => {
         const scope = scopeFor(data, r);
         const general = r.action === "access" || r.action === "capability";
         const deploy = r.action === "deploy";
         const env = data.environments.find(e => e.id === r.environment_id);
         const destination = env ? env.project + " / " + env.name + (env.is_production ? " (production)" : "") : "";
-        const summary = r.capability ? [destination, r.capability, r.resource].join(" · ") : "";
+        const summary = r.capability ? [destination, r.capability, r.resource].filter(Boolean).join(", ") : "";
         const expired = Date.parse(r.expires_at) <= now;
         const allow = deploy ? "Queue redeploy" : general ? "Acknowledge request" : r.action === "read" ? "Allow one read" : "Allow once";
         const consequence = r.action === "rotation" ? r.reason + ". This authorizes one change without returning the value." : deploy ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here." : general
@@ -78,7 +77,7 @@ export default function Thread({
           <div key={r.id} className={styles.request}>
             <header>
               <strong>
-                <ShieldQuestion /> {expired ? "Request expired" : "Waiting for approval"}
+                {expired ? "Request expired" : "Waiting for approval"}
               </strong>
               <time dateTime={r.expires_at}>Expires {new Date(r.expires_at).toLocaleString()}</time>
             </header>
@@ -118,13 +117,13 @@ export default function Thread({
               )}
               <div className="studio-actions">
                 <button
-                  className="button primary"
+                  className={index ? "button secondary" : "button primary"}
                   disabled={blocked || expired || agent.access_status !== "active" || (r.capability ? !env : !general && !scope)}
                   onClick={async () => {
                     if (
                       await ask({
                         title: allow + " for " + agent.name + "?",
-                        description: (summary || r.reason) + " — " + consequence,
+                        description: (summary || r.reason) + ". " + consequence,
                         action: allow,
                         tone: "warning",
                       })
@@ -132,7 +131,6 @@ export default function Thread({
                       await send("approve", { request: r.id, agent: agent.id });
                   }}
                 >
-                  <Check />
                   {allow}
                 </button>
                 <button
@@ -149,7 +147,6 @@ export default function Thread({
                       await send("deny", { request: r.id, agent: agent.id });
                   }}
                 >
-                  <X />
                   Deny
                 </button>
               </div>
@@ -159,7 +156,7 @@ export default function Thread({
       })}
       <h3 className={styles.recent}>Recent activity</h3>
       {!events.length && (
-        <p>No activity in recent history. Connect a project or open MCP setup to get started.</p>
+        <p>No activity yet. Connect a project, then follow MCP setup.</p>
       )}
       {events.map((e) => {
         const grant = data.grants.find((g) => g.agent_id === agent.id && g.id === e.target);
@@ -168,17 +165,16 @@ export default function Thread({
           grant?.secret_name ||
           data.environments.find((v) => v.id === e.target)?.name ||
           data.projects.find((p) => p.id === e.target)?.name ||
-          (e.action.startsWith("reported_") ? (data.environments.find(env => env.id === e.target.split("/")[0])?.name ?? "Environment") + " · " + e.target.split("/").slice(1,-1).join("/") + " · " + e.target.split("/").at(-1)?.slice(0,8) :
+          (e.action.startsWith("reported_") ? (data.environments.find(env => env.id === e.target.split("/")[0])?.name ?? "Environment") + ", " + e.target.split("/").slice(1,-1).join("/") + ", " + e.target.split("/").at(-1)?.slice(0,8) :
           e.action.startsWith("session_") ? e.target.slice(0,8) : e.target);
         return (
           <div className={styles.event} key={e.id}>
-            <span>{e.actor_id ? <UserRound /> : <AgentMark id={agent.id} />}</span>
             <div>
               <strong>{e.actor_id ? "Workspace admin" : agent.name}</strong>{" "}
               {e.action === "create" && e.actor_id
                 ? "created this agent"
                 : descriptions[e.action] || e.action.replaceAll("_", " ")}
-              {target && target !== "identity" && <small>{target}</small>}
+              {target && target !== "identity" && <> <small>{target}</small></>}
             </div>
             <time dateTime={e.created_at} title={new Date(e.created_at).toLocaleString()}>
               {relativeTime(e.created_at)}

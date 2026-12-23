@@ -3,7 +3,8 @@ import { Retry, Skeleton, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
 import { useNotify } from "@/components/toast";
 import { useState, useEffect, useRef } from "react";
-import { ChevronDown, KeyRound, X } from "@/components/icons";
+import { ChevronDown, X } from "@/components/icons";
+import ApprovalCard from "./approval-card";
 import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 import { groupRequests } from "./request-status";
@@ -126,7 +127,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
     };
   }, [api, url, cardsUrl, revision, busy, attempt]);
 
-  const { pending, ready, required, requiredReady } = groupRequests(rows);
+  const { pending, ready } = groupRequests(rows);
   const checkedReady = ready.filter(r => selectedReady.includes(r.id));
   const checked = pending.filter((r) => selected.includes(r.id));
   const drafts = (checked.length ? checked : pending).filter((r) => !r.filled && entered.includes(r.id));
@@ -230,60 +231,37 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
   if (loading) return <Skeleton rows={3} />;
   return (
     <section className={styles.requests}>
-      <header>
-        <KeyRound />
-        <strong>Agent requests</strong>
-        {required ? (
-          <>
-            <span>{requiredReady} of {required} required ready</span>
-            <progress aria-label="Required secrets ready" value={requiredReady} max={required} />
-          </>
-        ) : rows.length ? <span>All optional</span> : null}
-      </header>
       {cards.map((card) => (
-        <article key={card.id} className={styles.taskCard} aria-label={`Approval request from ${card.agent}`}>
-          <div className={styles.taskHead}>
-            <strong>Allow {card.agent} to run <code>{card.command}</code>?</strong>
-            {card.is_production && <span className="badge prod">Production</span>}
-          </div>
-          <p>
-            {card.project && <>{card.project} · {card.environment} · </>}
-            Secrets: {card.secret_names.join(", ")}
-          </p>
-          <p className={styles.taskReason}>{reasonText[card.reason ?? "new"]}</p>
-          <p className={styles.changedFiles}>
-            Destinations: {card.egress_hosts?.length ? card.egress_hosts.join(", ") : "none declared"}
-            {" "}· Envi blocks other destinations for clients honouring proxy settings. Raw sockets can bypass this; it is not a firewall.
-          </p>
-          {!!card.changed_files?.length && (
-            <p className={styles.changedFiles}>
-              Changed: {card.changed_files.slice(0, 8).join(", ")}
-              {card.changed_files.length > 8 && ` and ${card.changed_files.length - 8} more`}
-            </p>
-          )}
-          <div className={styles.taskActions}>
-            <button type="button" className="button accent" disabled={!!busy}
-              onClick={() => decide(card, "once")}>
-              {busy === card.id ? "Working…" : "Allow once"}
-            </button>
-            {!card.is_production && <button type="button" className="button secondary" disabled={!!busy}
-              onClick={() => decide(card, "always")}>
-              Always allow this
-            </button>}
-            <button type="button" className="button ghost danger-text" disabled={!!busy}
-              onClick={() => decide(card, "deny")}>
-              Deny
-            </button>
-          </div>
-        </article>
+        <div key={card.id} className={styles.taskCard}>
+          <ApprovalCard
+            label={`Approval request from ${card.agent}`}
+            title={<>Allow {card.agent} to run <code>{card.command}</code>?</>}
+            production={card.is_production}
+            reason={reasonText[card.reason ?? "new"]}
+            facts={[
+              ["Secrets", card.secret_names.join(", ")],
+              ["Destinations", card.egress_hosts?.join(", ") || "None declared"],
+              ["Changed", card.changed_files?.length
+                ? card.changed_files.slice(0, 8).join(", ") + (card.changed_files.length > 8 ? ` and ${card.changed_files.length - 8} more` : "")
+                : undefined],
+            ]}
+            always={!card.is_production}
+            disabled={!!busy}
+            working={busy === card.id}
+            decide={(decision) => decide(card, decision)}
+          />
+        </div>
       ))}
+      {cards.length > 0 && <p className={styles.proxyNote}>
+        Envi blocks undeclared destinations only for clients that follow proxy settings. It is not a firewall.
+      </p>}
       {allowed.length > 0 && (
         <div className={styles.allowedList}>
-          <span>Approved tasks</span>
+          <h3>Approved tasks</h3>
           {allowed.map((card) => (
             <div key={card.id} className={styles.allowedRow}>
               <code>{card.command}</code>
-              <span>{card.agent} · {card.secret_names.join(", ")}{card.egress_hosts?.length ? " · " + card.egress_hosts.join(", ") : ""}</span>
+              <span title={card.egress_hosts?.length ? "Destinations: " + card.egress_hosts.join(", ") : undefined}>{card.agent} with {card.secret_names.join(", ")}</span>
               <button type="button" className="button ghost danger-text" disabled={!!busy}
                 onClick={() => decide(card, "revoke")}>
                 Revoke
@@ -293,15 +271,16 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
         </div>
       )}
       {receipts.length > 0 && (
-        <div className={styles.allowedList}>
-          <span>Recent egress calls</span>
+        <details className={styles.allowedList}>
+          <summary>Recent destinations</summary>
           {receipts.slice(0, 10).map((r) => (
             <div key={r.id} className={styles.allowedRow}>
               <code>{r.host}:{r.port}</code>
-              <span>{r.agent} · {r.task_name} · {r.outcome}</span>
+              <span>{r.agent}, {r.task_name}</span>
+              <span className={styles.outcome} data-blocked={r.outcome === "blocked" || undefined}>{r.outcome}</span>
             </div>
           ))}
-        </div>
+        </details>
       )}
       {pending.length > 1 && (
         <div className={styles.toolbar}>
@@ -318,7 +297,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
               <X aria-hidden="true" /> {busy === "dismiss" ? "Dismissing…" : "Dismiss selected"}
             </button>
           )}
-          <button type="button" className="button accent" disabled={!!busy || !drafts.length}
+          <button type="button" className="button primary" disabled={!!busy || !drafts.length}
             onClick={() => apply("save", drafts)}>
             {busy === "save" ? "Saving…" : checked.length ? "Save selected" : "Save all"}
             {drafts.length > 0 && ` (${drafts.length})`}
@@ -380,7 +359,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             />
           )}
           {!r.filled ? (
-            <button disabled={!!busy} className="button accent">
+            <button disabled={!!busy} className="button secondary">
               {busy === r.id ? "Saving…" : "Save value"}
             </button>
           ) : (
@@ -423,7 +402,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             onChange={() => setSelectedReady(ids => ids.includes(r.id) ? ids.filter(id => id !== r.id) : [...ids, r.id])} />}
           <code>{r.key_name}</code>
           {r.optional && <span className={styles.optional}>Optional</span>}
-          <span>{r.agent} · {r.authorized ? "Runtime approved" : "Ready"}</span>
+          <span>{r.agent}</span>
           {(r.description || r.how_to_get) && <button type="button" className={styles.guideToggle}
             aria-expanded={guide === r.id} aria-controls={`guide-${r.id}`} aria-label={`Setup guide for ${r.key_name}`}
             onClick={() => setGuide(guide === r.id ? "" : r.id)}>Setup guide <ChevronDown aria-hidden="true" /></button>}

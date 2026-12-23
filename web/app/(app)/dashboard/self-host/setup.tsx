@@ -1,6 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, Copy, Plus, Server, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Plus, Trash2 } from "lucide-react";
 import { connect, deploy, phases, validate, type Person } from "@/lib/boxd";
 import { DOCS_URL } from "@/lib/site";
 import css from "./setup.module.css";
@@ -102,13 +103,10 @@ export default function Setup({ email }: { email: string }) {
   return (
     <main id="main-content" className={"product-page " + css.page + (email ? "" : " " + css.publicPage)}>
       <nav className={css.links} aria-label="Self-hosting">
-        <a href={email ? "/dashboard" : "/"}>← {email ? "Dashboard" : "Envi"}</a>
-        <a href={DOCS_URL + "/self-hosting#what-you-need"} target="_blank" rel="noreferrer">Manual setup ↗</a>
+        {!email && <Link href="/">Envi</Link>}
+        <a href={DOCS_URL + "/self-hosting#what-you-need"} target="_blank" rel="noreferrer">Manual setup</a>
       </nav>
       <div className={css.intro}>
-        <div className={css.brand}>
-          <Server size={16} /> Envi / Boxd
-        </div>
         <h1>
           {result
             ? "Your instance is ready"
@@ -126,7 +124,7 @@ export default function Setup({ email }: { email: string }) {
               : phase >= 0
                 ? "This can take several minutes. Keep the page open to receive your sign-in details."
                 : email
-                  ? "Create a new instance in your Boxd account. Your Cloud data stays in Envi Cloud."
+                  ? "This creates a new instance. Your Cloud data stays in Envi Cloud."
                   : "Deploy with your Boxd account. No Envi Cloud login required."}
         </p>
       </div>
@@ -142,7 +140,7 @@ export default function Setup({ email }: { email: string }) {
           {result ? (
             <>
               <h2>{machine}</h2>
-              <p>Administrator · {people[0].email}</p>
+              <p>Administrator: {people[0].email}</p>
               <a
                 className="button primary"
                 href={"https://" + result.web + "/auth"}
@@ -165,7 +163,7 @@ export default function Setup({ email }: { email: string }) {
                   {result.credentials.map((p) => (
                     <div key={p.email} className={css.line}>
                       <span>
-                        {p.email} · {p.role}
+                        {p.email} ({p.role})
                       </span>
                       <CopyValue
                         label={"password for " + p.email}
@@ -198,7 +196,7 @@ export default function Setup({ email }: { email: string }) {
                   {i < phase ? (
                     <Check size={16} />
                   ) : (
-                    String(i + 1).padStart(2, "0")
+                    String(i + 1)
                   )}{" "}
                   {p}
                 </div>
@@ -235,7 +233,7 @@ export default function Setup({ email }: { email: string }) {
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Boxd ↗
+                        Boxd
                       </a>{" "}
                       or use the Boxd CLI.
                     </p>
@@ -393,18 +391,10 @@ export default function Setup({ email }: { email: string }) {
         </div>
         <aside className={css.card}>
           <h2>Machine</h2>
-          {[
-            "1 vCPU",
-            "4 GiB memory",
-            "100 GB disk",
-            "PostgreSQL + Redis",
-            "HTTPS",
-          ].map((s) => (
-            <div className={css.line} key={s}>
-              <span>{s}</span>
-              <Check size={15} />
-            </div>
-          ))}
+          <ul className={css.specs}>
+            <li>1 vCPU, 4 GiB memory, 100 GB disk</li>
+            <li>PostgreSQL and Redis included</li>
+          </ul>
           <p>
             Boxd bills your account directly. You manage updates, backups and
             machine access.
@@ -414,13 +404,8 @@ export default function Setup({ email }: { email: string }) {
             target="_blank"
             rel="noreferrer"
           >
-            Resources and pricing ↗
+            Resources and pricing
           </a>
-          <p>
-            <a href="https://docs.envisecrets.com/self-hosting">
-              Install on your own server ↗
-            </a>
-          </p>
         </aside>
       </div>
     </main>

@@ -78,11 +78,10 @@ describe("billing body", () => {
     expect(html).toContain("Billing");
     expect(html).toContain("Free");
     expect(html).toContain("₦100.00");
-    expect(html).toContain("/month");
+    expect(html).toContain("per month");
     expect(html).toContain("No invoices yet");
     expect(html).toContain("Your first invoice will appear here after your first month.");
     expect(html).toContain("No card saved");
-    expect(html).toContain("pay the invoice at checkout");
     expect(html).not.toContain(">Pay<");
   });
 
@@ -131,7 +130,7 @@ describe("billing body", () => {
     expect(html).not.toContain(">Pay<");
   });
 
-  test("a paid ₦0 invoice earns the free first month badge", () => {
+  test("a paid ₦0 invoice is explained as the free first month", () => {
     const free = invoice({ id: "inv_3", number: "INV-2026-11-001", amount_minor: 0, status: "paid", paid_at: "2026-11-15T00:00:00.000Z" });
     const html = markup(
       <BillingBody
@@ -145,7 +144,6 @@ describe("billing body", () => {
         onPay={noop}
       />,
     );
-    expect(html).toContain("Free first month");
     expect(html).toContain("₦0.00");
     expect(html).toContain("Your first month was free");
   });
@@ -271,12 +269,12 @@ describe("billing body", () => {
     const free = markup(
       <BillingBody overview={overview()} loading={false} error="" onRetry={noop} onPay={noop} />,
     );
-    expect(free).toContain("Team price/month");
+    expect(free).toContain("Team costs");
     const team = markup(
       <BillingBody overview={overview({ account: account({ plan: "team" }) })} loading={false} error="" onRetry={noop} onPay={noop} />,
     );
     expect(team).toContain("<small>/month</small>");
-    expect(team).not.toContain("Team price");
+    expect(team).not.toContain("Team costs");
   });
 });
 

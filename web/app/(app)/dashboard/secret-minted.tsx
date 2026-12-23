@@ -3,7 +3,7 @@ import { Retry, Skeleton, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
 import { usePolicyPanel } from "./use-policy-panel";
 import { useState } from "react";
-import { ShieldCheck } from "@/components/icons";
+import ApprovalCard from "./approval-card";
 import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 import Select from "@/components/select";
@@ -47,13 +47,15 @@ type Props = {
   api: <T>(url: string, init?: RequestInit) => Promise<T>;
 };
 
+const providerNames: Record<string, string> = { github: "GitHub", aws: "AWS" };
+
 const scopeText = (scope: Record<string, unknown>) =>
   Object.entries(scope)
     .map(([k, v]) => `${k}: ${Array.isArray(v)
       ? v.join(", ")
       : Object.entries(v as Record<string, unknown>)
           .map(([a, b]) => `${a} ${b}`).join(", ")}`)
-    .join(" · ");
+    .join("; ");
 
 // SecretMinted is the Secrets-tab home of minted credentials: pending cards,
 // policies, active mints and receipts. Provider config is sealed to the
@@ -91,52 +93,34 @@ export default function SecretMinted({ report, env, api }: Props) {
   return (
     <section className={styles.requests} aria-label="Minted credentials">
       {failure}
-      <header>
-        <ShieldCheck />
-        <strong>Minted credentials</strong>
-        <span>Short-lived scoped credentials instead of long-lived keys</span>
-      </header>
       {!data.configured && (
         <p className={styles.proxyNote}>
           Minted credentials are not configured on this instance yet (ENVI_PROXY_PRIVATE_KEY).
         </p>
       )}
       {pending.map((card) => (
-        <article key={card.id} className={styles.taskCard} aria-label={`Mint request from ${card.agent}`}>
-          <div className={styles.taskHead}>
-            <strong>
-              Allow {card.agent} to mint <code>{card.provider} {card.name}</code>?
-            </strong>
-            {card.is_production && <span className="badge prod">Production</span>}
-          </div>
-          <p>
-            {card.project && <>{card.project} · {card.environment} · </>}
-            {scopeText(card.scope)} · expires in {Math.round(card.ttl_seconds / 60)} min
-          </p>
-          <p className={styles.taskReason}>
-            {card.reason === "production"
-              ? "Production mints need a policy that explicitly allows production."
-              : "This scope is outside the mint policy for this agent."}
-          </p>
-          <div className={styles.taskActions}>
-            <button type="button" className="button accent" disabled={busy}
-              onClick={() => decide(card, "once")}>Allow once</button>
-            <button type="button" className="button secondary" disabled={busy}
-              onClick={() => decide(card, "always")}>Always allow this</button>
-            <button type="button" className="button ghost danger-text" disabled={busy}
-              onClick={() => decide(card, "deny")}>Deny</button>
-          </div>
-        </article>
+        <div key={card.id} className={styles.taskCard}>
+          <ApprovalCard
+            label={`Credential request from ${card.agent}`}
+            title={<>Allow {card.agent} to mint <code>{card.name}</code>?</>}
+            production={card.is_production}
+            reason={card.reason === "production"
+              ? "Production credentials need a policy that allows production."
+              : "This scope is outside the policy for this agent."}
+            facts={[["Provider", providerNames[card.provider] ?? card.provider], ["Scope", scopeText(card.scope)], ["Lifetime", `${Math.round(card.ttl_seconds / 60)} minutes`]]}
+            disabled={busy}
+            decide={(decision) => decide(card, decision)}
+          />
+        </div>
       ))}
       {policies.length > 0 && (
         <div className={styles.allowedList}>
-          <span>Mint policies</span>
+          <h3>Policies</h3>
           {policies.map((p) => (
             <div key={p.id} className={styles.allowedRow}>
-              <code>{p.provider} {p.name}</code>
+              <code>{p.name}</code>
               <span>
-                {p.agent} · {scopeText(p.scope)} · max {Math.round(p.max_ttl_seconds / 60)} min
-                {p.allow_production ? " · production allowed" : ""}
+                {p.agent}. {scopeText(p.scope)}{p.allow_production ? ". Production allowed" : ""}
               </span>
               <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
@@ -154,13 +138,12 @@ export default function SecretMinted({ report, env, api }: Props) {
       )}
       {active.length > 0 && (
         <div className={styles.allowedList}>
-          <span>Active mints</span>
+          <h3>Active credentials</h3>
           {active.map((m) => (
             <div key={m.id} className={styles.allowedRow}>
-              <code>{m.provider} {m.name}</code>
+              <code>{m.name}</code>
               <span>
-                {m.agent} · expires {new Date(m.expires_at).toLocaleString()}
-                {m.provider === "aws" ? " · AWS sessions cannot be invalidated early; expiry is the control" : ""}
+                {m.agent}, expires {new Date(m.expires_at).toLocaleString()}
               </span>
               <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
@@ -187,7 +170,7 @@ export default function SecretMinted({ report, env, api }: Props) {
                 setForm((f) => ({ ...f, connection: f.connection || connections[0].connection }));
                 setEditor("open");
               }}>
-              Add mint policy
+              Add policy
             </button>
           ) : (
             <form className={styles.proxyForm} onChange={() => setEditor("edited")} onSubmit={async (e) => {
@@ -287,7 +270,7 @@ export default function SecretMinted({ report, env, api }: Props) {
                 Allow in production
               </label>
               <div className={styles.taskActions}>
-                <button type="submit" className="button accent" disabled={busy}>
+                <button type="submit" className="button primary" disabled={busy}>
                   {busy ? "Working…" : "Create policy"}
                 </button>
                 <button type="button" className="button ghost" disabled={busy}
@@ -298,17 +281,18 @@ export default function SecretMinted({ report, env, api }: Props) {
         </div>
       )}
       {receipts.length > 0 && (
-        <div className={styles.allowedList}>
-          <span>Recent mints</span>
+        <details className={styles.allowedList}>
+          <summary>Recent credentials</summary>
           {list(receipts).slice(0, 10).map((r) => (
             <div key={r.id} className={styles.allowedRow}>
-              <code>{r.provider} {r.name}</code>
+              <code>{r.name}</code>
               <span>
-                {r.agent} · {r.outcome} · {new Date(r.created_at).toLocaleString()}
+                {r.agent}, {new Date(r.created_at).toLocaleString()}
               </span>
+              <span className={styles.outcome}>{r.outcome}</span>
             </div>
           ))}
-        </div>
+        </details>
       )}
     </section>
   );

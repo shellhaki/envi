@@ -148,10 +148,7 @@ export default function VercelPanel({ outcome }: { outcome?: string }) {
                   }
                 }}
               >
-                <p>
-                  Choose which Vercel projects to link to {workspace.name}. You can enable sync separately for
-                  each environment.
-                </p>
+                <p>Choose which Vercel projects to link to {workspace.name}.</p>
                 {!data.teamConfigured && (
                   <label className="ig-vercel-team">
                     Vercel team slug
@@ -172,7 +169,7 @@ export default function VercelPanel({ outcome }: { outcome?: string }) {
                       placeholder="my-team"
                       aria-describedby="vercel-team-hint"
                     />
-                    <span id="vercel-team-hint">Paste your Vercel dashboard URL or enter the team slug.</span>
+                    <span id="vercel-team-hint">Or paste your Vercel dashboard URL.</span>
                   </label>
                 )}
                 <input type="hidden" name="org" value={workspace.id} />

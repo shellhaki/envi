@@ -1,6 +1,6 @@
 "use client";
 import { useNotify } from "@/components/toast";
-import { Check, Copy, KeyRound, ShieldCheck } from "@/components/icons";
+import { Check, Copy } from "@/components/icons";
 import { useState } from "react";
 import { api } from "@/lib/api";
 
@@ -61,35 +61,18 @@ export default function LocalProjectPanel({ projectId, projectName, hasFileKey, 
   return (
     <div className="lp">
       <header className="lp-head">
-        <div>
-          <p className="lp-eyebrow">Encrypted .env files</p>
-          <h2>{projectName}</h2>
-          <p className="lp-lede">
-            Keep a <code>.env</code> file in your repo, encrypted in place and safe to
-            commit. Envi stores the encryption key that opens it, and every key
-            creation and fetch is reported in the audit log.
-          </p>
-        </div>
-        {hasFileKey ? <span className="badge">Key stored · audited</span> : <button type="button" className="button accent" disabled={busy} onClick={createKey}>{busy ? "Creating…" : "Create encryption key"}</button>}
+        <p>
+          Commit an encrypted <code>.env</code> file to your repo. Envi stores the key that opens it
+          and records each use in the audit log.
+        </p>
+        {!hasFileKey && <button type="button" className="button secondary" disabled={busy} onClick={createKey}>{busy ? "Creating…" : "Create encryption key"}</button>}
       </header>
 
-      <dl className="lp-status">
-        <div>
-          <dt><KeyRound aria-hidden="true" />Encryption key</dt>
-          <dd>{hasFileKey ? "Stored in Envi, sealed" : "Not created yet"}</dd>
-        </div>
-        <div>
-          <dt><ShieldCheck aria-hidden="true" />Secret values in Envi</dt>
-          <dd>Encrypted file values never leave your machine unencrypted</dd>
-        </div>
-      </dl>
-
       <section className="lp-steps" aria-label="Set up encrypted env files">
-        <h3>Set it up</h3>
         <ol>
           {steps.map((s, i) => (
             <li key={s.title}>
-              <span className="lp-step-num">{i + 1}</span>
+              <span className="lp-step-num">{i + 1}.</span>
               <div>
                 <strong>{s.title}</strong>
                 <CommandRow command={s.command} />
@@ -98,12 +81,8 @@ export default function LocalProjectPanel({ projectId, projectName, hasFileKey, 
           ))}
         </ol>
         <p className="lp-note">
-          To look at the values, run <code>envi decrypt</code> — it turns <code>.env</code> back
-          into plaintext on your machine, so re-encrypt (<code>envi encrypt</code>) before
-          committing. Or skip decrypting entirely with <code>envi run --file .env -- &lt;command&gt;</code>,
-          which injects them in memory. The git hook stops any commit that would include a
-          plaintext <code>.env</code>.{" "}
-          <a href="/docs/cli">CLI docs</a>
+          <code>envi decrypt</code> turns the file back into plaintext. Run <code>envi encrypt</code> again
+          before you commit. <a href="/docs/cli">CLI docs</a>
         </p>
       </section>
     </div>

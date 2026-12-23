@@ -3,7 +3,7 @@ import { Retry, Skeleton, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
 import { usePolicyPanel } from "./use-policy-panel";
 import { useState } from "react";
-import { ShieldCheck } from "@/components/icons";
+import ApprovalCard from "./approval-card";
 import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 import Select from "@/components/select";
@@ -76,61 +76,35 @@ export default function SecretProxy({ report, env, api }: Props) {
   if (!data) return failure || <Skeleton rows={2} />;
   const { policies, pending, receipts, connections, secret_names } = data;
 
-
   return (
     <section className={styles.requests} aria-label="Secret proxy">
       {failure}
-      <header>
-        <ShieldCheck />
-        <strong>Secret proxy</strong>
-        <span>Agents call APIs with a secret they never see</span>
-      </header>
-      <p className={styles.proxyNote}>
-        On by default for known API keys (OpenAI, Anthropic, Stripe, GitHub and
-        similar): saving one creates its proxy policy automatically, and agent
-        tasks get a placeholder while Envi attaches the real value server-side.
-        That means a copy of those secrets is sealed to the proxy and leaves
-        end-to-end encryption. Opt any secret out below. Production always
-        asks the first time. Database URLs and signing keys are never proxied.
-      </p>
       {!data.configured && (
         <p className={styles.proxyNote}>
           The proxy is not configured on this instance yet (ENVI_PROXY_PRIVATE_KEY).
         </p>
       )}
       {pending.map((card) => (
-        <article key={card.id} className={styles.taskCard} aria-label={`Proxy request from ${card.agent}`}>
-          <div className={styles.taskHead}>
-            <strong>
-              Allow {card.agent} to call {card.host} with {card.secret_name}?
-            </strong>
-            {card.is_production && <span className="badge prod">Production</span>}
-          </div>
-          <p>
-            {card.project && <>{card.project} · {card.environment} · </>}
-            Secret: {card.secret_name} (attached by Envi, never sent to the agent)
-          </p>
-          <p className={styles.taskReason}>{reasonText[card.reason ?? "new_destination"]}</p>
-          <div className={styles.taskActions}>
-            <button type="button" className="button accent" disabled={busy}
-              onClick={() => decide(card, "once")}>Allow once</button>
-            <button type="button" className="button secondary" disabled={busy}
-              onClick={() => decide(card, "always")}>Always allow this</button>
-            <button type="button" className="button ghost danger-text" disabled={busy}
-              onClick={() => decide(card, "deny")}>Deny</button>
-          </div>
-        </article>
+        <div key={card.id} className={styles.taskCard}>
+          <ApprovalCard
+            label={`Proxy request from ${card.agent}`}
+            title={`Allow ${card.agent} to call ${card.host}?`}
+            production={card.is_production}
+            reason={reasonText[card.reason ?? "new_destination"]}
+            facts={[["Request", `${card.method} ${card.path}`], ["Secret", `${card.secret_name}, never sent to the agent`]]}
+            disabled={busy}
+            decide={(decision) => decide(card, decision)}
+          />
+        </div>
       ))}
       {policies.length > 0 && (
         <div className={styles.allowedList}>
-          <span>Proxy policies</span>
+          <h3>Policies</h3>
           {policies.map((p) => (
             <div key={p.id} className={styles.allowedRow}>
               <code>{p.methods.join(", ")} {p.host}{p.path_prefix}</code>
-              <span>
-                {p.agent} · {p.secret_name} · {p.header_name} · {p.rate_per_minute}/min
-                {p.allow_production ? " · production allowed" : ""}
-                {p.source === "auto" ? " · default policy" : ""}
+              <span title={`Sent in ${p.header_name}, up to ${p.rate_per_minute} calls a minute`}>
+                {p.agent} with {p.secret_name}{p.allow_production ? ", production allowed" : ""}
               </span>
               <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
@@ -160,7 +134,7 @@ export default function SecretProxy({ report, env, api }: Props) {
                 }));
                 setEditor("open");
               }}>
-              Add proxy policy
+              Add policy
             </button>
           ) : (
             <form className={styles.proxyForm} onChange={() => setEditor("edited")} onSubmit={async (e) => {
@@ -178,7 +152,8 @@ export default function SecretProxy({ report, env, api }: Props) {
             }}>
               <p>
                 Envi stores an encrypted copy of this secret on the proxy and adds it
-                to approved requests. The agent receives only the responses.
+                to approved requests. The agent receives only the responses. Create the policy
+                again if you rotate the secret.
               </p>
               <label>Agent
                 <Select ariaLabel="Agent" value={form.connection} onChange={(v) => setForm({ ...form, connection: v })} options={connections.map((c) => ({ value: c.connection, label: c.agent }))} />
@@ -194,25 +169,28 @@ export default function SecretProxy({ report, env, api }: Props) {
                 <input required value={form.methods}
                   onChange={(e) => setForm({ ...form, methods: e.target.value })} />
               </label>
-              <label>Path prefix
-                <input value={form.path_prefix}
-                  onChange={(e) => setForm({ ...form, path_prefix: e.target.value })} />
-              </label>
-              <label>Header
-                <input value={form.header_name}
-                  onChange={(e) => setForm({ ...form, header_name: e.target.value })} />
-              </label>
-              <label>Header template
-                <input value={form.header_template}
-                  onChange={(e) => setForm({ ...form, header_template: e.target.value })} />
-              </label>
+              <details>
+                <summary>Path and header</summary>
+                <label>Path prefix
+                  <input value={form.path_prefix}
+                    onChange={(e) => setForm({ ...form, path_prefix: e.target.value })} />
+                </label>
+                <label>Header
+                  <input value={form.header_name}
+                    onChange={(e) => setForm({ ...form, header_name: e.target.value })} />
+                </label>
+                <label>Header template
+                  <input value={form.header_template}
+                    onChange={(e) => setForm({ ...form, header_template: e.target.value })} />
+                </label>
+              </details>
               <label className={styles.proxyCheck}>
                 <input type="checkbox" checked={form.allow_production}
                   onChange={(e) => setForm({ ...form, allow_production: e.target.checked })} />
                 Allow in production
               </label>
               <div className={styles.taskActions}>
-                <button type="submit" className="button accent" disabled={busy}>
+                <button type="submit" className="button primary" disabled={busy}>
                   {busy ? "Working…" : "Create policy"}
                 </button>
                 <button type="button" className="button ghost" disabled={busy}
@@ -224,38 +202,37 @@ export default function SecretProxy({ report, env, api }: Props) {
       )}
       {(data.secrets ?? []).some((x) => x.provider_host || x.proxy_opt_out) && (
         <div className={styles.allowedList}>
-          <span>Default proxy per secret</span>
+          <h3>Proxied by default</h3>
+          <p>Envi keeps a copy of these keys outside end-to-end encryption so it can add them to agent requests. Turn off any key you want to keep end-to-end encrypted.</p>
           {(data.secrets ?? []).filter((x) => x.provider_host || x.proxy_opt_out).map((x) => (
             <div key={x.name} className={styles.allowedRow}>
               <code>{x.name}</code>
               <span>
-                {x.proxy_opt_out ? "Opted out · approved-task flow only"
-                  : `Proxied by default to ${x.provider_host}`}
+                {x.proxy_opt_out ? "Off" : `Sent only to ${x.provider_host}`}
               </span>
               <button type="button" className="button ghost" disabled={!!busy}
                 onClick={() => post(
                   { decision: "opt_out", secret: x.name, opt_out: !x.proxy_opt_out },
                   x.proxy_opt_out ? "Proxy default restored" : "Secret opted out of the proxy")}>
-                {x.proxy_opt_out ? "Opt back in" : "Opt out"}
+                {x.proxy_opt_out ? "Turn on" : "Turn off"}
               </button>
             </div>
           ))}
         </div>
       )}
       {receipts.length > 0 && (
-        <div className={styles.allowedList}>
-          <span>Recent proxy calls</span>
+        <details className={styles.allowedList}>
+          <summary>Recent calls</summary>
           {list(receipts).slice(0, 10).map((r) => (
             <div key={r.id} className={styles.allowedRow}>
               <code>{r.method} {r.host}{r.path}</code>
               <span>
-                {r.agent} · {r.secret_name} · {r.outcome}
-                {r.status_code ? ` · ${r.status_code}` : ""} ·{" "}
-                {new Date(r.created_at).toLocaleString()}
+                {r.agent}, {new Date(r.created_at).toLocaleString()}
               </span>
+              <span className={styles.outcome} data-blocked={r.outcome !== "allowed" || undefined}>{r.outcome}{r.status_code ? ` ${r.status_code}` : ""}</span>
             </div>
           ))}
-        </div>
+        </details>
       )}
     </section>
   );

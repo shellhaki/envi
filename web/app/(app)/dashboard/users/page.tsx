@@ -4,7 +4,7 @@ import AccessExpiry, { accessMinutes } from "@/components/access-expiry";
 import PeopleSearch from "../people-search";
 import { Skeleton } from "../resource";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
+import { Check, Clipboard, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
 import Select from "@/components/select";
 import Toast, { useNotify } from "@/components/toast";
 import { leave } from "@/lib/sheet";
@@ -92,33 +92,31 @@ export default function UsersPage() {
   return <main className="product-page" id="main-content" tabIndex={-1}>
     <div className="page-title">
       <div>
-        <span className="eyebrow">Instance</span>
         <h1>Users</h1>
-        <p>Manage sign-in and project access for this instance.</p>
       </div>
       <button className="button primary" onClick={() => setAdding(true)}><UserPlus />Add person</button>
     </div>
 
     <section className="panel people-panel">
       {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <Skeleton rows={4} />)
-        : members.length === 0 ? <div className="data-table users-table"><div className="empty"><strong>No users yet</strong><p>Add the first person to give them sign-in access to this instance.</p><button type="button" className="button secondary" onClick={() => setAdding(true)}><UserPlus />Add person</button></div></div>
+        : members.length === 0 ? <div className="data-table users-table"><div className="empty"><strong>No users yet</strong><p>People you add can sign in to this instance.</p><button type="button" className="button secondary" onClick={() => setAdding(true)}><UserPlus />Add person</button></div></div>
         : <PeopleSearch rows={members} fields={m => [m.email, m.role, ...m.grants.map(g => g.project_name)]}>
           {rows => <div className="data-table users-table">
           <div className="thead"><span>Person</span><span>Projects</span><span /></div>
           {rows.map((m) => <div className="trow" key={m.email}>
-            <span className="user-cell">{m.email}<span className={`badge ${m.role === "admin" ? "success" : ""}`}>{m.role === "admin" ? "Admin" : "Contributor"}</span></span>
+            <span className="user-cell">{m.email}{m.role === "admin" && <span className="badge">Admin</span>}</span>
             <span className="grant-list">
               {m.role === "admin" ? <span className="muted">Every project</span>
-                : m.grants.length === 0 ? <span className="muted">No projects yet</span>
+                : m.grants.length === 0 ? <span className="muted">None</span>
                 : m.grants.map((g) => <span className="grant-chip" key={g.id}>
-                  {g.project_name}{g.environment_name ? ` / ${g.environment_name}` : ""} · {g.permission}
-                  <button type="button" className="icon-btn" title="Take away" aria-label={`Take ${g.project_name} access from ${m.email}`} onClick={() => revoke(m, g)}><X /></button>
+                  {g.project_name}{g.environment_name ? ` / ${g.environment_name}` : ""} <small>{g.permission}</small>
+                  <button type="button" className="icon-btn" title="Remove access" aria-label={`Remove ${g.project_name} access from ${m.email}`} onClick={() => revoke(m, g)}><X /></button>
                 </span>)}
             </span>
             <div className="cell-actions">
-              {m.role !== "admin" && <button type="button" className="icon-btn" title="Grant project access" aria-label={`Give a project to ${m.email}`} onClick={() => setGranting(m)}><Plus /></button>}
-              <button type="button" className="icon-btn" title="Reset password" aria-label={`New password for ${m.email}`} onClick={() => resetPassword(m)}><RefreshCw /></button>
-              {m.role !== "admin" && <button type="button" className="icon-btn danger" title="Remove" aria-label={`Remove ${m.email}`} onClick={() => remove(m)}><Trash2 /></button>}
+              {m.role !== "admin" && <button type="button" className="icon-btn" title="Give project access" aria-label={`Give ${m.email} access to a project`} onClick={() => setGranting(m)}><Plus /></button>}
+              <button type="button" className="icon-btn" title="Reset password" aria-label={`Reset password for ${m.email}`} onClick={() => resetPassword(m)}><RefreshCw /></button>
+              {m.role !== "admin" && <button type="button" className="icon-btn danger" title="Remove user" aria-label={`Remove ${m.email}`} onClick={() => remove(m)}><Trash2 /></button>}
             </div>
           </div>)}
           </div>}
@@ -185,7 +183,7 @@ function trapTab(e: React.KeyboardEvent, container: HTMLElement | null) {
 }
 
 function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, onSubmit, children }: {
-  title: string; sub: string; close: () => void; busy: boolean; error: string; submitLabel: string; submitDisabled?: boolean;
+  title: string; sub?: string; close: () => void; busy: boolean; error: string; submitLabel: string; submitDisabled?: boolean;
   onSubmit: (form: FormData) => Promise<void>; children: React.ReactNode;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -203,7 +201,7 @@ function Dialog({ title, sub, close, busy, error, submitLabel, submitDisabled, o
       }}
       onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void onSubmit(new FormData(e.currentTarget)); }}>
       <header><h2 id="dialog-title">{title}</h2><button type="button" aria-label="Close" onClick={handleClose} disabled={busy}><X width={18} height={18} /></button></header>
-      <p className="dialog-sub">{sub}</p>
+      {sub && <p className="dialog-sub">{sub}</p>}
       {children}
       {error && <p className="form-error">{error}</p>}
       <button className="button primary" disabled={busy || submitDisabled}>{busy && <span className="spinner" />}{busy ? "Saving..." : submitLabel}</button>
@@ -215,7 +213,7 @@ function AddPerson({ close, onAdded }: { close: () => void; onAdded: (reply: { e
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  return <Dialog title="Add person" sub="They get a generated password, shown to you once. Give them projects afterwards."
+  return <Dialog title="Add person" sub="Envi creates a password and shows it to you once."
     close={close} busy={busy} error={error} submitLabel="Add and show password"
     onSubmit={async () => {
       setBusy(true); setError("");
@@ -250,10 +248,10 @@ function GiveAccess({ member, projects, close, onGranted }: {
     return () => { live = false; };
   }, [projectId, envRetryKey]);
 
-  if (!projects.length) return <Dialog title="Give a project" sub="Create a project first, then give it to people here."
+  if (!projects.length) return <Dialog title="Give project access" sub="Create a project first."
     close={close} busy={false} error="" submitLabel="Close" onSubmit={async () => close()}>{null}</Dialog>;
 
-  return <Dialog title={`Give ${member.email} a project`} sub="All non-production environments, or one environment, production included."
+  return <Dialog title={`Give ${member.email} access`}
     close={close} busy={busy} error={error} submitLabel="Give access" submitDisabled={envLoading || !!envError}
     onSubmit={async (form) => {
       if (envLoading || envError) return;
@@ -289,16 +287,15 @@ function PasswordReveal({ email, password, isNew, close }: Revealed & { close: (
         trapTab(e, dialogRef.current);
       }}>
       <header><h2 id="password-title">{isNew ? `${email} can sign in` : `New password for ${email}`}</h2><button type="button" aria-label="Close" onClick={handleClose}><X width={18} height={18} /></button></header>
-      <p className="dialog-sub">Give them this password yourself. It is shown only now; if it&rsquo;s lost, reset it again.</p>
+      <p className="dialog-sub">Envi shows this password only once. Share it privately.</p>
       <div className="password-reveal">
-        <KeyRound />
         <code>{password}</code>
         <button type="button" className="icon-btn" title="Copy" aria-label={copied ? "Password copied" : "Copy password"} onClick={async () => {
           try { await navigator.clipboard.writeText(password); setCopied(true); notify("Password copied"); }
           catch { setCopied(false); notify("Copy failed. Select the password and copy it manually.", "error"); }
         }}>{copied ? <Check /> : <Clipboard />}</button>
       </div>
-      <p className="dialog-sub">They sign in at <strong>{typeof window === "undefined" ? "" : window.location.origin}/auth</strong> and can change it in Settings. From the CLI: <code>envi set-url</code> with this instance&rsquo;s API URL, then <code>envi auth</code>.</p>
+      <p className="dialog-sub">Sign-in page: <strong>{typeof window === "undefined" ? "" : window.location.origin}/auth</strong></p>
       <button type="button" autoFocus className="button primary" onClick={handleClose}>Done</button>
     </div>
   </div>;

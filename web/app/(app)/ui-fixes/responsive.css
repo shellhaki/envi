@@ -34,7 +34,6 @@
   .secrets-table .trow.show-more-row > span:empty { display: none; }
 
   .access-table .trow > span:first-child { grid-column: 1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
-  .access-table .perm-cell { grid-column: 1; grid-row: 2; min-width: 0; }
   /* Row 3, not the generic .val row 2: keeps DOM order (role before
      project) when the row stacks, so the project/environment scope stays
      visible below the permission cell. */

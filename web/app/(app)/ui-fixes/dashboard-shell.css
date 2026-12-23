@@ -26,7 +26,6 @@
 .product-topbar > *:last-child { flex: none; }
 
 /* Sign-out pending/error feedback (components/logout-button.tsx). */
-.sidebar-foot button:disabled { opacity: .55; cursor: wait; }
 
 /* Edge toggle at 40px: the token-minimum touch target. The globals rule
    (inside its >=901px block, where the toggle exists) centred a 26px circle
@@ -62,7 +61,7 @@
 
 /* Nav rows highlight instantly on hover/route change instead of fading
    background+colour over 120ms, so the active row tracks the click. */
-.sidebar-nav a, .sidebar-foot a, .sidebar-foot button { transition: none; }
+.sidebar-nav a { transition: none; }
 
 /* Select: the open ring snaps on instead of transitioning box-shadow
    (border/background transitions on the trigger are unchanged). */
@@ -80,8 +79,6 @@
   border-radius: var(--r-sm); background: var(--surface-2); font: inherit; font-size: 12px;
 }
 @media (min-width: 901px) {
-  .product-sidebar .brand-logo { width: 92px; height: auto; }
-  .product-sidebar .sidebar-head { padding-bottom: 12px; }
   .product-shell .sidebar-nav { min-height: 0; overflow-y: auto; gap: 3px; }
   .product-shell .sidebar-label {
     text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500;
@@ -93,7 +90,6 @@
   .product-shell .sidebar-nav svg { width: 17px; }
 }
 @media (max-width: 900px) {
-  .product-shell .product-sidebar { display: none; }
   .product-shell .product-topbar { gap: 6px; padding-inline: 10px; height: 60px; }
   .product-topbar .command-trigger { min-width: 44px; padding: 0; border-color: transparent; }
   .product-topbar .command-trigger :is(span, kbd) { display: none; }
@@ -113,7 +109,6 @@
 }
 
 .product-shell, .settings-page, .admin-page { letter-spacing: -.012em; background: var(--bg); }
-.product-shell .product-sidebar { background: var(--surface); }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a { border-radius: 10px; }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a:hover { background: var(--surface-3); }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a.active {
@@ -137,28 +132,11 @@
 :is(.product-shell,.settings-page,.admin-page) .button { border-radius: var(--r); letter-spacing: -.01em; }
 :is(.product-shell,.settings-page,.admin-page) .button.accent { background: var(--accent); box-shadow: inset 0 0 0 1px #0001, 0 2px 3px #0001; }
 :is(.product-shell,.settings-page,.admin-page) .button.accent:hover { background: #ffad60; }
-.product-shell :is(.panel,.ov-panel,.context-bar,.stat-card,.project-card,.ig-card,.data-table) { border-radius: var(--r-lg); border-color: var(--line); background: var(--surface); box-shadow: var(--shadow-sm); }
-.product-shell :is(.context-bar,.panel-head,.ov-panel-head,.thead) { background: var(--bg); }
+.product-shell :is(.panel,.ov-panel,.stat-card,.project-card,.ig-card,.data-table) { border-radius: var(--r-lg); border-color: var(--line); background: var(--surface); box-shadow: var(--shadow-sm); }
+.product-shell :is(.panel-head,.ov-panel-head,.thead) { background: var(--bg); }
 .product-shell :is(.panel-head,.ov-panel-head) h2 { font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .product-shell :is(.panel-search,.command-trigger) { background: var(--bg); border-radius: 10px; border-color: var(--line); }
-.product-shell .ov-stats { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
-.product-shell .ov-stats > div { padding: 18px; }
-.product-shell .ov-stats dt, .product-shell .thead { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 550; }
-.product-shell .ov-stats dd { letter-spacing: -.04em; font-weight: 590; }
-.product-shell .ig-section h2 { font-weight: 600; font-size: 21px; letter-spacing: -.035em; }
-.product-shell .ov-stats > div:first-child { padding-inline-start: 18px; }
-@media (max-width: 900px) {
-
-}
-@media (max-width: 640px) {
-  .product-shell .ov-stats { grid-template-columns: 1fr 1fr; }
-  .product-shell .ov-stats > div + div { border-top: 0; border-left: 1px solid var(--line); }
-  .product-shell .ov-stats > div:last-child {
-    grid-column: 1 / -1; border-top: 1px solid var(--line); border-left: 0;
-    display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
-  }
-  .product-shell .ov-stats dd.ov-stat-date { font-size: 15px; margin: 0 0 0 auto; padding: 0; }
-}
+.product-shell .thead { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 550; }
 
 .product-shell {
   --workspace-inset: clamp(24px, 3vw, 36px) clamp(20px, 3.5vw, 48px) 72px;
@@ -174,7 +152,6 @@
 }
 .product-shell .sidebar-nav a { font-size: 14px; }
 .product-shell .sidebar-nav a.active svg { color: var(--warning); }
-.product-shell .product-main .context-bar { background: var(--surface); padding: 16px; }
 .product-shell .product-page .project-tabs {
   margin-block: 16px 20px;
 }
@@ -187,10 +164,7 @@
 .product-shell .ov-head { align-items: center; }
 .product-shell .ov-grid { gap: 20px; }
 .product-shell .ov-panel-head { padding-block: 14px; }
-.product-shell .ov-stats dd:not(.ov-stat-date) { font-size: 32px; }
-.product-shell .ov-stats .ov-stat-date { padding-top: 4px; }
 .product-shell .ov-row { padding-block: 14px; }
-.product-shell .ov-feed-row .activity-icon { background: var(--surface-2); color: var(--text-2); }
 .product-shell .thead { color: var(--text-2); }
 .product-shell .data-table .trow:hover { background: var(--surface-2); }
 @media (max-width: 900px) {
@@ -231,38 +205,8 @@
 
 /* Profile footer: one row that truncates instead of overflowing.
    Avatar + name/email shrink, gear and sign-out keep touch targets. */
-.product-shell .sidebar-foot, .workspace-drawer .sidebar-foot {
-  display:flex;align-items:center;gap:2px;min-width:0;
-}
-.sidebar-foot .user-chip {flex:1;min-width:0;min-height:48px;}
-.sidebar-foot .user-meta {flex:1;}
-.sidebar-foot .user-meta strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sidebar-foot .avatar {flex:none;}
-.sidebar-foot .sidebar-foot-action, .sidebar-foot>button {
-  flex:none;min-width:40px;min-height:40px;justify-content:center;padding:0 8px;
-}
-@media (max-width:420px) {
-  .sidebar-foot .logout-label {display:none;}
-  .sidebar-foot>button {padding:0;}
-}
-@media (min-width:901px) {
-  html[data-sidebar=collapsed] .sidebar-foot {flex-direction:column;}
-  html[data-sidebar=collapsed] .sidebar-foot .user-chip {flex:none;}
-}
-.product-shell .sidebar-foot>button, .workspace-drawer .sidebar-foot>button {width:auto;}
-.workspace-drawer .sidebar-foot {display:flex;}
 /* Footer wraps: identity takes the full row so name/email never crush
    to initials, gear + sign-out sit on their own row beneath. */
-.product-shell .sidebar-foot, .workspace-drawer .sidebar-foot {flex-wrap:wrap;}
-.sidebar-foot .user-chip {flex:1 1 100%;}
-.sidebar-foot .sidebar-foot-action {margin-left:auto;}
-@media (max-width:420px) {
-  .sidebar-foot .logout-label {display:inline;}
-}
-@media (min-width:901px) {
-  html[data-sidebar=collapsed] .sidebar-foot .user-chip {flex:none;}
-  html[data-sidebar=collapsed] .sidebar-foot .sidebar-foot-action {margin-left:0;}
-}
 
 /* Select menus flip above the trigger near the viewport/modal bottom
    instead of clipping, and long option labels wrap instead of truncating. */

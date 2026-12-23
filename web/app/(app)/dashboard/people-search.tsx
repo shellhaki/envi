@@ -10,6 +10,8 @@ export default function PeopleSearch<T>({ rows, fields, children }: {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const results = term ? rows.filter(row => fields(row).some(value => value.toLowerCase().includes(term))) : rows;
+  // A short directory needs no search.
+  if (rows.length < 6 && !term) return children(rows);
   return <>
     <div className="panel-head people-tools">
       <label className="panel-search">
@@ -17,9 +19,7 @@ export default function PeopleSearch<T>({ rows, fields, children }: {
         <input type="search" aria-label="Search people" placeholder="Search people" value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>
-      <span className="people-count" role="status">
-        {term && results.length + " of "}{rows.length} {rows.length === 1 ? "person" : "people"}
-      </span>
+      <span className="sr-only" role="status">{term && `${results.length} matching`}</span>
     </div>
     {results.length ? children(results) : (
       <div className="empty">

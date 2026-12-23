@@ -1,7 +1,7 @@
 import Sections from "./sections";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, LogOut, Mail, Palette, UserCog } from "@/components/icons";
+import { ArrowLeft } from "@/components/icons";
 import ApiKeys from "@/components/api-keys";
 import Brand from "@/components/brand";
 import ChangePassword from "@/components/change-password";
@@ -26,67 +26,38 @@ export default async function SettingsPage() {
       </header>
       <main>
         <div className="settings-content">
-          <div className="settings-title">
-            <h1>Settings</h1>
-            <p>Your account on {selfHosted ? "this Envi instance" : "Envi Cloud"}.</p>
-          </div>
+          <div className="settings-title"><h1>Settings</h1></div>
 
           <Sections>
-          <section className="settings-card">
-            <div className="settings-card-head"><h2>Account</h2></div>
-            <div className="settings-rows">
-              <div className="settings-row">
-                <span className="settings-row-icon"><Mail /></span>
-                <span className="settings-row-text"><strong>Email address</strong><small>{user.Email}</small></span>
-                <span className="settings-row-action">{user.Role === "admin" && <span className="badge selected">Admin</span>}</span>
-              </div>
+          <section className="settings-card settings-rows">
+            <div className="settings-row">
+              <span className="settings-row-text"><strong>Email address</strong><small>{user.Email}</small></span>
+              {user.Role === "admin" && <span className="settings-row-action"><span className="badge">Admin</span></span>}
+            </div>
+            <div className="settings-row">
+              <span className="settings-row-text"><strong>Theme</strong></span>
+              <ThemePreference />
+            </div>
+            <div className="settings-row">
+              <span className="settings-row-text"><strong>Sign out</strong><small>Your other devices stay signed in.</small></span>
+              <span className="settings-row-action settings-signout"><LogoutButton /></span>
             </div>
           </section>
 
           <section className="settings-card">
-            <div className="settings-card-head"><h2>Security</h2><p>Each environment&apos;s values are sealed with its own key. Only your password, through your session, or a service token opens them.</p></div>
             {selfHosted
               ? <ChangePassword />
               : <SecuritySettings twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} />}
           </section>
 
-          <section className="settings-card">
-            <div className="settings-card-head"><h2>API keys</h2><p>For scripts and tools that act as you. Service tokens for CI and one-environment access live on each project.</p></div>
-            <div className="settings-card-body"><ApiKeys /></div>
-          </section>
+          <section className="settings-card settings-card-body"><ApiKeys /></section>
 
-          <section className="settings-card">
-            <div className="settings-card-head"><h2>Agents</h2></div>
-            <div className="settings-rows">
-              <div className="settings-row">
-                <span className="settings-row-icon"><UserCog /></span>
-                <span className="settings-row-text"><strong>Allow tasks to use new secrets</strong>
-                  <small id="agent-task-note">When you fill a request, the agent’s current session can use the value in tasks allowed by the project. Turn this off to approve each value separately. Existing approvals stay unchanged.</small>
-                </span>
-                <span className="settings-row-action"><AgentTaskPreference initial={user.AutoApproveAgentTasks} /></span>
-              </div>
-            </div>
-          </section>
-
-          <section className="settings-card">
-            <div className="settings-card-head"><h2>Appearance</h2></div>
-            <div className="settings-rows">
-              <div className="settings-row">
-                <span className="settings-row-icon"><Palette /></span>
-                <span className="settings-row-text"><strong>Theme</strong><small>System follows your device. Your choice is saved in this browser.</small></span>
-                <ThemePreference />
-              </div>
-            </div>
-          </section>
-
-          <section className="settings-card">
-            <div className="settings-card-head"><h2>This device</h2></div>
-            <div className="settings-rows">
-              <div className="settings-row">
-                <span className="settings-row-icon"><LogOut /></span>
-                <span className="settings-row-text"><strong>Sign out</strong><small>Ends this browser&apos;s session. Your other devices stay signed in.</small></span>
-                <span className="settings-row-action settings-signout"><LogoutButton /></span>
-              </div>
+          <section className="settings-card settings-rows">
+            <div className="settings-row">
+              <span className="settings-row-text"><strong>Allow tasks to use new secrets</strong>
+                <small id="agent-task-note">When you fill a request, tasks the project allows can use the value right away. Turn this off to approve each value separately. Existing approvals stay unchanged.</small>
+              </span>
+              <span className="settings-row-action"><AgentTaskPreference initial={user.AutoApproveAgentTasks} /></span>
             </div>
           </section>
           </Sections>

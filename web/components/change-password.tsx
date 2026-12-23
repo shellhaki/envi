@@ -2,7 +2,6 @@
 import { useNotify } from "@/components/toast";
 import { FormEvent, useRef, useState } from "react";
 import FormDialog from "@/components/form-dialog";
-import { KeyRound } from "lucide-react";
 import { api } from "@/lib/api";
 
 type ErrorField = "current" | "new" | "repeat" | null;
@@ -11,10 +10,9 @@ type ErrorField = "current" | "new" | "repeat" | null;
 export default function ChangePassword() {
   const [open, setOpen] = useState(false);
   return <div className="settings-row">
-    <span className="settings-row-icon"><KeyRound aria-hidden="true" /></span>
     <span className="settings-row-text">
       <strong>Password</strong>
-      <small>Contact your administrator if you need a reset.</small>
+      <small>Forgot it? Ask your administrator to reset it.</small>
     </span>
     <div className="settings-row-action">
       <button type="button" className="button secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>

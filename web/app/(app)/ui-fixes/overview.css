@@ -2,14 +2,6 @@
 .ov { display: grid; gap: 28px; }
 .ov-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .ov-head h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; margin: 0; }
-.ov-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); margin: 0; }
-.ov-stats > div { padding: 20px 20px 22px; }
-.ov-stats > div:first-child { padding-left: 0; }
-.ov-stats > div + div { border-left: 1px solid var(--line); }
-.ov-stats dt { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.ov-stats dd { margin: 6px 0 0; font-size: 40px; line-height: 1.05; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.ov-stats dd.ov-stat-date { font-size: 24px; padding-top: 10px; }
-.ov-stats small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .ov-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
 .ov-panel { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .ov-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
@@ -22,15 +14,11 @@
 button.ov-row { cursor: pointer; }
 button.ov-row:hover { background: var(--surface-2); }
 button.ov-row:focus-visible { outline: 2px solid var(--line-strong); outline-offset: -2px; }
-.ov-ico { width: 36px; height: 36px; flex: none; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.ov-ico svg { width: 16px; height: 16px; }
 .ov-row-main { flex: 1; min-width: 0; display: block; }
 .ov-row-main strong { display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-row-main small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-row-main code { font-family: var(--font-mono-face, monospace); font-size: 11px; }
 .ov-when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ov-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ov-meta svg { width: 14px; height: 14px; }
 .ov-panel-empty { margin: 0; padding: 20px; font-size: 13px; color: var(--muted); }
 .ov-panel-empty a { color: var(--text); font-weight: 500; }
 .ov-empty { border: 1px dashed var(--line-strong); border-radius: 12px; padding: 56px 20px; text-align: center; display: grid; justify-items: center; gap: 10px; }
@@ -38,42 +26,18 @@ button.ov-row:focus-visible { outline: 2px solid var(--line-strong); outline-off
 .ov-empty strong { font-size: 18px; font-weight: 500; }
 .ov-empty p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
 @media (max-width: 900px) { .ov-grid { grid-template-columns: 1fr; } }
-@media (max-width: 640px) {
-  .ov-stats { grid-template-columns: 1fr; }
-  .ov-stats > div { padding: 16px 0; }
-  .ov-stats > div:first-child { padding-top: 20px; }
-  .ov-stats > div + div { border-left: 0; border-top: 1px solid var(--line); }
-  .ov-stats dd { font-size: 32px; }
-}
 
-/* Local-project panel (Secrets page for kind=local). */
-.lp { display: grid; gap: 24px; max-width: 860px; }
-.lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-.lp-eyebrow { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.lp-head h2 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 500; }
-.lp-lede { margin: 10px 0 0; max-width: 560px; font-size: 15px; line-height: 1.55; color: var(--muted); }
-.lp-lede code, .lp-note code { font-family: var(--font-mono-face, monospace); font-size: 13px; color: var(--text); }
-.lp-status { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; margin: 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
-.lp-status > div { padding: 16px 20px 18px; }
-.lp-status > div:first-child { padding-left: 0; }
-.lp-status > div + div { border-left: 1px solid var(--line); }
-.lp-status dt { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.lp-status dt svg { width: 14px; height: 14px; }
-.lp-status dd { margin: 8px 0 0; font-size: 15px; font-weight: 500; }
-.lp-steps h3 { margin: 0 0 14px; font-size: 15px; font-weight: 500; }
-.lp-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.lp-steps ol > li { min-width: 0; }
-.lp-steps li { display: flex; gap: 14px; align-items: flex-start; }
-.lp-step-num { width: 26px; height: 26px; flex: none; border: 1px solid var(--line-strong); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.lp-steps li strong { display: block; font-size: 14px; font-weight: 500; margin: 3px 0 8px; }
-.lp-steps li > div { min-width: 0; }
-.lp-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px 6px 6px 14px; max-width: 520px; min-width: 0; }
-.lp-row code { flex: 1; min-width: 0; font-family: var(--font-mono-face, monospace); font-size: 13px; white-space: nowrap; overflow-x: auto; }
-.lp-note { margin: 20px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 620px; }
+/* Encrypted .env files on the Secrets page. */
+.lp { display: grid; gap: 20px; max-width: 620px; }
+.lp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
+.lp-head p { flex: 1 1 320px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.lp-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.lp-steps li { display: flex; gap: 8px; min-width: 0; }
+.lp-steps li > div { flex: 1; min-width: 0; }
+.lp-steps li strong { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+.lp-step-num { width: 16px; flex: none; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.lp-row { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px 6px 6px 14px; min-width: 0; }
+.lp-row code { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow-x: auto; }
+.lp-note { margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.lp-note code { font-size: 13px; color: var(--text); }
 .lp-note a { color: var(--text); font-weight: 500; }
-@media (max-width: 640px) {
-  .lp-status { grid-template-columns: 1fr; }
-  .lp-status > div { padding: 14px 0; }
-  .lp-status > div:first-child { padding-top: 16px; }
-  .lp-status > div + div { border-left: 0; border-top: 1px solid var(--line); }
-}

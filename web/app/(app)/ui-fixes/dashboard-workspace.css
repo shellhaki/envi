@@ -24,10 +24,9 @@
    for mouse pointers in other areas. */
 @media (max-width: 900px), (pointer: coarse) {
   .secrets-table button.icon-btn,
-  .access-table button.icon-btn,
-  .trow button.icon-btn,
-  .project-card .proj-delete,
-  .context-actions button.icon-btn { width: 40px; height: 40px; }
+.access-table button.icon-btn,
+.trow button.icon-btn,
+.project-card .proj-delete { width: 40px; height: 40px; }
   .panel-tools .button { min-height: 40px; min-width: 40px; }
   .stat-card .button { min-height: 40px; }
   /* Rotation switch: track size is globals-css.css's <=900px rule (44x40)
@@ -82,19 +81,8 @@
 }
 
 /* The project library keeps the same controls in grid and list views. */
-.product-page .overview-title { align-items: center; margin: 6px 0 32px; }
-.overview-title .greeting { min-width: 0; overflow-wrap: anywhere; }
-.overview-title .greeting h1 { font-size: clamp(26px, 3vw, 36px); font-weight: 600; letter-spacing: -.04em; }
-.overview-title .greeting h1 b { color: var(--text); }
-.overview-title .greeting-lang { background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 500; }
 .product-page .page-title > .button { flex: none; min-height: 40px; }
 .product-page .library-bar { padding-top: 24px; border-top: 1px solid var(--line); gap: 10px; margin-bottom: 20px; }
-.library-heading { display: flex; align-items: center; gap: 10px; margin-right: auto; }
-.library-heading h2 { font-size: 21px; font-weight: 600; letter-spacing: var(--tracking-tighter); margin: 0; }
-.library-heading .library-count {
-  padding: 3px 8px; border-radius: var(--r-sm); color: var(--text-2);
-  font-weight: 500; background: var(--surface-3); line-height: 1.4;
-}
 .library-bar .library-search { max-width: 290px; min-width: 0; }
 .library-search input { width: 100%; min-width: 0; height: 40px; }
 .view-switch { display: flex; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); }
@@ -107,10 +95,6 @@
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; gap: 7px;
   padding: 20px 20px 15px;
 }
-.project-grid .proj-icon { width: 38px; height: 38px; border-radius: var(--r); border: 1px solid var(--line); }
-.project-grid .proj-icon svg { width: 19px; }
-.project-grid .active .proj-icon { background: var(--accent-grad-diag); color: var(--accent-on); border: none; }
-.project-grid .active .proj-icon svg { fill: currentColor; }
 .project-grid .project-card.active { box-shadow: none; border-color: var(--accent); }
 .project-grid .badge.selected {
   text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500;
@@ -131,7 +115,6 @@
   grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-rows: auto auto;
   gap: 4px 16px; align-items: center; padding: 16px 66px 16px 18px;
 }
-.project-list .project-card .proj-top { grid-row: 1 / 3; padding: 0; }
 .project-list .badge.selected { display: none; }
 .project-list .project-card strong { margin: 0; font-size: 15px; }
 .project-list .proj-desc { grid-column: 2; }
@@ -140,12 +123,6 @@
 .project-list .project-card .proj-delete { top: 50%; transform: translateY(-50%); }
 
 /* Keep both selectors level when a project has a description. */
-.product-page .context-bar { align-items: flex-start; padding: 18px; margin-bottom: 16px; }
-.context-bar .field { min-width: 0; }
-.context-bar .field > span:first-child { min-height: 20px; font-size: 12px; color: var(--text-2); }
-.context-bar .field > span:first-child svg { width: 14px; height: 14px; }
-.context-bar .field .project-desc { max-width: 100%; }
-.context-bar .context-actions { padding-top: 27px; }
 .product-page .project-tabs { margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
 .product-page .project-tabs a { flex: none; padding: 12px 15px; font-size: 14px; }
 .product-page .project-tabs a.active { border-color: var(--accent); font-weight: 600; }
@@ -166,15 +143,10 @@
   .library-search input { height: 52px; }
 }
 @media (max-width: 760px) {
-  .product-page .context-bar { align-items: stretch; flex-direction: column; padding: 14px; gap: 12px; }
-  .context-bar .context-actions { padding: 0; }
   .product-page .library-bar { flex-wrap: wrap; padding-top: 16px; margin-bottom: 14px; }
-  .library-heading { width: 100%; }
   .library-bar .library-search { flex: 1; max-width: none; }
-  .product-page .overview-title { margin: 0 0 18px; }
   .project-list .project-card .project-select { grid-template-columns: 38px minmax(0, 1fr); gap: 5px 12px; padding-right: 60px; }
   .project-list .proj-meta { grid-column: 2; grid-row: 3; }
-  .project-list .proj-top { align-self: start; }
   .product-page .project-tabs a { padding-inline: 10px; font-size: 13px; }
   .product-page .drop-target .panel-head { padding: 12px; gap: 8px; }
   .product-page .drop-target .panel-tools { width: 100%; gap: 6px; }
@@ -193,7 +165,6 @@
   .product-page .project-tabs { mask-image: none; }
   .product-page .page-title > .button, .product-page .add-menu-list button { min-height: 44px; }
   .product-page .project-tabs a { padding-inline: 7px; }
-  .product-page .context-bar .context-actions .button { flex: 1; }
   .product-page .page-title h1 { margin-top: 0; }
   .product-page .secrets-table .trow:not(.editing) > code:first-child { grid-column: 1 / -1; }
   .product-page .secrets-table .trow:not(.editing) .cell-actions { grid-row: 2 / 4; }

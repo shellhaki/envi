@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown, Layers } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { api } from "@/lib/api";
 import { list, Retry, Skeleton, useResource } from "./resource";
 
@@ -16,7 +16,7 @@ export default function ProjectJump({ id, name, count }: { id:string; name:strin
   return <>
     <button className="jump-toggle" aria-label={"Environments for "+name}
       aria-expanded={open} onClick={()=>setOpen(!open)}>
-      <Layers size={15}/>{count} {count===1?"env":"envs"}<ChevronDown size={14}/>
+      {count} {count===1?"environment":"environments"}<ChevronDown size={14}/>
     </button>
     {open && <div className="jump-list">
       {error ? <Retry error={error} retry={retry}/> : !data ? <Skeleton/> :
