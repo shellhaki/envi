@@ -193,7 +193,7 @@ Use the Vault type scale, neutral sidebar, raised active row with an ember dot a
 
 Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests and receipts collapsed and count only outstanding work. The open section is in the URL as `tools=requests`, `proxy` or `minted`.
 
-Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard is always dark; Settings follows the theme.
+Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard follows the chosen theme. Its light and dark colours are one list of tokens at the top of `dashboard/experiment.css`, shared with dialogs and menus, so never write a colour directly. Use `--accent-text` for ember text: it turns to the normal text colour on light. Account settings live at `/dashboard/account`, inside the sidebar; `/settings` redirects there.
 
 
 ## Documentation navigation

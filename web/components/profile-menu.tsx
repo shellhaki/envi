@@ -44,7 +44,7 @@ export default function ProfileMenu({ name, email, initials, variant = "sidebar"
       </button>
       {open && (
         <div className="profile-menu-popup" role="menu" aria-label="Account">
-          <Link role="menuitem" href="/settings" onClick={() => setOpen(false)}>
+          <Link role="menuitem" href="/dashboard/account" onClick={() => setOpen(false)}>
             <Settings aria-hidden="true" /><span>Settings</span>
           </Link>
           <LogoutButton menuItem />

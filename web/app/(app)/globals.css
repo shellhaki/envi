@@ -1117,11 +1117,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
 /* ============================================================================
    Settings
    ========================================================================== */
-.settings-page > header { height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-.settings-page > header > div { display: flex; align-items: center; gap: 10px; }
-.settings-page > main { max-width: 1040px; margin: 48px auto 96px; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); }
 .settings-content { display: grid; gap: 20px; min-width: 0; }
-.settings-title h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; letter-spacing: var(--tracking-tighter); }
 /* A card per area: a head, then rows (label and description left, status and action right) or a body. */
 .settings-card { scroll-margin-top: 24px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .settings-card-body { padding: 20px; }
@@ -1247,8 +1243,6 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   .cell-actions { grid-column: 2; grid-row: 1 / 3; }
   .auth-box { margin: 56px auto; }
   .auth-box h1 { font-size: 28px; }
-  .settings-page > header { padding: 0 16px; }
-  .settings-page > main { grid-template-columns: 1fr; margin-top: 24px; gap: 20px; padding: 0 16px; }
   .settings-row { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
   .settings-row-action { justify-content: flex-start; }
   .settings-card-body { padding-left: 16px; padding-right: 16px; }

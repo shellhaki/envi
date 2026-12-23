@@ -12,7 +12,7 @@
   gap: 10px;
 }
 .step[aria-current] {
-  color: var(--accent);
+  color: var(--accent-text, var(--text));
 }
 .intro h1 {
   font-size: clamp(26px, 3vw, 36px);
