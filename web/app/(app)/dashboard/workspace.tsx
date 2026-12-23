@@ -52,7 +52,7 @@ const PALETTE_PAGES: PaletteSource["pages"] = [
   { label: "Projects", path: "/dashboard/projects", keywords: "page list open project" },
   { label: "Agents", path: "/dashboard/agents?scope=workspace", keywords: "mcp identities roles approvals workspace" },
   { label: "Audit log", path: "/dashboard/audit", keywords: "page audit log events workspace" },
-  { label: "Settings", path: "/settings", keywords: "account security api keys appearance" },
+  { label: "Settings", path: "/dashboard/account", keywords: "account security api keys theme" },
   { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync vercel" },
 ];
 
@@ -83,7 +83,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   // Pages with their own route render themselves; this component must not
   // also draw the overview under them, which is what the fallback above would
   // otherwise do for any path it does not know.
-  const ownRoute = path === "/dashboard/self-host" || path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
+  const ownRoute = path === "/dashboard/self-host" || path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations" || path === "/dashboard/account";
   const [projects, setProjects] = useState<Project[]>([]);
   const params = useSearchParams();
   const projectScopedAgents = path === "/dashboard/agents" && params.get("scope") === "project";
@@ -990,7 +990,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, active: path === "/dashboard/users" }] : []),
     ...(!instance ? [{ href: "/dashboard/self-host", label: "Self-host", icon: Server, active: path === "/dashboard/self-host" }] : []),
     ...(billing ? [{ href: "/dashboard/billing", label: "Billing", icon: CreditCard, active: path === "/dashboard/billing" }] : []),
-    { href: "/settings", label: "Settings", icon: Settings, active: false },
+    { href: "/dashboard/account", label: "Settings", icon: Settings, active: path === "/dashboard/account" },
   ];
   const header = <header className="product-topbar">
     {navigation}
@@ -1001,7 +1001,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
       <span aria-hidden="true">/</span><ProjectSwitcher />
     </div> : <>
       <span className="org-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
-      <Breadcrumb name={name} path={path} title={path === "/dashboard/self-host" ? "Self-host" : ownRoute ? path.slice(11) : TITLES[page]}/>
+      <Breadcrumb name={name} path={path} title={path === "/dashboard/self-host" ? "Self-host" : path === "/dashboard/account" ? "Settings" : ownRoute ? path.slice(11) : TITLES[page]}/>
     </>}
     {staging && <span className="staging-pill">Staging</span>}
     <div className="top-actions">
@@ -1512,7 +1512,7 @@ function ConfirmDelete({ title, name, warning, close, onDelete }: { title: strin
     }}>
       <header><h2 id={titleId}>{title}</h2><button type="button" onClick={close} disabled={busy} aria-label="Close dialog"><X width={18} height={18} /></button></header>
       <p className="dialog-sub">{warning}</p>
-      <label>Type <strong>{name}</strong> to confirm<input autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+      <label><span>Type <strong>{name}</strong> to confirm</span><input autoComplete="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
       {error && <p className="form-error">{error}</p>}
       <button className="button danger" disabled={!confirmed || busy}>{busy && <span className="spinner" />}{busy ? "Deleting..." : "Delete"}</button>
     </form>

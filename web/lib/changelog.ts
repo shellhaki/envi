@@ -20,7 +20,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Sort secrets from the Key heading. Agent filters and the open Agent tools section stay in the link you share.",
       "Settings has four sections. Theme and sign out are under Account.",
       "Integrations shows Vercel and the setup guides you can use today.",
-      "Secondary text is easier to read for people whose device uses a light theme.",
+      "The dashboard now follows your theme, with a full light mode.",
+      "Settings opens inside the dashboard, with the sidebar in place.",
     ],
   },
   {

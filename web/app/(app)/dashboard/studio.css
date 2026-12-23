@@ -391,7 +391,6 @@
   --dash-body: 400 14px/1.5 var(--font-inter), system-ui, sans-serif;
   --dash-caption: 420 13px/1.4 var(--font-inter), system-ui, sans-serif;
   --dash-code: var(--mono);
-  --dash-ember: var(--accent);
   font: var(--dash-body);
   letter-spacing: normal;
   font-optical-sizing: auto;

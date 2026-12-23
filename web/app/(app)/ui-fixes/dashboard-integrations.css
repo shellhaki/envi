@@ -7,7 +7,7 @@
 .ig-tile { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r); background: #fff; }
 .ig-logo { width: 20px; height: 20px; object-fit: contain; }
 .ig-card p { color: var(--text-2); font-size: 14px; line-height: 1.55; }
-.ig-guides ul { display: grid; margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: #1d1d1d; }
+.ig-guides ul { display: grid; margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); }
 .ig-guides li + li { border-top: 1px solid var(--line); }
 .ig-guides li a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; }
 .ig-guides li a:hover { background: var(--hover); }

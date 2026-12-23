@@ -19,7 +19,7 @@ const items = [
   { href: "/dashboard/projects", label: "Projects", icon: Folder, group: "Workspace" },
   { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, group: "Workspace" },
   { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, group: "Workspace" },
-  { href: "/settings", label: "Settings", icon: Settings, group: "Workspace" },
+  { href: "/dashboard/account", label: "Settings", icon: Settings, group: "Workspace" },
   { href: "/dashboard/integrations", label: "Integrations", icon: Layers, group: "Administration" },
   { href: "/dashboard/self-host", label: "Self-host", icon: Server, group: "Administration" },
   { href: "/dashboard/billing", label: "Billing", icon: CreditCard, group: "Administration" },

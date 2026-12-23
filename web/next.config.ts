@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   pageExtensions: ["ts", "tsx", "mdx"],
   output: "standalone",
   images: { unoptimized: true },
+  // Settings moved inside the dashboard. Browsers keep the #section when they follow this.
+  redirects: async () => [{ source: "/settings", destination: "/dashboard/account", permanent: false }],
 };
 
 export default createMDX({})(nextConfig);
