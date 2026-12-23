@@ -10,7 +10,7 @@ import type { Deps } from "../deps";
 import { deriveKey, open, unwrap, wrap } from "../envelope";
 import { Expired, decode } from "./passwords";
 import { Forbidden, Invalid } from "../errors";
-import { createUserKeys, hasUserKeys, openUserKey, openWithRecoveryKey, rewrapUserKey } from "./keys";
+import { createUserKeys, hasUserKeys, openUserKey, openWithRecoveryKey, phase, rewrapUserKey } from "./keys";
 import { claimOnce } from "./login";
 import { endAllSessions } from "./sessions";
 import { backfillLoginSecret, checkLoginTotp, deviceTrusted, totpEnabled } from "./twoFactor";
@@ -149,7 +149,23 @@ async function copyAuthenticator(deps: Deps, userId: string, kek: Uint8Array) {
 async function openAccount(deps: Deps, userId: string, kek: Uint8Array, usedRecoveryCode = false): Promise<Step> {
   if (!(await hasUserKeys(deps.db, userId))) return { userId, userKey: await newKeys(deps, userId, kek), usedRecoveryCode };
   const userKey = await opens(deps, userId, kek);
-  return userKey ? { userId, userKey, usedRecoveryCode } : askFor(deps, "recovery", userId, kek);
+  if (userKey) return { userId, userKey, usedRecoveryCode };
+  if (await neverChosePassword(deps, userId)) return { userId, userKey: await replaceKeys(deps, userId, kek), usedRecoveryCode };
+  return askFor(deps, "recovery", userId, kek);
+}
+
+// Someone still on the password we made for them never saw a recovery key, so asking for it would strand them.
+// While the server keeps its own copy of the data keys, a new key pair opens everything the old one did.
+async function neverChosePassword(deps: Deps, userId: string): Promise<boolean> {
+  const user = await deps.db.one(`SELECT password_is_default FROM users WHERE id = $1`, [userId]);
+  return Boolean(user?.password_is_default) && (await phase(deps.db)) === "escrow";
+}
+
+// replaceKeys gives up the old key pair, and ends the sessions that still hold it.
+async function replaceKeys(deps: Deps, userId: string, kek: Uint8Array): Promise<Uint8Array> {
+  const userKey = await newKeys(deps, userId, kek);
+  await endAllSessions(deps.db, userId);
+  return userKey;
 }
 
 // newKeys makes a key pair and drops the recovery copy nobody has seen: the dashboard makes one and shows it next.
@@ -158,6 +174,8 @@ async function newKeys(deps: Deps, userId: string, kek: Uint8Array): Promise<Uin
     await tx.one(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     const { privateKey } = await createUserKeys(tx, userId, kek);
     await tx.exec(`UPDATE user_keys SET private_by_recovery = NULL WHERE user_id = $1`, [userId]);
+    // The password we made opened the old key pair only.
+    await tx.exec(`UPDATE users SET password_salt = NULL, auth_key_hash = NULL, password_set_at = NULL, password_is_default = false WHERE id = $1 AND password_is_default`, [userId]);
     return privateKey;
   });
 }
@@ -198,10 +216,7 @@ export async function answerStep(deps: Deps, input: { challenge: string; code: s
   }
   if (input.startOver) {
     await spend();
-    const userKey = await newKeys(deps, userId, kek);
-    // Sessions from before still hold the key just given up.
-    await endAllSessions(deps.db, userId);
-    return { userId, userKey, usedRecoveryCode: false };
+    return { userId, userKey: await replaceKeys(deps, userId, kek), usedRecoveryCode: false };
   }
   const userKey = await openWithRecoveryKey(deps.db, userId, input.code);
   await spend();

@@ -1,8 +1,9 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { concat, newKeyPair, randomBytes, seal } from "../src/envelope";
 import { call, newProject, newUser, testDeps, type TestDeps } from "./helpers";
 import { passwordUser, totpFor } from "./passwords.test";
 
+const setPhase = (deps: TestDeps, phase: string) => deps.db.exec(`UPDATE encryption_state SET phase = $1 WHERE id = 1`, [phase]);
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
 const handoff = newKeyPair();
 const on = {
@@ -43,6 +44,7 @@ beforeEach(() => {
   globalThis.fetch = fakeFetch as typeof fetch;
   Object.assign(auth, { person: null, nonce: "", changes: [], status: { active: true, sessions_valid_after: 0 }, down: false, calls: [] });
 });
+afterEach(async () => setPhase(await testDeps(), "master"));
 afterAll(() => void (globalThis.fetch = realFetch));
 
 const person = (email: string, kek: Uint8Array = randomBytes(32), sub: string = crypto.randomUUID()): Person => ({ email, kek, sub });
@@ -172,6 +174,34 @@ describe("sign in with Envi Auth", () => {
     expect((await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: "AAAA-BBBB" })).status).toBe(403);
     expect((await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: user.recoveryKey })).status).toBe(200);
     expect((await signIn(deps, who)).json.access_token).toBeString();
+  });
+
+  test("someone who never chose a password isn't asked for a recovery key, and keeps their values", async () => {
+    const old = await testDeps();
+    const user = await passwordUser(old);
+    await setPhase(old, "escrow");
+    const { env } = await newProject(old, { token: user.token, orgId: (await me(old, user.token)).OrganizationID });
+    expect((await call(old, `/environments/${env.ID}/secrets`, { method: "PUT", token: user.token, body: { API_KEY: "kept" } })).status).toBeLessThan(300);
+    await old.db.exec(`UPDATE users SET password_is_default = true WHERE id = $1`, [user.userId]);
+
+    const deps = turnOn(old);
+    const who = person(user.email);
+    const done = await signIn(deps, who);
+    expect(await me(deps, done.json.access_token)).toMatchObject({ ID: user.userId, KeyInSession: true, HasRecoveryKey: false, DefaultPassword: false });
+    expect((await call(deps, `/environments/${env.ID}/secrets`, { token: done.json.access_token })).text).toContain("kept");
+    expect((await call(deps, "/me", { token: user.token })).status).toBe(401);
+
+    // Only once: the next reset needs the recovery key, like everyone else's.
+    expect((await signIn(deps, who)).json.access_token).toBeString();
+    expect((await signIn(deps, { ...who, kek: randomBytes(32) })).json).toMatchObject({ next_step: "recovery" });
+  });
+
+  test("without the server's copy of the data keys, a password we made still asks before giving up the old key", async () => {
+    const old = await testDeps();
+    const user = await passwordUser(old);
+    await setPhase(old, "keys");
+    await old.db.exec(`UPDATE users SET password_is_default = true WHERE id = $1`, [user.userId]);
+    expect((await signIn(turnOn(old), person(user.email))).json).toMatchObject({ next_step: "recovery" });
   });
 
   test("starting over makes a new key and ends sessions holding the old one", async () => {
