@@ -1,10 +1,10 @@
 import "./studio.css";
+import { Settings } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Brand from "@/components/brand";
 import LogoutButton from "@/components/logout-button";
-import OperatorLink from "@/components/operator-link";
 import SidebarNav from "@/components/sidebar-nav";
 import SidebarToggle from "@/components/sidebar-toggle";
 import { accountStatus, firstName, instance } from "@/lib/server-api";
@@ -27,11 +27,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!user.Onboarded) redirect("/welcome");
   if (needsSecuring(user, server)) redirect("/secure-account");
   const admin = user.Role === "admin";
-  const operator = <OperatorLink />;
   const footer = <div className="sidebar-foot">
-    <Link className="user-chip" href="/settings" title={user.Email}>
+    <Link className="user-chip" href="/settings" title="Account settings" aria-label={"Account settings for " + user.Email}>
       <span className="avatar">{initials(user.Email)}</span>
       <span className="user-meta"><strong>{firstName(user.Email)}</strong><small>{user.Email}</small></span>
+      <Settings className="account-settings" aria-hidden="true" />
     </Link>
     <LogoutButton />
   </div>;
@@ -42,13 +42,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Brand />
           <Image className="brand-mark" src="/envi-icon.png" alt="" width={30} height={30} />
         </div>
-        <SidebarNav billing={server.billing} admin={admin}>
-          {operator}
-        </SidebarNav>
+        <SidebarNav />
         {footer}
         <SidebarToggle />
       </aside>}
-      navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
+      navigation={<SidebarNav mobile footer={footer} />}>
       {children}
     </Workspace>
   );

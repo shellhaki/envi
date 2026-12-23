@@ -1,7 +1,8 @@
 "use client";
 import { useConfirmation } from "@/components/confirmation";
 import AccessExpiry, { accessMinutes } from "@/components/access-expiry";
-import PageLoader from "@/components/page-loader";
+import PeopleSearch from "../people-search";
+import { Skeleton } from "../resource";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clipboard, KeyRound, Plus, RefreshCw, Trash2, UserPlus, X } from "@/components/icons";
 import Select from "@/components/select";
@@ -93,17 +94,18 @@ export default function UsersPage() {
       <div>
         <span className="eyebrow">Instance</span>
         <h1>Users</h1>
-        <p>Everyone who can sign in to this instance. Nothing is emailed: you give each person their password.</p>
+        <p>Manage sign-in and project access for this instance.</p>
       </div>
       <button className="button primary" onClick={() => setAdding(true)}><UserPlus />Add person</button>
     </div>
 
-    <section className="plain-section">
-      {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <PageLoader label="Loading users" />)
+    <section className="panel people-panel">
+      {!members ? (loadError ? <div className="empty state-error" role="alert"><strong>Could not load users</strong><p>{loadError}</p><button type="button" className="button secondary" onClick={() => void load()}>Retry</button></div> : <Skeleton rows={4} />)
         : members.length === 0 ? <div className="data-table users-table"><div className="empty"><strong>No users yet</strong><p>Add the first person to give them sign-in access to this instance.</p><button type="button" className="button secondary" onClick={() => setAdding(true)}><UserPlus />Add person</button></div></div>
-        : <div className="data-table users-table">
+        : <PeopleSearch rows={members} fields={m => [m.email, m.role, ...m.grants.map(g => g.project_name)]}>
+          {rows => <div className="data-table users-table">
           <div className="thead"><span>Person</span><span>Projects</span><span /></div>
-          {members.map((m) => <div className="trow" key={m.email}>
+          {rows.map((m) => <div className="trow" key={m.email}>
             <span className="user-cell">{m.email}<span className={`badge ${m.role === "admin" ? "success" : ""}`}>{m.role === "admin" ? "Admin" : "Contributor"}</span></span>
             <span className="grant-list">
               {m.role === "admin" ? <span className="muted">Every project</span>
@@ -114,12 +116,13 @@ export default function UsersPage() {
                 </span>)}
             </span>
             <div className="cell-actions">
-              {m.role !== "admin" && <button type="button" className="icon-btn" title="Give a project" aria-label={`Give a project to ${m.email}`} onClick={() => setGranting(m)}><Plus /></button>}
-              <button type="button" className="icon-btn" title="New password" aria-label={`New password for ${m.email}`} onClick={() => resetPassword(m)}><RefreshCw /></button>
+              {m.role !== "admin" && <button type="button" className="icon-btn" title="Grant project access" aria-label={`Give a project to ${m.email}`} onClick={() => setGranting(m)}><Plus /></button>}
+              <button type="button" className="icon-btn" title="Reset password" aria-label={`New password for ${m.email}`} onClick={() => resetPassword(m)}><RefreshCw /></button>
               {m.role !== "admin" && <button type="button" className="icon-btn danger" title="Remove" aria-label={`Remove ${m.email}`} onClick={() => remove(m)}><Trash2 /></button>}
             </div>
           </div>)}
-        </div>}
+          </div>}
+        </PeopleSearch>}
     </section>
 
     {adding && <AddPerson close={leave(() => setAdding(false))} onAdded={async (reply) => { setAdding(false); setRevealed({ ...reply, isNew: true }); await load(); }} />}

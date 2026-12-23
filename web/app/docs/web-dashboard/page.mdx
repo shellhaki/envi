@@ -6,13 +6,15 @@ New agent, project and invitation forms open in centered dialogs. Secret entry a
 
 ## Overview
 
-Check **Needs attention** for pending agent requests. Select **Review** to check the agent, secret, project and environment before deciding. Use the quick actions to create a project, add an agent or connect an integration.
+Check **Needs attention** for pending agent requests. Select **Review** to check the agent, secret, project and environment before deciding. Use the quick actions to create a project or connect an integration.
 
 ## Choosing a project and environment
 
-Switch projects in the sidebar. Choose an environment above the secret list to see its values and [agent requests](/agents). Requests in other environments stay separate.
+Open **Projects** and select a project. Use the horizontal bar to switch between **Secrets**, **Access**, **Audit log**, **Insights** and **Agents**. The project picker keeps the current tab when you switch projects. The back arrow returns to **Projects**.
 
-Production environments carry a `PRODUCTION` badge next to the picker, so you know before you edit anything that you're in the one that matters.
+Choose an environment in **Secrets** or **Insights**. Open **Agents** to create an agent for this project. The project audit log shows the latest 100 recorded project events. For workspace activity, open the full log from **Overview**.
+
+Production environments carry a **Prod** marker next to the picker, so you know before you edit anything that you're in the one that matters.
 
 **New environment** adds another to the current project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
 
@@ -20,9 +22,19 @@ Production environments carry a `PRODUCTION` badge next to the picker, so you kn
 
 The full key/value table for the selected environment. Values are masked by default; reveal one at a time, or copy a value directly without ever displaying it on screen. Revealing is per environment — switch to another and everything is masked again, so a value never stays on screen because of something you opened somewhere else.
 
+### Agent tools
+
+Open **Agent tools** beside **Add secrets**. Check the project and environment at the top. The pending count includes requests for values, runtime access, tasks, proxy calls and minted credentials in this environment.
+
+- **Requests** lists outstanding requests. Expand **Setup guide** for instructions from the agent. Save several values together. Expand **Completed requests** to check setup guides or dismiss requests in bulk. Pending and completed requests have separate selections. Dismissing a request removes its task access and keeps the saved secret.
+- **Secret proxy** lets you review API requests and manage policies for specific destinations.
+- **Minted credentials** lets you manage short-lived GitHub or AWS access.
+
+Read the [agent guide](/agents) before granting access. Closing the dialog clears unsaved values after confirmation.
+
 ### Adding secrets
 
-**Add secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** fills an unguessable value. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
+**Add secrets → New secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** fills an unguessable value. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
 
 ### Row actions
 
@@ -30,7 +42,7 @@ Each row carries four actions: reveal, copy, edit, and delete. **Copy** puts tha
 
 A blank row pinned under the table adds secrets without a dialog: type a key and value and press Enter, or paste `KEY=value` lines into the key field — one pair fills the row, several open the import panel with them prefilled.
 
-Saving an edit writes a new version rather than overwriting: the previous value stays in the history, and the revision badge advances the same way `envi push` would.
+Saving an edit creates a new version and keeps the previous value in the history.
 
 <Tip>
   Drag a `.env` file anywhere onto this panel to import it — existing keys with the same name are overwritten, everything else is merged in.
@@ -48,11 +60,11 @@ It copies every secret in the environment, not only the rows matching the key fi
 
 For a platform where your own process starts the app, prefer [`envi run`](/cli#envi-run-command) or the [Docker setup](/docker): nothing is copied, nothing is pasted, and rotating a secret doesn't mean visiting a second dashboard.
 
-The revision badge (`REV n`) in the toolbar matches what `envi diff` and `envi push` reason about — if you and a teammate are both looking at the same environment, you're looking at the same number.
+On desktop, hover over the key count to check the environment revision used by `envi diff` and `envi push`.
 
 ## Projects
 
-A grid of every project you have access to. Each card shows the project's description and how many environments it holds. Selecting one opens it — you land on its secrets, with sharing and activity scoped to the same project. Each card also carries a delete button, which removes the project along with all of its environments and their secrets.
+Search by project name or description. Switch between grid and list views. Envi remembers your choice in this browser. Select a project to open its secrets. Deleting a project also removes its environments, secrets and collaborator access.
 
 Create a project from the **New project** button on Overview or on this page. A short description is optional — it says what the project is for, right on its card. When creating, choose the type: **Cloud** (secret values stored in Envi, encrypted) or **Local .env files** (Envi stores only the encryption key, and the CLI encrypts your `.env` files locally — see [Encrypted .env files](/cli)).
 
@@ -62,15 +74,15 @@ Connect a team in **Integrations → Deployment platforms**. Import projects, th
 
 ## Access
 
-Invite a collaborator to the selected project by email, choosing `read`, `write`, or `manage`. See [Invitations](/invitations) for what the recipient experiences, including if they don't have an account yet.
+Choose **Agents** to review agent connections, or **People** to search by email, permission or invitation status. On Cloud, invite a collaborator to the selected project by email, choosing `read`, `write`, or `manage`. See [Invitations](/invitations) for what the recipient experiences, including if they don't have an account yet.
 
 ## Audit log
 
-A live feed of reads, writes, and deletes across your organization — the same data `envi activity` prints, in the dashboard. Each entry shows who (or which service token) touched what, and when.
+Search the latest 100 workspace events by actor, action or target ID. Use **Reads** or **Other events** to narrow the results. Each entry shows who touched what and when.
 
 ## Settings
 
-Your account email, a sign-out button for the current device, and light/dark theme — the theme choice is stored per-device, not per-account.
+Open your account at the bottom of the sidebar to manage security, API keys, agent task preferences and this device. Appearance follows the system by default. Light and dark overrides are saved in this browser.
 
 ### API keys
 

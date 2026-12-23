@@ -198,6 +198,44 @@ export function BillingBody({
     <>
       <PageHeader />
 
+      {payError && <Toast kind="error" message={payError} onClose={onDismissPayError ?? (() => {})} />}
+      {error ? (
+        <section className="panel">
+          <div className="billing-load-error">
+            <p className="form-error" role="alert">{error}</p>
+            <button type="button" className="button secondary" disabled={loading} onClick={onRetry}>Retry</button>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Current plan</h2>
+          {freeInvoice ? <span className="badge selected">Free first month</span> : null}
+        </div>
+        <div className="billing-current">
+          <div className="billing-current-main">
+            <strong>{planLabel(account.plan)}</strong>
+            {account.subscription_status && <p className="billing-current-sub">
+              {nextInvoice && account.subscription_status === "trialing" ? "Payment due" : statusLabel(account.subscription_status)}
+            </p>}
+          </div>
+          <div className="billing-current-side">
+            {account.plan === "team"
+              ? <span className="billing-price">{price ?? "—"}<small>/month</small></span>
+              : <span className="billing-label">Team price/month · {price ?? "—"}</span>}
+            {nextBilling && <span className="billing-next-billing">
+              Next billing date: {formatDate(nextBilling)}
+            </span>}
+          </div>
+        </div>
+        {inTrial ? (
+          <p className="billing-free-note">Your free month ends on {formatDate(account.trial_ends_at)}. Pay the {price} invoice here to continue with Team.</p>
+        ) : freeInvoice ? (
+          <p className="billing-free-note">Your first month was free — that invoice was {money(freeInvoice.amount_minor, freeInvoice.currency) ?? "₦0.00"}.</p>
+        ) : null}
+      </section>
+
       {account.plan === "free" && !account.card_saved && !nextInvoice && onStartTeam ? (
         <section className="panel billing-start-team">
           <div className="billing-copy">
@@ -218,46 +256,6 @@ export function BillingBody({
           </div>
         </section>
       ) : null}
-
-      {payError && <Toast kind="error" message={payError} onClose={onDismissPayError ?? (() => {})} />}
-      {error ? (
-        <section className="panel">
-          <div className="billing-load-error">
-            <p className="form-error" role="alert">{error}</p>
-            <button type="button" className="button secondary" disabled={loading} onClick={onRetry}>Retry</button>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Current plan</h2>
-          {freeInvoice ? <span className="badge selected">Free first month</span> : null}
-        </div>
-        <div className="billing-current">
-          <div className="billing-current-main">
-            <span className="billing-label">Plan</span>
-            <strong>{planLabel(account.plan)}</strong>
-            <p className="billing-current-sub">
-              Status: {nextInvoice && account.subscription_status === "trialing" ? "Payment due" : statusLabel(account.subscription_status)}
-            </p>
-          </div>
-          <div className="billing-current-side">
-            <span className="billing-price">
-              {price ?? "—"}
-              <small>{account.plan === "team" ? "/month" : "Team price/month"}</small>
-            </span>
-            <span className="billing-next-billing">
-              Next billing date: {nextBilling ? formatDate(nextBilling) : "—"}
-            </span>
-          </div>
-        </div>
-        {inTrial ? (
-          <p className="billing-free-note">Your free month ends on {formatDate(account.trial_ends_at)}. Pay the {price} invoice here to continue with Team.</p>
-        ) : freeInvoice ? (
-          <p className="billing-free-note">Your first month was free — that invoice was {money(freeInvoice.amount_minor, freeInvoice.currency) ?? "₦0.00"}.</p>
-        ) : null}
-      </section>
 
       {nextInvoice ? (
         <section className="panel">

@@ -3,7 +3,7 @@ import { fail, forbidden, readBody, param, type Ctx } from "../http";
 import { newRecoveryKey } from "../services/keys";
 import * as twoFactor from "../services/twoFactor";
 import { createKey, DEFAULT_LIFETIME_SECONDS, listKeys, revokeKey } from "../services/apiKeys";
-import { listEvents } from "../services/audit";
+import { listEvents, listProjectEvents } from "../services/audit";
 import { roleOf } from "../services/members";
 
 // GET /me returns the signed-in user, their personal organization, and their role on a self-hosted instance.
@@ -173,5 +173,18 @@ export async function listAuditEvents(c: Ctx) {
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "audit events unavailable");
+  }
+}
+
+// GET /projects/:id/audit-events
+export async function projectAuditEvents(c: Ctx) {
+  const projectId = param(c, "id");
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(projectId))
+    return fail(c, 400, "invalid", "Select a valid project.");
+  try {
+    return c.json(await listProjectEvents(c.env.deps.db, c.get("userId"), projectId));
+  } catch (err) {
+    if (err instanceof Forbidden) return forbidden(c);
+    return fail(c, 500, "internal", "Project activity is unavailable. Try again.");
   }
 }

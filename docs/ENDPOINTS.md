@@ -298,6 +298,7 @@ Source: `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
+| GET | `/projects/:id/audit-events` | Auth | path `id` (project UUID) | Owners and admins can read the latest 100 audit events attributed to this project, including environment, secret and service token activity. |
 | GET | `/orgs/:id/audit-events` | Auth | path `id` | Recent audit events for the org: who read or changed what, and when. |
 
 ## Billing
@@ -339,7 +340,7 @@ Source: `admin.ts`
 
 | Method | Path | Middleware | Input | Purpose |
 |---|---|---|---|---|
-| GET | `/agents` | Auth | human session | List administered scopes, roles, agents, requests and recent events. Each org carries `agents_used` (non-revoked agents) and `agent_limit` (3 on the free plan, null when unlimited: Team, pay as you go with a saved card, or self-hosted). |
+| GET | `/agents` | Auth | human session | List administered scopes, roles, agents, requests and recent events. Each environment includes its `project_id` and project name. Each org carries `agents_used` (non-revoked agents) and `agent_limit` (3 on the free plan, null when unlimited: Team, pay as you go with a saved card, or self-hosted). |
 | POST | `/agents` | Auth | org, action (role, remove_role, create, rotate, suspend, resume, revoke, grant, ungrant, approve, deny), relevant IDs and settings | Owner/admin manages identities, grants and decisions. Only create and rotate return a credential. Create can attach distinct cloud projects with `projects: [{project, create_env, production, runtime}]`. Create, rotate and edit support `expires_in_minutes` (1–525600 or null to clear). New agents default to no expiry. Rotation and edits keep the deadline when omitted. Create and rotate still support legacy `days` values. Creating beyond the free plan's 3 non-revoked agents is refused with 402 `payment_required` (nothing stored); existing agents over the limit keep working, and revoking or deleting frees a slot. |
 | POST | `/agent/:action` | none | Agent bearer verified by handler. Action is whoami (optional integer mcp_revision, returns MCP instructions, revision, latest_revision, update_available and access guidance), discover, activity, request, requests, use, read, create, update or delete. Send grant, value, reason or request as applicable. | Enforce current named grant and optional single-use approval. |
 | GET | `/environments/:id/placeholders` | Auth | human with write permission | Pending names, description, how_to_get, optional flag, agent attribution and readiness without values. |

@@ -153,3 +153,30 @@ describe("audit log", () => {
     expect((await call(deps, `/orgs/${owner.orgId}/audit-events`, { token: stranger.token })).status).toBe(403);
   });
 });
+
+test("the project audit log scopes reads and writes before limiting the results", async () => {
+  const deps = await testDeps();
+  const owner = await newUser(deps);
+  const outsider = await newUser(deps);
+  const a = await newProject(deps, owner, "audit-a");
+  const b = await newProject(deps, owner, "audit-b");
+  const path = `/projects/${a.project.ID}/audit-events`;
+  const get = () => call(deps, path, { token: owner.token });
+  for (const { env } of [a, b]) {
+    const secrets = `/environments/${env.ID}/secrets`;
+    await call(deps, secrets, { method: "PUT", token: owner.token, body: { A: "private-value" } });
+    await call(deps, secrets, { token: owner.token });
+  }
+  await deps.db.exec(
+    `INSERT INTO audit_events (org_id, action, target_type, target_id)
+     SELECT $1, 'secret.read', 'environment', $2 FROM generate_series(1, 220)`,
+    [owner.orgId, b.env.ID],
+  );
+  const result = await get();
+  expect(result.status).toBe(200);
+  expect(result.json.map((e: { action: string }) => e.action).sort()).toEqual(["secret.read", "secret.write"]);
+  expect(result.json.find((e: { action: string }) => e.action === "secret.read").target_id).toBe(a.env.ID);
+  expect(JSON.stringify(result.json)).not.toContain("private-value");
+  expect((await call(deps, path, { token: outsider.token })).status).toBe(403);
+  expect((await call(deps, path, {})).status).toBe(401);
+});

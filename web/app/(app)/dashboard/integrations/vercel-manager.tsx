@@ -122,7 +122,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
     <div className="vi">
       <div className="vi-line">
         <div className="vi-picker">
-          Linked project
+          Linked project ({projects.length})
           <Select
             disabled={busy}
             ariaLabel="Linked project"
@@ -182,6 +182,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
           </button>
         ))}
       </div>
+      <section className="vi-summary" aria-label={name + " sync"}>
       <div className="vi-line">
         <div className="vi-path">
           <Link href={`/dashboard/secrets?project=${active.project_id}&environment=${active.environment_id}`}>
@@ -191,7 +192,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
           <ArrowRight size={16} aria-hidden="true" />
           Vercel / {name}
         </div>
-        <span className="vi-state" role="status">
+        <span className="vi-state" data-state={status} role="status">
           {active.error ? (
             <AlertCircle size={15} />
           ) : active.enabled && !active.pending ? (
@@ -203,7 +204,9 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
         </span>
       </div>
       <p>
-        {active.synced_at ? "Last sync " + relativeTime(active.synced_at) : "No sync yet"}
+        {active.synced_at ? <time dateTime={active.synced_at} title={new Date(active.synced_at).toLocaleString()}>
+          Last sync {relativeTime(active.synced_at)}
+        </time> : "No sync yet"}
         {active.target !== "development" &&
           active.enabled &&
           " · Auto-redeploy " + (active.redeploy ? "on" : "off")}
@@ -273,6 +276,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
           )
         )}
       </div>
+      </section>
       <details key={active.id} className="vi-history">
         <summary>
           <History size={15} />
@@ -294,7 +298,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
       </details>
       <details className="vi-history vi-foot">
         <summary>
-          Manage connection <ChevronDown size={14} aria-hidden="true" />
+          Manage connection · {team} <ChevronDown size={14} aria-hidden="true" />
         </summary>
         <div className="vi-line">
           <span>

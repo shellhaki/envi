@@ -1,9 +1,10 @@
 "use client";
-import { list } from "./resource";
+import { Retry, Skeleton, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
-import { useNotify } from "@/components/toast";
-import { useState, useEffect } from "react";
+import { usePolicyPanel } from "./use-policy-panel";
+import { useState } from "react";
 import { ShieldCheck } from "@/components/icons";
+import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 
 type Policy = {
@@ -26,7 +27,14 @@ type Data = {
   receipts: Receipt[]; connections: { connection: string; agent: string }[];
   secret_names: string[];
 };
+const initialForm = {
+    connection: "", secret: "", host: "", methods: "GET, POST",
+    path_prefix: "/", header_name: "Authorization",
+    header_template: "Bearer {secret}", allow_production: false,
+  };
+
 type Props = {
+  report: Report;
   env: string;
   api: <T>(url: string, init?: RequestInit) => Promise<T>;
 };
@@ -39,46 +47,12 @@ const reasonText: Record<string, string> = {
 // SecretProxy is the Secrets-tab home of the proxy: pending cards, policies,
 // receipts, and the form that opts one secret in for one agent. The value is
 // sealed to the proxy when a policy is created; the agent never receives it.
-export default function SecretProxy({ env, api }: Props) {
+export default function SecretProxy({ report, env, api }: Props) {
   const ask = useConfirmation();
-  const notify = useNotify();
-  const [data, setData] = useState<Data | null>(null);
-  const [busy, setBusy] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({
-    connection: "", secret: "", host: "", methods: "GET, POST",
-    path_prefix: "/", header_name: "Authorization",
-    header_template: "Bearer {secret}", allow_production: false,
-  });
-  const url = "/environments/" + env + "/proxy";
-
-  useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      if (document.hidden) return;
-      api<Data>(url)
-        .then((d) => { if (active) setData(d); })
-        .catch(() => {});
-    };
-    refresh();
-    const timer = setInterval(refresh, 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [api, url]);
-
-  async function post(body: object, done: string) {
-    setBusy("post");
-    try {
-      await api(url, { method: "POST", body: JSON.stringify(body) });
-      notify(done);
-      setData(await api<Data>(url));
-      return true;
-    } catch (e) {
-      notify((e as Error).message || "Request failed", "error");
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }
+  const { data, busy, loadError, retry, post } = usePolicyPanel<Data>(api, env, "proxy");
+  const [editor, setEditor] = useState<"open" | "edited" | null>(null);
+  const [form, setForm] = useState(initialForm);
+  function clearForm() { setEditor(null); setForm(initialForm); }
 
   async function decide(card: Card, decision: "once" | "always" | "deny") {
     if (decision === "deny" && !await ask({
@@ -95,12 +69,15 @@ export default function SecretProxy({ env, api }: Props) {
       decision === "once" ? "Allowed once" : decision === "always" ? "Proxy policy created" : "Request denied");
   }
 
-  if (!data) return null;
+  usePanelStatus(report, "Secret proxy", data?.pending.length ?? 0, busy, editor === "edited", !!editor);
+  const failure = loadError && <Retry error={loadError} retry={retry} />;
+  if (!data) return failure || <Skeleton rows={2} />;
   const { policies, pending, receipts, connections, secret_names } = data;
-  if (!data.configured && !pending.length && !policies.length) return null;
+
 
   return (
     <section className={styles.requests} aria-label="Secret proxy">
+      {failure}
       <header>
         <ShieldCheck />
         <strong>Secret proxy</strong>
@@ -125,11 +102,11 @@ export default function SecretProxy({ env, api }: Props) {
           </p>
           <p className={styles.taskReason}>{reasonText[card.reason ?? "new_destination"]}</p>
           <div className={styles.taskActions}>
-            <button type="button" className="button accent" disabled={!!busy}
+            <button type="button" className="button accent" disabled={busy}
               onClick={() => decide(card, "once")}>Allow once</button>
-            <button type="button" className="button secondary" disabled={!!busy}
+            <button type="button" className="button secondary" disabled={busy}
               onClick={() => decide(card, "always")}>Always allow this</button>
-            <button type="button" className="button ghost danger-text" disabled={!!busy}
+            <button type="button" className="button ghost danger-text" disabled={busy}
               onClick={() => decide(card, "deny")}>Deny</button>
           </div>
         </article>
@@ -144,7 +121,7 @@ export default function SecretProxy({ env, api }: Props) {
                 {p.agent} · {p.secret_name} · {p.header_name} · {p.rate_per_minute}/min
                 {p.allow_production ? " · production allowed" : ""}
               </span>
-              <button type="button" className="button ghost danger-text" disabled={!!busy}
+              <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
                   if (await ask({
                     title: `Revoke proxy access to ${p.secret_name} at ${p.host}?`,
@@ -158,22 +135,24 @@ export default function SecretProxy({ env, api }: Props) {
           ))}
         </div>
       )}
+      {data.configured && !connections.length && <p className={styles.proxyNote}>Connect an agent to this project in Agents to add a policy.</p>}
+      {data.configured && !!connections.length && !secret_names.length && <p className={styles.proxyNote}>Save a secret in this environment before adding a policy.</p>}
       {data.configured && connections.length > 0 && secret_names.length > 0 && (
-        <div className={styles.allowedList}>
-          {!showForm ? (
-            <button type="button" className="button secondary" disabled={!!busy}
+        <div className={styles.policyEditor}>
+          {!editor ? (
+            <button type="button" className="button secondary" disabled={busy}
               onClick={() => {
                 setForm((f) => ({
                   ...f,
                   connection: f.connection || connections[0].connection,
                   secret: f.secret || secret_names[0],
                 }));
-                setShowForm(true);
+                setEditor("open");
               }}>
               Add proxy policy
             </button>
           ) : (
-            <form className={styles.proxyForm} onSubmit={async (e) => {
+            <form className={styles.proxyForm} onChange={() => setEditor("edited")} onSubmit={async (e) => {
               e.preventDefault();
               const ok = await post({
                 connection: form.connection, secret: form.secret,
@@ -184,11 +163,11 @@ export default function SecretProxy({ env, api }: Props) {
                 header_template: form.header_template,
                 allow_production: form.allow_production,
               }, "Proxy policy created");
-              if (ok) setShowForm(false);
+              if (ok) clearForm();
             }}>
               <p>
-                Opting a secret in seals a copy to the proxy. Envi attaches it to
-                approved requests server-side; the agent only receives responses.
+                Envi stores an encrypted copy of this secret on the proxy and adds it
+                to approved requests. The agent receives only the responses.
               </p>
               <label>Agent
                 <select value={form.connection} required
@@ -205,7 +184,7 @@ export default function SecretProxy({ env, api }: Props) {
                 </select>
               </label>
               <label>Host
-                <input required placeholder="api.stripe.com" value={form.host}
+                <input required placeholder="api.example.com" value={form.host}
                   onChange={(e) => setForm({ ...form, host: e.target.value })} />
               </label>
               <label>Methods
@@ -230,11 +209,11 @@ export default function SecretProxy({ env, api }: Props) {
                 Allow in production
               </label>
               <div className={styles.taskActions}>
-                <button type="submit" className="button accent" disabled={!!busy}>
+                <button type="submit" className="button accent" disabled={busy}>
                   {busy ? "Working…" : "Create policy"}
                 </button>
-                <button type="button" className="button ghost" disabled={!!busy}
-                  onClick={() => setShowForm(false)}>Cancel</button>
+                <button type="button" className="button ghost" disabled={busy}
+                  onClick={clearForm}>Cancel</button>
               </div>
             </form>
           )}

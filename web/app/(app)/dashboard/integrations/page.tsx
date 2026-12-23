@@ -103,7 +103,7 @@ export default async function IntegrationsPage({
             aria-labelledby={"ig-title-" + section.id}
           >
             <header>
-              {section.id === "workflows" && <p>No workflow connectors yet. Use the CLI guides below.</p>}
+              {section.id === "workflows" && <p>Workflow connectors are coming soon. You can use the CLI guides today.</p>}
               <h2 id={"ig-title-" + section.id} className="sr-only">
                 {section.title}
               </h2>
@@ -123,6 +123,7 @@ export default async function IntegrationsPage({
                       />
                     </div>
                     <h3>{name}</h3>
+                    {id !== "vercel" && <span className="ig-status">Coming soon</span>}
                     {id === "vercel" && (
                       <a className="button ghost" href={DOCS + "/vercel"} target="_blank" rel="noreferrer">
                         Read guide
@@ -133,7 +134,6 @@ export default async function IntegrationsPage({
                     <VercelPanel outcome={vercel} />
                   ) : (
                     <>
-                      <span className="ig-status">Coming soon</span>
                       <div className="ig-links">
                         <a
                           href={

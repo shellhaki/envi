@@ -12,6 +12,33 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-22",
+    title: "Project navigation and settings",
+    summary: "Open a project to manage Secrets, Access, Audit log, Insights and Agents in one place.",
+    changes: [
+      "Switch projects without leaving the current tab, or return to the project list.",
+      "Create agents for the open project and review its audit history separately from workspace activity.",
+      "Find account controls and disconnected agents in the new Settings tabs.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "A simpler dashboard for secrets and agent access",
+    summary: "Secrets opens directly to the masked key list. Agent tools keeps requests and policies together for the selected environment.",
+    changes: [
+      "Review pending requests, expand completed requests and manage proxy or mint policies from Agent tools.",
+      "Open an agent to see activity, edit permissions or manage its key. Destructive actions live in the danger zone.",
+      "Search people in Access and Users, filter the audit log and keep your preferred project view on this device.",
+      "See the current plan first in Billing and check Vercel sync status separately for each environment.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Page previews for shared documentation",
+    summary: "Each docs link now shows its own title, summary and three topics in the preview image.",
+    changes: [],
+  },
+  {
+    date: "2026-12-22",
     title: "Agents page: approvals first, then the fleet",
     summary: "Pending task, proxy and minted-credential approvals now sit at the top of Agents, above agent cards or a table, with detail in a drawer.",
     changes: [

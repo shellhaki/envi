@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <ToastHost.Provider value={host}>{children}</ToastHost.Provider>
       <div ref={setHost} className="toast-stack">
         {items.map(({ id, kind, message }) => (
-          <Message key={id} kind={kind} message={message}
+          <ToastMessage key={id} kind={kind} message={message}
             onClose={() => setItems((prev) => prev.filter((n) => n.id !== id))} />
         ))}
       </div>
@@ -45,12 +45,12 @@ type Props = { kind: "notice" | "error"; message: string; onClose: () => void };
 
 export default function Toast(props: Props) {
   const host = useContext(ToastHost);
-  const message = <Message key={props.kind + props.message} {...props} />;
+  const message = <ToastMessage key={props.kind + props.message} {...props} />;
   if (host === undefined) return <div className="toast-stack">{message}</div>;
   return host && createPortal(message, host);
 }
 
-function Message({ kind, message, onClose }: Props) {
+export function ToastMessage({ kind, message, onClose }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [held, setHeld] = useState(false);
   // The parent passes a fresh closure every render; reading it through a ref

@@ -1,12 +1,5 @@
 /* settings: owned by the settings agent. Use design tokens only. */
 
-/* Section nav links meet the 40px touch target at every width. */
-.settings-page aside a {
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-}
-
 /* Name and its state badge share one row. */
 .key-name-row {
   display: inline-flex;
@@ -81,16 +74,6 @@
 }
 
 @media (max-width: 560px) {
-  /* The section nav is a horizontal strip here: keep every link one line and
-     44px tall. No mask fade: it would stay faded over the last link even
-     fully scrolled, reading as disabled. */
-  .settings-page aside a {
-    flex: none;
-    white-space: nowrap;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
   .settings-page .button {
     min-height: 44px;
   }
@@ -136,3 +119,39 @@
 .settings-page .switch::before { content: ""; position: absolute; inset: -11px 0; }
 .settings-page .switch span { top: 3px; left: 3px; }
 .settings-page .switch[aria-checked=true] span { transform: translateX(20px); }
+
+.settings-page { --r: 8px; --r-lg: 12px; --r-sm: 6px; }
+.settings-page .settings-card { border-radius: var(--r-lg); box-shadow: none; }
+.settings-page .settings-card-head { padding-block: 16px; }
+.settings-page .settings-card-head h2 { font-size: 16px; font-weight: 600; }
+.settings-page .settings-content .button { border-radius: var(--r); min-height: 36px; }
+.settings-page :is(a,button,input,select,textarea):focus-visible {
+  outline: 2px solid var(--text); outline-offset: 2px;
+}
+.settings-page .password-form { margin-top: 18px; gap: 16px; }
+.settings-page .password-form input { width: 100%; }
+.settings-page .password-form .button { background: var(--accent); color: var(--accent-on); }
+
+@media (max-width: 640px) {
+  .settings-page .settings-content .button { min-height: 40px; }
+}
+
+.settings-page .settings-content { grid-template-columns: minmax(0,1fr); gap: 24px; }
+.settings-title + nav { margin-top: -10px; }
+.settings-identity { display: flex; align-items: center; gap: 16px; padding: 24px; border-bottom: 1px solid var(--line); }
+.settings-identity > span {
+  display: grid; place-items: center; flex: none; width: 56px; height: 56px; background: var(--surface-2);
+  border: 1px solid var(--line); font-size: 20px; font-weight: 580; border-radius: 14px;
+}
+.settings-identity h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.settings-identity p { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.settings-page .settings-card { overflow-wrap: anywhere; }
+.settings-rows a.settings-row:hover { background: var(--surface-2); }
+.settings-rows a.settings-row:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.settings-rows a.settings-row > svg { width: 18px; height: 18px; color: var(--muted); }
+.settings-page .settings-rows a.settings-row { grid-template-columns: 32px minmax(0,1fr) auto; }
+@media (max-width: 640px) {
+  .settings-page .settings-content { gap: 18px; }
+  .settings-identity { padding: 18px 16px; }
+  .settings-page .settings-identity > div { min-width: 0; }
+}

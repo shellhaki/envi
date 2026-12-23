@@ -4,7 +4,7 @@ import { Retry, Skeleton } from "./resource";
 import { ArrowRight, ChevronRight, Eye, Folder, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Attention } from "./agents/presence";
-import { Bot, Blocks, KeyRound, Clock3, Box, Search } from "lucide-react";
+import { Blocks, KeyRound, Clock3, Box, Search } from "lucide-react";
 import { relativeTime } from "@/lib/utils";
 
 // Overview (Vercel-style layout in Envi tokens): a big greeting, a ruled stat
@@ -101,10 +101,6 @@ export default function Overview({
               <Blocks />
               Connect integration
             </Link>
-            <Link className="button secondary" href="/dashboard/agents?new=1">
-              <Bot />
-              New agent
-            </Link>
             {canCreate && projects.length > 0 && (
               <button type="button" className="button accent" onClick={onNewProject}>
                 <Plus />
@@ -191,9 +187,6 @@ export default function Overview({
           <section className="ov-panel">
             <div className="ov-panel-head">
               <h2>Needs attention</h2>
-              <Link href="/dashboard/agents">
-                Agents <ArrowRight />
-              </Link>
             </div>
             <Attention />
           </section>
@@ -270,7 +263,7 @@ export default function Overview({
           <section className="ov-panel" aria-label="Recent activity">
             <div className="ov-panel-head">
               <h2>Recent activity{filter !== "All" ? " · " + filter : ""}</h2>
-              <Link href="/dashboard/activity">
+              <Link href="/dashboard/activity?scope=workspace">
                 View audit log
                 <ArrowRight aria-hidden="true" />
               </Link>
@@ -327,13 +320,18 @@ export default function Overview({
 // A bounded history is a sample. Never present it as a complete day of traffic.
 function ActivityChart({ events, filtered }: { events: OverviewEvent[]; filtered: OverviewEvent[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const end = Date.parse(events[0].created_at);
-  const start = Date.parse(events[events.length - 1].created_at);
+  const times = events.map(event => Date.parse(event.created_at)).filter(Number.isFinite);
+  if (!times.length) return <p className="ov-panel-empty">Event times unavailable.</p>;
+  const end = Math.max(...times);
+  const start = Math.min(...times);
   const count = end === start ? 1 : Math.min(40, Math.max(1, Math.ceil(events.length / 2)));
   const bins = Array<number>(count).fill(0);
   const step = (end - start) / count || 1;
-  for (const event of filtered)
-    bins[Math.min(count - 1, Math.floor((Date.parse(event.created_at) - start) / step))]++;
+  for (const event of filtered) {
+    const time = Date.parse(event.created_at);
+    if (Number.isFinite(time)) bins[Math.min(count - 1, Math.floor((time - start) / step))]++;
+  }
+  const total = bins.reduce((sum, n) => sum + n, 0);
   const max = Math.max(1, ...bins);
   const format = (t: number) =>
     new Date(t).toLocaleString(undefined, {
@@ -346,16 +344,16 @@ function ActivityChart({ events, filtered }: { events: OverviewEvent[]; filtered
   return (
     <figure className="audit-chart">
       <figcaption>
-        <strong>{selected === null ? filtered.length : bins[selected]}</strong>{" "}
+        <strong>{selected === null ? total : bins[selected]}</strong>{" "}
         <small>
           {selected === null
-            ? "matching events from the latest " + events.length
+            ? total === events.length ? (total === 1 ? "recent event" : "recent events") : "of " + events.length + " recent events"
             : format(start + selected * step) + " – " + format(Math.min(end, start + (selected + 1) * step))}
         </small>
       </figcaption>
       <div className="bins" onPointerLeave={() => setHover(null)}>
         {bins.map((n, i) => (
-          <span key={i} data-active={selected === i} onPointerEnter={() => setHover(i)}>
+          <span key={i} data-active={selected === i} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
             <i style={{ height: (100 * n) / max + "%" }} />
           </span>
         ))}

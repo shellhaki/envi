@@ -1,4 +1,4 @@
-As an owner or administrator, open **Dashboard → Agents → New agent**. Name the agent and choose its projects and permissions in the dialog. You can also connect projects later. Select **Create agent** and copy the key before choosing **Done**.
+As an owner or administrator, open **Projects → your project → Agents → New agent**. Name the agent and choose its permissions for this project. Add other projects later under **Project access**. Use **Settings → Agents → All agents** to find disconnected agents. Select **Create agent** and copy the key before choosing **Done**.
 
 Store the one-time key as `ENVI_AGENT_KEY` in the MCP client's secret settings. For self-hosting, set `ENVI_API_URL` to your HTTPS API origin. The local CLI also accepts loopback HTTP.
 
@@ -8,9 +8,9 @@ Turn on **Access expiry** to set a deadline for new MCP requests. Choose 30 minu
 
 ## Review requests
 
-Open **Overview → Needs attention** and select **Review**. Check the agent, project, environment, secret name and expiration. **Allow one read** lets the agent retrieve a raw value once. It can retain a copy. To supply a missing value instead, open **Secrets** for the requested environment.
+Open **Overview → Needs attention** and select **Review**. Check the agent, project, environment, secret name and expiration. **Allow one read** lets the agent retrieve a raw value once. It can retain a copy. To supply a missing value instead, select the environment in **Secrets** and open **Agent tools → Requests**.
 
-Compare connected agents in **Access**. In **Agents**, select an agent and open **Project access** to change its permissions. **Danger zone** contains key revocation and agent deletion.
+Compare connected agents in **Access → Agents**. In **Agents**, open an agent card and choose **Project access** to change its permissions. **Danger zone** contains key revocation and agent deletion.
 
 ## Connect the client
 
@@ -20,7 +20,7 @@ Install the Envi CLI and configure a local stdio server. Make sure the MCP clien
 {"mcpServers":{"envi":{"command":"envi","args":["mcp"]}}}
 ```
 
-Copy the connection prompt from Dashboard → Agents once. On each startup the MCP server fetches operating instructions from the configured Envi API. Clients that skip handshake instructions can read them from `envi_whoami` under `mcp.instructions`. The [agent skill](https://github.com/shellhaki/envi/tree/main/skills/envi-agents) is optional.
+Copy the connection prompt from Projects → your project → Agents once. On each startup the MCP server fetches operating instructions from the configured Envi API. Clients that skip handshake instructions can read them from `envi_whoami` under `mcp.instructions`. The [agent skill](https://github.com/shellhaki/envi/tree/main/skills/envi-agents) is optional.
 
 If `mcp.update_available` is true, update the CLI or run `make dev-cli` for a local build. Restart the MCP connection to load new tools. This checks the Envi tool revision, independently of the CLI release number. The binary never updates itself. Restarting starts a new task session and may require fresh approvals.
 
@@ -28,9 +28,9 @@ If `mcp.update_available` is true, update the CLI or run `make dev-cli` for a lo
 
 In Agents, choose the project under Project connections. Enable environment creation and optionally production access. An agent can now create environments and request names in the normal Secrets tab without receiving existing values. A placeholder is a request and never appears as a blank value in a snapshot or export.
 
-Open **Secrets** and choose the environment the agent requested. Expand **Setup guide** to see what a key is for and where to get it when the agent provided instructions. You can leave **Optional** requests unfilled. Enter values and choose **Save selected** to handle several requests together. Switch environments to review the next set.
+Open **Secrets**, choose the environment the agent requested, then open **Agent tools → Requests**. Expand **Setup guide** to see what a key is for and where to get it when the agent provided instructions. You can leave **Optional** requests unfilled. Enter values and choose **Save selected** to handle several requests together. Find saved requests under **Completed requests**. Switch environments to review the next set.
 
-For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment and fill each request. Use `envi_expected` to list names the agent has already requested, including unfilled names and setup notes. An empty inventory means the agent has yet to declare names for that environment. For a new app, derive them from its configuration. Filled requests show the current version author ID, set time, and rotation information when available. Envi has no general per-secret expiry field.
+For example, ask the agent to create a development environment for a waitlist and request DATABASE_URL and MAIL_KEY. Open Secrets, select that project and environment, then fill each request under **Agent tools**. Use `envi_expected` to list names the agent has already requested, including unfilled names and setup notes. An empty inventory means the agent has yet to declare names for that environment. For a new app, derive them from its configuration. Filled requests show the current version author ID, set time, and rotation information when available. Envi has no general per-secret expiry field.
 
 `envi_readiness` distinguishes filled values from session approvals. It does not probe external services or provision infrastructure.
 
@@ -74,7 +74,7 @@ This is layered enforcement, not a firewall: raw sockets, direct IP connections,
 
 For API keys, prefer the proxy over injecting the value into a task. The agent names a secret and a request; Envi checks the policy, attaches the secret server-side, and returns only the upstream response. The value never reaches the agent's machine, chat, or environment.
 
-A person opts one secret in for one agent in **Secrets → Secret proxy**, with a policy: allowed host, methods, path prefix, header template (for example `Bearer {secret}`), a rate limit, and an explicit production allowance. Everything outside the policy is denied by default and files an approval card in Secrets instead: allow once, always allow, or deny. Every call leaves a receipt naming the agent, secret, destination and outcome, never a value.
+A person opts one secret in for one agent in **Secrets → Agent tools → Secret proxy**, with a policy: allowed host, methods, path prefix, header template (for example `Bearer {secret}`), a rate limit, and an explicit production allowance. Everything outside the policy is denied by default and files an approval card in Secrets instead: allow once, always allow, or deny. Every call leaves a receipt naming the agent, secret, destination and outcome, never a value.
 
 Opting a secret in seals a copy to the proxy's key, so that one secret leaves end-to-end encryption by your explicit choice; the instance operator enables the proxy with `ENVI_PROXY_PRIVATE_KEY`. Rotating the secret later needs a fresh policy. Only public https URLs on port 443 are called: private, loopback and metadata addresses are refused, and redirects are not followed.
 
@@ -89,7 +89,7 @@ The command waits for an approval card to be answered, then prints the upstream 
 
 ## Minted credentials
 
-Where a provider supports it, prefer a minted credential over a long-lived key. A manager adds a mint policy in **Secrets → Minted credentials** for a GitHub App (repositories plus read/write permissions) or an AWS role (non-wildcard actions plus resource ARNs), with a lifetime cap of at most one hour and an explicit production allowance. Provider config is sealed to the server key on opt-in, so that credential leaves end-to-end encryption by your explicit choice; the instance operator enables this with `ENVI_PROXY_PRIVATE_KEY`, the same key as the secret proxy.
+Where a provider supports it, prefer a minted credential over a long-lived key. A manager adds a mint policy in **Secrets → Agent tools → Minted credentials** for a GitHub App (repositories plus read/write permissions) or an AWS role (non-wildcard actions plus resource ARNs), with a lifetime cap of at most one hour and an explicit production allowance. Provider config is sealed to the server key on opt-in, so that credential leaves end-to-end encryption by your explicit choice; the instance operator enables this with `ENVI_PROXY_PRIVATE_KEY`, the same key as the secret proxy.
 
 The agent asks for an exact scope and lifetime. Inside policy, Envi mints silently: a GitHub App installation token, or an AWS STS session whose session policy can only narrow the role. Outside policy, or in production without explicit allowance, an approval card appears in Secrets instead: allow once, always allow, or deny. Every mint leaves a receipt naming the agent, provider, scope and outcome, never a value. The credential itself returns once, to the requesting agent only.
 

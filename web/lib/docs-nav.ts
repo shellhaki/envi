@@ -1,4 +1,4 @@
-type DocPage = { slug: string; title: string; description: string };
+type DocPage = { slug: string; title: string; description: string; topics: [string, string, string] };
 export type DocGroup = { group: string; pages: DocPage[] };
 
 /** Where the main site lives. This app is its own deployable on a docs
@@ -14,41 +14,41 @@ export const docsNav: DocGroup[] = [
   {
     group: "Get Started",
     pages: [
-      { slug: "/", title: "Introduction", description: "Environment secrets, encrypted, scoped, and audited." },
-      { slug: "/installation", title: "Installation", description: "Install the envi CLI on macOS, Linux, Termux, or Windows." },
-      { slug: "/quickstart", title: "Quickstart", description: "Authenticate, create a project, and push your first .env." },
+      { slug: "/", title: "Introduction", description: "Manage encrypted secrets across projects, from local development to deployment.", topics: ["Install the CLI", "First project", "Share access"] },
+      { slug: "/installation", title: "Installation", description: "Install the Envi CLI on macOS, Linux, Windows or Termux and verify your setup.", topics: ["Install", "Verify", "Update"] },
+      { slug: "/quickstart", title: "Quickstart", description: "Sign in, link your first project and push a local .env file to Envi.", topics: ["Sign in", "Link a project", "Push secrets"] },
     ],
   },
   {
     group: "Concepts",
     pages: [
-      { slug: "/concepts/projects-and-environments", title: "Projects & Environments", description: "How secrets are organized." },
-      { slug: "/concepts/secrets-and-encryption", title: "Secrets & Encryption", description: "How values are stored, versioned, and read." },
-      { slug: "/concepts/client-side-encryption", title: "Client-Side Encryption", description: "Where Envi itself can't read your secrets, and the honest limits." },
-      { slug: "/concepts/access-and-permissions", title: "Access & Permissions", description: "Read, write, manage — and why production is different." },
-      { slug: "/concepts/key-value-store", title: "Key-Value Store", description: "Project-wide values your application owns, beside your secrets." },
+      { slug: "/concepts/projects-and-environments", title: "Projects & Environments", description: "Organize your secrets by project and keep development and production separate.", topics: ["Environments", "Local projects", "Production"] },
+      { slug: "/concepts/secrets-and-encryption", title: "Secrets & Encryption", description: "Learn how Envi protects stored values, keeps previous versions and records reads.", topics: ["Encryption", "Versions", "Audit log"] },
+      { slug: "/concepts/client-side-encryption", title: "Client-Side Encryption", description: "See which values stay on your device and what Envi can still see.", topics: ["Local keys", "Server visibility", "Limitations"] },
+      { slug: "/concepts/access-and-permissions", title: "Access & Permissions", description: "Choose who can read, write or manage secrets and review production access.", topics: ["Project roles", "Service tokens", "Access checks"] },
+      { slug: "/concepts/key-value-store", title: "Key-Value Store", description: "Store application data at runtime and decide when to use a secret instead.", topics: ["Runtime data", "Encryption", "API access"] },
     ],
   },
   {
     group: "Guides",
     pages: [
-      { slug: "/cli", title: "CLI Reference", description: "Every envi command." },
-      { slug: "/web-dashboard", title: "Web Dashboard", description: "Manage projects and secrets visually." },
-      { slug: "/vercel", title: "Vercel", description: "Import projects and variables, sync environments and redeploy from Envi." },
-      { slug: "/cloudflare-workers", title: "Cloudflare Workers", description: "Push secrets to a Worker and run wrangler dev with them, no .dev.vars." },
-      { slug: "/docker", title: "Docker", description: "Run your app in a container with no .env and one credential." },
-      { slug: "/agents", title: "Agents", description: "Give an MCP client scoped access to Envi." },
-      { slug: "/ci-service-tokens", title: "Service Tokens & CI/CD", description: "Pull secrets in a pipeline without a human's session." },
-      { slug: "/invitations", title: "Invitations", description: "Invite a collaborator, even if they don't have an account yet." },
+      { slug: "/cli", title: "CLI Reference", description: "Find commands for working with projects, secrets and deployments in your terminal.", topics: ["Authenticate", "Manage secrets", "Deploy"] },
+      { slug: "/web-dashboard", title: "Web Dashboard", description: "Switch environments, manage secrets and review requests from your workspace.", topics: ["Projects", "Secrets", "Activity"] },
+      { slug: "/vercel", title: "Vercel", description: "Import projects and variables, then sync secrets and redeploy by environment.", topics: ["Connect a team", "Import variables", "Sync changes"] },
+      { slug: "/cloudflare-workers", title: "Cloudflare Workers", description: "Push secrets to a Worker and run Wrangler locally without a .dev.vars file.", topics: ["Worker secrets", "Local testing", "Deployment"] },
+      { slug: "/docker", title: "Docker", description: "Run the same image in every environment without baking secrets into it.", topics: ["Configuration", "Entrypoint", "Deployment"] },
+      { slug: "/agents", title: "Agents", description: "Connect a coding agent through MCP and control which projects and secrets it can use.", topics: ["Connect via MCP", "Review requests", "Run tasks"] },
+      { slug: "/ci-service-tokens", title: "Service Tokens & CI/CD", description: "Give a pipeline access to one environment without using a personal login.", topics: ["Create a token", "CI workflows", "API access"] },
+      { slug: "/invitations", title: "Invitations", description: "Invite collaborators to a project, choose their permissions and set access deadlines.", topics: ["Invite by email", "Set expiry", "Accept via CLI"] },
     ],
   },
   {
     group: "Self-Hosting",
     pages: [
-      { slug: "/self-hosting", title: "Install an instance", description: "Your own Envi server, free, in one command." },
-      { slug: "/self-hosting/users", title: "Users and passwords", description: "Add people, give them projects, reset a password." },
-      { slug: "/self-hosting/cli", title: "Connect the CLI", description: "Point envi and your CI at your instance." },
-      { slug: "/self-hosting/operations", title: "Run the instance", description: "Status, logs, backups, restores and updates." },
+      { slug: "/self-hosting", title: "Install an instance", description: "Set up your own Envi server and connect it to a domain over HTTPS.", topics: ["Requirements", "Installation", "Domains"] },
+      { slug: "/self-hosting/users", title: "Users and passwords", description: "Manage users, assign projects and reset passwords on your own instance.", topics: ["Add users", "Project access", "Passwords"] },
+      { slug: "/self-hosting/cli", title: "Connect the CLI", description: "Point the Envi CLI and your deployment pipelines at your own server.", topics: ["Local setup", "Remote login", "Containers"] },
+      { slug: "/self-hosting/operations", title: "Run the instance", description: "Keep a self-hosted Envi instance running and recover from a backup.", topics: ["Backups", "Restore data", "Updates"] },
     ],
   },
 ];

@@ -32,7 +32,7 @@ export type Dashboard = {
   orgs: (Item & { agent_limit?: number | null; agents_used?: number })[];
   agents: Agent[];
   roles: (Item & { permissions: string[] })[];
-  environments: (Item & { project: string; is_production: boolean })[];
+  environments: (Item & { project: string; project_id?: string; is_production: boolean })[];
   grants: Grant[];
   requests: {
     id: string;

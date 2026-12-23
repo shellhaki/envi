@@ -1,9 +1,10 @@
 "use client";
-import { list } from "./resource";
+import { Retry, Skeleton, list } from "./resource";
 import { useConfirmation } from "@/components/confirmation";
-import { useNotify } from "@/components/toast";
-import { useState, useEffect } from "react";
+import { usePolicyPanel } from "./use-policy-panel";
+import { useState } from "react";
 import { ShieldCheck } from "@/components/icons";
+import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 
 type Policy = {
@@ -30,7 +31,17 @@ type Data = {
   mints: Mint[]; receipts: Receipt[];
   connections: { connection: string; agent: string }[];
 };
+const initialForm = {
+    connection: "", provider: "github", name: "GITHUB_TOKEN",
+    app_id: "", installation_id: "", private_key: "",
+    access_key_id: "", secret_access_key: "", region: "eu-west-1", role_arn: "",
+    repositories: "", permissions: "contents:read",
+    actions: "s3:GetObject", resources: "",
+    max_ttl_seconds: 3600, allow_production: false,
+  };
+
 type Props = {
+  report: Report;
   env: string;
   api: <T>(url: string, init?: RequestInit) => Promise<T>;
 };
@@ -47,49 +58,12 @@ const scopeText = (scope: Record<string, unknown>) =>
 // policies, active mints and receipts. Provider config is sealed to the
 // server key on opt-in; the agent only ever receives a short-lived scoped
 // credential, and lists carry names and scopes, never values.
-export default function SecretMinted({ env, api }: Props) {
+export default function SecretMinted({ report, env, api }: Props) {
   const ask = useConfirmation();
-  const notify = useNotify();
-  const [data, setData] = useState<Data | null>(null);
-  const [busy, setBusy] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({
-    connection: "", provider: "github", name: "GITHUB_TOKEN",
-    app_id: "", installation_id: "", private_key: "",
-    access_key_id: "", secret_access_key: "", region: "eu-west-1", role_arn: "",
-    repositories: "", permissions: "contents:read",
-    actions: "s3:GetObject", resources: "",
-    max_ttl_seconds: 3600, allow_production: false,
-  });
-  const url = "/environments/" + env + "/minted";
-
-  useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      if (document.hidden) return;
-      api<Data>(url)
-        .then((d) => { if (active) setData(d); })
-        .catch(() => {});
-    };
-    refresh();
-    const timer = setInterval(refresh, 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [api, url]);
-
-  async function post(body: object, done: string) {
-    setBusy("post");
-    try {
-      await api(url, { method: "POST", body: JSON.stringify(body) });
-      notify(done);
-      setData(await api<Data>(url));
-      return true;
-    } catch (e) {
-      notify((e as Error).message || "Request failed", "error");
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }
+  const { data, busy, loadError, retry, post } = usePolicyPanel<Data>(api, env, "minted");
+  const [editor, setEditor] = useState<"open" | "edited" | null>(null);
+  const [form, setForm] = useState(initialForm);
+  function clearForm() { setEditor(null); setForm(initialForm); }
 
   async function decide(card: Card, decision: "once" | "always" | "deny") {
     if (decision === "deny" && !await ask({
@@ -106,13 +80,16 @@ export default function SecretMinted({ env, api }: Props) {
       decision === "once" ? "Allowed once" : decision === "always" ? "Policy widened" : "Request denied");
   }
 
-  if (!data) return null;
+  usePanelStatus(report, "Minted credentials", data?.pending.length ?? 0, busy, editor === "edited", !!editor);
+  const failure = loadError && <Retry error={loadError} retry={retry} />;
+  if (!data) return failure || <Skeleton rows={2} />;
   const { policies, pending, mints, receipts, connections } = data;
-  if (!data.configured && !pending.length && !policies.length) return null;
+
   const active = mints.filter((m) => !m.revoked_at && new Date(m.expires_at) > new Date());
 
   return (
     <section className={styles.requests} aria-label="Minted credentials">
+      {failure}
       <header>
         <ShieldCheck />
         <strong>Minted credentials</strong>
@@ -141,11 +118,11 @@ export default function SecretMinted({ env, api }: Props) {
               : "This scope is outside the mint policy for this agent."}
           </p>
           <div className={styles.taskActions}>
-            <button type="button" className="button accent" disabled={!!busy}
+            <button type="button" className="button accent" disabled={busy}
               onClick={() => decide(card, "once")}>Allow once</button>
-            <button type="button" className="button secondary" disabled={!!busy}
+            <button type="button" className="button secondary" disabled={busy}
               onClick={() => decide(card, "always")}>Always allow this</button>
-            <button type="button" className="button ghost danger-text" disabled={!!busy}
+            <button type="button" className="button ghost danger-text" disabled={busy}
               onClick={() => decide(card, "deny")}>Deny</button>
           </div>
         </article>
@@ -160,7 +137,7 @@ export default function SecretMinted({ env, api }: Props) {
                 {p.agent} · {scopeText(p.scope)} · max {Math.round(p.max_ttl_seconds / 60)} min
                 {p.allow_production ? " · production allowed" : ""}
               </span>
-              <button type="button" className="button ghost danger-text" disabled={!!busy}
+              <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
                   if (await ask({
                     title: `Revoke the ${p.provider} mint policy ${p.name}?`,
@@ -184,7 +161,7 @@ export default function SecretMinted({ env, api }: Props) {
                 {m.agent} · expires {new Date(m.expires_at).toLocaleString()}
                 {m.provider === "aws" ? " · AWS sessions cannot be invalidated early; expiry is the control" : ""}
               </span>
-              <button type="button" className="button ghost danger-text" disabled={!!busy}
+              <button type="button" className="button ghost danger-text" disabled={busy}
                 onClick={async () => {
                   if (await ask({
                     title: `Revoke this ${m.provider} credential?`,
@@ -200,18 +177,19 @@ export default function SecretMinted({ env, api }: Props) {
           ))}
         </div>
       )}
+      {data.configured && !connections.length && <p className={styles.proxyNote}>Connect an agent to this project in Agents to add a policy.</p>}
       {data.configured && connections.length > 0 && (
-        <div className={styles.allowedList}>
-          {!showForm ? (
-            <button type="button" className="button secondary" disabled={!!busy}
+        <div className={styles.policyEditor}>
+          {!editor ? (
+            <button type="button" className="button secondary" disabled={busy}
               onClick={() => {
                 setForm((f) => ({ ...f, connection: f.connection || connections[0].connection }));
-                setShowForm(true);
+                setEditor("open");
               }}>
               Add mint policy
             </button>
           ) : (
-            <form className={styles.proxyForm} onSubmit={async (e) => {
+            <form className={styles.proxyForm} onChange={() => setEditor("edited")} onSubmit={async (e) => {
               e.preventDefault();
               const github = form.provider === "github";
               const ok = await post({
@@ -233,12 +211,12 @@ export default function SecretMinted({ env, api }: Props) {
                 max_ttl_seconds: form.max_ttl_seconds,
                 allow_production: form.allow_production,
               }, "Mint policy created");
-              if (ok) setShowForm(false);
+              if (ok) clearForm();
             }}>
               <p>
-                Opting a provider in seals its config to the server key. That
-                credential leaves end-to-end encryption by your choice; agents
-                only receive short-lived scoped credentials.
+                Envi encrypts the provider credential with the server key. It leaves
+                end-to-end encryption. The agent receives only short-lived credentials
+                with the permissions you choose.
               </p>
               <label>Agent
                 <select value={form.connection} required
@@ -250,7 +228,7 @@ export default function SecretMinted({ env, api }: Props) {
               </label>
               <label>Provider
                 <select value={form.provider}
-                  onChange={(e) => setForm({ ...form, provider: e.target.value,
+                  onChange={(e) => setForm({ ...initialForm, connection: form.connection, provider: e.target.value,
                     name: e.target.value === "github" ? "GITHUB_TOKEN" : "AWS_SESSION" })}>
                   <option value="github">GitHub App</option>
                   <option value="aws">AWS role</option>
@@ -274,7 +252,7 @@ export default function SecretMinted({ env, api }: Props) {
                     onChange={(e) => setForm({ ...form, private_key: e.target.value })} />
                 </label>
                 <label>Repositories (comma separated)
-                  <input required placeholder="sintry, envi" value={form.repositories}
+                  <input required placeholder="web, api" value={form.repositories}
                     onChange={(e) => setForm({ ...form, repositories: e.target.value })} />
                 </label>
                 <label>Permissions (name:read or name:write)
@@ -318,11 +296,11 @@ export default function SecretMinted({ env, api }: Props) {
                 Allow in production
               </label>
               <div className={styles.taskActions}>
-                <button type="submit" className="button accent" disabled={!!busy}>
+                <button type="submit" className="button accent" disabled={busy}>
                   {busy ? "Working…" : "Create policy"}
                 </button>
-                <button type="button" className="button ghost" disabled={!!busy}
-                  onClick={() => setShowForm(false)}>Cancel</button>
+                <button type="button" className="button ghost" disabled={busy}
+                  onClick={clearForm}>Cancel</button>
               </div>
             </form>
           )}

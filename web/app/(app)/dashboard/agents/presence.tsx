@@ -34,8 +34,11 @@ export function deadline(a: Agent) {
   );
 }
 
-export function agentUrl(agent: string) {
-  return "/dashboard/agents?agent=" + encodeURIComponent(agent);
+export function agentUrl(agent: string, project?: string) {
+  const query = new URLSearchParams({ agent });
+  if (project) query.set("project", project);
+  else query.set("scope", "workspace");
+  return "/dashboard/agents?" + query;
 }
 
 export function Attention() {
@@ -58,7 +61,7 @@ export function Attention() {
           <Link
             key={r.id}
             className="review-line"
-            href={agentUrl(a.id) + "&request=" + encodeURIComponent(r.id)}
+            href={agentUrl(a.id, scopeFor(data, r)?.env.project_id) + "&request=" + encodeURIComponent(r.id)}
           >
             <ShieldQuestion />
             <span>
@@ -79,7 +82,7 @@ export function Attention() {
             key={c.id}
             className="review-line"
             href={
-              "/dashboard/secrets?project=" +
+              "/dashboard/secrets?requests=1&project=" +
               c.project_id +
               (c.pending_env ? "&environment=" + c.pending_env : "")
             }
@@ -100,11 +103,11 @@ export function Attention() {
         )),
       ...(deadline(a) && a.expires_at
         ? [
-            <Link key={a.id} className="review-line" href={agentUrl(a.id)}>
+            <Link key={a.id} className="review-line" href={agentUrl(a.id, data.connections.find(c => c.agent_id === a.id)?.project_id)}>
               <Clock3 />
               <span>
                 <b>{name}</b>
-                <small>Key expires {new Date(a.expires_at).toLocaleString()}</small>
+                <small>Key expires {new Date(a.expires_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</small>
               </span>
               <span>
                 Manage <ArrowUpRight />
@@ -127,22 +130,19 @@ export function AccessMatrix({ project }: { project: string }) {
   const { data, error, retry } = useResource(load);
   if (error) return <Retry error={error} retry={retry} />;
   if (!data) return <Skeleton rows={2} />;
-  if (!data.projects.some((p) => p.id === project)) return null;
+  if (!data.projects.some((p) => p.id === project)) return <p className="ov-panel-empty">Agent access is unavailable for this project.</p>;
   const links = data.connections.filter((c) => c.project_id === project);
   return (
     <section className="ov-panel matrix">
       <div className="ov-panel-head">
         <h2>Agent access</h2>
-        <Link href="/dashboard/agents">
-          Manage agents <ArrowUpRight />
-        </Link>
       </div>
       {!links.length && <p className="ov-panel-empty">No agent connections for this project.</p>}
       {links.map((c) => {
         const a = data.agents.find((a) => a.id === c.agent_id);
         if (!a) return null;
         return (
-          <Link className="matrix-row" key={c.id} href={agentUrl(a.id) + "&view=access"}>
+          <Link className="matrix-row" key={c.id} href={agentUrl(a.id, project) + "&view=access"}>
             <b>
               <AgentMark id={a.id} />
               {a.name}

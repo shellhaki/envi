@@ -117,8 +117,7 @@
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a { border-radius: 10px; }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a:hover { background: var(--surface-3); }
 .product-shell :is(.sidebar-nav, .workspace-drawer nav) a.active {
-  color: var(--text); background: var(--accent-weak); font-weight: 560;
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  color: var(--text); background: var(--surface-3); font-weight: 560;
 }
 .product-shell .sidebar-nav a.active::before { display: none; }
 @media (min-width: 901px) {

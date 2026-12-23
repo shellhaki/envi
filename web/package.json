@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build --webpack",
+    "dev": "bun run scripts/docs-previews.tsx && next dev",
+    "build": "bun run scripts/docs-previews.tsx && next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "test": "bun test",

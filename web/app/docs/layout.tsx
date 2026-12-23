@@ -1,5 +1,6 @@
 import "@/components/toast.css";
 import { ToastProvider } from "@/components/toast";
+import { docMetadata } from "@/lib/doc-preview";
 import type { Metadata } from "next";
 import ThemeHead from "@/components/theme-head";
 import { Inter } from "next/font/google";
@@ -10,8 +11,8 @@ import "../(app)/ui-fixes/docs-shell.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  ...docMetadata("/"),
   title: { default: "Envi Docs", template: "%s · Envi Docs" },
-  description: "Environment secrets, encrypted, scoped, and audited.",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },

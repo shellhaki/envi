@@ -178,7 +178,7 @@ export function useApprovals(envIds: string[]) {
   return { cards, receipts, partial, refresh };
 }
 
-// NeedsYou is the black approval strip at the top of Agents. It collapses
+// NeedsYou is the approval queue on Agents. It collapses
 // entirely when nothing is waiting.
 export function NeedsYou({
   cards,

@@ -734,22 +734,16 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
      that deliberately straddles the border. Each row clips its own label. */
   .sidebar-nav a, .sidebar-foot a, .sidebar-foot button { overflow: hidden; }
 
-  /* Edge toggle: sits centred on the divider, half on each side. */
-  .sidebar-edge-toggle {
-    position: absolute; z-index: 30; top: 50%; right: -13px; margin-top: -13px;
-    width: 26px; height: 26px; display: grid; place-items: center;
-    border: 1px solid var(--line-strong); border-radius: 50%;
-    background: var(--surface); color: var(--muted); cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
+  .product-sidebar .sidebar-edge-toggle {
+    position: absolute; top: 14px; right: 16px; margin: 0;
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border-radius: var(--r); color: var(--muted); cursor: pointer;
   }
-  .sidebar-edge-toggle:hover {
-    background: var(--accent); color: var(--accent-on); border-color: var(--accent);
-    box-shadow: var(--shadow); transform: scale(1.08);
-  }
-  .sidebar-edge-toggle svg { width: 14px; transition: transform .18s cubic-bezier(.16, 1, .3, 1); }
-  /* Collapsed: the arrow flips to point outward, back the way it came. */
-  html[data-sidebar=collapsed] .sidebar-edge-toggle svg { transform: rotate(180deg); }
+  .sidebar-edge-toggle:hover { background: var(--surface-2); color: var(--text); }
+  .sidebar-edge-toggle svg { width: 18px; height: 18px; }
+  html[data-sidebar=collapsed] .product-sidebar .sidebar-edge-toggle { right: 50%; transform: translateX(50%); }
+  html[data-sidebar=collapsed] .product-sidebar .sidebar-head { visibility: hidden; }
+  html[data-sidebar=collapsed] .product-sidebar .account-settings { display: none; }
   /* No transition on the labels. Animating their width/opacity alongside the
      rail means two clocks running at once — the text lingers and ghosts while
      the rail narrows, which is most of what "laggy" actually looks like here.
@@ -1145,10 +1139,7 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
    ========================================================================== */
 .settings-page > header { height: 68px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .settings-page > header > div { display: flex; align-items: center; gap: 10px; }
-.settings-page > main { max-width: 1040px; margin: 48px auto 96px; padding: 0 24px; display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 48px; }
-.settings-page aside { position: sticky; top: 24px; display: grid; align-content: start; gap: 2px; }
-.settings-page aside a { padding: 8px 10px; border-radius: var(--r-sm); color: var(--muted); font-size: 13px; transition: background .12s ease, color .12s ease; }
-.settings-page aside a:hover { background: var(--surface-2); color: var(--text); }
+.settings-page > main { width: 100%; max-width: 1040px; margin: 40px auto 96px; padding: 0 24px; }
 .settings-content { display: grid; gap: 20px; min-width: 0; }
 .settings-title h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; letter-spacing: var(--tracking-tighter); }
 .settings-title p { margin: 0; color: var(--muted); }
@@ -1293,12 +1284,10 @@ html:not([data-theme=dark]) .tile-icon.accent svg { color: var(--text); }
   .auth-box { margin: 56px auto; }
   .auth-box h1 { font-size: 28px; }
   .settings-page > header { padding: 0 16px; }
-  .settings-page > main { grid-template-columns: 1fr; margin-top: 24px; gap: 20px; padding: 0 16px; }
-  .settings-page aside { position: static; display: flex; overflow: auto; scrollbar-width: none; }
+  .settings-page > main { margin-top: 24px; padding: 0 16px; }
   .settings-row { grid-template-columns: 32px minmax(0, 1fr); padding: 14px 16px; }
   .settings-row-action { grid-column: 2; justify-content: flex-start; }
   .settings-card-head, .settings-card-body { padding-left: 16px; padding-right: 16px; }
-  .settings-page aside::-webkit-scrollbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }

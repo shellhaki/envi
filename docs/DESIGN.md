@@ -189,8 +189,9 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 ## Envi dashboard
 
-Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
+Use the Vault type scale, a neutral sidebar, a raised active row with an ember icon and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Keep Overview, Projects and Integrations in the sidebar. Use an underlined horizontal navigation bar inside projects and Settings. Place the project picker beside the back link. Only show the environment picker on views affected by that choice.
 
+Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment. Keep completed requests collapsed and count only outstanding work.
 
 ## Documentation navigation
 
@@ -208,9 +209,9 @@ explicit choices per origin in this browser. Returning to System clears the over
 
 ## Dashboard controls
 
-Within the dashboard use 2px button corners, 36px minimum height (40px on narrow screens), 4px field corners and 8px panels. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
+Use 8px corners for buttons and inputs and 12px for panels. Buttons are at least 36px high on desktop and 40px on narrow screens. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
 
-Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Selected agents have a heavier name and an ember mark. Only keyboard focus gets an outline.
+Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Show agent identity, key status, last use and scope together. Use a centered dialog for agent details and nested actions. Only keyboard focus gets an outline.
 
 
 ## Docs redesign (2026-12-21)

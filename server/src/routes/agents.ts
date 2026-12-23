@@ -65,7 +65,7 @@ export async function dashboard(c: Ctx) {
         SELECT * FROM agent_roles WHERE org_id IN (SELECT org_id FROM managed)
       ) entry), '[]') AS roles,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT e.id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
+        SELECT e.id,e.name,e.is_production,e.project_id,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
       ) entry), '[]') AS environments,
       COALESCE((SELECT json_agg(entry) FROM (
         SELECT id,agent_id,environment_id,secret_name,role_id,repository,approval FROM agent_grants WHERE agent_id IN (SELECT id FROM owned)
