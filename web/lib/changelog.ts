@@ -23,6 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "The dashboard now follows your theme, with a full light mode.",
       "Settings opens inside the dashboard, with the sidebar in place.",
       "Overview shows your total secrets, how many are keys or passwords, and your plan. Envi tells keys from settings by name and never opens a value to count it.",
+      "Website updates no longer leave pages unstyled for a few minutes while the new version spreads.",
     ],
   },
   {
