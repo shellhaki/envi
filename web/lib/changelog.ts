@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Integrations shows Vercel and the setup guides you can use today.",
       "The dashboard now follows your theme, with a full light mode.",
       "Settings opens inside the dashboard, with the sidebar in place.",
+      "Overview shows your total secrets, how many are keys or passwords, and your plan. Envi tells keys from settings by name and never opens a value to count it.",
     ],
   },
   {

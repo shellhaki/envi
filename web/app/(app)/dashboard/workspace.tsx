@@ -16,6 +16,7 @@ import SecretTools from "./secret-tools";
 import Palette, { type PaletteSource } from "./palette";
 import { AccessMatrix } from "./agents/presence";
 import Overview, { actionLabel } from "./overview";
+import { planLabel } from "./billing/billing-body";
 import LocalProjectPanel from "./local-project";
 import Select from "@/components/select";
 import Toast, { useNotify } from "@/components/toast";
@@ -55,6 +56,9 @@ const PALETTE_PAGES: PaletteSource["pages"] = [
   { label: "Settings", path: "/dashboard/account", keywords: "account security api keys theme" },
   { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync vercel" },
 ];
+
+const getTotals = () => api<{ secrets: number; keys?: number }>("/projects?summary=counts");
+const getPlan = async () => planLabel((await api<{ account: { plan: string } }>("/billing")).account.plan);
 
 // instance is a self-hosted server with password sign-in, where only the admin creates projects
 // and people get access from the Users page rather than by email.
@@ -569,6 +573,8 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
     return checkedList(await api<Event[]>("/orgs/" + org + "/audit-events"));
   }, [myOrg]);
   const audit = useResource(overview ? getAudit : null);
+  const totals = useResource(overview ? getTotals : null);
+  const plan = useResource(overview && billing ? getPlan : null);
 
   const projectEvents = project ? events.filter((x) => x.project_id === project.ID) : [];
   const eventsPending = loadingEvents && !projectEvents.length;
@@ -1066,7 +1072,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
 
     {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
 
-    {page === "overview" && <Overview canCreate={canCreate} loading={loadingProjects} projects={projects} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }} />}
+    {page === "overview" && <Overview totals={{ counts: totals.error ? null : totals.data, plan: plan.error ? null : plan.data, hasPlan: !!billing }} canCreate={canCreate} loading={loadingProjects} projects={projects} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }} />}
     {!inProject && page === "projects" && <>
       <div className="library-bar">
         <div className="panel-search library-search"><Search /><input type="search" placeholder="Search projects" value={projectQuery} onChange={(e) => setProjectQuery(e.target.value)} aria-label="Search projects" /></div>

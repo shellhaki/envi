@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import Overview from "./overview";
+import Overview, { type Totals } from "./overview";
 
 const noop = () => {};
 
@@ -41,4 +41,22 @@ test("a failed project list never invites setup", () => {
   expect(html).toContain("projects unavailable");
   expect(html).toContain("Retry");
   expect(html).not.toContain("No projects yet");
+});
+
+describe("overview figures", () => {
+  const render = (totals: Totals) => renderToStaticMarkup(<Overview totals={totals} canCreate loading={false}
+    projects={projects} events={events} onNewProject={noop} onOpenProject={noop} />);
+
+  test("shows secrets, keys and the plan", () => {
+    const html = render({ counts: { secrets: 1240, keys: 31 }, plan: "Team", hasPlan: true });
+    for (const text of ["1,240", "31", "Team", "/dashboard/billing"]) expect(html).toContain(text);
+  });
+  test("a self-hosted server has no plan", () => {
+    expect(render({ counts: { secrets: 2, keys: 0 }, hasPlan: false })).not.toContain("Plan");
+  });
+  test("a failed count never reads as zero", () => {
+    const html = render({ counts: null, plan: null, hasPlan: true });
+    expect(html).toContain("Unavailable");
+    expect(html).not.toContain("<dd>0</dd>");
+  });
 });

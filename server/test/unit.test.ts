@@ -6,6 +6,7 @@ import type { AppEnv } from "../src/deps";
 import { readBody } from "../src/http";
 import { memoryRedis } from "../src/redis";
 import { money, paystackClient, signPaystackWebhook, verifyPaystackWebhook } from "../src/services/paystack";
+import { isKeyName } from "../src/services/keyNames";
 import { ENCRYPTION_KEY } from "./helpers";
 
 describe("encryption matches the retired Go server", () => {
@@ -174,4 +175,16 @@ describe("memory redis", () => {
     await redis.set("gone", "v", 0);
     expect(await redis.get("gone")).toBeNull();
   });
+});
+
+describe("key names", () => {
+  test.each([
+    "STRIPE_SECRET_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "GH_PAT", "SMTP_PASS", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY",
+    "JWT_SECRET", "PRIVATE_KEY", "API_KEY_2", "DATABASE_URL", "DATABASE_URL_UNPOOLED", "REDIS_URL", "MONGODB_URI",
+    "SLACK_WEBHOOK_URL", "stripeSecretKey", "my-api-key", "APIKEY",
+  ])("%s is a key", (name) => expect(isKeyName(name)).toBe(true));
+  test.each([
+    "LOG_LEVEL", "PORT", "APP_URL", "NEXT_PUBLIC_API_KEY", "SUPABASE_ANON_KEY", "STRIPE_PUBLISHABLE_KEY", "VAPID_PUBLIC_KEY",
+    "AWS_ACCESS_KEY_ID", "TOKEN_TTL", "JWT_SECRET_NAME", "MAX_TOKENS", "KEYBOARD_LAYOUT", "MONKEY", "PASSENGER_COUNT", "REGION",
+  ])("%s is a setting", (name) => expect(isKeyName(name)).toBe(false));
 });

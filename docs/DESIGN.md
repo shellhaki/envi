@@ -92,7 +92,7 @@ separately), so a token change goes in both files.
 | Status label | `.badge` in sentence case, only for a state someone must notice (`.prod`, `.pending`). Do not badge the default state. |
 | Page header | `.page-title` with `h1` and the page action on the right. No eyebrow or subtitle that repeats the title. |
 | Section | `.panel` with `.panel-head` |
-| Project numbers | `.insight-list` rows on Insights, each linking to the screen behind the number. No stat tiles on Overview. |
+| Project numbers | `.insight-list` rows on Insights, each linking to the screen behind the number. Overview has one row of plain figures (`.ov-figures`): secrets, keys and the plan. No tiles, icons or trend arrows. |
 | Lists | `.data-table` (`.secrets-table` adds the rotation column, `.access-table` the role/scope columns) |
 | Sections inside a project | `ProjectTabs` in `dashboard/project-tabs.tsx`: Secrets, Rotation, Access, Audit log, Insights, Settings, Agents |
 | Project library | Projects has name and description search and a grid/list switch. New project opens a sheet. |
