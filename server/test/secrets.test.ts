@@ -6,7 +6,7 @@ describe("projects and environments", () => {
     const deps = await testDeps();
     const user = await newUser(deps);
     const { project, env } = await newProject(deps, user, "shop");
-    expect(project).toEqual({ ID: expect.any(String), OrgID: user.orgId, Name: "shop", Description: "", Kind: "cloud", Environments: 1 });
+    expect(project).toEqual({ ID: expect.any(String), OrgID: user.orgId, Name: "shop", Description: "", Kind: "cloud", HasFileKey: false, Environments: 1 });
     expect(env).toEqual({ ID: expect.any(String), ProjectID: project.ID, Name: "default", Production: false });
 
     const listed = await call(deps, "/projects", { token: user.token });
@@ -49,6 +49,15 @@ describe("projects and environments", () => {
     expect((await call(deps, `/environments/${env.ID}`, { method: "DELETE", token: stranger.token })).status).toBe(403);
     expect((await call(deps, `/projects/${project.ID}`, { method: "DELETE", token: stranger.token })).status).toBe(403);
     expect((await call(deps, "/projects", { token: stranger.token })).json).toEqual([]);
+  });
+
+  test("project can be renamed, strangers cannot", async () => {
+    const deps = await testDeps(); const user = await newUser(deps); const stranger = await newUser(deps);
+    const { project } = await newProject(deps, user, "old");
+    const renamed = await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: user.token, body: { name: "new", description: "d" } });
+    expect(renamed.status).toBe(200); expect(renamed.json.Name).toBe("new"); expect(renamed.json.Description).toBe("d");
+    expect((await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: stranger.token, body: { name: "x" } })).status).toBe(403);
+    expect((await call(deps, `/projects/${project.ID}`, { method: "PATCH", token: user.token, body: { name: " " } })).status).toBe(400);
   });
 
   test("deleting a project removes it", async () => {

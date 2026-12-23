@@ -348,13 +348,13 @@ app() {
     run "Building and starting the API and dashboard" compose up -d --build
   else
     command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || fail "pm2 needs Node.js 20 or newer; install it, or choose Docker"
-    if ! command -v bun >/dev/null; then
+    if ! command -v bun >/dev/null || ! bun --help | grep -q "compile"; then
       run "Installing Bun" sh -c 'for i in 1 2 3; do curl -fsSL https://bun.sh/install | bash && exit 0; echo "retrying in 5s"; sleep 5; done; exit 1'
       export PATH="$HOME/.bun/bin:$PATH"
     fi
     printf 'BUN_PATH=%s\n' "$(command -v bun)" >>"$ROOT/.env"
     command -v pm2 >/dev/null || run "Installing pm2" npm install -g pm2
-    run "Installing the API" sh -c "cd '$ROOT/src/server' && bun install --frozen-lockfile --production"
+    run "Installing the API" sh -c "cd '$ROOT/src/server' && bun install --frozen-lockfile --production && bun compile src/server.ts --outfile envi-api"
     note "Building the dashboard takes a few minutes."
     run "Building the dashboard" sh -c "cd '$ROOT/src/web' && bun install --frozen-lockfile && bunx --bun next build --webpack && cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public"
     run "Starting the API and dashboard" pm2 start "$ROOT/ecosystem.config.cjs"

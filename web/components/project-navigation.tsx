@@ -4,8 +4,6 @@ import Select from "./select";
 
 export const ProjectNavigation = createContext<{
   id?: string;
-  orgId?: string;
-  local?: boolean;
   options: { value: string; label: string }[];
   loading: boolean;
   error: string;
@@ -34,6 +32,7 @@ export function ProjectSwitcher() {
           }
           onChange={(id) => {
             if (id !== "new") return scope.select(id);
+            document.querySelector<HTMLDialogElement>("#workspace-navigation[open]")?.close();
             scope.create?.();
           }}
         />

@@ -133,24 +133,130 @@
 }
 .home-hero .dp-stage::before { display: none; }
 .dp-strands { position: absolute; inset: 0; width: 100%; height: 520px; pointer-events: none; }
-.home-hero .dp-window {
-  width: min(900px, 82%); margin: auto; grid-template-columns: 190px minmax(0, 1fr);
-  height: 590px; background: var(--surface); border-color: var(--line-strong);
+/* The preview mirrors the current dashboard shell (Sintry geometry, Envi
+   ember): 48px topbar, 48px expandable icon rail, project page with
+   horizontal tabs. The window carries its own dark tokens so it reads as
+   the dark dashboard on either landing theme. */
+.site-page .home-hero .dp-window {
+  --bg: #171717; --surface: #1f1f1f; --surface-2: #262626; --surface-3: #2b2b2b;
+  --line: rgba(237, 239, 238, .09); --line-strong: rgba(237, 239, 238, .16);
+  --text: #ededed; --text-2: #b4b4b4; --muted: #b4b4b4; --faint: #8f8f8f;
+  --accent: #ff9b3d; --accent-on: #000; --accent-grad: #ff9b3d; --accent-grad-hover: #ffab5c;
+  --accent-weak: rgba(255, 155, 61, .14); --r: 8px; --r-lg: 10px;
+  width: min(960px, 86%); margin: auto; height: 590px;
+  display: grid; grid-template: "topbar topbar" 48px "rail main" minmax(0, 1fr) / 48px minmax(0, 1fr);
+  background: var(--bg); color: var(--text); color-scheme: dark; text-align: left;
+  font: 400 14px/1.55 var(--font-inter), -apple-system, system-ui, sans-serif; letter-spacing: -.011em;
+  border-color: var(--line-strong);
   outline: 7px solid color-mix(in srgb, var(--text) 6%, transparent);
   box-shadow: var(--shadow-lg);
 }
-.dp-window .dp-side { background: var(--bg); }
-.dp-window .dp-main { gap: 16px; padding: 26px; }
-.dp-window .dp-title h2 { font-size: 27px; margin: 0 0 3px; line-height: 1.15; letter-spacing: var(--tracking-tighter); }
-.dp-window .dp-input { background: var(--bg); border-radius: var(--r); height: 36px; }
-.dp-window .dp-toolbar { grid-template-columns: 1fr 150px; }
-.dp-window .dp-tabs span { font-size: 13px; }
-.dp-window .dp-group span.active { background: var(--accent-weak); }
+.dp-window .dp-sep { color: var(--faint); font-size: 14px; }
+.dp-window .dp-avatar {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: linear-gradient(145deg, #7a3c00, #2a1500);
+  color: #ffd9ae; font-size: 12px; font-weight: 600;
+}
+/* Topbar */
+.dp-window .dp-topbar {
+  grid-area: topbar; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.dp-window .dp-logo { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 6px; }
+.dp-window .dp-logo img { border-radius: 5px; }
+.dp-window .dp-org-avatar {
+  width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 5px;
+  background: var(--surface-2); border: 1px solid var(--line-strong); font-size: 11px; font-weight: 600;
+}
+.dp-window .dp-crumb { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+.dp-window .dp-crumb strong { color: var(--text); font-weight: 500; }
+.dp-window .dp-top-actions { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.dp-window .dp-top-link { color: var(--muted); font-size: 13px; }
+.dp-window .dp-top-search {
+  display: flex; align-items: center; gap: 8px; height: 32px; min-width: 190px; padding: 0 8px 0 12px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px;
+  color: var(--faint); font-size: 13px;
+}
+.dp-window .dp-top-search svg { width: 14px; height: 14px; }
+.dp-window .dp-top-search kbd { margin-left: auto; font: inherit; font-size: 11px; }
+.dp-window .dp-top-help {
+  width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  border: 1.5px solid var(--faint); color: var(--muted); font-size: 12px; font-weight: 600;
+}
+/* Expandable icon rail: 48px of icons, labels on hover over the page. */
+.dp-window .dp-rail {
+  position: absolute; inset: 48px auto 0 0; z-index: 6; width: 48px; overflow: hidden;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 0;
+  background: #1c1c1c; border-right: 1px solid var(--line);
+  transition: width .18s ease, box-shadow .18s ease;
+}
+.dp-window .dp-rail:hover { width: 188px; box-shadow: 24px 0 48px rgba(0, 0, 0, .45); }
+.dp-window .dp-rail-item {
+  display: flex; align-items: center; gap: 11px; height: 32px; margin: 0 8px; padding: 0 7px;
+  border-radius: 8px; color: var(--faint); font-size: 13.5px; font-weight: 500; white-space: nowrap;
+}
+.dp-window .dp-rail-item svg { width: 18px; height: 18px; flex: none; }
+.dp-window .dp-rail-item.active {
+  background: rgba(255, 255, 255, .07); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.dp-window .dp-rail-item.active svg { color: var(--accent); }
+.dp-window .dp-rail-label { opacity: 0; transition: opacity .15s ease; }
+.dp-window .dp-rail:hover .dp-rail-label { opacity: 1; }
+.dp-window .dp-rail-account {
+  margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px; white-space: nowrap;
+}
+.dp-window .dp-rail-account .dp-rail-label { display: grid; line-height: 1.3; }
+.dp-window .dp-rail-account strong { font-size: 12.5px; font-weight: 550; }
+.dp-window .dp-rail-account small { font-size: 11px; color: var(--faint); }
+/* Project page */
+.site-page .home-hero .dp-window .dp-main {
+  grid-area: main; min-width: 0; overflow: hidden; display: block; padding: 22px 26px;
+}
+.dp-window .dp-scope { display: flex; align-items: center; gap: 8px; }
+.dp-window .dp-scope-project { display: inline-flex; align-items: center; gap: 8px; }
+.dp-window .dp-scope-project svg { width: 16px; height: 16px; color: var(--muted); }
+.dp-window .dp-scope-project strong { font-size: 15px; font-weight: 600; }
+/* GitHub-style environment picker: plain text and a chevron, no border box. */
+.dp-window .dp-picker {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin-left: -4px;
+  border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-2); font-size: 13.5px; font-weight: 500;
+}
+.dp-window .dp-picker:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.dp-window .dp-picker svg { width: 14px; height: 14px; color: var(--muted); }
+.dp-window .dp-picker svg:last-child { width: 12px; height: 12px; color: var(--faint); }
+.dp-window .dp-actions { margin-left: auto; display: flex; gap: 8px; }
+.dp-window .dp-actions .button { min-height: 34px; padding: 0 12px; border-radius: var(--r); }
+.dp-window .dp-actions .icon-button { width: 34px; height: 34px; background: var(--surface); border-color: var(--line); }
+.dp-window .dp-ptabs {
+  display: flex; gap: 2px; margin-top: 14px; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--line-strong);
+}
+.dp-window .dp-ptabs::-webkit-scrollbar { display: none; }
+.dp-window .dp-ptabs span {
+  padding: 10px 14px; margin-bottom: -1px; white-space: nowrap;
+  color: var(--faint); font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent;
+}
+.dp-window .dp-ptabs span.active { color: var(--text); font-weight: 550; border-bottom-color: var(--accent); }
+.dp-window .dp-toolbar { display: grid; grid-template-columns: 1fr 150px; gap: 10px; margin-top: 16px; }
+.dp-window .dp-input {
+  height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 8px;
+  background: #1c1c1c; border: 1px solid var(--line); border-radius: var(--r);
+  color: var(--faint); font-size: 13px;
+}
+.dp-window .dp-input svg { width: 15px; height: 15px; }
+.dp-window .dp-select { justify-content: space-between; color: var(--text-2); }
+.dp-window .panel { margin-top: 14px; background: var(--surface); border-color: var(--line); border-radius: var(--r-lg); }
 .dp-window .data-table > :is(.thead, .trow) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 100px; }
+.dp-window .thead { min-height: 38px; background: rgba(255, 255, 255, .02); font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; }
+.dp-window .trow { min-height: 48px; }
+.dp-window .trow > code { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12.5px; }
 .dp-window .trow .val { letter-spacing: .08em; }
 @media (max-width: 900px) {
-  .home-hero .dp-window { grid-template-columns: minmax(0, 1fr); }
-  .dp-window .dp-toolbar { grid-template-columns: 1fr; }
+  /* Keep the rail column: home-story.css collapses the old sidebar layout to one column. */
+  .site-page .home-hero .dp-stage .dp-window { width: 94%; grid-template-columns: 48px minmax(0, 1fr); }
+  .dp-window .dp-top-link, .dp-window .dp-top-search, .dp-window .dp-top-help { display: none; }
   .home-hero .dp-stage { height: 590px; }
 }
 @media (max-width: 600px) {
@@ -162,12 +268,20 @@
   .home-hero .lp-hero-actions { gap: 8px; }
   .home-hero .lp-hero-actions .button.large { padding: 0 12px; gap: 7px; font-size: 13px; }
   .home-hero .dp-stage { margin-top: -16px; padding-top: 90px; height: 474px; }
-  .home-hero .dp-window { width: 90%; }
+  .site-page .home-hero .dp-window { width: 94%; }
   .dp-strands { height: 230px; }
-  .dp-window .dp-main { padding: 16px 12px; gap: 12px; }
-  .dp-window .dp-title h2 { font-size: 22px; }
-  .dp-window .dp-tabs { gap: 0; justify-content: space-between; }
-  .dp-window .dp-tabs span { padding: 7px 5px; font-size: 12px; }
+  .dp-window .dp-crumb { display: none; }
+  /* Narrower rail and tabs so all six project tabs fit the phone window
+     instead of scrolling off its right edge. */
+  .site-page .home-hero .dp-stage .dp-window { grid-template-columns: 40px minmax(0, 1fr); }
+  .dp-window .dp-rail { width: 40px; }
+  .dp-window .dp-rail-item { margin: 0 4px; padding: 0 5px; }
+  .dp-window .dp-rail-account { padding: 8px 6px; }
+  .site-page .home-hero .dp-window .dp-main { padding: 16px 10px; }
+  .dp-window .dp-ptabs { gap: 0; }
+  .dp-window .dp-ptabs span { padding: 8px 3px; font-size: 11px; }
+  .dp-window .dp-toolbar { grid-template-columns: 1fr; }
+  .dp-window .dp-select { display: none; }
   .dp-window .dp-actions .icon-button, .dp-window .cell-actions { display: none; }
   .dp-window .data-table > :is(.thead, .trow) {
     grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding: 0 10px;
@@ -179,3 +293,31 @@
 
 canvas.dp-strands:not([data-moving]),
 canvas.dp-strands[data-moving] + svg.dp-strands { visibility: hidden; }
+
+/* Low-end landing performance, quality preserved.
+   The sticky header's 12px backdrop blur is resampled over the animated
+   hero on every scroll frame; on touch and small screens the header uses
+   a near-opaque fill instead, which reads the same at phone sizes.
+   Desktop keeps the glass blur untouched. */
+@media (max-width: 900px), (pointer: coarse) {
+  .site-page .site-header {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+  }
+}
+
+/* Below-fold chapters skip style/layout/paint until scrolled near.
+   Intrinsic sizes are close to the rendered heights and `auto` remembers
+   the real height after first render, so anchors and scrollbar stay
+   stable. Once rendered, every section is exactly as before. */
+.site-page .tour { content-visibility: auto; contain-intrinsic-size: auto 1900px; }
+.site-page .protection { content-visibility: auto; contain-intrinsic-size: auto 720px; }
+.site-page .setup { content-visibility: auto; contain-intrinsic-size: auto 860px; }
+.site-page .hosting { content-visibility: auto; contain-intrinsic-size: auto 760px; }
+@media (max-width: 900px) {
+  .site-page .tour { contain-intrinsic-size: auto 2600px; }
+  .site-page .protection { contain-intrinsic-size: auto 980px; }
+  .site-page .setup { contain-intrinsic-size: auto 1080px; }
+  .site-page .hosting { contain-intrinsic-size: auto 1120px; }
+}

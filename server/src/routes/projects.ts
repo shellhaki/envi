@@ -3,9 +3,10 @@ import { fail, readBody, param, type Ctx } from "../http";
 import { roleOf } from "../services/members";
 import * as projects from "../services/projects";
 
-// POST /projects {org_id, name, description?, kind?} — kind 'local' stores
-// only a sealed file-encryption key (for CLI-encrypted .env files); any
-// other value, or none, is a normal 'cloud' project.
+// POST /projects {org_id, name, description?, kind?} — every project is a
+// normal project. Legacy kind 'local' also creates its file-encryption key
+// up front (for CLI-encrypted .env files); other projects add one later via
+// POST /projects/:id/file-key.
 export async function createProject(c: Ctx) {
   const body = await readBody(c, { org_id: "string", name: "string", description: "string", kind: "string" });
   if (!body?.org_id || !body.name) return fail(c, 400, "invalid_request", "org_id and name required");
@@ -14,7 +15,7 @@ export async function createProject(c: Ctx) {
   let fileKeySealed: Buffer | null = null;
   if (kind === "local") {
     const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
-    if (!material) return fail(c, 500, "internal", "local projects are not configured on this server");
+    if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
     const key = crypto.getRandomValues(new Uint8Array(32));
     fileKeySealed = await projects.sealFileKey(material, key);
   }
@@ -42,6 +43,18 @@ export async function listProjects(c: Ctx) {
   }
 }
 
+// PATCH /projects/:id {name, description}
+export async function updateProject(c: Ctx) {
+  const body = await readBody(c, { name: "string", description: "string" });
+  const name = body?.name?.trim();
+  if (!name) return fail(c, 400, "invalid_request", "name required");
+  try { return c.json(await projects.updateProject(c.env.deps.db, c.get("userId"), param(c, "id"), name, body?.description ?? "")); }
+  catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "only an owner or admin can change this project");
+    return fail(c, 409, "conflict", "project could not be updated");
+  }
+}
+
 // DELETE /projects/:id removes the project and everything in it.
 export async function deleteProject(c: Ctx) {
   try {
@@ -54,16 +67,39 @@ export async function deleteProject(c: Ctx) {
 }
 
 // GET /projects/:id/file-key returns the project's file-encryption key
-// (base64), for the CLI to encrypt/decrypt .env files locally. Only local
-// projects have one; anyone who can view the project may fetch it.
+// (base64), for the CLI to encrypt/decrypt .env files locally. Anyone who
+// can view the project may fetch it; every fetch is audit-logged.
 export async function fileKey(c: Ctx) {
   const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
-  if (!material) return fail(c, 500, "internal", "local projects are not configured on this server");
+  if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
   try {
     const row = await projects.projectFileKey(c.env.deps.db, c.get("userId"), param(c, "id"));
-    if (!row || row.kind !== "local" || !row.sealed) return fail(c, 404, "not_found", "this project has no file key");
+    if (!row?.sealed) return fail(c, 404, "not_found", "this project has no file key");
     const key = await projects.openFileKey(material, row.sealed);
+    await projects.auditFileKey(c.env.deps.db, c.get("userId"), param(c, "id"), "file_key.read");
     return c.json({ key: Buffer.from(key).toString("base64") });
+  } catch (err) {
+    if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
+    return fail(c, 500, "internal", "file key unavailable");
+  }
+}
+
+// POST /projects/:id/file-key creates the project's file-encryption key if
+// it has none (manage permission), audit-logged, and returns it. Calling it
+// again returns the existing key, so encrypt/decrypt keeps working.
+export async function createFileKey(c: Ctx) {
+  const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
+  if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
+  try {
+    const fresh = crypto.getRandomValues(new Uint8Array(32));
+    const created = await projects.setFileKey(
+      c.env.deps.db, c.get("userId"), param(c, "id"), await projects.sealFileKey(material, fresh),
+    );
+    const row = await projects.projectFileKey(c.env.deps.db, c.get("userId"), param(c, "id"));
+    if (!row?.sealed) return fail(c, 404, "not_found", "this project has no file key");
+    const key = await projects.openFileKey(material, row.sealed);
+    await projects.auditFileKey(c.env.deps.db, c.get("userId"), param(c, "id"), created ? "file_key.create" : "file_key.read");
+    return c.json({ key: Buffer.from(key).toString("base64") }, created ? 201 : 200);
   } catch (err) {
     if (err instanceof Forbidden) return fail(c, 403, "forbidden", "forbidden");
     return fail(c, 500, "internal", "file key unavailable");

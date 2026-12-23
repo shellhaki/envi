@@ -117,10 +117,16 @@ html:not([data-theme="dark"]) .select-option .select-check { color: var(--text);
   /* button-scoped: the decorative span.icon-btn landing mocks keep their
      30px borderless look (consistency.css scopes the same way). */
   button.icon-btn { width: 40px; height: 40px; }
-  /* Keep the rotation track slim and extend its pointer target above and below. */
+  /* Switch tracks grow to a 40px-high hit area with the knob centred.
+     .switch keeps auth-security.css's 44px width/travel (its checked
+     transform is untouched); .rotation-switch gets its 44px width here and
+     its knob travel solely from motion.css (transform) — only height/top
+     change here. (.icon-button and .toast-close 40px rules live in
+     consistency.css and shared-components.css respectively.) */
   .switch { height: 40px; min-height: 40px; }
   .switch span { top: 11px; }
-  .rotation-switch::before { position: absolute; content: ""; inset: -11px -3px; }
+  .rotation-switch { width: 44px; height: 40px; min-height: 40px; }
+  .rotation-switch .rotation-knob { top: calc(50% - 7.5px); }
 }
 
 /* <=560px table/input touch and stacking rules live in their area files:

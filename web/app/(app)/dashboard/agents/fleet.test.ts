@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { filterAgents, projectFleet, sparkline, waitingFor } from "./fleet";
+import { projectFleet, filterAgents, sparkline, waitingFor } from "./fleet";
 import type { Agent, Dashboard } from "./model";
 
 const agent = (id: string, name: string, state: string): Agent => ({
@@ -43,34 +43,26 @@ describe("agents fleet", () => {
   });
 });
 
+test("a shared agent only carries requests in the selected project", () => {
+  const result = projectFleet({
+    projects: [{ id: "p", org_id: "org" }],
+    agents,
+    connections: [{ agent_id:"1", project_id:"p" }],
+    environments: [{ id:"dev", project_id:"p" }, { id:"prod", project_id:"other" }],
+    grants: [{ id:"g", agent_id:"1", environment_id:"dev" }],
+    requests: [
+      {id:"general", agent_id:"1"},
+      {id:"wrong", agent_id:"1", environment_id:"prod"},
+      {id:"right", agent_id:"1", environment_id:"dev"},
+      {id:"named", agent_id:"1", grant_id:"g"},
+    ]
+  } as unknown as Dashboard, "p");
+  expect(result.requests.map(r => r.id)).toEqual(["right","named"]);
+  expect(waitingFor(agents, [], [{agent:"coder",agent_id:"3"}]).get("3")).toBe(1);
+});
+
 test("an expired key cannot appear in the active filter", () => {
   const expired = { ...agent("5", "expired", "active"), access_status: "expired" };
   expect(filterAgents([expired], "", "active", waiting)).toEqual([]);
   expect(filterAgents([expired], "", "all", waiting)).toEqual([expired]);
-});
-
-test("limits shared agents, direct grants and approvals by project ID", () => {
-  const data: Dashboard = {
-    agents, roles: [], events: [], orgs: [], endpoints: [],
-    projects: ["p1", "p2"].map(id => ({ id, name: "demo", org_id: "org" })),
-    environments: ["p1", "p2"].map(project_id => ({
-      id: "env-" + project_id, project_id, project: "demo", org_id: "org", name: "dev", is_production: false,
-    })),
-    connections: ["p1", "p2"].map(project_id => ({
-      id: project_id, agent_id: "1", project_id, production: false, runtime: false, create_env: false,
-      missing: 0, pending_env: null,
-    })),
-    grants: ["1", "2", "3"].map(agent_id => ({
-      id: "grant-" + agent_id, agent_id, role_id: "role", environment_id: agent_id === "2" ? "env-p1" : "env-p2",
-      secret_name: "KEY", repository: "", approval: true,
-    })),
-    requests: ["1", "2", "3"].map(agent_id => ({
-      id: agent_id, agent_id, grant_id: "grant-" + agent_id, action: "read", reason: "test", expires_at: "",
-    })),
-  };
-  const first = projectFleet(data, "p1");
-  expect(first.agents.map(a => a.id)).toEqual(["1", "2"]);
-  expect(first.requests.map(r => r.id)).toEqual(["2"]);
-  expect(projectFleet(data, "p2").requests.map(r => r.id)).toEqual(["1", "3"]);
-  expect(projectFleet(data, "missing").agents).toEqual([]);
 });

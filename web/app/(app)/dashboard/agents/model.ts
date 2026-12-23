@@ -16,6 +16,7 @@ export type Grant = {
   approval: boolean;
 };
 export type Dashboard = {
+  sessions?: {id:string; agent_id:string; started_at:string; seen_at:string}[];
   projects: Item[];
   connections: {
     id: string;
@@ -32,13 +33,16 @@ export type Dashboard = {
   orgs: (Item & { agent_limit?: number | null; agents_used?: number })[];
   agents: Agent[];
   roles: (Item & { permissions: string[] })[];
-  environments: (Item & { project: string; project_id?: string; is_production: boolean })[];
+  environments: (Item & { project_id: string; project: string; is_production: boolean })[];
   grants: Grant[];
   requests: {
     id: string;
     agent_id: string;
     action: string;
     grant_id?: string;
+    environment_id?: string;
+    capability?: string;
+    resource?: string;
     reason: string;
     expires_at: string;
   }[];

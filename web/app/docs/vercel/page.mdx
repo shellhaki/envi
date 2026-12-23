@@ -48,3 +48,10 @@ envi vercel push --env preview --only MAIL_API_KEY,MAIL_FROM
 ```
 
 `--env` selects the Vercel destination. The linked Envi origin supplies the values unless you specify `--origin`. Use `--force` only to intentionally replace existing values. This command does not enable ongoing sync. See the [CLI reference](/cli).
+
+
+## Request a redeploy from an agent
+
+Enable sync and redeploy on a mapped Preview or Production environment. Connect the agent to the project. Production also requires production access. Check the target with `envi_workflows`, then call `envi_deploy` with the environment ID and a short reason.
+
+An owner or administrator reviews the target in **Agents → Approval inbox**. **Queue redeploy** rechecks access and schedules the next sync to redeploy the latest eligible ready deployment for that target. It cannot select an arbitrary commit or create the first deployment. Multiple requests can share one sync. Check `envi_requests` for the decision, then Integrations and Vercel for the actual result.

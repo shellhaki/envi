@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ShieldCheck } from "@/components/icons";
 import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
+import Select from "@/components/select";
 
 type Policy = {
   id: string; agent: string; provider: string; name: string;
@@ -219,20 +220,10 @@ export default function SecretMinted({ report, env, api }: Props) {
                 with the permissions you choose.
               </p>
               <label>Agent
-                <select value={form.connection} required
-                  onChange={(e) => setForm({ ...form, connection: e.target.value })}>
-                  {connections.map((c) => (
-                    <option key={c.connection} value={c.connection}>{c.agent}</option>
-                  ))}
-                </select>
+                <Select ariaLabel="Agent" value={form.connection} onChange={(v) => setForm({ ...form, connection: v })} options={connections.map((c) => ({ value: c.connection, label: c.agent }))} />
               </label>
               <label>Provider
-                <select value={form.provider}
-                  onChange={(e) => setForm({ ...initialForm, connection: form.connection, provider: e.target.value,
-                    name: e.target.value === "github" ? "GITHUB_TOKEN" : "AWS_SESSION" })}>
-                  <option value="github">GitHub App</option>
-                  <option value="aws">AWS role</option>
-                </select>
+                <Select ariaLabel="Provider" value={form.provider} onChange={(v) => setForm({ ...initialForm, connection: form.connection, provider: v, name: v === "github" ? "GITHUB_TOKEN" : "AWS_SESSION" })} options={[{ value: "github", label: "GitHub App" }, { value: "aws", label: "AWS role" }]} />
               </label>
               <label>Name
                 <input required value={form.name}

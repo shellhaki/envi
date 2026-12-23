@@ -10,21 +10,29 @@ Check **Needs attention** for pending agent requests. Select **Review** to check
 
 ## Choosing a project and environment
 
-Open **Projects** and select a project. Use the horizontal bar to switch between **Secrets**, **Access**, **Audit log**, **Insights** and **Agents**. The project picker keeps the current tab when you switch projects. The back arrow returns to **Projects**.
+Open **Projects** and select a project. Use the project name in the header to switch projects while keeping the current tab. The folder beside it returns to the project list. Choose an environment above the secret list to see its values and [agent requests](/agents). Requests in other environments stay separate.
 
-Choose an environment in **Secrets** or **Insights**. Open **Agents** to create an agent for this project. The project audit log shows the latest 100 recorded project events. For workspace activity, open the full log from **Overview**.
+The project audit log shows the latest 100 recorded project events. For workspace activity, open **Audit logs** in the sidebar.
 
 Production environments carry a **Prod** marker next to the picker, so you know before you edit anything that you're in the one that matters.
 
-**New environment** adds another to the current project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
+Open the environment picker and select **Create +** to add an environment to this project. Name it whatever you like; the production checkbox is the same explicit marking the CLI's `--production` flag sets, with the same consequence — org members stop getting access automatically and each person needs a grant of their own. A project's last environment can't be deleted.
+
+## Rotation
+
+Open a project and choose an environment. **Rotation** lists enabled schedules. Change the number of days (1–3650) and save, select **Turn off**, or confirm **Rotate now** to replace the value immediately. A new schedule waits one full interval. Scheduled changes require access to the environment key and may run later if the key is unavailable.
+
+Use the switch in **Secrets** to start a schedule. Envi checks names like SESSION_SECRET and PASSWORD and looks for random-looking values. Public settings, URLs, flags and recognizable provider credentials are excluded. Detection is a heuristic. Only enable rotation for values you control. Envi cannot change a credential at the issuer. Update consumers after replacing a value.
 
 ## Secrets
+
+Open **Encrypted .env files** below the table for local setup.
 
 The full key/value table for the selected environment. Values are masked by default; reveal one at a time, or copy a value directly without ever displaying it on screen. Revealing is per environment — switch to another and everything is masked again, so a value never stays on screen because of something you opened somewhere else.
 
 ### Agent tools
 
-Open **Agent tools** beside **Add secrets**. Check the project and environment at the top. The pending count includes requests for values, runtime access, tasks, proxy calls and minted credentials in this environment.
+Open **Agent tools** above the secret list. Check the project and environment at the top. The pending count includes requests for values, runtime access, tasks, proxy calls and minted credentials in this environment.
 
 - **Requests** lists outstanding requests. Expand **Setup guide** for instructions from the agent. Save several values together. Expand **Completed requests** to check setup guides or dismiss requests in bulk. Pending and completed requests have separate selections. Dismissing a request removes its task access and keeps the saved secret.
 - **Secret proxy** lets you review API requests and manage policies for specific destinations.
@@ -34,7 +42,7 @@ Read the [agent guide](/agents) before granting access. Closing the dialog clear
 
 ### Adding secrets
 
-**Add secrets → New secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** fills an unguessable value. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
+**Add secret** opens a panel for adding as many secrets as you like and saving them together, to every environment whose chip is on — chips start on the current one. Type a key and its value, then press **Add** (or Enter in the key field, or Cmd/Ctrl+Enter in the value) and the pair joins a list under the fields. Pasting `KEY=value` lines into the key field queues them at once, and **Generate** creates a random value of 16–256 characters (default 32). Eligible new generated secrets start with 30-day rotation selected. Uncheck it before saving to opt out. Pasted values require explicit opt-in. Click a key in the list to change it, or remove it. A key that already exists in the environment is marked, because saving replaces its value. **Import .env** in the same panel takes a file or pasted text into the queue. **Save** writes the whole list in one go, including a pair still sitting in the fields.
 
 ### Row actions
 
@@ -91,3 +99,8 @@ Create, list and revoke [personal API keys](/cli#personal-api-keys) here. A key 
 Creating one asks for a name, a permission (`read`, `write` or `manage`) and an expiry. The key is shown **once**, immediately after creation, because only a hash of it is stored — copy it then or create another.
 
 The list shows what each key may do, when it expires and when it was last used, so a key nobody uses is easy to spot. Revoking one takes effect immediately, and also signs out any session that key created — a leaked key stops being useful the moment you revoke it, not whenever its session happens to run out.
+
+
+## Account settings
+
+Open the avatar menu and choose **Settings**. The horizontal tabs show one section at a time. On narrow screens swipe across the row, or use the left and right arrow keys. Browser Back restores the previous section. Use **Agents** to control the default for newly supplied task values.

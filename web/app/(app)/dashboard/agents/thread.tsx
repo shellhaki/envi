@@ -60,10 +60,14 @@ export default function Thread({
       </span>
       {pending.map((r) => {
         const scope = scopeFor(data, r);
-        const general = r.action === "access";
+        const general = r.action === "access" || r.action === "capability";
+        const deploy = r.action === "deploy";
+        const env = data.environments.find(e => e.id === r.environment_id);
+        const destination = env ? env.project + " / " + env.name + (env.is_production ? " (production)" : "") : "";
+        const summary = r.capability ? [destination, r.capability, r.resource].join(" · ") : "";
         const expired = Date.parse(r.expires_at) <= now;
-        const allow = general ? "Acknowledge request" : r.action === "read" ? "Allow one read" : "Allow once";
-        const consequence = general
+        const allow = deploy ? "Queue redeploy" : general ? "Acknowledge request" : r.action === "read" ? "Allow one read" : "Allow once";
+        const consequence = r.action === "rotation" ? r.reason + ". This authorizes one change without returning the value." : deploy ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here." : general
           ? "Acknowledging this request does not change permissions. Edit access separately."
           : !scope
             ? "Scope unavailable. Refresh to verify access."
@@ -80,10 +84,11 @@ export default function Thread({
             </header>
             <div>
               <h3>
-                {general
+                {deploy ? "Redeploy on Vercel for " + agent.name + "?" : general
                   ? "Review access for " + agent.name
                   : "Allow " + agent.name + " to " + r.action + " this secret?"}
               </h3>
+              {summary && <strong className={env?.is_production ? "risk" : ""}>{summary}</strong>}
               <p>{consequence}</p>
               {scope ? (
                 <dl className={styles.scope}>
@@ -114,12 +119,12 @@ export default function Thread({
               <div className="studio-actions">
                 <button
                   className="button primary"
-                  disabled={blocked || expired || agent.access_status !== "active" || (!general && !scope)}
+                  disabled={blocked || expired || agent.access_status !== "active" || (r.capability ? !env : !general && !scope)}
                   onClick={async () => {
                     if (
                       await ask({
                         title: allow + " for " + agent.name + "?",
-                        description: r.reason + " — " + consequence,
+                        description: (summary || r.reason) + " — " + consequence,
                         action: allow,
                         tone: "warning",
                       })
@@ -163,7 +168,8 @@ export default function Thread({
           grant?.secret_name ||
           data.environments.find((v) => v.id === e.target)?.name ||
           data.projects.find((p) => p.id === e.target)?.name ||
-          e.target;
+          (e.action.startsWith("reported_") ? (data.environments.find(env => env.id === e.target.split("/")[0])?.name ?? "Environment") + " · " + e.target.split("/").slice(1,-1).join("/") + " · " + e.target.split("/").at(-1)?.slice(0,8) :
+          e.action.startsWith("session_") ? e.target.slice(0,8) : e.target);
         return (
           <div className={styles.event} key={e.id}>
             <span>{e.actor_id ? <UserRound /> : <AgentMark id={agent.id} />}</span>

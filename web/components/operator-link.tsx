@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
-import { Gauge } from "@/components/icons";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Gauge } from "lucide-react";
+import { OperatorNavLink } from "@/components/sidebar-nav";
 import { upstream } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
 
@@ -27,11 +26,12 @@ export default async function OperatorLink() {
   }).catch(() => null);
   if (!response?.ok) return null;
 
+  // No group label of its own: Instance sits under Administration in the
+  // sidebar, next to Users/Billing.
   return (
-    <Link className="settings-row" href="/admin">
-      <span className="settings-row-icon"><Gauge /></span>
-      <span className="settings-row-text"><strong>Instance</strong><small>Open the operator dashboard.</small></span>
-      <ChevronRight aria-hidden="true" />
-    </Link>
+    <OperatorNavLink>
+      <Gauge aria-hidden="true" />
+      <span className="nav-label">Instance</span>
+    </OperatorNavLink>
   );
 }

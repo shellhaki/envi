@@ -142,7 +142,7 @@
   column-gap: 8px;
 }
 .identity input { grid-row: 1 / 3; align-self: center; }
-.requests form:has(.identity input:checked) { background: color-mix(in srgb, var(--accent-weak) 45%, transparent); }
+.requests form:has(.identity input:checked) { background: color-mix(in srgb, var(--text) 4%, transparent); }
 @container (max-width: 519px) {
   .toolbar { padding: 10px 14px; }
   .toolbar:has(input:checked, input:indeterminate) button:last-child { flex-basis: 100%; }

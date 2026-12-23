@@ -23,7 +23,7 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   const placeholders = "/environments/" + env.ID + "/placeholders";
   await call(deps, "/agent/placeholders", {
     token, method: "POST",
-    body: { environment: env.ID, keys: [{ name: "STRIPE_KEY" }] },
+    body: { environment: env.ID, keys: [{ name: "PAYMENTS_KEY" }] },
   });
   const rows = (await call(deps, placeholders, { token: owner.token })).json;
   expect((await call(deps, placeholders, {
@@ -42,8 +42,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   const route = "/environments/" + env.ID + "/proxy";
   // No policy yet: deny by default, a card is filed, nothing goes upstream.
   const first = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
   });
   expect(first.status).toBe(403);
   expect(first.json.approval).toMatchObject({ status: "pending", reason: "new_destination" });
@@ -55,7 +55,7 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
   let list = (await call(deps, route, { token: owner.token })).json;
   expect(list.pending).toHaveLength(1);
   expect(list.pending[0]).toMatchObject({
-    agent: "nikka", secret_name: "STRIPE_KEY", host: "api.stripe.com",
+    agent: "nikka", secret_name: "PAYMENTS_KEY", host: "api.payments.example.com",
     method: "POST", path: "/v1/charges",
   });
   expect(JSON.stringify(list)).not.toContain("fixture-stripe-value");
@@ -67,8 +67,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.pending[0].id, decision: "always" },
   })).status).toBe(200);
   const allowed = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
     headers: { Authorization: "Bearer agent-supplied", "Content-Type": "application/x-www-form-urlencoded" },
   });
   expect(allowed.status).toBe(200);
@@ -81,8 +81,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
 
   // Crossing the policy (new path) asks again instead of running.
   const crossing = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "DELETE",
-    url: "https://api.stripe.com/v1/customers/cus_1",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "DELETE",
+    url: "https://api.payments.example.com/v1/customers/cus_1",
   });
   expect(crossing.status).toBe(403);
   expect(upstream).toHaveLength(1);
@@ -94,23 +94,23 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.pending[0].id, decision: "deny" },
   });
   const denied = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "DELETE",
-    url: "https://api.stripe.com/v1/customers/cus_1",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "DELETE",
+    url: "https://api.payments.example.com/v1/customers/cus_1",
   });
   expect(denied.status).toBe(403);
   expect(denied.json.approval.status).toBe("denied");
 
   // SSRF shapes never reach upstream and never file a card.
   for (const url of [
-    "http://api.stripe.com/v1/charges",
+    "http://api.payments.example.com/v1/charges",
     "https://169.254.169.254/latest/meta-data/",
     "https://localhost/v1/charges",
     "https://127.0.0.1/v1/charges",
     "https://10.0.0.5/v1/charges",
-    "https://api.stripe.com:8443/v1/charges",
-    "https://user:pass@api.stripe.com/v1/charges",
+    "https://api.payments.example.com:8443/v1/charges",
+    "https://user:pass@api.payments.example.com/v1/charges",
   ]) {
-    const res = await tool({ environment: env.ID, secret: "STRIPE_KEY", method: "GET", url });
+    const res = await tool({ environment: env.ID, secret: "PAYMENTS_KEY", method: "GET", url });
     expect(res.status).toBe(400);
   }
   expect(upstream).toHaveLength(1);
@@ -128,8 +128,8 @@ test("secret proxy: policy allows, crossing asks, SSRF blocked, value never reac
     body: { id: list.policies[0].id, decision: "revoke" },
   })).status).toBe(200);
   const after = await tool({
-    environment: env.ID, secret: "STRIPE_KEY", method: "POST",
-    url: "https://api.stripe.com/v1/charges", body: "amount=100",
+    environment: env.ID, secret: "PAYMENTS_KEY", method: "POST",
+    url: "https://api.payments.example.com/v1/charges", body: "amount=100",
   });
   expect(after.status).toBe(403);
   expect(upstream).toHaveLength(1);
@@ -198,4 +198,76 @@ test("secret proxy: production needs explicit policy, allow once is single-use, 
        FROM agent_proxy_receipts r, generate_series(1,60) WHERE r.environment_id='${env.ID}' LIMIT 60`);
   expect((await tool(prodReq)).status).toBe(429);
   expect(upstream).toBe(2);
+});
+
+test("transparent default: known provider auto-policy, routes, opt-out, non-proxyable", async () => {
+  const deps = await testDeps({ proxyPrivateKey: proxyKey } as never);
+  const owner = await newUser(deps);
+  const { project, env } = await newProject(deps, owner);
+  const { key: token } = (await call(deps, "/agents", {
+    token: owner.token, method: "POST",
+    body: { org: owner.orgId, action: "create", name: "coder",
+      projects: [{ project: project.ID, runtime: true }] },
+  })).json;
+  // Manager saves known-provider + non-proxyable secrets: no policy form.
+  expect((await call(deps, "/environments/" + env.ID + "/secrets", {
+    token: owner.token, method: "PUT",
+    body: { OPENAI_API_KEY: "fixture-openai-value", DATABASE_URL: "postgres://fixture" },
+  })).status).toBe(204);
+  const route = "/environments/" + env.ID + "/proxy";
+  const list = (await call(deps, route, { token: owner.token })).json;
+  expect(list.policies).toHaveLength(1);
+  expect(list.policies[0]).toMatchObject({
+    secret_name: "OPENAI_API_KEY", host: "api.openai.com", source: "auto",
+    allow_production: false,
+  });
+  expect(JSON.stringify(list)).not.toContain("fixture-openai-value");
+  expect(list.secrets.find((s: { name: string }) => s.name === "DATABASE_URL").provider_host).toBeNull();
+
+  const routes = (await call(deps, "/agent/proxy_routes", {
+    token, method: "POST", body: { environment: env.ID },
+  })).json;
+  expect(routes.routes).toEqual([expect.objectContaining({
+    host: "api.openai.com", secret: "OPENAI_API_KEY",
+  })]);
+
+  // Default policy: call runs with no approval card, value attached upstream.
+  let sentAuth = "";
+  (deps as never as { fetchFn: unknown }).fetchFn = async (_url: string, init: RequestInit) => {
+    sentAuth = new Headers(init.headers).get("authorization") ?? "";
+    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const ok = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.openai.com/v1/models" },
+  });
+  expect(ok.status).toBe(200);
+  expect(sentAuth).toBe("Bearer fixture-openai-value");
+  expect(JSON.stringify(ok.json)).not.toContain("fixture-openai-value");
+
+  // Unknown destination for a known secret files a card naming host + secret.
+  const unknown = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.other.example.com/v1/models" },
+  });
+  expect(unknown.status).toBe(403);
+  expect(unknown.json.message).toContain("api.other.example.com");
+  expect(unknown.json.message).toContain("OPENAI_API_KEY");
+
+  // Opt-out deletes policies and blocks the proxy for that secret.
+  expect((await call(deps, route, {
+    token: owner.token, method: "POST",
+    body: { decision: "opt_out", secret: "OPENAI_API_KEY", opt_out: true },
+  })).status).toBe(200);
+  const after = (await call(deps, route, { token: owner.token })).json;
+  expect(after.policies).toHaveLength(0);
+  const blocked = await call(deps, "/agent/proxy", {
+    token, method: "POST",
+    body: { environment: env.ID, secret: "OPENAI_API_KEY", method: "GET",
+      url: "https://api.openai.com/v1/models" },
+  });
+  expect(blocked.status).toBe(403);
+  expect(blocked.json.code).toBe("proxy_opted_out");
 });

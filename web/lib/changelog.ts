@@ -11,31 +11,117 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    date: "2026-12-22",
-    title: "Project navigation and settings",
-    summary: "Open a project to manage Secrets, Access, Audit log, Insights and Agents in one place.",
-    changes: [
-      "Switch projects without leaving the current tab, or return to the project list.",
-      "Create agents for the open project and review its audit history separately from workspace activity.",
-      "Find account controls and disconnected agents in the new Settings tabs.",
-    ],
-  },
-  {
-    date: "2026-12-22",
-    title: "A simpler dashboard for secrets and agent access",
+    date: "2026-12-23",
+    title: "Agent tools and project audit history",
     summary: "Secrets opens directly to the masked key list. Agent tools keeps requests and policies together for the selected environment.",
     changes: [
       "Review pending requests, expand completed requests and manage proxy or mint policies from Agent tools.",
-      "Open an agent to see activity, edit permissions or manage its key. Destructive actions live in the danger zone.",
-      "Search people in Access and Users, filter the audit log and keep your preferred project view on this device.",
-      "See the current plan first in Billing and check Vercel sync status separately for each environment.",
+      "A project's audit log shows its own latest 100 events, even when other projects are busier.",
+      "Search people in Access and Users, and see the current plan first in Billing.",
+      "Each docs link now shows its own title, summary and three topics in the preview image.",
     ],
   },
   {
     date: "2026-12-22",
-    title: "Page previews for shared documentation",
-    summary: "Each docs link now shows its own title, summary and three topics in the preview image.",
-    changes: [],
+    version: "v1.16.0",
+    title: "Self-host on Boxd and manage secret rotation",
+    summary: "Set up a separate Envi instance on your own Boxd machine from the Cloud dashboard.",
+    changes: [
+      "Choose an organization, name your instance and add administrators and contributors before deployment.",
+      "Copy team passwords and open your dashboard after the API and dashboard pass health checks.",
+      "MCP revision 7 adds envi_rotation for scoped generation and rotation requests.",
+      "The self-host API now uses Bun 1.5 ahead-of-time compilation and checks scheduled rotations hourly.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Manage rotation by environment",
+    summary: "Open Rotation in a project to review active schedules, adjust intervals or replace a local secret.",
+    changes: [
+      "Choose a length when generating a secret and review the 30-day rotation option before saving.",
+      "Rotation checks the name and value to exclude ordinary settings and recognized provider credentials.",
+      "Agents can request generation and rotation with named grants and one-time approval.",
+      "Agent requests use neutral surfaces and borders.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Review agent work by project",
+    summary: "See active sessions, review requests in one inbox and queue Vercel redeploys with approval.",
+    changes: [
+      "Review scoped requests, enable browser alerts and end a session or suspend the entire agent.",
+      "Copy the setup prompt after saving the key. MCP revision 6 adds capability requests and workflow discovery for GitHub, AWS, HTTP and Vercel.",
+      "Switch between horizontal Settings tabs. The account menu stays on screen and expiry switches keep their shape in dialogs.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Dashboard navigation refinements",
+    summary: "Switch projects from the header, keep the current tab and reach project sections on mobile.",
+    changes: [
+      "Open Integrations directly from the rail and find account actions even with the rail collapsed.",
+      "Completed agent requests, policies and encrypted file setup now expand on demand.",
+      "Use the keyboard to create environments from the picker.",
+      "Mobile forms keep field text readable on focus and wrap controls on narrow screens.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Dashboard navigation stops repeating itself",
+    summary: "Each destination now lives in one place: the icon rail switches product areas, the sidebar holds your projects and administration.",
+    changes: [
+      "The sidebar no longer repeats Overview, Secrets, Access, Audit log, Insights, Agents and Integrations next to the icon rail, and New project appears once instead of twice.",
+      "Agents gets its own bot icon, distinct from Users, and the operator Instance link sits under Administration without its own heading. On mobile the drawer still lists every destination, grouped as Workspace, Project and Administration.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Secret proxy is now the default",
+    summary: "Known API keys are proxied automatically. Agent code needs no changes and never sees the value.",
+    changes: [
+      "Saving a known-provider API key (OpenAI, Anthropic, Stripe, GitHub and similar) creates its proxy policy automatically; production still asks the first time.",
+      "Approved agent tasks get a placeholder value plus HTTP(S)_PROXY routing through a local Envi proxy with an ephemeral CA, so normal SDK and curl calls just work.",
+      "Unknown destinations file an approval card naming the host and secret; always-allow creates the policy. Every call leaves a receipt.",
+      "A copy of proxied secrets is sealed to the proxy and leaves end-to-end encryption. Opt any secret out in Secrets, under Secret proxy. Database URLs and signing keys are never proxied.",
+      "New CLI form: envi proxy run --env <id> -- <command>.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Vercel projects get an overview",
+    summary: "Linked Vercel projects now open as an overview instead of hiding behind a dropdown.",
+    changes: [
+      "Each linked project is a card with its environments, sync status, secret count and last sync. Open a project to see its Development, Preview and Production details, and use View projects to come back.",
+      "Projects in the sidebar now expands to list every project, so switching is one click from anywhere. Clicking your profile at the bottom left opens Settings and Sign out.",
+      "Agents in the sidebar opens the whole workspace fleet. Projects are no longer split into Cloud and Local types: create a normal project, then add an encryption key for local .env files whenever you want one. Key creation and fetches appear in the audit log, and existing local projects keep their key and gain the normal secrets view.",
+      "The sidebar no longer repeats a project dropdown under a Project heading, since Projects already expands to every project. The current page is a neutral raised row instead of an orange-bordered pill.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Agent guide and support knowledge base",
+    summary: "Agents now get a dashboard navigation map with their MCP instructions, and the full guide and knowledge base live in the repo.",
+    changes: [
+      "MCP instructions now tell agents exactly where to send you in the dashboard for values, approval cards, policies and billing.",
+      "docs/AGENT-GUIDE.md covers every MCP tool and flow; docs/KNOWLEDGE-BASE.md is a plain-markdown support knowledge base.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Support chat on the homepage and docs",
+    summary: "A customer-service chat widget now loads on public pages, so help is one tap away.",
+    changes: [
+      "The widget loads in browser idle time, so the homepage stays fast on low-end devices. It never runs in the dashboard or on sign-in pages.",
+    ],
+  },
+  {
+    date: "2026-12-22",
+    title: "Homepage runs smoother on low-end devices",
+    summary: "The hero animation now adapts to the device instead of assuming a fast one, with the same picture everywhere.",
+    changes: [
+      "Capable devices keep the moving strands at a capped frame rate and resolution. Low-end hardware, data saver and reduced motion keep the identical static strands, and a device that cannot hold the frame budget switches to them automatically.",
+      "The strands pause while you scroll, the sticky header drops its backdrop blur on touch screens, and below-fold sections render as you approach them.",
+    ],
   },
   {
     date: "2026-12-22",

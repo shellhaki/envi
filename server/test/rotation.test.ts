@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { canRotate } from "../src/services/rotation";
 import { rotateDueSecrets } from "../src/services/secrets";
 import { call, newProject, newUser, testDeps, type TestDeps } from "./helpers";
 import { passwordUser } from "./passwords.test";
@@ -9,19 +10,45 @@ const valuesOf = async (deps: TestDeps, token: string, envId: string) =>
   (await call(deps, `/environments/${envId}/secrets`, { token })).json as Record<string, string>;
 
 describe("secret rotation", () => {
+  test("detects local secrets and filters settings and known provider formats", () => {
+    const opaque = "ab921c488904ef0bbf118ed60d755f93";
+    expect(canRotate("APP_SECRET", "local")).toBe(true);
+    expect(canRotate("MATERIAL", opaque)).toBe(true);
+    for (const key of ["NEXT_PUBLIC_TOKEN", "CLIENT_ID", "APP_URL", "API_KEY_NAME", "FEATURE_ENABLED"]) {
+      expect(canRotate(key, opaque)).toBe(false);
+    }
+    for (const value of ["", "false", "https://example.test", "sk_live_" + opaque, "ghp_" + opaque]) {
+      expect(canRotate("API_KEY", value)).toBe(false);
+    }
+  });
+
+  test("new schedules wait a full interval and ordinary settings are protected", async () => {
+    const deps = await testDeps();
+    const user = await newUser(deps);
+    const { env } = await newProject(deps, user);
+    const path = `/environments/${env.ID}/secrets`;
+    const token = user.token;
+    const snap = (await call(deps,path+"/snapshot",{token})).json;
+    const body = {values:{PORT:"8080",APP_SECRET:"local"},expected_revision:snap.revision,rotate_keys:["APP_SECRET"]};
+    expect((await call(deps,path+"/snapshot",{token,method:"PUT",body})).status).toBe(200);
+    expect((await call(deps,path+"/APP_SECRET/rotation",{token})).json.enabled).toBe(true);
+    expect((await rotateDueSecrets(deps)).rotated).toBe(0);
+    expect((await call(deps,path+"/PORT/rotate",{token,method:"POST"})).status).toBe(400);
+    expect((await call(deps,path+"/PORT/rotation",{token,method:"PUT",body:{enabled:true,interval_days:1}})).status).toBe(400);
+  });
   test("bulk schedules are scoped, omit values and reflect individual settings", async () => {
     const deps = await testDeps();
     const user = await newUser(deps);
     const { env } = await newProject(deps, user);
     const path = `/environments/${env.ID}`;
     const token = user.token;
-    await call(deps, path + "/secrets", { token, method: "PUT", body: { A: "private", B: "other" } });
-    await call(deps, path + "/secrets/A/rotation", { token, method: "PUT", body: { enabled: true, interval_days: 7 } });
+    await call(deps, path + "/secrets", { token, method: "PUT", body: { A_SECRET: "private", B: "other" } });
+    await call(deps, path + "/secrets/A_SECRET/rotation", { token, method: "PUT", body: { enabled: true, interval_days: 7 } });
     const result = await call(deps, path + "/rotations", { token });
-    await call(deps, path + "/secrets/A/rotation", { token, method: "PUT", body: { enabled: false } });
+    await call(deps, path + "/secrets/A_SECRET/rotation", { token, method: "PUT", body: { enabled: false } });
     expect(result.status).toBe(200);
     expect(result.json).toHaveLength(2);
-    expect(result.json).toContainEqual({ name: "A", enabled: true, interval_days: 7, rotated_at: null });
+    expect(result.json).toContainEqual({ name: "A_SECRET", enabled: true, interval_days: 7, rotated_at: null });
     expect(result.text).not.toContain("private");
     expect((await call(deps, path + "/rotations", { token: (await newUser(deps)).token })).status).toBe(403);
   });
@@ -75,22 +102,22 @@ describe("secret rotation", () => {
     const user = await newUser(deps);
     const { env } = await newProject(deps, user);
     const path = `/environments/${env.ID}/secrets`;
-    await call(deps, path, { method: "PUT", token: user.token, body: { DUE: "stale", FRESH: "new", OFF: "still" } });
-    await call(deps, `${path}/DUE/rotation`, { method: "PUT", token: user.token, body: { enabled: true, interval_days: 30 } });
-    await call(deps, `${path}/FRESH/rotation`, { method: "PUT", token: user.token, body: { enabled: true, interval_days: 30 } });
-    // DUE last rotated 40 days ago, FRESH just now; OFF never opted in.
-    await deps.db.exec(`UPDATE secrets SET rotated_at = now() - interval '40 days' WHERE environment_id = $1 AND key_name = 'DUE'`, [env.ID]);
-    await deps.db.exec(`UPDATE secrets SET rotated_at = now() WHERE environment_id = $1 AND key_name = 'FRESH'`, [env.ID]);
+    await call(deps, path, { method: "PUT", token: user.token, body: { DUE_KEY: "stale", FRESH_KEY: "new", OFF: "still" } });
+    await call(deps, `${path}/DUE_KEY/rotation`, { method: "PUT", token: user.token, body: { enabled: true, interval_days: 30 } });
+    await call(deps, `${path}/FRESH_KEY/rotation`, { method: "PUT", token: user.token, body: { enabled: true, interval_days: 30 } });
+    // DUE_KEY last rotated 40 days ago, FRESH_KEY just now; OFF never opted in.
+    await deps.db.exec(`UPDATE secrets SET rotate_started_at=NULL, rotated_at = now() - interval '40 days' WHERE environment_id = $1 AND key_name = 'DUE_KEY'`, [env.ID]);
+    await deps.db.exec(`UPDATE secrets SET rotated_at = now() WHERE environment_id = $1 AND key_name = 'FRESH_KEY'`, [env.ID]);
 
     const auditsBefore = (await deps.db.query(`SELECT 1 FROM audit_events WHERE action = 'secret.rotate'`)).length;
     const result = await rotateDueSecrets(deps);
     expect(result).toEqual({ rotated: 1, skipped: 0 });
 
     const values = await valuesOf(deps, user.token, env.ID);
-    expect(values.DUE).not.toBe("stale");
-    expect(values.FRESH).toBe("new");
+    expect(values.DUE_KEY).not.toBe("stale");
+    expect(values.FRESH_KEY).toBe("new");
     expect(values.OFF).toBe("still");
-    const rotatedAt = await deps.db.one(`SELECT rotated_at FROM secrets WHERE environment_id = $1 AND key_name = 'DUE'`, [env.ID]);
+    const rotatedAt = await deps.db.one(`SELECT rotated_at FROM secrets WHERE environment_id = $1 AND key_name = 'DUE_KEY'`, [env.ID]);
     expect(new Date(rotatedAt!.rotated_at as string | Date).getTime()).toBeGreaterThan(Date.now() - 60_000);
 
     const audit = await deps.db.query(`SELECT actor_id FROM audit_events WHERE action = 'secret.rotate' ORDER BY created_at`);
@@ -118,7 +145,7 @@ describe("secret rotation", () => {
 
       // The cron pass rotates a due dek secret through escrow with no caller.
       await call(deps, `${path}/TOKEN/rotation`, { method: "PUT", token: user.token, body: { enabled: true, interval_days: 30 } });
-      await deps.db.exec(`UPDATE secrets SET rotated_at = now() - interval '40 days' WHERE environment_id = $1`, [env.ID]);
+      await deps.db.exec(`UPDATE secrets SET rotate_started_at=NULL, rotated_at = now() - interval '40 days' WHERE environment_id = $1`, [env.ID]);
       expect(await rotateDueSecrets(deps)).toEqual({ rotated: 1, skipped: 0 });
       expect((await valuesOf(deps, user.token, env.ID)).TOKEN).not.toBe(values.TOKEN);
     } finally {

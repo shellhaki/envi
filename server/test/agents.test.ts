@@ -106,6 +106,20 @@ test("agents enforce named permissions, one-time decisions and revocation after 
     expect((await invoke("create", { ...g, value: "new" })).status).toBe(409);
     expect((await invoke("update", { ...g, value: "next" })).status).toBe(200);
     expect((await invoke("delete", g)).status).toBe(200);
+    const gen = {...g,operation:"generate",length:48};
+    const ticket = (await invoke("rotation",gen)).json.request;
+    expect((await admin("approve",{agent,request:ticket})).status).toBe(200);
+    expect((await invoke("rotation",{...gen,length:36,request:ticket})).status).toBe(403);
+    expect((await invoke("rotation",{...gen,request:ticket})).json).toEqual({ok:true});
+    expect((await invoke("read",g)).json.value).toHaveLength(48);
+    const schedule = {...g,operation:"enable",interval_days:7};
+    const decision = (await invoke("rotation",schedule)).json.request;
+    expect((await admin("approve",{agent,request:decision})).status).toBe(200);
+    expect((await invoke("rotation",{...schedule,interval_days:1,request:decision})).status).toBe(403);
+    expect((await invoke("rotation",{...schedule,request:decision})).status).toBe(200);
+    expect((await invoke("rotation",{...g,operation:"status"})).json).toMatchObject({enabled:true,interval_days:7});
+    expect((await invoke("rotation",{...schedule,request:decision})).status).toBe(403);
+    expect((await invoke("delete",g)).status).toBe(200);
     expect((await invoke("create", { ...g, value: "again" })).status).toBe(200);
     expect((await invoke("read", g)).json.value).toBe("again");
     expect(

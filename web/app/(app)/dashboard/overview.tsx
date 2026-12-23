@@ -16,6 +16,7 @@ export type OverviewProject = {
   Name: string;
   Description: string;
   Kind?: string;
+  HasFileKey?: boolean;
   Environments: number;
 };
 export type OverviewEvent = {
@@ -29,6 +30,8 @@ export type OverviewEvent = {
 function actionLabel(a: string) {
   const m: Record<string, string> = {
     "secret.read": "Read secrets",
+    "file_key.create": "Created .env encryption key",
+    "file_key.read": "Fetched .env encryption key",
     "secret.write": "Updated secrets",
     "secret.delete": "Deleted a secret",
   };
@@ -243,13 +246,13 @@ export default function Overview({
                   <span className="ov-row-main">
                     <strong>{p.Name}</strong>
                     <small>
-                      {p.Description || (p.Kind === "local" ? "Local project" : "Cloud project")}
-                      {p.Kind === "local" ? " · Local .env" : ""}
+                      {p.Description || "Project"}
+                      {p.HasFileKey ? " · Encrypted .env key" : ""}
                     </small>
                   </span>
                   <ChevronRight size={15} aria-hidden="true"/>
                 </button>
-                {p.Kind !== "local" && <ProjectJump id={p.ID} name={p.Name} count={p.Environments}/>}
+                {<ProjectJump id={p.ID} name={p.Name} count={p.Environments}/>}
               </div>
               ))
             )}
@@ -263,7 +266,7 @@ export default function Overview({
           <section className="ov-panel" aria-label="Recent activity">
             <div className="ov-panel-head">
               <h2>Recent activity{filter !== "All" ? " · " + filter : ""}</h2>
-              <Link href="/dashboard/activity?scope=workspace">
+              <Link href="/dashboard/audit">
                 View audit log
                 <ArrowRight aria-hidden="true" />
               </Link>

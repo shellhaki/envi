@@ -1,19 +1,18 @@
 "use client";
-import PeopleSearch from "./people-search";
+import { navigateWorkspace } from "@/lib/workspace-navigation";
 import { ProjectNavigation, ProjectSwitcher } from "@/components/project-navigation";
-import SectionNavigation from "@/components/section-navigation";
-import { isProjectView, projectHref, projectViews } from "@/lib/workspace-navigation";
-import { ArrowLeft, ScrollText, UserCog } from "lucide-react";
 import { useConfirmation } from "@/components/confirmation";
 import AccessExpiry, { AccessSwitch, accessMinutes } from "@/components/access-expiry";
-
+import NavIndicator from "@/components/nav-indicator";
 import { Skeleton } from "./resource";
 import RefreshButton from "@/components/refresh-button";
-import { Activity, ArrowRight, ArrowUpDown, Check, ChevronDown, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, Search, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import { Server, Activity, ArrowRight, CreditCard, ArrowUpDown, Bot, Check, ChevronDown, ChevronsLeft, ChevronsRight, Clipboard, ClipboardList, Eye, EyeOff, Folder, LayoutGrid, List, Home, KeyRound, Layers, Pencil, Plus, RefreshCw, RotateCw, ScrollText, Search, Settings, Shield, Trash2, Undo2, Upload, UploadCloud, UserPlus, Users, X } from "lucide-react";
+import ProfileMenu from "@/components/profile-menu";
 import { ClipboardEvent, FormEvent, Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Brand from "@/components/brand";
+import PeopleSearch from "./people-search";
 import SecretTools from "./secret-tools";
 import Palette, { type PaletteSource } from "./palette";
 import { AccessMatrix } from "./agents/presence";
@@ -23,19 +22,21 @@ import Select from "@/components/select";
 import Toast, { useNotify } from "@/components/toast";
 import { leave } from "@/lib/sheet";
 import { shouldOpenPalette } from "@/lib/shortcuts";
+import { canRotate } from "@/lib/rotation";
+import schedule from "./rotation.module.css";
 import { filterKeys, formatDotenv, generateSecret, parseDotenv, putSecrets, relativeTime } from "@/lib/utils";
 
-type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind?: string; Environments: number };
+type Project = { ID: string; OrgID: string; Name: string; Description: string; Kind?: string; HasFileKey?: boolean; Environments: number };
 type Env = { ID: string; Name: string; Production: boolean };
 type Snap = { values: Record<string, string>; revision: number };
-type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string };
+type Event = { action: string; target_type: string; target_id: string; actor: string; created_at: string; project_id?: string | null; project_name?: string | null; environment_name?: string | null; metadata?: unknown };
 type AccessRequest = { id: string; project_id: string; project_name: string; environment_id: string; environment_name: string; email: string; created_at: string };
 type Collaborator = {
   id: string; email: string; permission: string; environment_id?: string;
   status: "active" | "pending" | "disabled" | "expired"; expires_at?: string;
   access_minutes?: number; can_edit_access?: boolean;
 };
-type Page = "overview" | "secrets" | "projects" | "sharing" | "activity" | "insights";
+type Page = "rotation" | "overview" | "secrets" | "projects" | "sharing" | "activity" | "audit" | "insights" | "settings";
 type Rotation = { enabled: boolean; interval_days: number; rotated_at?: string };
 
 const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Pencil />, manage: <Shield /> };
@@ -43,33 +44,47 @@ const PERM_ICON: Record<string, React.ReactNode> = { read: <Eye />, write: <Penc
 import { api } from "@/lib/api";
 import { list as checkedList, useResource } from "./resource";
 
-const TITLES: Record<Page, string> = { overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", insights: "Insights" };
+const TITLES: Record<Page, string> = { rotation: "Rotation", overview: "Overview", secrets: "Secrets", projects: "Projects", sharing: "Access", activity: "Audit log", audit: "Audit logs", insights: "Insights", settings: "Settings" };
 const SUBTITLES: Record<Page, string> = {
   overview: "Your workspace at a glance.",
-  secrets: "",
-  projects: "",
-  sharing: "Manage people and agents with access to this project.",
-  activity: "The latest 100 events in this project.",
-  insights: "Secret rotation for this environment and access across the project.",
+  secrets: "Manage keys and values for the selected environment.",
+  projects: "Pick a project to open its secrets.",
+  sharing: "Who can open this project.",
+  activity: "Every read and change in this project.",
+  audit: "Every read and change across the workspace, with its project.",
+  rotation: "Manage scheduled value changes for this environment.",
+  insights: "Secret health across your projects. Free on every plan.",
+  settings: "Rename this project, manage its environments, or delete it.",
+
 };
 function actionLabel(a: string) {
-  const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret" };
+  const m: Record<string, string> = { "secret.read": "Read secrets", "secret.write": "Updated secrets", "secret.delete": "Deleted a secret", "file_key.create": "Created .env encryption key", "file_key.read": "Fetched .env encryption key" };
   return m[a] || a.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
 // The dashboard pages are thin routes; Workspace lives in the layout and reads
 // the path, so switching pages keeps every loaded list instead of refetching
 // the project -> environment -> secrets waterfall from scratch.
-const PAGES: Record<string, Page> = { "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/insights": "insights" };
+const PAGES: Record<string, Page> = { "/dashboard/rotation": "rotation", "/dashboard": "overview", "/dashboard/secrets": "secrets", "/dashboard/projects": "projects", "/dashboard/sharing": "sharing", "/dashboard/activity": "activity", "/dashboard/audit": "audit", "/dashboard/insights": "insights", "/dashboard/settings": "settings" };
+// Tabs inside one project: secrets, who can open them, what changed, health,
+// and where they sync. Overview and Projects stay outside any one project.
+const PROJECT_TABS: { page: Page; path: string; label: string }[] = [
+  { page: "secrets", path: "/dashboard/secrets", label: "Secrets" },
+  { page: "rotation", path: "/dashboard/rotation", label: "Rotation" },
+  { page: "sharing", path: "/dashboard/sharing", label: "Access" },
+  { page: "activity", path: "/dashboard/activity", label: "Audit log" },
+  { page: "insights", path: "/dashboard/insights", label: "Insights" },
+  { page: "settings", path: "/dashboard/settings", label: "Settings" },
+
+];
+
 const PALETTE_PAGES: PaletteSource["pages"] = [
-  { label: "Overview", path: "/dashboard", keywords: "page home workspace projects" },
-  { label: "Secrets", path: "/dashboard/secrets", keywords: "page keys values env" },
-  { label: "Projects", path: "/dashboard/projects", keywords: "page list" },
-  { label: "Access", path: "/dashboard/sharing", keywords: "page collaborators members grants invite roles" },
-  { label: "Audit log", path: "/dashboard/activity", keywords: "page audit log events free" },
-  { label: "Insights", path: "/dashboard/insights", keywords: "page health rotation free" },
-  { label: "Agents", path: "/dashboard/agents", keywords: "mcp identities roles approvals" },
-  { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync coming soon" },
+  { label: "Overview", path: "/dashboard", keywords: "page home workspace" },
+  { label: "Projects", path: "/dashboard/projects", keywords: "page list open project" },
+  { label: "Agents", path: "/dashboard/agents?scope=workspace", keywords: "mcp identities roles approvals workspace" },
+  { label: "Audit logs", path: "/dashboard/audit", keywords: "page audit log events workspace" },
+  { label: "Settings", path: "/settings", keywords: "account security api keys appearance" },
+  { label: "Integrations", path: "/dashboard/integrations", keywords: "page workers sync vercel" },
 ];
 
 // instance is a self-hosted server with password sign-in, where only the admin creates projects
@@ -81,12 +96,15 @@ function scheduleLoad(load: () => void) {
   return () => { active = false; };
 }
 
-export default function Workspace({ myOrg, name, instance = false, admin = false, sidebar, navigation, children }: {
+export default function Workspace({ billing, myOrg, name, email, initials, instance = false, admin = false, staging = false, navigation, children }: {
   myOrg: string;
   name: string;
+  staging?: boolean;
   instance?: boolean;
+  billing?: boolean;
   admin?: boolean;
-  sidebar: React.ReactNode;
+  email: string;
+  initials: string;
   navigation: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -96,19 +114,13 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   // Pages with their own route render themselves; this component must not
   // also draw the overview under them, which is what the fallback above would
   // otherwise do for any path it does not know.
-  const ownRoute = path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
+  const ownRoute = path === "/dashboard/self-host" || path === "/dashboard/agents" || path === "/dashboard/billing" || path === "/dashboard/users" || path === "/dashboard/integrations";
   const [projects, setProjects] = useState<Project[]>([]);
-  const searchParams = useSearchParams();
-  const workspaceAudit = page === "activity" && searchParams.get("scope") === "workspace";
-  const agentPage = path === "/dashboard/agents";
-  const workspaceAgents = agentPage && (searchParams.get("scope") === "workspace" ||
-    (!searchParams.has("project") && searchParams.has("agent")));
-  const inProject = isProjectView(path) && !workspaceAudit && !workspaceAgents;
+  const params = useSearchParams();
+  const projectScopedAgents = path === "/dashboard/agents" && params.get("scope") === "project";
   const [lastProject, setProject] = useState<Project>();
-  const requestedProject = inProject ? searchParams.get("project") : null;
-  // An explicit URL takes priority, including on Back/Forward. A missing ID
-  // must never open an unrelated project's secrets or permission editor.
-  const project = requestedProject !== null ? projects.find(p => p.ID === requestedProject) : lastProject;
+  const requestedProject = params.get("project");
+  const project = requestedProject ? projects.find(p => p.ID === requestedProject) : lastProject;
   // A project has many environments — dev, prod, whatever you name them — each
   // holding its own secrets. The default is simply the first one created,
   // which is the order the API returns them in.
@@ -126,21 +138,10 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   const [error, setError] = useState("");
   const ask = useConfirmation();
   const notify = useNotify();
-  const [accessView, setAccessView] = useState<"people" | "agents">("people");
   const [query, setQuery] = useState("");
   // Overview library: finding a project by name.
   const [projectQuery, setProjectQuery] = useState("");
   const [listView, setListView] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      try { setListView(localStorage.getItem("envi.projects.view") === "list"); } catch {}
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  function chooseView(list: boolean) {
-    setListView(list);
-    try { localStorage.setItem("envi.projects.view", list ? "list" : "grid"); } catch {}
-  }
   // Secrets table: sort order, the Add secrets menu, and per-secret rotation.
   const [sort, setSort] = useState<"az" | "za">("az");
   // Secrets table renders in pages: a large environment must not mount
@@ -191,7 +192,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   const [rotationFailed, setRotationFailed] = useState<string[]>([]);
   const [rotationReload, setRotationReload] = useState(0);
   const [rotationBusy, setRotationBusy] = useState(new Set<string>());
-  const [reveal, setReveal] = useState(() => new Set<string>());
+  const [reveal, setReveal] = useState(new Set<string>());
   const [copied, setCopied] = useState("");
   const [copiedAll, setCopiedAll] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -283,7 +284,6 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     return true;
   }, []);
 
-  const [projectRefresh, requestProjectRefresh] = useState(0);
   const loadProjects = useCallback(() => {
 
     const seq = ++projectsSeqRef.current;
@@ -304,14 +304,14 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       if (seq !== projectsSeqRef.current) return;
       setProjectsError(e.message); setLoadingEnv(false); setLoadingSecrets(false);
     }).finally(() => { if (seq === projectsSeqRef.current) setLoadingProjects(false); });
-  }, []);
+  }, [setProject, setProjects]);
   useEffect(() => {
     return scheduleLoad(() => void loadProjects());
-  }, [loadProjects, projectRefresh]);
+  }, [loadProjects]);
 
   // Resolve the project's single environment, provisioning one on the fly if the
   // project has none. New envs are non-production so access is never denied.
-  const needsEnvironment = !ownRoute && (page === "secrets" || page === "insights" || page === "sharing");
+  const needsEnvironment = !ownRoute && page !== "overview" && page !== "projects" && page !== "audit";
   const loadEnv = useCallback(() => {
     if (!needsEnvironment) return Promise.resolve();
     if (!project) {
@@ -364,7 +364,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     return scheduleLoad(() => void loadEnv());
   }, [loadEnv]);
 
-  const needsSnapshot = page === "secrets" || page === "insights";
+  const needsSnapshot = page === "rotation" || page === "secrets" || page === "insights";
   const loadSecrets = useCallback(() => {
     if (!needsSnapshot) return;
     if (!env) {
@@ -406,7 +406,6 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     setSnap({ values: {}, revision: 0 });
     setLoadingSecrets(Boolean(env));
     setQuery("");
-    setAddMenu(false);
     // Drafts and copied flags are keyed by name only, so they would otherwise
     // survive into the new environment and save/copy under its name.
     setInlineKey(undefined); setDraft("");
@@ -415,16 +414,12 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     setRotations({}); setRotationFailed([]);
     setVisibleSecrets(100);
     if (projectChanged) {
-      setCollaborators([]); setCollaboratorsError(""); setLoadingCollaborators(true);
-      setEvents([]); setEventsError(""); setLoadingEvents(true);
       setLoadingEnv(Boolean(project)); setEnvs([]); setEnv(undefined); setSnap({ values: {}, revision: 0 }); setEnvError(""); setSecretsError("");
     }
   }
 
-  // Rotation schedules key off the secret *names*, not the snapshot object:
-  // editing a value must not refetch every schedule. Fetched schedules are
-  // cached per environment+key, so a snapshot change only fetches new keys
-  // (and failed keys, which never enter the cache, retry on reload).
+  // A new version can change eligibility even if the names are unchanged.
+  // Read one batch per revision and preserve any newer local policy writes.
   const rotationNamesKey = useMemo(() => Object.keys(snap.values).sort().join("\0"), [snap.values]);
   useEffect(() => {
     const seq = ++rotationsSeqRef.current;
@@ -434,18 +429,14 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     const controller = new AbortController();
     const isCurrent = () => live && seq === rotationsSeqRef.current && isCurrentContext(envId, projectId);
     const run = () => {
-      if (!envId || (page !== "secrets" && page !== "insights")) {
+      if (!envId || (page !== "rotation" && page !== "secrets" && page !== "insights")) {
         if (seq === rotationsSeqRef.current) { setLoadingRotations(false); setRotationFailed([]); setRotations({}); }
         return;
       }
       const names = rotationNamesKey ? rotationNamesKey.split("\0") : [];
-      // Cache is per environment: drop other envs' entries and keys that no
-      // longer exist so the map cannot grow across switches.
       const prefix = envId + "\0";
       const nameSet = new Set(names);
-      for (const cachedKey of rotationCacheRef.current.keys()) {
-        if (!cachedKey.startsWith(prefix) || !nameSet.has(cachedKey.slice(prefix.length))) rotationCacheRef.current.delete(cachedKey);
-      }
+      rotationCacheRef.current.clear();
       const applyFromCache = (failed: string[]) => {
         const failedNames = new Set(failed);
         const next: Record<string, Rotation> = Object.create(null);
@@ -455,8 +446,6 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
         setLoadingRotations(false);
       };
       if (!names.length) { if (isCurrent()) applyFromCache([]); return; }
-      const missing = names.filter((k) => !rotationCacheRef.current.has(prefix + k));
-      if (!missing.length) { if (isCurrent()) applyFromCache([]); return; }
       setLoadingRotations(true);
       api<(Rotation & { name: string })[]>(`/environments/${envId}/rotations`, { signal: controller.signal })
         .then((rows) => {
@@ -464,13 +453,13 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
           for (const { name, ...policy } of rows) {
             if (nameSet.has(name) && !rotationCacheRef.current.has(prefix + name)) rotationCacheRef.current.set(prefix + name, policy);
           }
-          applyFromCache(missing.filter(k => !rotationCacheRef.current.has(prefix + k)));
+          applyFromCache(names.filter(k => !rotationCacheRef.current.has(prefix + k)));
         })
-        .catch(() => { if (isCurrent()) applyFromCache(missing); });
+        .catch(() => { if (isCurrent()) applyFromCache(names); });
     };
     const raf = requestAnimationFrame(run);
     return () => { live = false; cancelAnimationFrame(raf); controller.abort(); };
-  }, [env?.ID, project?.ID, rotationNamesKey, page, rotationReload, isCurrentContext]);
+  }, [env?.ID, project?.ID, rotationNamesKey, snap.revision, page, rotationReload, isCurrentContext]);
 
   const markRotationBusy = useCallback((k: string, on: boolean) => {
     if (on) rotationBusyRef.current.add(k); else rotationBusyRef.current.delete(k);
@@ -479,7 +468,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   // Flipping the switch keeps the current interval (30 days unless set).
   // The flip is optimistic: the knob moves on the click, and a failed PUT
   // rolls the cached schedule (and the switch) back to the pre-click value.
-  const toggleRotation = useCallback(async (k: string) => {
+  const toggleRotation = useCallback(async (k: string, days?: number) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
     // Unknown is not off: while this key's schedule is loading or its fetch
@@ -490,13 +479,19 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     if (!current || rotationFailedRef.current.includes(k)) return;
     const envId = envObj.ID;
     const projectId = projectRef.current?.ID;
-    const optimistic: Rotation = { ...current, enabled: !current.enabled };
+    if (!current.enabled && !await ask({
+      title: `Enable rotation for ${k}?`,
+      description: `Envi will replace this value every ${current.interval_days} days in ${envObj.Name}. Only enable this for secrets you manage. External providers will keep the old value.`,
+      action: "Enable rotation", tone: "warning",
+    })) return;
+    if (!isCurrentContext(envId, projectId) || rotationBusyRef.current.has(k)) return;
+    const optimistic: Rotation = { ...current, enabled: days !== undefined || !current.enabled, interval_days: days ?? current.interval_days };
     rotationCacheRef.current.set(envId + "\0" + k, optimistic);
     setRotations((prev) => ({ ...prev, [k]: optimistic }));
     markRotationBusy(k, true);
     try {
       const next = await api<Rotation>(`/environments/${envId}/secrets/${encodeURIComponent(k)}/rotation`,
-        { method: "PUT", body: JSON.stringify({ enabled: !current.enabled, interval_days: current.interval_days }) });
+        { method: "PUT", body: JSON.stringify({ enabled: optimistic.enabled, interval_days: optimistic.interval_days }) });
       rotationCacheRef.current.set(envId + "\0" + k, next);
       if (!isCurrentContext(envId, projectId)) return;
       setRotations((prev) => ({ ...prev, [k]: next }));
@@ -508,7 +503,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       setRotations((prev) => ({ ...prev, [k]: current }));
       setError((e as Error).message);
     } finally { markRotationBusy(k, false); }
-  }, [isCurrentContext, markRotationBusy, notify, setError]);
+  }, [ask, isCurrentContext, markRotationBusy, notify, setError]);
   const rotateNow = useCallback(async (k: string) => {
     const envObj = envRef.current;
     if (!envObj || rotationBusyRef.current.has(k)) return;
@@ -531,20 +526,22 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   }, [ask, isCurrentContext, markRotationBusy, notify, setError]);
 
   const loadEvents = useCallback(() => {
-    if (workspaceAudit || !project) { eventsSeqRef.current++; setEvents([]); setLoadingEvents(false); return; }
-    const projectId = project.ID;
+    const url = page === "audit" ? myOrg && `/orgs/${myOrg}/audit-events?limit=100` : project && `/projects/${project.ID}/audit-events`;
+    if (!url) { eventsSeqRef.current++; setEvents([]); setLoadingEvents(false); return; }
     const seq = ++eventsSeqRef.current;
-    const isCurrent = () => seq === eventsSeqRef.current && isCurrentContext(undefined, projectId);
+    const isCurrent = () => seq === eventsSeqRef.current;
     setLoadingEvents(true);
-    api<Event[]>(`/projects/${projectId}/audit-events`).then((x) => {
+    api<Event[]>(url).then((x) => {
         if (!isCurrent()) return;
-        setEventsError(""); setEvents(checkedList(x).slice(0, 100));
+        const list = checkedList(x).slice(0, 100);
+        // Label project events so another project's never show under this one.
+        setEventsError(""); setEvents(page === "audit" || !project ? list : list.map((e) => ({ ...e, project_id: project.ID, project_name: project.Name })));
       })
       .catch((e) => { if (!isCurrent()) return; setEventsError(e.message); })
       .finally(() => { if (isCurrent()) setLoadingEvents(false); });
-  }, [project, isCurrentContext, workspaceAudit]);
+  }, [myOrg, page, project]);
   useEffect(() => {
-    if (page !== "activity" && page !== "insights") return;
+    if (page !== "activity" && page !== "audit" && page !== "insights") return;
     return scheduleLoad(() => loadEvents());
   }, [page, loadEvents]);
 
@@ -595,7 +592,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
 
   // Project and environment resolve as a waterfall, so anything downstream of
   // them is still loading while either is in flight.
-  const contextLoading = loadingProjects || (needsEnvironment && loadingEnv);
+  const contextLoading = loadingProjects || loadingEnv;
   const overview = page === "overview" && !ownRoute;
   const getAudit = useCallback(async () => {
     const org = myOrg || (await api<{OrganizationID:string}>("/me")).OrganizationID;
@@ -607,17 +604,17 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     if (!Number.isSafeInteger(summary?.secrets) || summary.secrets < 0) throw new Error("Secret count unavailable.");
     return summary.secrets;
   }, []);
-  const audit = useResource(overview || workspaceAudit ? getAudit : null);
+  const audit = useResource(overview ? getAudit : null);
   const count = useResource(overview && !projectsError ? getCount : null);
 
-  const eventsPending = (contextLoading || loadingEvents) && !events.length;
+  const projectEvents = project ? events.filter((x) => x.project_id === project.ID) : [];
+  const eventsPending = loadingEvents && !projectEvents.length;
 
   async function deleteEnvironment(e: Env) {
     await api(`/environments/${e.ID}`, { method: "DELETE" });
     setDeletingEnv(undefined);
     notify(`Deleted environment ${e.Name}.`);
     // Fall back to the default (first created) environment.
-    if (project) window.history.replaceState(null, "", projectHref(path, project.ID));
     setEnv(undefined);
     await loadEnv();
   }
@@ -627,6 +624,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     setDeleting(undefined);
     notify(`Deleted ${p.Name}.`);
     await loadProjects();
+    if (page === "settings") router.push("/dashboard/projects");
   }
 
   async function revokeCollaborator(c: Collaborator) {
@@ -652,7 +650,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     if (page !== "secrets" || modal || paletteOpen || deleting || deletingEnv) return;
     const focusFilter = (event: KeyboardEvent) => {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select,dialog,[role=dialog]"))) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest("input,textarea,select,[role=dialog]"))) return;
       if (!filterInput.current) return;
       event.preventDefault();
       filterInput.current.select();
@@ -664,7 +662,6 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     const found = filterKeys(snap.values, query);
     return [...found].sort((a, b) => (sort === "az" ? a.localeCompare(b) : b.localeCompare(a)));
   }, [snap.values, query, sort]);
-  const showingAll = keys.length > 0 && keys.every(key => reveal.has(key));
   const visibleKeys = useMemo(() => keys.slice(0, visibleSecrets), [keys, visibleSecrets]);
   const secretCount = useMemo(() => Object.keys(snap.values).length, [snap.values]);
   const rotationFailedSet = useMemo(() => new Set(rotationFailed), [rotationFailed]);
@@ -673,20 +670,20 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   useEffect(() => {
     if (!project) return;
     try { localStorage.setItem("envi.project", project.ID); } catch { /* Storage disabled */ }
-    if (lastProject !== project) return scheduleLoad(() => setProject(project));
-  }, [project, lastProject]);
+  }, [project]);
   useEffect(() => {
-    if (!inProject || !project || requestedProject !== null) return;
-    const url = new URL(location.href);
-    url.searchParams.set("project", project.ID);
-    window.history.replaceState(null, "", url);
-  }, [inProject, project, requestedProject]);
+    if (!project || project === lastProject) return;
+    const frame = requestAnimationFrame(() => setProject(project));
+    return () => cancelAnimationFrame(frame);
+  }, [project, lastProject]);
   function onProjectChange(id: string) {
     const next = projects.find(p => p.ID === id);
     if (!next || id === project?.ID) return;
-    window.history.pushState(null, "", projectHref(path, id));
+    const query = new URLSearchParams({ project: id });
+    if (projectScopedAgents) query.set("scope", "project");
+    window.history.pushState(null, "", path + "?" + query);
     setProject(next);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo(0, 0);
   }
   const onEnvChange = useCallback((id:string)=>{
     if (!project) return;
@@ -701,19 +698,19 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     if (!q) return projects;
     return projects.filter((p) => p.Name.toLowerCase().includes(q) || (p.Description ?? "").toLowerCase().includes(q));
   }, [projects, projectQuery]);
-
+  const inProject = page !== "overview" && page !== "projects" && page !== "audit";
 
   async function submit(type: string, data: Record<string, string>, minutes?: number | null) {
     if (type === "project") {
       // The org id /me already supplied at load is reused; only a create
       // that races the first load still needs the extra round trip.
       const orgId = myOrg ?? (await api<{ OrganizationID: string }>("/me")).OrganizationID;
-      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: orgId, name: data.name, description: data.description ?? "", kind: data.kind ?? "cloud" }) });
+      const created = await api<Project>("/projects", { method: "POST", body: JSON.stringify({ org_id: orgId, name: data.name, description: data.description ?? "" }) });
       await loadProjects();
       setProjectQuery("");
       if (created?.ID) {
         setProject(created);
-        router.push(projectHref("/dashboard/secrets", created.ID));
+        router.push("/dashboard/secrets");
       }
       notify(`Created project ${data.name}.`);
     }
@@ -732,7 +729,6 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       const created = await api<Env>(`/projects/${pid}/environments`, { method: "POST", body: JSON.stringify({ name: data.name, is_production: data.is_production === "on" }) });
       await loadEnv();
       if (!isCurrentContext(undefined, pid)) return;
-      window.history.replaceState(null, "", projectHref(path, pid, created.ID));
       setEnv(created);
       notify(`Created environment ${created.Name}.`);
     }
@@ -780,7 +776,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   // saveToEnvs writes the same secrets to every selected environment, one
   // snapshot at a time. It names where it stopped when one fails halfway, so
   // a partial save never reads as a full one.
-  async function saveToEnvs(incoming: Record<string, string>, envIds: string[]) {
+  async function saveToEnvs(incoming: Record<string, string>, envIds: string[], rotateKeys: string[]) {
     const startEnvId = env?.ID;
     const startProjectId = projectRef.current?.ID;
     const count = Object.keys(incoming).length;
@@ -789,7 +785,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     for (const id of envIds) {
       const name = envs.find((e) => e.ID === id)?.Name ?? "an environment";
       try {
-        await putSecrets(api, id, incoming);
+        await putSecrets(api, id, incoming, rotateKeys);
         saved.push(name);
       } catch (e) {
         const done = saved.length ? `Saved to ${saved.join(", ")}; ` : "";
@@ -807,11 +803,9 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     try { await importValues(parseDotenv(await file.text())); } catch (x) { setError((x as Error).message); }
   }
 
-  const toggleReveal = useCallback((k: string) => { setReveal((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; }); }, [setReveal]);
+  const toggleReveal = useCallback((k: string) => { setReveal((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; }); }, []);
   // Bulk reveal is a one-shot setter, not a mode: afterwards every row still toggles on its own.
-  function toggleAll() {
-    setReveal(prev => keys.every(key => prev.has(key)) ? new Set() : new Set(keys));
-  }
+  function toggleAll() { setReveal((prev) => (prev.size === keys.length && keys.length > 0 ? new Set() : new Set(keys))); }
 
   const startInline = useCallback((k: string) => { setInlineKey(k); setDraft(snapRef.current.values[k] ?? ""); }, []);
   const cancelInline = useCallback(() => { setInlineKey(undefined); }, []);
@@ -977,16 +971,14 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
   }, [ask, isCurrentContext, loadSecrets, notify, setError]);
 
   const closePalette = useCallback(() => setPaletteOpen(false), [setPaletteOpen]);
-  const onPaletteGo = useCallback((to: string) => {
-    router.push(isProjectView(to) && project ? projectHref(to, project.ID, env?.ID) : to);
-  }, [router, project, env]);
-  const onPaletteProject = useCallback((id: string) => {
-    if (projects.some(p => p.ID === id)) router.push(projectHref("/dashboard/secrets", id));
-  }, [projects, router]);
+  const onPaletteGo = useCallback((path: string) => router.push(path), [router]);
+  const onPaletteProject = useCallback((id: string) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }, [projects, router, setProject]);
   const onPaletteEnv = useCallback((id: string) => onEnvChange(id), [onEnvChange]);
-  const onPaletteCreateSecret = useCallback(() => { if (env) setModal("secret"); else setError("Select a project and environment first."); }, [env, setModal, setError]);
-  const onPaletteImport = useCallback(() => { if (env) setModal("import"); else setError("Select a project and environment first."); }, [env, setModal, setError]);
-  const paletteSource: PaletteSource = {
+  const onPaletteCreateSecret = useCallback(() => { if (envRef.current) setModal("secret"); else setError("Select a project and environment first."); }, [setModal, setError]);
+  const onPaletteImport = useCallback(() => { if (envRef.current) setModal("import"); else setError("Select a project and environment first."); }, [setModal, setError]);
+  // Memoized so rebuilds only happen when the source data moves; the palette
+  // itself is only mounted while open (see its render below).
+  const paletteSource = useMemo<PaletteSource>(() => ({
     pages: PALETTE_PAGES,
     projects: projects.map((p) => ({ id: p.ID, name: p.Name })),
     envs: ownRoute ? [] : envs.map((e) => ({ id: e.ID, name: e.Name })),
@@ -999,31 +991,15 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     onCreateSecret: onPaletteCreateSecret,
     onImport: onPaletteImport,
     onCopyKey: copyKey,
-  };
+  }), [needsSnapshot, ownRoute, projects, envs, project?.ID, env?.ID, snap.values, onPaletteGo, onPaletteProject, onPaletteEnv, onPaletteCreateSecret, onPaletteImport, copyKey]);
 
   // Overview and Projects share one library. Other workspace pages use the selected project.
-  const showContext = page === "secrets" || page === "insights";
-  const titleAction = page === "secrets" && env && project && project.Kind !== "local" && !contextLoading && !envError
-    ? <div className="secret-actions">
-        <SecretTools key={env.ID} project={project.ID} scope={project.Name + " / " + env.Name + (env.Production ? " (production)" : "")}
-        env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />
-          <div className="add-menu" ref={addMenuRef}>
-            <button className="button accent" disabled={!project || !env} ref={addMenuTriggerRef}
-              onClick={() => (addMenu ? setAddMenu(false) : setAddMenu(true))}
-              aria-expanded={addMenu} aria-haspopup="menu"><Plus />Add secrets<ChevronDown /></button>
-            {addMenu && <div className="add-menu-list" role="menu">
-              <button role="menuitem" onClick={() => { closeAddMenu(true); setModal("secret"); }}><KeyRound />New secret</button>
-              <button role="menuitem" onClick={() => { closeAddMenu(true); setModal("import"); }}><Upload />Upload .env file</button>
-              <button role="menuitem" onClick={() => { closeAddMenu(true); setImportPrefill(""); setModal("import"); }}><ClipboardList />Paste secrets</button>
-            </div>}
-          </div>
-      </div>
-    : page === "projects" ? (canCreate && projects.length > 0 ? <button className="button accent" onClick={() => setModal("project")}><Plus />New project</button> : null)
-    : page === "sharing" && accessView === "agents" && project ? <Link href={projectHref("/dashboard/agents",project.ID)} className="button secondary">Manage agents<ArrowRight /></Link>
+  const showContext = needsSnapshot;
+  const titleAction = page === "projects" ? (canCreate && projects.length > 0 ? <button className="button accent" onClick={() => setModal("project")}><Plus />New project</button> : null)
     : page === "sharing" ? (instance
       ? (admin ? <Link className="button primary" href="/dashboard/users"><UserPlus />Give access</Link> : null)
       : <button className="button primary" onClick={() => setModal("share")} disabled={!project || !env}><UserPlus />Invite</button>)
-    : page === "activity" ? <RefreshButton onClick={loadEvents} busy={loadingEvents} />
+    : page === "activity" || page === "audit" ? <RefreshButton onClick={loadEvents} busy={loadingEvents} />
     : null;
 
   const [shortcut, setShortcut] = useState("Ctrl K");
@@ -1031,101 +1007,133 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     const frame = requestAnimationFrame(() => setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"));
     return () => cancelAnimationFrame(frame);
   }, []);
+  // The expandable rail is the only sidebar (creative-director direction):
+  // workspace areas only. Project sections live inside the project.
+  const [railOpen, setRailOpen] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => { try { setRailOpen(localStorage.getItem("envi.rail") === "open"); } catch { /* storage disabled */ } });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const toggleRail = () => setRailOpen((open) => {
+    try { localStorage.setItem("envi.rail", open ? "closed" : "open"); } catch { /* storage disabled */ }
+    return !open;
+  });
+  const railItems = [
+    { href: "/dashboard", label: "Overview", icon: Home, active: path === "/dashboard" },
+    { href: "/dashboard/projects", label: "Projects", icon: Folder, active: projectScopedAgents || path.startsWith("/dashboard/projects") || (inProject && !ownRoute) },
+    { href: "/dashboard/agents?scope=workspace", label: "Agents", icon: Bot, active: path === "/dashboard/agents" && !projectScopedAgents },
+    { href: "/dashboard/audit", label: "Audit logs", icon: ScrollText, active: path === "/dashboard/audit" },
+    { href: "/dashboard/integrations", label: "Integrations", icon: Layers, active: path === "/dashboard/integrations" },
+    ...(admin ? [{ href: "/dashboard/users", label: "Users", icon: Users, active: path === "/dashboard/users" }] : []),
+    ...(!instance ? [{ href: "/dashboard/self-host", label: "Self-host", icon: Server, active: path === "/dashboard/self-host" }] : []),
+    ...(billing ? [{ href: "/dashboard/billing", label: "Billing", icon: CreditCard, active: path === "/dashboard/billing" }] : []),
+    { href: "/settings", label: "Settings", icon: Settings, active: false },
+  ];
   const header = <header className="product-topbar">
     {navigation}
-    {inProject ? <div className="project-location">
-      <Link href="/dashboard/projects" aria-label="Back to projects"><ArrowLeft aria-hidden="true" /><span>Projects</span></Link>
+    <Link className="top-logo" href="/dashboard" aria-label="Envi dashboard"><Image unoptimized src="/envi-icon.png" alt="" width={24} height={24} /></Link>
+    <span className="top-sep" aria-hidden="true">/</span>
+    {inProject || projectScopedAgents ? <div className="project-location">
+      <Link href="/dashboard/projects" aria-label="Back to projects"><Folder size={16}/><span>Projects</span></Link>
       <span aria-hidden="true">/</span><ProjectSwitcher />
     </div> : <>
-      <Breadcrumb name={name} path={path} title={workspaceAudit ? "Workspace audit log" : ownRoute ? path.slice(11) : TITLES[page]} />
-      <Brand />
+      <span className="org-avatar" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+      <Breadcrumb name={name} path={path} title={path === "/dashboard/self-host" ? "Self-host" : ownRoute ? path.slice(11) : TITLES[page]}/>
     </>}
-    <button type="button" className="button secondary command-trigger" aria-label="Open command palette"
-      aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
-      <Search /><span>Quick search</span><kbd aria-hidden="true">{shortcut}</kbd>
-    </button>
-
+    {staging && <span className="staging-pill">Staging</span>}
+    <div className="top-actions">
+      <Link className="top-link" href="/support">Support</Link>
+      <button type="button" className="top-search command-trigger" aria-label="Open command palette"
+        aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" onClick={() => setPaletteOpen(true)}>
+        <Search /><span>Search…</span><kbd aria-hidden="true">{shortcut}</kbd>
+      </button>
+      <a className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></a>
+      <ProfileMenu variant="topbar" name={name} email={email} initials={initials} />
+    </div>
   </header>;
+  const rail = <nav className={"product-rail" + (railOpen ? " open" : "")} aria-label="Primary">
+    <div className="rail-items">
+      {railItems.map((item) => {
+        const Icon = item.icon;
+        return <Link key={item.href} href={item.href} className="rail-item" aria-current={item.active ? "page" : undefined} aria-label={item.label} title={railOpen ? undefined : item.label}>
+          <Icon aria-hidden="true" /><span className="rail-label">{item.label}</span>
+        </Link>;
+      })}
+    </div>
+    <div className="rail-foot">
+      <button type="button" className="rail-item rail-toggle" aria-expanded={railOpen} aria-label={railOpen ? "Collapse sidebar" : "Expand sidebar"} title={railOpen ? undefined : "Expand"} onClick={toggleRail}>
+        {railOpen ? <ChevronsLeft aria-hidden="true" /> : <ChevronsRight aria-hidden="true" />}
+        <span className="rail-label">Collapse</span>
+      </button>
+      <ProfileMenu variant="rail" expanded={railOpen} name={name} email={email} initials={initials} />
+    </div>
+  </nav>;
 
   const shell = (content?: React.ReactNode) => <ProjectNavigation.Provider value={{
-    id:inProject ? project?.ID : undefined, orgId:inProject ? project?.OrgID : undefined, local:inProject && project?.Kind === "local", options:projectOptions, select:onProjectChange, loading:loadingProjects, error:projectsError,
-    create:canCreate ? () => setModal("project") : undefined, refresh:() => requestProjectRefresh(n => n + 1)
+    id:project?.ID, options:projectOptions, select:onProjectChange, loading:loadingProjects, error:projectsError,
+    create:canCreate ? () => setModal("project") : undefined, refresh:loadProjects
   }}>
-    <div className="product-shell">
+    <div className={"product-shell" + (railOpen ? " rail-open" : "")}>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      {sidebar}
+      {header}
+      {rail}
       <div className="product-main">
-        {header}
-        {inProject && project && <div className="project-sections">
-          <SectionNavigation label="Project sections" items={projectViews.map(({ label, path: to }, index) => {
-            const Icon = [KeyRound, Users, ScrollText, Activity, UserCog][index];
-            return { href: projectHref(to,project.ID,env?.ID), label, active: path === to, icon: <Icon aria-hidden="true" /> };
-          })} />
-        </div>}
-        {agentPage && inProject && !project ? (
-          <main className="product-page" id="main-content">
-            {loadingProjects ? <Skeleton rows={4} /> : projectsError
-              ? <StaleError title="Couldn’t load projects" message={projectsError} stale={false} onRetry={loadProjects} />
-              : <Empty icon={<Folder />} title="Select a project" text="Choose a project to manage its agents." action={<Link className="button accent" href="/dashboard/projects">Projects</Link>} />}
-          </main>
-        ) : agentPage ? <Fragment key={inProject ? project?.ID : "workspace"}>{children}</Fragment> : children}
-        {content}
+        {projectScopedAgents && !project ? <main className="product-page" id="main-content">
+          {loadingProjects ? <Skeleton rows={4}/> : <Empty icon={<Folder />} title="Select a project" text={projectsError || "Choose a project to see its agents."} action={<Link className="button secondary" href="/dashboard/projects">Projects</Link>}/>}
+        </main> : <Fragment key={projectScopedAgents ? project?.ID : path}>{children}</Fragment>}{content}
         {paletteOpen && <Palette open={paletteOpen} onClose={closePalette} source={paletteSource} />}
         {ownRoute && modal === "project" && <Dialog type="project" close={leave(() => setModal(undefined))} submit={d => submit("project", d)}/>}
       </div>
     </div>
   </ProjectNavigation.Provider>;
   if (ownRoute) return shell();
-  if (workspaceAudit) return shell(<main className="product-page" id="main-content">
-    <div className="page-title">
-      <div><h1>Workspace audit log</h1><p>Recent events across your workspace.</p></div>
-      <RefreshButton onClick={audit.retry} busy={!audit.data && !audit.error} />
-    </div>
-    <section className="panel">
-      {audit.error ? <StaleError title="Couldn’t load activity" message={audit.error} stale={false} onRetry={audit.retry} />
-        : !audit.data ? <Skeleton rows={4}/> : audit.data.length ? <AuditFeed events={audit.data}/>
-        : <Empty icon={<Activity/>} title="No activity yet" text="Workspace events will appear here." />}
-    </section>
-  </main>);
-  return shell(<main className="product-page" data-view={page} id="main-content" tabIndex={-1}>
+  return shell(<main className="product-page" id="main-content" tabIndex={-1}>
+    {inProject && project && <nav className="project-tabs" aria-label="Project sections">
+      <NavIndicator />
+      {PROJECT_TABS.map((t) => <Link key={t.path} href={t.path + "?project=" + project.ID} onNavigate={event => navigateWorkspace(t.path + "?project=" + project.ID, event)} className={page === t.page ? "active" : undefined} aria-current={page === t.page ? "page" : undefined}>{t.label}</Link>)}
+      <Link href={"/dashboard/agents?scope=project&project=" + project.ID} className={undefined}>Agents</Link>
+    </nav>}
+
     {page === "overview" ? null : <div className="page-title">
-      <div><h1>{TITLES[page]}</h1>{SUBTITLES[page] && <p>{SUBTITLES[page]}</p>}</div>
+      <div><h1>{TITLES[page]}</h1><p>{SUBTITLES[page]}</p></div>
       {titleAction}
     </div>}
 
-    {showContext && project && project.Kind!=="local" && <ScopeStrip envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")} remove={item=>setDeletingEnv(item)}/>}
+    {showContext && project && <><ScopeStrip envs={envs} env={env} contextLoading={contextLoading} envError={envError} onEnvChange={onEnvChange} create={()=>setModal("environment")}/>
+    </>}
     {needsEnvironment && envError && <StaleError title="Couldn't load environments" message={envError} stale={false} onRetry={() => void loadEnv()} />}
 
     {error && <Toast key={"e" + error} kind="error" message={error} onClose={() => setError("")} />}
 
-    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={count.data ?? null} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} countError={count.error} retryCount={count.retry} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={onPaletteProject} />}
+    {page === "overview" && <Overview name={name} canCreate={canCreate} loading={loadingProjects} projects={projects} secretCount={count.data ?? null} events={audit.data ?? null} projectError={projectsError} retryProjects={loadProjects} countError={count.error} retryCount={count.retry} auditError={audit.error} retryAudit={audit.retry} onNewProject={() => setModal("project")} onOpenProject={(id) => { const p = projects.find((x) => x.ID === id); if (p) { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); } }} />}
     {!inProject && page === "projects" && <>
       <div className="library-bar">
         <div className="library-heading">
-          <h2 className="sr-only">Project library</h2>
+          <h2>Project library</h2>
           {!loadingProjects && !projectsError && <span className="library-count" role="status">
             {visibleProjects.length}<span> project{visibleProjects.length === 1 ? "" : "s"}</span>
           </span>}
         </div>
         <div className="panel-search library-search"><Search /><input type="search" placeholder="Search projects" value={projectQuery} onChange={(e) => setProjectQuery(e.target.value)} aria-label="Search projects" /></div>
         <div role="group" aria-label="Project view" className="view-switch">
-          <button className="icon-button" aria-label="Grid view" title="Grid view" aria-pressed={!listView} onClick={() => chooseView(false)}><LayoutGrid /></button>
-          <button className="icon-button" aria-label="List view" title="List view" aria-pressed={listView} onClick={() => chooseView(true)}><List /></button>
+          <button className="icon-button" aria-label="Grid view" title="Grid view" aria-pressed={!listView} onClick={() => setListView(false)}><LayoutGrid /></button>
+          <button className="icon-button" aria-label="List view" title="List view" aria-pressed={listView} onClick={() => setListView(true)}><List /></button>
         </div>
       </div>
       {loadingProjects ? <Skeleton rows={4}/>
         : visibleProjects.length ? <>{projectsError && <StaleError title="Couldn't load projects" message={projectsError} onRetry={() => void loadProjects()} />}<div className={listView ? "project-grid project-list" : "project-grid"}>
           {visibleProjects.map((p) => {
             const deletable = p.OrgID === myOrg;
-            return <div key={p.ID} className={"project-card item" + (deletable ? " deletable" : "")}>
+            return <div key={p.ID} className={"project-card item" + (p.ID === project?.ID ? " active" : "") + (deletable ? " deletable" : "")}>
               {/* Siblings, not nested: a button inside a button is invalid, and
                   it folds the delete label into the card's accessible name. */}
-              <button type="button" className="project-select" onClick={() => onPaletteProject(p.ID)}>
+              <button type="button" className="project-select" aria-pressed={p.ID === project?.ID} onClick={() => { setProject(p); router.push("/dashboard/secrets?project=" + p.ID); }}>
                 <span className="proj-top">
                   <span className="proj-icon"><Folder aria-hidden="true" /></span>
+                  {p.ID === project?.ID && <span className="badge selected">Selected</span>}
                 </span>
                 <strong>{p.Name}</strong>
-                <span className="proj-desc">{p.Description || (p.Kind==="local" ? "Local .env" : "Cloud project")}</span>
+                {(p.Description || p.HasFileKey) && <span className="proj-desc">{[p.Description, p.HasFileKey && "Encrypted .env key"].filter(Boolean).join(" · ")}</span>}
                 <span className="proj-meta"><Layers aria-hidden="true" />{p.Environments} environment{p.Environments === 1 ? "" : "s"}<ArrowRight aria-hidden="true" /></span>
               </button>
               {deletable && <button type="button" className="icon-btn danger proj-delete" title={`Delete ${p.Name}`} aria-label={`Delete ${p.Name}`} onClick={() => setDeleting(p)}><Trash2 /></button>}
@@ -1139,17 +1147,25 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
 
     {inProject && !loadingProjects && projectsError ? <StaleError title="Couldn’t load projects" message={projectsError} stale={false} onRetry={loadProjects} />
       : inProject && !loadingProjects && !project ? <Empty icon={<Folder/>} title="Select a project" text="Choose or create a project to continue." action={<Link className="button primary" href="/dashboard/projects">Projects</Link>}/>
-      : needsEnvironment && envError ? null : <>
-    {page === "secrets" && project?.Kind === "local" && <LocalProjectPanel projectName={project.Name} />}
-    {page === "secrets" && project?.Kind !== "local" && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
+      : inProject && envError ? null : <>
+    {page === "rotation" && project && (secretsError ? <StaleError title="Couldn’t load secrets" message={secretsError} stale={false} onRetry={() => void loadSecrets()} />
+      : contextLoading || loadingSecrets || loadingRotations ? <Skeleton rows={4}/>
+      : !env ? <Empty icon={<Folder/>} title="No environment" text="Create an environment to set up rotation."/>
+      : rotationFailed.length ? <StaleError title="Schedules unavailable" message="Refresh to check your rotation settings." stale={false} onRetry={() => setRotationReload(n => n+1)} />
+      : <RotationList key={env.ID} values={snap.values} policies={rotations} busy={rotationBusy} change={toggleRotation} rotate={rotateNow} href={"/dashboard/secrets?project="+project.ID} />)}
+    {page === "secrets" && env && project && !contextLoading && <div className="agent-tools" key={env.ID}>
+      <SecretTools project={project.ID} scope={project.Name + " / " + env.Name + (env.Production ? " (production)" : "")}
+        env={env.ID} revision={snap.revision} api={api} reload={loadSecrets} />
+    </div>}
+    {page === "secrets" && project && <section className={"panel drop-target" + (dragging ? " dragging" : "")}
       onDragOver={(e) => { if (project) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="panel-head">
-        <div className="panel-search"><Search /><input ref={filterInput} aria-keyshortcuts="/" type="search" placeholder="Filter keys" value={query} onChange={(e) => { setQuery(e.target.value); setReveal(new Set()); }} aria-label="Filter keys" onKeyDown={e => { if (e.key === "Escape") { setQuery(""); setReveal(new Set()); } }} />{!query && <kbd aria-hidden="true">/</kbd>}</div>
+        <div className="panel-search"><Search /><input ref={filterInput} aria-keyshortcuts="/" placeholder="Filter keys   /" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter keys" type="search" onKeyDown={e => { if (e.key === "Escape") setQuery(""); }} /></div>
         <div className="panel-tools">
-          {!loadingSecrets && !contextLoading && !secretsError && env && <span className="secret-total" title={"Revision " + snap.revision}>{query ? keys.length + " of " : ""}{secretCount} {secretCount === 1 ? "key" : "keys"}</span>}
-          <button className="button ghost" aria-label={sort === "az" ? "Sort keys Z to A" : "Sort keys A to Z"} title={sort === "az" ? "Sorted A to Z" : "Sorted Z to A"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}><ArrowUpDown />{sort === "az" ? "A–Z" : "Z–A"}</button>
-          {keys.length > 0 && <button className="button ghost" onClick={toggleAll} aria-pressed={showingAll} title={query ? "Toggle matching values" : "Toggle all values"}>{showingAll ? <EyeOff /> : <Eye />}{showingAll ? "Hide" : "Show"} {query ? "matches" : "all"}</button>}
+          {!loadingSecrets && !contextLoading && !secretsError && env && <span className="badge">Rev {snap.revision}</span>}
+          <button className="button ghost" title={sort === "az" ? "Sorted A to Z" : "Sorted Z to A"} onClick={() => setSort((s) => (s === "az" ? "za" : "az"))}><ArrowUpDown />{sort === "az" ? "A–Z" : "Z–A"}</button>
+          {keys.length > 0 && <button className="button ghost" onClick={toggleAll}>{reveal.size === keys.length ? <EyeOff /> : <Eye />}{reveal.size === keys.length ? "Hide all" : "Show all"}</button>}
           <RefreshButton onClick={() => loadSecrets()} busy={loadingSecrets} />
           {/* Disabled while loading as well as when empty: `snap` still holds
               the environment you just switched away from until the new one
@@ -1159,25 +1175,28 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
             disabled={contextLoading || loadingSecrets || !!secretsError || !secretCount}>
             {copiedAll ? <><Check />Copied</> : <><ClipboardList />Copy all</>}
           </button>
-
+          <div className="add-menu" ref={addMenuRef}>
+            <button className="button accent" disabled={!project || !env} ref={addMenuTriggerRef}
+              onClick={() => (addMenu ? setAddMenu(false) : setAddMenu(true))}
+              aria-expanded={addMenu} aria-haspopup="menu"><Plus />Add secrets<ChevronDown /></button>
+            {addMenu && <div className="add-menu-list" role="menu">
+              <button role="menuitem" onClick={() => { closeAddMenu(true); setModal("secret"); }}><KeyRound />New secret</button>
+              <button role="menuitem" onClick={() => { closeAddMenu(true); setModal("import"); }}><Upload />Upload .env file</button>
+              <button role="menuitem" onClick={() => { closeAddMenu(true); setImportPrefill(""); setModal("import"); }}><ClipboardList />Paste secrets</button>
+            </div>}
+          </div>
         </div>
       </div>
-      {!loadingSecrets && !loadingRotations && rotationFailed.length > 0 && (
-        <div className="rotation-warning" role="status">
-          <span>Rotation status unavailable for {rotationFailed.length} {rotationFailed.length === 1 ? "key" : "keys"}.</span>
-          <button type="button" className="button ghost" onClick={() => setRotationReload(n => n + 1)}>Retry</button>
-        </div>
-      )}
       {dragging && <div className="drop-hint"><UploadCloud />Drop a .env file to import its keys</div>}
       {contextLoading || loadingSecrets ? <Skeleton rows={4}/> : keys.length ? <div className="data-table secrets-table">
         <div className="thead"><span>Key</span><span>Value</span><span>Rotation</span><span /></div>
-        {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onRotate={rotateNow} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
+        {visibleKeys.map((k) => <SecretRow key={k} k={k} value={snap.values[k] ?? ""} revealed={reveal.has(k)} editing={inlineKey === k} draft={inlineKey === k ? draft : ""} rotation={rotations[k]} rotationKnown={k in rotations} rotationFailed={rotationFailedSet.has(k)} rotationBusy={rotationBusy.has(k)} copied={copied === k} onToggleReveal={toggleReveal} onCopy={copy} onStartInline={startInline} onRemove={removeKey} onToggleRotation={toggleRotation} onSaveInline={saveInline} onCancelInline={cancelInline} onDraftChange={onDraftChange} />)}
         {keys.length > visibleSecrets && <div className="trow show-more-row"><span>{keys.length - visibleSecrets} more key{keys.length - visibleSecrets === 1 ? "" : "s"}</span><span><button className="button secondary" onClick={() => setVisibleSecrets((n) => n + 100)}>Show more</button></span><span /><span /></div>}
         {project && env && <div className="trow quick-add">
           <input value={quickKey} onChange={(e) => { setQuickKey(e.target.value); setQuickError(""); }} onPaste={quickPaste}
             placeholder="New key, or paste .env lines" spellCheck={false} autoComplete="off" aria-label="New secret key" />
           <input value={quickValue} onChange={(e) => setQuickValue(e.target.value)}
-            placeholder="Value" spellCheck={false} autoComplete="off" aria-label="New secret value" type="password"
+            placeholder="Value" spellCheck={false} autoComplete="off" aria-label="New secret value"
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void quickAdd(); } }} />
           <span />
           <div className="cell-actions">
@@ -1191,13 +1210,13 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
           text={envError ? `${envError} Load an environment to view its secrets.` : project ? "Add a secret, or drag a .env file anywhere on this panel to import it." : "Choose a project above to view its secrets."}
           action={envError ? <button className="button secondary" onClick={() => void loadEnv()}><RefreshCw />Retry</button> : project ? <button className="button primary" disabled={!env} onClick={() => setModal("secret")}><Plus />Add secret</button> : undefined} />}
     </section>}
+    {page === "secrets" && project && <details className="file-key-panel" key={project.ID}>
+      <summary>Encrypted .env files</summary>
+      <LocalProjectPanel projectId={project.ID} projectName={project.Name} hasFileKey={!!project.HasFileKey} refresh={loadProjects} />
+    </details>}
 
-    {page === "sharing" && <div className="section-choice" role="group" aria-label="Access type">
-      <button type="button" aria-pressed={accessView === "people"} onClick={() => setAccessView("people")}>People</button>
-      <button type="button" aria-pressed={accessView === "agents"} onClick={() => setAccessView("agents")}>Agents</button>
-    </div>}
-    {page === "sharing" && accessView === "agents" && project && <AccessMatrix project={project.ID}/>}
-    {page === "sharing" && accessView === "people" && (requestsError || requests.length > 0) && <section className="plain-section">
+    {page === "sharing" && project && <AccessMatrix project={project.ID}/>}
+    {page === "sharing" && (requestsError || requests.length > 0) && <section className="plain-section">
       <div className="panel-head"><h2>Access requests</h2></div>
       {requestsError && <StaleError title="Couldn't load access requests" message={requestsError} stale={requests.length > 0} onRetry={() => void loadRequests()} />}
       {requests.length > 0 && <div className="data-table">
@@ -1206,10 +1225,9 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
       </div>}
     </section>}
 
-    {page === "sharing" && accessView === "people" && <section className="panel people-panel">
-      {contextLoading || loadingCollaborators ? <Skeleton rows={4}/> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ?
-        <PeopleSearch key={project?.ID} rows={collaborators} fields={c => [c.email, c.permission, c.status, c.status === "pending" ? "invited" : ""]}>
-        {rows => <div className="data-table access-table">
+    {page === "sharing" && <section className="plain-section">
+      {contextLoading || loadingCollaborators ? <Skeleton rows={4}/> : <>{collaboratorsError && <StaleError title="Couldn't load collaborators" message={collaboratorsError} stale={collaborators.length > 0} onRetry={() => loadCollaborators()} />}{collaborators.length ? <PeopleSearch key={project?.ID} rows={collaborators} fields={(c) => [c.email, c.permission, c.status, c.status === "pending" ? "invited" : ""]}>
+        {(rows) => <div className="data-table access-table">
         <div className="thead"><span>Collaborator</span><span>Role</span><span>Project access</span><span /></div>
         {rows.map((c) => <div className="trow" key={c.id}>
           <span>{c.email}</span>
@@ -1238,24 +1256,40 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     </section>}
 
     {page === "activity" && <section className="panel">
-      {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <AuditFeed key={project?.ID} events={events} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+      {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={projectEvents.length > 0} onRetry={() => loadEvents()} />}{projectEvents.length ? <Timeline events={projectEvents} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes in this project will show up here." />}</>}
+    </section>}
+    {page === "audit" && <section className="panel">
+      {loadingEvents && !events.length ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load audit logs" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <div className="data-table audit-table">
+        <div className="thead"><span>Event</span><span>Project</span><span>Actor</span><span>Target</span><span>When</span></div>
+        {events.map((x, i) => <div className="trow" key={i}>
+          <strong>{actionLabel(x.action)}</strong>
+          <span>{x.project_name || "Workspace"}{x.environment_name ? <small> / {x.environment_name}</small> : null}</span>
+          <span>{x.actor || "Service token"}</span>
+          <span>{x.target_type}{x.target_id ? <> · <code>{x.target_id.slice(0, 8)}</code></> : null}</span>
+          <time dateTime={x.created_at} title={new Date(x.created_at).toLocaleString()}>{relativeTime(x.created_at)}</time>
+        </div>)}
+      </div> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes across the workspace will show up here." />}</>}
     </section>}
 
+
+    {page === "settings" && project && <ProjectSettings key={project.ID} project={project} envs={envs}
+      onSaved={(updated) => { setProjects((prev) => prev.map((x) => x.ID === updated.ID ? { ...x, ...updated } : x)); setProject((prev) => prev?.ID === updated.ID ? { ...prev, ...updated } : prev); notify("Project settings saved."); }}
+      onDelete={() => setDeleting(project)} onDeleteEnv={(e) => setDeletingEnv(e)} onEnvSaved={() => void loadEnv()} notify={notify} setError={setError} />}
     {page === "insights" && <>
       <div className="stat-cards">
         <Stat icon={<KeyRound />} label="Secrets in this environment" value={secretsError ? "—" : secretCount} loading={contextLoading || loadingSecrets}
           action={secretsError ? <button className="button ghost" onClick={() => loadSecrets()} aria-label="Retry loading secrets"><RefreshCw />Retry</button> : undefined} />
         <Stat icon={<Layers />} label="Environments" value={envs.length} loading={contextLoading} />
-        <Stat icon={<RotateCw />} label="Rotation enabled"
-          value={secretsError || rotationFailed.length ? "—" : `${Object.values(rotations).filter(r => r.enabled).length} of ${secretCount}`}
+        <Stat icon={<RotateCw />} label="Rotation on"
+          value={secretsError ? "—" : `${Object.values(rotations).filter((r) => r.enabled).length} of ${secretCount - rotationFailed.length}${rotationFailed.length ? ` · ${rotationFailed.length} unknown` : ""}`}
           loading={contextLoading || loadingSecrets || loadingRotations}
           action={secretsError ? <button className="button ghost" onClick={() => loadSecrets()} aria-label="Retry loading secrets"><RefreshCw />Retry</button> : rotationFailed.length ? <button className="button ghost" onClick={() => setRotationReload((n) => n + 1)} aria-label="Retry loading rotation schedules"><RefreshCw />Retry</button> : undefined} />
         <Stat icon={<Users />} label="Collaborators" value={collaboratorsError ? "—" : collaborators.length} loading={contextLoading || loadingCollaborators}
           action={collaboratorsError ? <button className="button ghost" onClick={() => loadCollaborators()} aria-label="Retry loading collaborators"><RefreshCw />Retry</button> : undefined} />
       </div>
       <section className="panel">
-        <div className="panel-head"><h2>Recent project activity</h2><Link className="button ghost" href={project ? projectHref("/dashboard/activity",project.ID) : "/dashboard/projects"}>Audit log<ArrowRight /></Link></div>
-        {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={events.length > 0} onRetry={() => loadEvents()} />}{events.length ? <Timeline events={events.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
+        <div className="panel-head"><h2>Recent changes</h2><Link className="button ghost" href={project ? "/dashboard/activity?project=" + project.ID : "/dashboard/activity"}>Audit log<ArrowRight /></Link></div>
+        {eventsPending ? <Skeleton rows={4}/> : <>{eventsError && <StaleError title="Couldn't load activity" message={eventsError} stale={projectEvents.length > 0} onRetry={() => loadEvents()} />}{projectEvents.length ? <Timeline events={projectEvents.slice(0, 5)} /> : !eventsError && <Empty icon={<Activity />} title="No activity yet" text="Reads, writes, and deletes on your secrets will show up here." />}</>}
       </section>
     </>}
 
@@ -1270,7 +1304,7 @@ export default function Workspace({ myOrg, name, instance = false, admin = false
     {modal === "import" && <ImportDialog projectName={project?.Name || ""} initial={importPrefill}
       close={leave(() => { setImportPrefill(""); setModal(undefined); })} onImport={importValues} />}
     {modal === "secret" && <AddSecretsDialog existing={snap.values} envs={envs.map((e) => ({ id: e.ID, name: e.Name }))} envId={env?.ID}
-      close={leave(() => setModal(undefined))} onSave={async (v, ids) => { await saveToEnvs(v, ids); leave(() => setModal(undefined))(); }} />}
+      close={leave(() => setModal(undefined))} onSave={async (v, ids, keys) => { await saveToEnvs(v, ids, keys); leave(() => setModal(undefined))(); }} />}
     {modal && modal !== "import" && modal !== "secret" && <Dialog type={modal} close={leave(() => setModal(undefined))} submit={(d, minutes) => submit(modal, d, minutes)} />}
     {page === "sharing" && editingAccess && project?.ID === editingAccess.projectId && <Dialog
       key={editingAccess.member.id} type="member" member={editingAccess.member}
@@ -1299,19 +1333,19 @@ const MASKED_VALUE = "•".repeat(12);
 // handlers) so a keystroke in the filter, the inline draft, or a rotation
 // fetch landing for another key does not repaint every row in a 100+ key
 // environment — only the row it touched.
-const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, rotation, rotationKnown, rotationFailed, rotationBusy, copied, onToggleReveal, onCopy, onStartInline, onRemove, onToggleRotation, onRotate, onSaveInline, onCancelInline, onDraftChange }: {
+const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, rotation, rotationKnown, rotationFailed, rotationBusy, copied, onToggleReveal, onCopy, onStartInline, onRemove, onToggleRotation, onSaveInline, onCancelInline, onDraftChange }: {
   k: string; value: string; revealed: boolean; editing: boolean; draft: string;
   rotation?: Rotation; rotationKnown: boolean; rotationFailed: boolean; rotationBusy: boolean; copied: boolean;
   onToggleReveal: (k: string) => void; onCopy: (k: string) => void; onStartInline: (k: string) => void;
-  onRemove: (k: string) => void; onToggleRotation: (k: string) => void; onRotate: (k: string) => void;
+  onRemove: (k: string) => void; onToggleRotation: (k: string) => void;
   onSaveInline: (k: string) => void; onCancelInline: () => void; onDraftChange: (v: string) => void;
 }) {
   const rotationTitle = rotationFailed ? "Rotation schedule unknown" : !rotationKnown ? "Loading rotation schedule…" : rotation?.enabled ? `Rotates every ${rotation.interval_days} days` : "Rotation off";
   return <div className={"trow" + (editing ? " editing" : "")}>
-    <code title={k}>{k}</code>
+    <code>{k}</code>
     {editing ? <div className="inline-edit">
       <input value={draft} onChange={(e) => onDraftChange(e.target.value)} autoFocus spellCheck={false} autoComplete="off"
-        type={revealed ? "text" : "password"} aria-label={`Value for ${k}`} placeholder="Secret value"
+        aria-label={`Value for ${k}`} placeholder="secret value"
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void onSaveInline(k); }
           else if (e.key === "Escape") onCancelInline();
@@ -1319,20 +1353,14 @@ const SecretRow = memo(function SecretRow({ k, value, revealed, editing, draft, 
       <button className="icon-btn" title="Save (Cmd+Enter)" aria-label={`Save ${k}`} disabled={draft === value} onClick={() => void onSaveInline(k)}><Check /></button>
       <button className="icon-btn" title="Discard (Esc)" aria-label={`Discard changes to ${k}`} onClick={onCancelInline}><Undo2 /></button>
     </div> : <code className="val">{revealed ? value : MASKED_VALUE}</code>}
-    {/* Per-secret rotation: the switch arms the schedule, the button
-        replaces the value at once through the rotation API. */}
     <div className="rotation-cell">
-      {!rotationKnown || rotationFailed ? <span className="rotation-unknown" title={rotationTitle}>
-        <span className="sr-only">{rotationTitle}</span>
-        {rotationFailed ? "—" : <span className="skeleton" />}
-      </span> : <button type="button" role="switch" aria-checked={!!rotation?.enabled} aria-label={`Rotation for ${k}`}
+      {!rotation?.enabled && !canRotate(k,value) ? <span title="Ordinary variable or externally managed credential">—</span> :
+      <button type="button" role="switch" aria-checked={rotationKnown && !rotationFailed ? rotation?.enabled : undefined} aria-label={!rotationKnown || rotationFailed ? `Rotation for ${k}, status unknown` : `Rotation for ${k}`}
         title={rotationTitle}
         className={"rotation-switch" + ((rotation?.enabled ?? false) ? " on" : "")}
-        disabled={rotationBusy} onClick={() => void onToggleRotation(k)}>
+        disabled={rotationBusy || !rotationKnown || rotationFailed} onClick={() => void onToggleRotation(k)}>
         <span className="rotation-knob" />
       </button>}
-      <button className="icon-btn" title={`Rotate ${k} now`} aria-label={`Rotate ${k} now`}
-        disabled={rotationBusy} onClick={() => void onRotate(k)}><RotateCw /></button>
     </div>
     <div className="cell-actions">
       <button className="icon-btn" title={revealed ? "Hide" : "Reveal"} aria-label={revealed ? `Hide value for ${k}` : `Reveal value for ${k}`} aria-pressed={revealed} onClick={() => onToggleReveal(k)}>{revealed ? <EyeOff /> : <Eye />}</button>
@@ -1389,37 +1417,11 @@ function Stat({ icon, label, value, loading, action }: { icon: React.ReactNode; 
   return <div className="stat-card"><div className="stat-icon">{icon}</div><span>{label}</span>{loading ? <Skeleton/> : <><strong>{value}</strong>{action}</>}</div>;
 }
 
-function AuditFeed({ events }: { events: Event[] }) {
-  const [query, setQuery] = useState("");
-  const [filter, change] = useState("All");
-  const needle = query.trim().toLowerCase();
-  const results = events.filter(event => {
-    const read = event.action.endsWith(".read");
-    return (filter === "All" || (filter === "Reads") === read) &&
-      [event.actor || "Service token", event.action, actionLabel(event.action), event.target_type, event.target_id]
-        .some(value => value?.toLowerCase().includes(needle));
-  });
-  return <>
-    <div className="panel-head audit-tools">
-      <label className="panel-search"><Search /><input type="search" value={query}
-        aria-label="Search audit log" placeholder="Search by actor, action or ID" onChange={e => setQuery(e.target.value)} /></label>
-      <span role="status">{results.length} of {events.length}</span>
-      <div className="event-filter" role="group" aria-label="Filter audit log">
-        {["All", "Reads", "Other events"].map(f => <button type="button" key={f}
-          aria-pressed={filter === f} onClick={() => change(f)}>{f}</button>)}
-      </div>
-    </div>
-    {results.length ? <Timeline events={results} /> :
-      <Empty icon={<Search />} title="No matching events" text="Try another actor or action."
-        action={<button className="button secondary" onClick={() => { setQuery(""); change("All"); }}>Clear filters</button>} />}
-  </>;
-}
-
 function Timeline({ events }: { events: Event[] }) {
   return <div className="timeline">
     {events.map((x, i) => {
-      const kind = x.action.includes("delete") ? "delete" : x.action.includes("write") ? "write" : x.action.endsWith(".read") ? "read" : "event";
-      const Icon = kind === "delete" ? Trash2 : kind === "write" ? Pencil : kind === "read" ? Eye : Activity;
+      const kind = x.action.includes("delete") ? "delete" : x.action.includes("write") ? "write" : "read";
+      const Icon = kind === "delete" ? Trash2 : kind === "write" ? Pencil : Eye;
       return <div className="activity-item" key={i}>
         <div className={"activity-icon " + kind}><Icon /></div>
         <div className="activity-body">
@@ -1477,7 +1479,6 @@ function Dialog({ type, close, submit, member }: {
   // Controlled so the glass Select can mirror it into a hidden input, which
   // is what keeps this form readable through FormData.
   const [permission, setPermission] = useState("read");
-  const [kind, setKind] = useState("cloud");
   const meta = DIALOG_META[type];
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
@@ -1500,7 +1501,7 @@ function Dialog({ type, close, submit, member }: {
           hint="Turn off to pause all this collaborator’s grants in this project." />
         <AccessExpiry expiresAt={member.expires_at ?? null} hint="The timer applies to this grant and starts when you save." />
       </>}
-      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label><div className="field"><span>Project type</span><Select name="kind" ariaLabel="Project type" value={kind} onChange={setKind} options={[{ value: "cloud", label: "Cloud — secrets stored in Envi" }, { value: "local", label: "Local .env files — Envi stores only the encryption key" }]} /></div></>}
+      {type === "project" && <><Field name="name" label="Project name" placeholder="acme-api" /><label>Description<textarea name="description" placeholder="What is this project for?" /></label></>}
       {type === "environment" && <><Field name="name" label="Name" placeholder="production" /><label className="checkbox-field"><input type="checkbox" name="is_production" /><span><strong>Production environment</strong>Org members lose automatic access — each person needs an explicit grant.</span></label></>}
       {type === "share" && <><Field name="email" label="Emails" placeholder="teammate@company.com, other@company.com" /><div className="field"><span>Permission</span><Select name="permission" ariaLabel="Permission" value={permission} onChange={setPermission} options={[{ value: "read", label: "Read — view and pull" }, { value: "write", label: "Write — push and change" }, { value: "manage", label: "Manage — invite and manage access" }]} /></div></>}
       {type === "share" && <AccessExpiry hint="The timer starts when the invitation is accepted." />}
@@ -1509,6 +1510,60 @@ function Dialog({ type, close, submit, member }: {
     </form>
   </div>;
 }
+
+function ProjectSettings({ project, envs, onSaved, onDelete, onDeleteEnv, onEnvSaved, notify, setError }: {
+  project: Project; envs: Env[]; onSaved: (p: Project) => void; onDelete: () => void;
+  onDeleteEnv: (e: Env) => void; onEnvSaved: () => void; notify: (m: string) => void; setError: (m: string) => void;
+}) {
+  const [name, setName] = useState(project.Name);
+  const [description, setDescription] = useState(project.Description ?? "");
+  const [busy, setBusy] = useState(false);
+  const dirty = name.trim() !== project.Name || description !== (project.Description ?? "");
+  return <div className="settings-stack">
+    <section className="panel settings-panel" aria-labelledby="settings-general">
+      <div className="panel-head"><h2 id="settings-general">General</h2></div>
+      <form className="settings-form" onSubmit={async (e) => {
+        e.preventDefault(); if (!name.trim() || busy) return; setBusy(true);
+        try { onSaved(await api<Project>(`/projects/${project.ID}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), description }) })); }
+        catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+      }}>
+        <label>Project name<input value={name} onChange={(e) => setName(e.target.value)} required autoComplete="off" /></label>
+        <label>Description<input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this project holds" autoComplete="off" /></label>
+        <div className="settings-actions"><button className="button primary" disabled={!dirty || !name.trim() || busy}>{busy ? "Saving..." : "Save changes"}</button></div>
+      </form>
+    </section>
+    <section className="panel settings-panel" aria-labelledby="settings-envs">
+      <div className="panel-head"><h2 id="settings-envs">Environments</h2><span className="badge">{envs.length}</span></div>
+      <div className="settings-envs">{envs.map((env) => <EnvSettingsRow key={env.ID} env={env} canDelete={envs.length > 1}
+        onDelete={() => onDeleteEnv(env)} onSaved={(newName) => { notify(`Environment renamed to ${newName}.`); onEnvSaved(); }} setError={setError} />)}
+      </div>
+    </section>
+    <section className="panel settings-panel danger-zone" aria-labelledby="settings-danger">
+      <div className="panel-head"><h2 id="settings-danger">Danger zone</h2></div>
+      <div className="danger-row"><div><strong>Delete this project</strong>
+        <p>Its environments, secrets, history and collaborator access go with it. This can&apos;t be undone.</p></div>
+        <button type="button" className="button danger" onClick={onDelete}>Delete project</button></div>
+    </section>
+  </div>;
+}
+
+function EnvSettingsRow({ env, canDelete, onDelete, onSaved, setError }: { env: Env; canDelete: boolean; onDelete: () => void; onSaved: (name: string) => void; setError: (m: string) => void }) {
+  const [name, setName] = useState(env.Name);
+  const [busy, setBusy] = useState(false);
+  return <form className="settings-env-row" onSubmit={async (e) => {
+    e.preventDefault(); if (!name.trim() || busy) return; setBusy(true);
+    try { await api(`/environments/${env.ID}`, { method: "PATCH", body: JSON.stringify({ name: name.trim(), is_production: env.Production }) }); onSaved(name.trim()); }
+    catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  }}>
+    <input aria-label={`Environment name ${env.Name}`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+    {env.Production && <span className="badge">Production</span>}
+    <span className="settings-env-actions">
+      <button className="button secondary" disabled={name.trim() === env.Name || !name.trim() || busy}>{busy ? "Saving..." : "Rename"}</button>
+      <button type="button" className="button danger-ghost" disabled={!canDelete} title={canDelete ? `Delete ${env.Name}` : "A project needs at least one environment"} onClick={onDelete}>Delete</button>
+    </span>
+  </form>;
+}
+
 function ConfirmDelete({ title, name, warning, close, onDelete }: { title: string; name: string; warning: string; close: () => void; onDelete: () => Promise<void> }) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
@@ -1546,7 +1601,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   envs: { id: string; name: string }[];
   envId?: string;
   close: () => void;
-  onSave: (v: Record<string, string>, envIds: string[]) => Promise<void>;
+  onSave: (v: Record<string, string>, envIds: string[], keys: string[]) => Promise<void>;
 }) {
   const [pending, setPending] = useState<Record<string, string>>({});
   const [key, setKey] = useState("");
@@ -1563,6 +1618,14 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   const formRef = useRef<HTMLFormElement>(null);
   const count = Object.keys(pending).length;
   const typed = key.trim();
+  const [length, setLength] = useState("32");
+  const [generated, setGenerated] = useState(false);
+  const [rotate, setRotate] = useState<boolean>();
+  const [queuedRotation, setQueuedRotation] = useState<Record<string,boolean>>({});
+  const eligible = Boolean(typed && canRotate(typed,value));
+  const selectedRotation = eligible && (rotate ?? (generated && !Object.hasOwn(existing,typed)));
+  function resetRotation() { setGenerated(false); setRotate(undefined); }
+
   // Nothing picked yet means the current environment: the chips start there.
   const target = selected ?? (envId ? [envId] : []);
   const targetNames = target.map((id) => envs.find((e) => e.id === id)?.name ?? "an environment").join(", ");
@@ -1575,6 +1638,8 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   }
   function add() {
     if (!typed) { setError("Enter a key first."); keyInput.current?.focus(); return; }
+    setQueuedRotation(prev => ({...prev,[typed]:selectedRotation}));
+    resetRotation();
     setPending((prev) => ({ ...prev, [typed]: value }));
     setKey(""); setValue(""); setError("");
     keyInput.current?.focus();
@@ -1584,6 +1649,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
   function onKeyPaste(e: ClipboardEvent<HTMLInputElement>) {
     const text = e.clipboardData.getData("text");
     if (!text.includes("=") && !text.includes("\n")) return;
+    resetRotation();
     const found = parseDotenv(text);
     const entries = Object.entries(found);
     if (!entries.length) return;
@@ -1592,23 +1658,26 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
       const [[k, v]] = entries;
       setKey(k); setValue(v); setError("");
     } else {
+      setQueuedRotation(prev => ({...prev,...Object.fromEntries(Object.keys(found).map(k => [k,false]))}));
       setPending((prev) => ({ ...prev, ...found }));
       setKey(""); setValue(""); setError("");
     }
     keyInput.current?.focus();
   }
   function queueFile() {
+    resetRotation();
     const found = parseDotenv(fileText);
     const n = Object.keys(found).length;
     if (!n) { setError("No valid KEY=VALUE lines found."); return; }
+    setQueuedRotation(prev => ({...prev,...Object.fromEntries(Object.keys(found).map(k => [k,false]))}));
     setPending((prev) => ({ ...prev, ...found }));
     setFileText(""); setFileName(""); setError("");
     setMode("add");
     keyInput.current?.focus();
   }
   async function readDroppedFile(file?: File | null) { if (!file) return; setFileName(file.name); setFileText(await file.text()); }
-  function remove(k: string) { setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
-  function edit(k: string) { setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
+  function remove(k: string) { setQueuedRotation(prev => ({...prev,[k]:false})); setPending((prev) => { const next = { ...prev }; delete next[k]; return next; }); }
+  function edit(k: string) { setGenerated(false); setRotate(!!queuedRotation[k]); setKey(k); setValue(pending[k]); remove(k); keyInput.current?.focus(); }
   const confirmDiscard = useConfirmation();
   async function tryClose() {
     if (busy) return;
@@ -1626,7 +1695,8 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
     if (!Object.keys(values).length) { setError("Add at least one secret."); return; }
     if (!target.length) { setError("Select at least one environment."); return; }
     setBusy(true); setError("");
-    try { await onSave(values, target); } catch (x) { setBusy(false); setError((x as Error).message); }
+    const keys = Object.keys(values).filter(k => k === typed ? selectedRotation : queuedRotation[k] === true && canRotate(k,values[k]));
+    try { await onSave(values, target, keys); } catch (x) { setBusy(false); setError((x as Error).message); }
   }
   const total = count + (typed && !(typed in pending) ? 1 : 0);
 
@@ -1659,11 +1729,18 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
         </div>
       </> : <>
         <label>Key<input ref={keyInput} autoComplete="off" spellCheck={false} value={key}
-          onChange={(e) => setKey(e.target.value)} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
+          onChange={(e) => { setKey(e.target.value); setRotate(undefined); }} onPaste={onKeyPaste} placeholder="API_KEY" /></label>
         <div className="field">
-          <span className="field-label">Value<button type="button" className="field-action" title="Fill a random 32-character value" onClick={() => setValue(generateSecret())}>Generate</button></span>
-          <textarea value={value} onChange={(e) => setValue(e.target.value)} placeholder="secret value"
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} />
+          <div className={schedule.controls}>
+            <label>Length<input type="number" min={16} max={256} value={length} onChange={e => setLength(e.target.value)} /></label>
+            <button type="button" className="button secondary" disabled={!Number.isInteger(+length) || +length < 16 || +length > 256}
+              onClick={() => { setValue(generateSecret(+length)); setGenerated(true); setRotate(undefined); }}>Generate</button>
+          </div>
+          <label>Value
+          <textarea value={value} onChange={(e) => { resetRotation(); setValue(e.target.value); }} placeholder="secret value"
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} /></label>
+          {eligible && <div className={schedule.controls}><label><input type="checkbox" checked={selectedRotation} onChange={e => setRotate(e.target.checked)} />Enable rotation every 30 days</label></div>}
+          {eligible && <p className="dialog-sub">Existing schedules keep their frequency. Only rotate values you manage. Envi cannot update the issuing provider.</p>}
         </div>
         {typed && typed in pending && <p className="dialog-sub">Already queued; saving updates it.</p>}
         {typed && !(typed in pending) && typed in existing && <p className="dialog-sub">{typed} already exists; saving replaces its value.</p>}
@@ -1676,6 +1753,7 @@ function AddSecretsDialog({ existing, envs, envId, close, onSave }: {
         {Object.entries(pending).map(([k, v]) => <li key={k}>
           <button type="button" className="pending-key" title="Edit" onClick={() => edit(k)}>{k}</button>
           <span className="pending-value">{v ? "•".repeat(Math.min(v.length, 12)) : "empty"}</span>
+          {queuedRotation[k] === true && <span className="badge">Rotation on</span>}
           {k in existing && <span className="badge pending">replaces</span>}
           <button type="button" className="icon-btn danger" title={`Remove ${k}`} onClick={() => remove(k)}><Trash2 /></button>
         </li>)}
@@ -1726,34 +1804,57 @@ function ImportDialog({ projectName, close, onImport, initial = "" }: { projectN
   </div>;
 }
 
-function ScopeStrip({envs,env,contextLoading,envError,onEnvChange,create,remove}:{
+function ScopeStrip({envs,env,contextLoading,envError,onEnvChange,create}:{
   envs:Env[];env?:Env;contextLoading:boolean;envError:string;
-  onEnvChange:(id:string)=>void;create:()=>void;remove:(env:Env)=>void;
+  onEnvChange:(id:string)=>void;create:()=>void;
 }) {
   const envOptions = envs.map(e=>({value:e.ID,label:e.Name}));
   return <div className="scope-strip">
-      {envs.length>0 && envs.length<=4 ?
-        <div role="group" aria-label="Environment" className="env-choices">
-          {envs.map(e=><button type="button" key={e.ID} aria-pressed={env?.ID===e.ID}
-            disabled={contextLoading} onClick={()=>onEnvChange(e.ID)}>
-            {e.Name}{e.Production && <span className="prod-mark" aria-label="Production">Prod</span>}
-          </button>)}
-        </div> :
-        <Select ariaLabel="Environment" disabled={contextLoading || !envs.length}
-          placeholder={contextLoading ? "Loading…" : envError ? "Unavailable" : "No environments"}
-          value={env?.ID || ""} options={envOptions} onChange={onEnvChange}/>}
-      {envs.length>4 && env?.Production && <span className="prod-mark">Production</span>}
-      <div className="scope-actions">
-        <button className="button ghost" onClick={()=>create()}><Plus/>New environment</button>
-        {env && envs.length>1 && <button className="icon-btn danger" title={"Delete "+env.Name} aria-label={"Delete "+env.Name} onClick={()=>remove(env)}><Trash2/></button>}
-      </div>
+      <span className="environment-caption">Environment</span>
+      <Select className="scope-select" ariaLabel="Environment" disabled={contextLoading}
+        placeholder={contextLoading ? "Loading…" : envError ? "Unavailable" : "Create +"}
+        value={env?.ID || ""} options={envOptions} onChange={onEnvChange}
+        onCreate={create} createLabel="Create +" />
+      {env?.Production && <span className="prod-mark">Production</span>}
     </div>;
 }
 
-function Breadcrumb({name,path,title}:{name:string;path:string;title:string}) {
-  const settings = path === "/dashboard/billing" || path === "/dashboard/users";
-  return <span className="topbar-workspace scope-path">
-    <Link href={settings ? "/settings" : "/dashboard"}>{settings ? "Settings" : name + "’s workspace"}</Link>
-    {path !== "/dashboard" && <><span>/</span><b>{title}</b></>}
-  </span>;
+function Breadcrumb({name,project,path,title}:{name:string;project?:string;path:string;title:string}) {return <span className="topbar-workspace scope-path">
+      <Link href="/dashboard">{name}&rsquo;s workspace</Link>
+      {project && <><span>/</span><Link href="/dashboard/projects">{project}</Link></>}
+      {path!=="/dashboard" && <><span>/</span><b>{title}</b></>}
+    </span>;}
+
+
+function RotationList({values,policies,busy,change,rotate,href}: {
+  values: Record<string,string>; policies: Record<string,Rotation>; busy: Set<string>;
+  change:(key:string,days?:number)=>void; rotate:(key:string)=>void; href:string;
+}) {
+  const keys = Object.keys(values).sort();
+  if (keys.some(k => !Object.hasOwn(policies,k))) return <Skeleton rows={4}/>;
+  const active = keys.filter(k => policies[k].enabled);
+  return <>
+    <p className={schedule.note}>Envi replaces local values when the environment key is available. Update any services that use the old value. Provider-issued keys must be rotated at the provider.</p>
+    {!active.length ? <Empty icon={<RotateCw/>} title="No scheduled rotations" text="Turn on rotation next to an eligible key in Secrets." action={<Link className="button secondary" href={href}>Open Secrets</Link>}/> :
+      <div className={schedule.list}>{active.map(k => {
+        const policy = policies[k];
+        const eligible = canRotate(k,values[k]);
+        return <div key={k} className={schedule.row}>
+          <div><code>{k}</code><p>{eligible ? policy.rotated_at ? "Last rotated " + new Date(policy.rotated_at).toLocaleString() : "Hasn’t rotated yet" : "Ineligible value · turn off this schedule"}</p></div>
+          <div className={schedule.controls}>
+            {eligible && <Frequency key={policy.interval_days} name={k} days={policy.interval_days} busy={busy.has(k)} save={n=>change(k,n)}/>}
+            {eligible && <button className="button secondary" disabled={busy.has(k)} onClick={()=>rotate(k)}>Rotate now</button>}
+            <button className="button ghost" disabled={busy.has(k)} onClick={()=>change(k)}>Turn off</button>
+          </div>
+        </div>;
+      })}</div>}
+  </>;
+}
+
+function Frequency({name, days, busy, save}: {name:string;days:number;busy:boolean;save:(days:number)=>void}) {
+  const [draft,setDraft] = useState(String(days));
+  return <form className={schedule.controls} onSubmit={e=>{e.preventDefault(); if (!busy && +draft !== days) save(+draft);}}>
+    <label>Every <input type="number" aria-label={`Rotation interval in days for ${name}`} min={1} max={3650} required disabled={busy} value={draft} onChange={e=>setDraft(e.target.value)}/> {+draft===1?"day":"days"}</label>
+    {+draft !== days && <button className="button secondary" disabled={busy}>Save</button>}
+  </form>;
 }

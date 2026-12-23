@@ -74,6 +74,7 @@
 .sidebar-nav > .nav-indicator {
   border-radius: 10px;
   background: var(--surface-3);
+  box-shadow: none;
 }
 .product-shell .sidebar-nav[data-tracking] a.active {
   background: transparent;

@@ -98,7 +98,7 @@ separately), so a token change goes in both files.
 | Sections inside a project | `.project-tabs`: Secrets, Access, Audit log, Insights, Integrations |
 | Project library | Overview and Projects share name and description search, the result count and grid/list controls. New project opens a sheet. |
 | Secrets toolbar | Filter, A–Z/Z–A sort, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
-| Per-secret rotation | `.rotation-switch` arms the schedule; the rotate button replaces the value at once |
+| Per-secret rotation | `.rotation-switch` arms the schedule; the Rotation tab lists active schedules by environment with frequency, confirmed replacement and turn-off controls |
 | Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
 | Project and environment pickers | `.context-bar` with `components/select.tsx` |
 | Forms in a dialog | `.dialog` with `label > input` (labels sit above fields, 12px, `--text-2`) |
@@ -189,9 +189,10 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 ## Envi dashboard
 
-Use the Vault type scale, a neutral sidebar, a raised active row with an ember icon and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Keep Overview, Projects and Integrations in the sidebar. Use an underlined horizontal navigation bar inside projects and Settings. Place the project picker beside the back link. Only show the environment picker on views affected by that choice.
+Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
 
-Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment. Keep completed requests collapsed and count only outstanding work.
+Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests collapsed and count only outstanding work.
+
 
 ## Documentation navigation
 
@@ -209,9 +210,9 @@ explicit choices per origin in this browser. Returning to System clears the over
 
 ## Dashboard controls
 
-Use 8px corners for buttons and inputs and 12px for panels. Buttons are at least 36px high on desktop and 40px on narrow screens. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
+Within the dashboard use 2px button corners, 36px minimum height (40px on narrow screens), 4px field corners and 8px panels. Use solid ember for primary actions, bordered neutral secondary actions and ghost buttons for navigation. Keep destructive actions in a separate section. A dot grid identifies an agent across views. An active key indicates permission, never a running task. The sidebar and mobile drawer share one project selection.
 
-Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Show agent identity, key status, last use and scope together. Use a centered dialog for agent details and nested actions. Only keyboard focus gets an outline.
+Dashboard typography uses Inter at 14px with 1.5 line height for body text and 13px with 1.4 line height for secondary text. Reserve monospace for code and identifiers. Use tabular figures for timestamps and changing counts. Selected agents have a heavier name and an ember mark. Only keyboard focus gets an outline.
 
 
 ## Docs redesign (2026-12-21)
@@ -220,3 +221,7 @@ The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a ce
 section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
 and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
 the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.
+
+## Account and agent controls
+
+Settings uses a horizontal, keyboard-navigable tab strip with one visible panel. Keep the selected section in the URL fragment. On narrow screens only the tab strip scrolls horizontally. Account menus align to the right edge of topbar triggers and open above rail triggers. Text field sizing excludes switches. Distinguish recent MCP check-ins, CLI-reported task outcomes and queued deployment decisions.

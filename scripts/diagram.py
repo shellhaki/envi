@@ -150,6 +150,8 @@ text(0, -66, "DNS on Cloudflare: envisecrets.com · cloud. · docs. · api. · i
 
 text(0, 60, "WHO USES IT", 20, GREY)
 browser = box(0, 120, 240, 90, "Browser\ndevelopers, teammates", "#e7f5ff")
+boxd = box(0, 740, 240, 120, "Boxd self-hosting\nUser-owned VM\nBun AOT, Next, PG, Redis", "#e5dbff")
+arrow([(0, 165), (-100, 165), (-100, 800), (-4, 800)], "Boxd web SDK", start=browser, end=boxd, color=PURPLE)
 ci = box(0, 330, 240, 90, "CI and servers\nenvi run + service token", "#e7f5ff")
 desk = box(0, 450, 240, 80, "Mac app\ndesktop/ (Tauri)", "#e7f5ff")
 term = box(0, 560, 240, 100, "Terminal or MCP client\nenvi CLI · envi mcp", "#e7f5ff")

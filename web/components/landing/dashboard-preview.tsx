@@ -1,16 +1,21 @@
 import EmberWaves from "./ember-waves";
 import Image from "next/image";
-import { ChevronDown, Clipboard, CreditCard, Download, Eye, Folder, KeyRound, LayoutDashboard, Pencil, Plus, ScrollText, Search, Users } from "@/components/icons";
+import { Bot, ChevronDown, Clipboard, Download, Eye, Folder, GitBranch, Home, Pencil, Plus, ScrollText, Search, Settings } from "lucide-react";
 
 // A still of the Envi Cloud dashboard, built from markup rather than a screenshot so it stays sharp,
-// follows the theme, and changes when the dashboard does. It is decoration: inert and hidden from
-// screen readers, since the page says the same in words.
+// follows the theme, and changes when the dashboard does. It mirrors the current dashboard shell:
+// topbar, expandable icon rail, and a project page with its horizontal tabs. It is decoration:
+// inert and hidden from screen readers, since the page says the same in words.
 
-const NAV = [
-  [{ label: "Overview", icon: LayoutDashboard }, { label: "Secrets", icon: KeyRound, active: true }, { label: "Projects", icon: Folder }],
-  [{ label: "Agents", icon: Users }, { label: "Receipts", icon: ScrollText }],
-  [{ label: "Billing", icon: CreditCard }],
+const RAIL = [
+  { label: "Overview", icon: Home },
+  { label: "Projects", icon: Folder, active: true },
+  { label: "Agents", icon: Bot },
+  { label: "Audit logs", icon: ScrollText },
+  { label: "Settings", icon: Settings },
 ];
+
+const TABS = ["Secrets", "Access", "Audit log", "Insights", "Settings", "Agents"];
 
 const SECRETS = [
   "DATABASE_URL",
@@ -40,19 +45,42 @@ export default function DashboardPreview() {
       </g>
     </svg>
     <div className="dp-window">
-      <aside className="dp-side">
-        <div className="dp-brand"><Image src="/envi-icon.png" alt="" width={26} height={26}  /><strong>northwind</strong><ChevronDown /></div>
-        {NAV.map((group, i) => <div className="dp-group" key={i}>
-          {group.map(({ label, icon: Icon, active }) => <span key={label} className={active ? "active" : undefined}><Icon />{label}</span>)}
-        </div>)}
-        <div className="dp-user"><span className="avatar">AM</span><span><strong>amara</strong><small>amara@northwind.dev</small></span></div>
+      <header className="dp-topbar">
+        <span className="dp-logo"><Image src="/envi-icon.png" alt="" width={24} height={24} /></span>
+        <span className="dp-sep">/</span>
+        <span className="dp-org-avatar">N</span>
+        <span className="dp-crumb"><strong>northwind</strong><span className="dp-sep">/</span>mock</span>
+        <span className="dp-top-actions">
+          <span className="dp-top-link">Feedback</span>
+          <span className="dp-top-search"><Search />Search…<kbd>⌘ K</kbd></span>
+          <span className="dp-top-help">?</span>
+          <span className="dp-avatar">A</span>
+        </span>
+      </header>
+      <aside className="dp-rail">
+        {RAIL.map(({ label, icon: Icon, active }) => (
+          <span key={label} className={active ? "dp-rail-item active" : "dp-rail-item"}>
+            <Icon /><span className="dp-rail-label">{label}</span>
+          </span>
+        ))}
+        <span className="dp-rail-account">
+          <span className="dp-avatar">A</span>
+          <span className="dp-rail-label"><strong>amara</strong><small>amara@northwind.dev</small></span>
+        </span>
       </aside>
       <div className="dp-main">
-        <div className="dp-title">
-          <div><h2>Secrets</h2><p>northwind-api</p></div>
-          <div className="dp-actions"><span className="button accent"><Plus />Add secret</span><span className="icon-button"><Download /></span></div>
+        <div className="dp-scope">
+          <span className="dp-scope-project"><Folder /><strong>mock</strong></span>
+          <span className="dp-sep">/</span>
+          <span className="dp-picker"><GitBranch />default<ChevronDown /></span>
+          <span className="dp-actions">
+            <span className="button accent"><Plus />Add secret</span>
+            <span className="icon-button"><Download /></span>
+          </span>
         </div>
-        <div className="dp-tabs"><span>development</span><span>staging</span><span className="active prod">production</span></div>
+        <nav className="dp-ptabs">
+          {TABS.map((tab) => <span key={tab} className={tab === "Secrets" ? "active" : undefined}>{tab}</span>)}
+        </nav>
         <div className="dp-toolbar">
           <span className="dp-input"><Search />Filter keys</span>
           <span className="dp-input dp-select">All keys<ChevronDown /></span>

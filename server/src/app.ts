@@ -154,12 +154,14 @@ app.post("/vault/portals/:id/logins/:login/confirm", vaultLogins.confirm);
 // Projects and environments
 app.post("/projects", signedIn, projects.createProject);
 app.get("/projects", signedIn, projects.listProjects);
+app.patch("/projects/:id", signedIn, projects.updateProject);
 app.delete("/projects/:id", signedIn, projects.deleteProject);
 app.post("/projects/:id/environments", signedIn, projects.createEnvironment);
 app.get("/projects/:id/environments", signedIn, projects.listEnvironments);
 app.get("/projects/:id/keys", signedIn, projects.listKeys);
 app.get("/projects/:id/audit-events", signedIn, account.projectAuditEvents);
 app.get("/projects/:id/file-key", signedIn, projects.fileKey);
+app.post("/projects/:id/file-key", signedIn, projects.createFileKey);
 app.get("/projects/:id/live", signedIn, projects.live);
 app.patch("/environments/:id", signedIn, projects.updateEnvironment);
 app.delete("/environments/:id", signedIn, projects.deleteEnvironment);

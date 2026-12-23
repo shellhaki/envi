@@ -5,11 +5,12 @@ import { Retry, Skeleton } from "../resource";
 import { ProjectNavigation } from "@/components/project-navigation";
 import { AgentMark, deadline } from "./presence";
 import { relativeTime } from "@/lib/utils";
+import { ApprovalAlerts } from "./alerts";
 import Thread from "./thread";
-import { Check, ChevronDown, TriangleAlert, Search, LayoutGrid, List } from "lucide-react";
+import { Check, ChevronDown, TriangleAlert, Search, X, LayoutGrid, List } from "lucide-react";
 import RefreshButton from "@/components/refresh-button";
-import { useContext, useEffect, useState } from "react";
-import Toast, { ToastMessage, ToastProvider, useNotify } from "@/components/toast";
+import { useContext, useEffect, useRef, useState } from "react";
+import Toast, { useNotify } from "@/components/toast";
 import Select from "@/components/select";
 import Link from "next/link";
 import {
@@ -37,12 +38,17 @@ import { NeedsYou, ReceiptList, useApprovals } from "./approvals";
 export default function Agents() {
   const scope = useContext(ProjectNavigation);
   const [filter, setFilter] = useState("");
-  const scopedId = scope?.id;
+  const [projectScoped] = useState(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scope") === "project");
+  const [projectOnly, setProjectOnly] = useState(projectScoped);
+  // Workspace scope is the default (?scope=workspace from the sidebar):
+  // the fleet is never filtered to one project unless the user asks.
   const [tab, setTab] = useState("Activity");
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
   const [view, setView] = useState<"cards" | "table">("cards");
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const drawerReturn = useRef<HTMLElement | null>(null);
   const [requestId, setRequestId] = useState("");
   const [loadError, setLoadError] = useState("");
   const [copied, setCopied] = useState("");
@@ -57,6 +63,8 @@ export default function Agents() {
   const [limitMessage, setLimitMessage] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [selectedCount, setSelectedCount] = useState(projectScoped ? 1 : 0);
+  const [projectFilter, setProjectFilter] = useState("");
   const [workspace, setWorkspace] = useState("");
   const [selected, select] = useState("");
   const [error, setError] = useState("");
@@ -87,13 +95,13 @@ export default function Agents() {
           if (initial) {
             initial = false;
             const params = new URLSearchParams(location.search);
-            const requested = (scopedId ? projectFleet(d, scopedId).agents : d.agents).find((a) => a.id === params.get("agent"));
+            const requested = d.agents.find((a) => a.id === params.get("agent"));
             if (requested) {
               select(requested.id);
               setWorkspace(requested.org_id);
-              setDetailsOpen(true);
+              setDrawerOpen(true);
             }
-            setAddingAgent(!!scopedId && params.has("new"));
+            setAddingAgent(params.has("new"));
             setRequestId(params.get("request") || "");
             if (params.get("view") === "access") setTab("Project access");
           }
@@ -103,14 +111,14 @@ export default function Agents() {
         });
     };
     refresh();
-    const timer = setInterval(refresh, 30000);
+    const timer = setInterval(refresh, 10000);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       clearInterval(timer);
       beginRequest();
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [beginRequest, scopedId]);
+  }, [beginRequest]);
   async function refreshAgents() {
     const current = beginRequest();
     setRefreshing(true);
@@ -127,22 +135,39 @@ export default function Agents() {
       setRefreshing(false);
     }
   }
-  const fleet = scopedId && data ? projectFleet(data, scopedId) : undefined;
-  const org = scopedId ? fleet?.project?.org_id : workspace || data?.orgs[0]?.id;
-  const allAgents = data?.agents.filter((a) => a.org_id === org) ?? [];
-  const agents = fleet?.agents ?? allAgents;
-  const requests = fleet?.requests ?? data?.requests ?? [];
+  useEffect(() => {
+    if (!drawerOpen) return;
+    drawerClose.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      drawerReturn.current?.focus({ preventScroll: true });
+    };
+  }, [drawerOpen]);
+  const currentProject = projectScoped ? data?.projects.find(p => p.id === scope?.id) : undefined;
+  const org = projectScoped ? currentProject?.org_id : workspace || data?.orgs[0]?.id;
+  const agents = data?.agents.filter((a) => a.org_id === org) ?? [];
   const orgEntry = data?.orgs.find((o) => o.id === org);
   const agentLimit = orgEntry?.agent_limit ?? null;
-  const agentsUsed = orgEntry?.agents_used ?? allAgents.filter((a) => a.state !== "revoked").length;
+  const agentsUsed = orgEntry?.agents_used ?? agents.filter((a) => a.state !== "revoked").length;
   const atAgentLimit = agentLimit != null && agentsUsed >= agentLimit;
-  const approvals = useApprovals(
-    (fleet?.environments ?? data?.environments.filter((e) => e.org_id === org) ?? []).map((e) => e.id),
-  );
-  const waiting = waitingFor(agents, requests, approvals.cards);
-  const waitingCount = [...waiting.values()].reduce((sum, n) => sum + n, 0);
-  const visibleAgents = filterAgents(agents, filter, fleetFilter, waiting);
-  const agent = agents.find((a) => a.id === selected) ?? agents[0];
+  const scopedId = projectOnly && (projectScoped || data?.projects.some(p => p.id === scope?.id && p.org_id === org)) ? scope?.id : undefined;
+  const fleet = scopedId && data ? projectFleet(data, scopedId) : undefined;
+  const pool = fleet?.agents ?? agents;
+  const environments = fleet?.environments ?? data?.environments.filter(e => e.org_id === org) ?? [];
+  const requests = fleet?.requests ?? data?.requests.filter(r => agents.some(a => a.id === r.agent_id)) ?? [];
+  const approvals = useApprovals(environments.map(e => e.id));
+  const waiting = waitingFor(pool, requests, approvals.cards);
+  const visibleAgents = filterAgents(pool, filter, fleetFilter, waiting);
+  const agent = pool.find(a => a.id === selected) ?? pool[0];
+  const sessions = data?.sessions?.filter(s => s.agent_id === agent?.id) ?? [];
+  const events = (data?.events ?? []).filter(e => !fleet || e.target === scopedId ||
+    environments.some(env => env.id === e.target.split("/")[0]) ||
+    fleet.grants.some(g => g.id === e.target) || requests.some(r => r.id === e.target) ||
+    ["identity","session_started","session_ended"].includes(e.action) || e.target === "identity");
   const prompt = agent && setupPrompt(window.location.hostname, agent.id);
   async function copyPrompt() {
     if (!prompt) return;
@@ -154,9 +179,8 @@ export default function Agents() {
     }
   }
   const roles = data?.roles.filter((r) => r.org_id === org) ?? [];
-  const environments = data?.environments.filter((e) => e.org_id === org) ?? [];
-  const links = data?.connections.filter((l) => l.agent_id === agent?.id)
-    .sort((a, b) => Number(b.project_id === scopedId) - Number(a.project_id === scopedId)) ?? [];
+
+  const links = (fleet?.connections ?? data?.connections)?.filter((l) => l.agent_id === agent?.id) ?? [];
   const secretsLink = (link?: Dashboard["connections"][number]) =>
     link
       ? "/dashboard/secrets?requests=1&project=" +
@@ -164,37 +188,20 @@ export default function Agents() {
         (link.pending_env ? "&environment=" + link.pending_env : "")
       : "/dashboard/secrets";
   const available = data?.projects.filter((p) => p.org_id === org) ?? [];
-  const projects = available.filter((p) => !links.some((l) => l.project_id === p.id));
+  const projects = available.filter(p => !data?.connections.some(l => l.agent_id === agent?.id && l.project_id === p.id));
   const projectId = projects.find((p) => p.id === project)?.id ?? "";
-  const grants = data?.grants.filter((g) => g.agent_id === agent?.id) ?? [];
+  const grants = (fleet?.grants ?? data?.grants)?.filter((g) => g.agent_id === agent?.id) ?? [];
   function closeForm() {
     setError("");
     setLimitMessage("");
     setAddingAgent(false);
+    setProjectFilter("");
+    setSelectedCount(projectScoped ? 1 : 0);
     setConnecting(false);
     setEditor(undefined);
     const url = new URL(location.href);
     if (url.searchParams.has("new")) {
       url.searchParams.delete("new");
-      history.replaceState(history.state, "", url);
-    }
-  }
-  function showAgent(id: string) {
-    select(id);
-    closeForm();
-    setNotice("");
-    setProject("");
-    setTab("Activity");
-    setCopied("");
-    setRequestId("");
-    setDetailsOpen(true);
-  }
-  function closeDetails() {
-    setDetailsOpen(false);
-    closeForm();
-    const url = new URL(location.href);
-    if (url.searchParams.has("agent")) {
-      for (const key of ["agent", "request", "view"]) url.searchParams.delete(key);
       history.replaceState(history.state, "", url);
     }
   }
@@ -236,13 +243,15 @@ export default function Agents() {
 
   async function changeAgent(
     action: "suspend" | "resume" | "rotate" | "revoke" | "delete_agent",
+    target = agent,
   ) {
-    if (!agent) return;
+    if (!target) return;
+    const agent = target;
     const options = {
       suspend: {
         title: `Suspend ${agent.name}?`,
         description:
-          "This pauses the agent’s access and clears its requests across all projects. You can resume it later with the same key and permissions.",
+          "This ends all sessions across every project and clears pending requests. Already issued credentials may remain valid until expiry. You can resume it later with the same key and permissions.",
         action: "Suspend agent",
         tone: "warning",
       },
@@ -272,7 +281,7 @@ export default function Agents() {
         action: "Delete agent",
       },
     } as const;
-    if (await ask(options[action])) await send(action, {}, agent.id);
+    if (await ask(options[action])) await send(action, {}, target.id);
   }
 
   async function send(action: string, body: Record<string, unknown> = {}, targetId?: string) {
@@ -283,7 +292,7 @@ export default function Agents() {
       const result = await api<{ id: string; key?: string }>("/agents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ org, agent: action === "create" ? undefined : targetId ?? agent?.id, action, ...body }),
+        body: JSON.stringify({ org, agent: targetId ?? agent?.id, action, ...(["approve","deny"].includes(action) ? { project: scopedId } : {}), ...body }),
       });
 
       if (result.key) {
@@ -292,14 +301,13 @@ export default function Agents() {
         setTab("Activity");
         setCopied("");
         setFilter("");
-        setFleetFilter("all");
+        setProjectOnly(projectScoped);
         setProject("");
         select(result.id);
       }
       if (action === "revoke") setKey("");
       if (action === "delete_agent") {
         setKey("");
-        closeDetails();
         select("");
       }
       if (action === "edit_agent" || action === "edit_connection" || action === "delete_agent")
@@ -307,8 +315,7 @@ export default function Agents() {
       if (action === "connect") {
         setConnecting(false);
       }
-      const feedback = detailsOpen && action !== "delete_agent" ? setNotice : notify;
-      feedback(
+      notify(
         (
           {
             connect: "Project connected",
@@ -317,6 +324,7 @@ export default function Agents() {
             deny: "Request denied",
             ungrant: "Access removed",
             suspend: "Agent suspended",
+            end_session: "Session ended",
             resume: "Agent resumed",
             edit_agent: "Agent settings saved",
             edit_connection: "Project permissions saved",
@@ -343,13 +351,19 @@ export default function Agents() {
   }
   return (
     <main id="main-content" className={styles.page + " product-page agent-page"}>
+      {projectScoped && scope?.id && <nav className="project-tabs" aria-label="Project sections">
+        {[["Secrets","/dashboard/secrets"],["Rotation","/dashboard/rotation"],["Access","/dashboard/sharing"],["Audit log","/dashboard/activity"],["Insights","/dashboard/insights"],["Settings","/dashboard/settings"]].map(([label,href]) =>
+          <Link key={href} href={href + "?project=" + scope.id}>{label}</Link>)}
+        <Link href={"/dashboard/agents?scope=project&project=" + scope.id} className="active" aria-current="page">Agents</Link>
+      </nav>}
       <header>
         <div>
-          <h1>{scopedId ? "Agents" : "Workspace agents"}</h1>
-          <p>{scopedId ? "Review requests and manage access to this project." : "Manage shared agents and connect them to projects."}</p>
+          <h1>Agents</h1>
+          <p>{projectScoped && scope?.id ? "Agents connected to " + (scope.options.find((o) => o.value === scope.id)?.label ?? "this project") + "." : "Review requests, project access and key activity."}</p>
           {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
-        {!scopedId && data && data.orgs.length > 1 && (
+        {org && <ApprovalAlerts ids={[...requests.map(r => r.id), ...approvals.cards.map(c => c.key)]} />}
+        {data && !projectScoped && data.orgs.length > 1 && (
           <Select
             ariaLabel="Workspace"
             disabled={busy || !!key}
@@ -357,6 +371,7 @@ export default function Agents() {
             options={data.orgs.map((o) => ({ value: o.id, label: o.name }))}
             onChange={(value) => {
               setWorkspace(value);
+              setProjectOnly(false);
               setAddingAgent(false);
               setLimitMessage("");
               select("");
@@ -366,9 +381,7 @@ export default function Agents() {
             }}
           />
         )}
-        {scopedId && org && <Link href="/dashboard/agents?scope=workspace" className="button secondary">All agents</Link>}
-        {!scopedId && <Link href="/dashboard/projects" className="button secondary">Open projects</Link>}
-        {data && org && scopedId && (
+        {data && org && (
           <button
             type="button"
             className="button accent"
@@ -385,7 +398,6 @@ export default function Agents() {
         <RefreshButton onClick={refreshAgents} busy={refreshing} disabled={busy} />
       </header>
       {error &&
-        !detailsOpen &&
         !connecting &&
         !addingAgent &&
         !editor &&
@@ -397,15 +409,14 @@ export default function Agents() {
         ))}
       {loadError && <Retry error={loadError} retry={refreshAgents} />}
       {!data && !loadError && <Skeleton rows={6} />}
-      {data && !org && <p>{scopedId && scope?.local ? "Agents require a cloud project. Switch to a cloud project to manage agents." : "Only workspace owners and administrators can manage agents."}</p>}
+      {data && !org && <p>Only workspace owners and administrators can manage agents.</p>}
       {data && org && (
         <fieldset disabled={busy} aria-busy={busy}>
           {key && (
             <FormDialog title="Save this key now" className={styles.agentDialog} busy={busy} error={error}>
               <div className={styles.keyContent}>
                 <p>
-                  Save this key separately as ENVI_AGENT_KEY in your agent’s secret settings. The setup prompt
-                  excludes it. You won’t see it again.
+                  1. Save the key as <code>ENVI_AGENT_KEY</code> in your MCP client’s secret settings. You won’t see it again.
                 </p>
                 <input
                   data-initial-focus
@@ -435,9 +446,11 @@ export default function Agents() {
                     onClick={() => {
                       setError("");
                       setKey("");
+                      setTab("MCP setup");
+                      setDrawerOpen(true);
                     }}
                   >
-                    Done
+                    Next · Setup prompt
                   </button>
                 </div>
               </div>
@@ -447,7 +460,8 @@ export default function Agents() {
             <section className={styles.empty}>
               <AgentMark id="new" size={40} />
               <h2>{scopedId ? "No agents connected" : "No agents yet"}</h2>
-              <p>{scopedId ? "Create an agent here or connect an existing one from All agents." : "Open a project and choose Agents to create your first agent."}</p>
+              {scopedId && !projectScoped && <button className="button secondary" onClick={() => setProjectOnly(false)}>Show workspace agents</button>}
+              <p>Choose New agent to give an assistant access to selected projects.</p>
             </section>
           )}
           {addingAgent && (atAgentLimit || limitMessage) && (
@@ -461,7 +475,7 @@ export default function Agents() {
               <AgentLimitBody used={agentsUsed} limit={agentLimit} message={limitMessage} onClose={closeForm} />
             </FormDialog>
           )}
-          {addingAgent && fleet?.project && !atAgentLimit && !limitMessage && (
+          {addingAgent && !atAgentLimit && !limitMessage && (
             <FormDialog
               key={org}
               title="New agent"
@@ -475,12 +489,12 @@ export default function Agents() {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
                   void send("create", {
-                    projects: [{
-                      project: scopedId,
-                      create_env: f.has("create_env"),
-                      production: f.has("production"),
-                      runtime: f.has("runtime"),
-                    }],
+                    projects: f.getAll("projects").map((id) => ({
+                      project: id,
+                      create_env: f.has("create_env-" + id),
+                      production: f.has("production-" + id),
+                      runtime: f.has("runtime-" + id),
+                    })),
                     name: f.get("name"),
                     expires_in_minutes: accessMinutes(f),
                   });
@@ -498,12 +512,67 @@ export default function Agents() {
                 </label>
                 <AccessExpiry hint="The timer starts when you create the agent." />
                 <div className={styles.access} role="group" aria-label="Project access">
-                  <strong>Access to {fleet.project.name}</strong>
-                  <div className={styles.checks}>
-                    <label><input type="checkbox" name="create_env" defaultChecked /> Create environments</label>
-                    <label><input type="checkbox" name="production" /> Include production</label>
-                    <label><input type="checkbox" name="runtime" /> Allow approved tasks</label>
-                  </div>
+                  <strong>Project access</strong>
+                  {available.length ? (
+                    <>
+                      <p role="status">
+                        {selectedCount
+                          ? `${selectedCount} project${selectedCount === 1 ? "" : "s"} selected`
+                          : "Select projects now or connect them later."}
+                      </p>
+                      {available.length > 5 && (
+                        <input
+                          type="search"
+                          aria-label="Search projects"
+                          placeholder="Search projects"
+                          value={projectFilter}
+                          onChange={(event) => setProjectFilter(event.target.value)}
+                        />
+                      )}
+                      <div className={styles.projectList}>
+                        {available.map((p) => (
+                          <div
+                            key={p.id}
+                            hidden={!p.name.toLowerCase().includes(projectFilter.trim().toLowerCase())}
+                            className={styles.projectChoice}
+                          >
+                            <label>
+                              <input
+                                type="checkbox"
+                                name="projects"
+                                defaultChecked={p.id === currentProject?.id}
+                                value={p.id}
+                                onChange={(event) => {
+                                  const form = event.currentTarget.form!;
+                                  setSelectedCount(new FormData(form).getAll("projects").length);
+                                }}
+                              />
+                              <Folder /> {p.name}
+                            </label>
+                            <div className={styles.checks}>
+                              <label>
+                                <input type="checkbox" name={"create_env-" + p.id} defaultChecked />
+                                Create environments
+                              </label>
+                              <label>
+                                <input type="checkbox" name={"production-" + p.id} />
+                                Include production
+                              </label>
+                              <label>
+                                <input type="checkbox" name={"runtime-" + p.id} />
+                                Allow approved tasks
+                              </label>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {!available.some((p) =>
+                        p.name.toLowerCase().includes(projectFilter.trim().toLowerCase()),
+                      ) && <p>No matching projects.</p>}
+                    </>
+                  ) : (
+                    <p>No cloud projects yet. You can connect projects later.</p>
+                  )}
                 </div>
                 <div className={styles.connectFooter}>
                   <button type="button" className="button secondary" onClick={closeForm}>
@@ -516,9 +585,16 @@ export default function Agents() {
           )}
           {agent && (
             <>
-              <NeedsYou cards={approvals.cards} partial={approvals.partial} refresh={approvals.refresh} />
+              <NeedsYou requests={requests} agents={pool} review={(r, button) => {
+                drawerReturn.current = button;
+                select(r.agent_id);
+                setEditor(undefined);
+                setRequestId(r.id);
+                setTab("Activity");
+                setDrawerOpen(true);
+              }} cards={approvals.cards} partial={approvals.partial} refresh={approvals.refresh} />
               <div className={styles.toolbar}>
-                <label className="panel-search">
+                <label className={styles.search}>
                   <Search aria-hidden="true" />
                   <input
                     type="search"
@@ -544,27 +620,35 @@ export default function Agents() {
                       onClick={() => setFleetFilter(value)}
                     >
                       {label}
-                      {value === "waiting" && waitingCount > 0 && ` · ${waitingCount}`}
+                      {value === "waiting" &&
+                        [...waiting.values()].reduce((sum, n) => sum + n, 0) > 0 &&
+                        ` · ${[...waiting.values()].reduce((sum, n) => sum + n, 0)}`}
                     </button>
                   ))}
                 </div>
-                <div className="view-switch" role="group" aria-label="Agent view">
-                  <button type="button" className="icon-button" aria-label="Cards" title="Cards" aria-pressed={view === "cards"} onClick={() => setView("cards")}>
-                    <LayoutGrid aria-hidden="true" />
+                {scope?.id && !projectScoped && data.projects.some(p => p.id === scope.id && p.org_id === org) && (
+                  <label className={styles.only}>
+                    <input
+                      type="checkbox"
+                      checked={projectOnly}
+                      onChange={(e) => setProjectOnly(e.target.checked)}
+                    />
+                    Only {scope.options.find((p) => p.value === scope.id)?.label}
+                  </label>
+                )}
+                <div className={styles.viewToggle} role="group" aria-label="Fleet view">
+                  <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>
+                    <LayoutGrid aria-hidden="true" /> Cards
                   </button>
-                  <button type="button" className="icon-button" aria-label="Table" title="Table" aria-pressed={view === "table"} onClick={() => setView("table")}>
-                    <List aria-hidden="true" />
+                  <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
+                    <List aria-hidden="true" /> Table
                   </button>
                 </div>
               </div>
               {!visibleAgents.length && (
                 <section className={styles.empty}>
-                  <h2>No matching agents</h2>
-                  <p>Try a different name or status.</p>
-                  <button type="button" className="button secondary" onClick={() => {
-                    setFilter("");
-                    setFleetFilter("all");
-                  }}>Clear filters</button>
+                  <h2>{projectOnly && !filter && fleetFilter === "all" ? "No agents connected" : "No matching agents"}</h2>
+                  <p>{projectOnly && !filter && fleetFilter === "all" ? "Create an agent or connect one from the workspace Agents page." : "Try another name or status."}</p>
                 </section>
               )}
               {view === "cards" && visibleAgents.length > 0 && (
@@ -572,52 +656,120 @@ export default function Agents() {
                   {visibleAgents.map((a) => {
                     const n = waiting.get(a.id) ?? 0;
                     const agentLinks = (fleet?.connections ?? data.connections).filter((c) => c.agent_id === a.id);
-                    const agentEvents = data.events.filter((e) => e.agent_id === a.id);
+                    const agentEvents = events.filter((e) => e.agent_id === a.id);
                     const buckets = sparkline(agentEvents);
                     const peak = Math.max(1, ...buckets);
-                    const total = buckets.reduce((sum, count) => sum + count, 0);
-                    const production = agentLinks.some(c => c.production);
+                    const chips = [
+                      agentLinks.length
+                        ? `${agentLinks.length} project${agentLinks.length === 1 ? "" : "s"}`
+                        : "No project",
+                      agentLinks.some((c) => c.production) ? "Includes production" : "Non-production",
+                      agentLinks.some((c) => c.runtime) ? "Tasks allowed" : "Setup only",
+                      ...(n ? [`${n} waiting`] : []),
+                    ];
+                    const open = (event: React.MouseEvent<HTMLButtonElement>) => {
+                      drawerReturn.current = event.currentTarget;
+                      select(a.id);
+                      setEditor(undefined);
+                      setProject("");
+                      setTab("Activity");
+                      setCopied("");
+                      setRequestId("");
+                      setDrawerOpen(true);
+                    };
                     return (
                       <article key={a.id} className={styles.agentCard} data-state={a.state}>
                         <header>
                           <AgentMark id={a.id} size={40} />
                           <div>
                             <h2>{a.name}</h2>
-                            <small>{a.last_used_at ? "Last used " + relativeTime(a.last_used_at) : "Never used"}</small>
+                            <small>
+                              {agentLinks.length
+                                ? agentLinks
+                                    .map((c) => data.projects.find((p) => p.id === c.project_id)?.name)
+                                    .filter(Boolean)
+                                    .join(", ")
+                                : "Not connected yet"}
+                            </small>
                           </div>
-                          <span className={styles.health} data-state={a.access_status}>{a.access_status}</span>
-                        </header>
-                        <dl className={styles.facts}>
-                          {!scopedId && <div><dt>Projects</dt><dd>{agentLinks.length ? agentLinks.map(c =>
-                            data.projects.find(p => p.id === c.project_id)?.name ?? "Unknown project").join(", ") : "None connected"}</dd></div>}
-                          <div><dt>{a.access_status === "active" ? "Access" : "Configured scope"}</dt><dd>
-                            {agentLinks.length ? <>
-                              {production && <span className={styles.production}><TriangleAlert aria-hidden="true" /> Production · </span>}
-                              {agentLinks.some(c => c.runtime) ? "Tasks allowed" : "Setup only"}
-                            </> : data.grants.some(g => g.agent_id === a.id) ? "Secret grants" : "No access"}
-                          </dd></div>
-                          <div><dt>Key expiry</dt><dd className={deadline(a) ? "risk" : ""}>
-                            {a.expires_at ? new Date(a.expires_at).toLocaleDateString(undefined, {dateStyle: "medium"}) : "No expiry"}
-                          </dd></div>
-                        </dl>
-                        <footer className={styles.cardFooter}>
-                          <span className={styles.trend} title="Agent activity across all projects in the last seven days">
-                            {total > 0 && <span className={styles.spark} aria-hidden="true">
-                              {buckets.map((count, i) => (
-                                <span key={i} style={{ height: count ? Math.max(2, (count / peak) * 20) : 0 }} />
-                              ))}
-                            </span>}
-                            {total} {total === 1 ? "event" : "events"} · 7d
+                          <span className={styles.health} data-state={a.access_status}>
+                            {a.access_status}
+                            <small>{a.last_used_at ? relativeTime(a.last_used_at) : "Never used"}</small>
                           </span>
-                          <button type="button" disabled={!!key} aria-haspopup="dialog"
-                            aria-label={n ? "Review requests for " + a.name : "Manage " + a.name}
-                            data-pending={n > 0} onClick={() => showAgent(a.id)}>
-                            {n ? "Review (" + n + ")" : "Manage"} <ArrowRight aria-hidden="true" />
+                        </header>
+                        <div
+                          className={styles.spark}
+                          role="img"
+                          aria-label={`${buckets.reduce((sum, count) => sum + count, 0)} recorded events in the last 7 days`}
+                        >
+                          {buckets.map((count, i) => (
+                            <span key={i} style={{ height: `${Math.max(12, (count / peak) * 100)}%` }} />
+                          ))}
+                        </div>
+                        <p className={styles.sparkLabel}>
+                          <span>Activity, 7 days</span>
+                          <span>{buckets.reduce((sum, count) => sum + count, 0)} events</span>
+                        </p>
+                        <ul className={styles.chips} aria-label={`Scope for ${a.name}`}>
+                          {chips.map((chip) => (
+                            <li key={chip}>{chip}</li>
+                          ))}
+                        </ul>
+                        <p className={styles.cardLast}>
+                          {n
+                            ? `Waiting on you: ${n} approval${n === 1 ? "" : "s"} to review.`
+                            : a.last_used_at
+                              ? `Last used ${relativeTime(a.last_used_at)}.`
+                              : "Never used. Open MCP setup to connect it."}
+                        </p>
+                        <div className={styles.cardActions}>
+                          <button type="button" className="button primary" disabled={!!key} onClick={open}>
+                            {n ? "Review" : "Open"}
                           </button>
-                        </footer>
+                          {a.state !== "revoked" && (
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() => changeAgent(a.state === "active" ? "suspend" : "resume", a)}
+                            >
+                              {a.state === "active" ? "Suspend" : "Resume"}
+                            </button>
+                          )}
+                          {a.state !== "revoked" && (
+                            <button
+                              type="button"
+                              className="button ghost danger-text"
+                              onClick={() => changeAgent("revoke", a)}
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </div>
                       </article>
                     );
                   })}
+                  {agentLimit != null && agentsUsed < agentLimit && (
+                    <article className={styles.freeSlot}>
+                      <h2>
+                        {agentLimit - agentsUsed} free slot{agentLimit - agentsUsed === 1 ? "" : "s"}
+                      </h2>
+                      <p>
+                        {agentsUsed} of {agentLimit} free agents used. Team removes the limit.
+                      </p>
+                      <div className={styles.cardActions}>
+                        <button
+                          type="button"
+                          className="button secondary"
+                          onClick={() => setAddingAgent(true)}
+                        >
+                          New agent
+                        </button>
+                        <Link href="/dashboard/billing" className="button ghost">
+                          Upgrade
+                        </Link>
+                      </div>
+                    </article>
+                  )}
                 </div>
               )}
               {view === "table" && visibleAgents.length > 0 && (
@@ -641,20 +793,23 @@ export default function Agents() {
                           <th scope="row">
                             <AgentMark id={a.id} /> {a.name}
                           </th>
-                          <td data-label="State" className={styles.health} data-state={a.access_status}>{a.access_status}</td>
-                          <td data-label="Projects">{data.connections.filter((c) => c.agent_id === a.id).length}</td>
-                          <td data-label="Waiting">{waiting.get(a.id) ?? 0}</td>
-                          <td data-label="Last used">{a.last_used_at ? relativeTime(a.last_used_at) : "Never"}</td>
+                          <td>{a.access_status}</td>
+                          <td>{(fleet?.connections ?? data.connections).filter((c) => c.agent_id === a.id).length}</td>
+                          <td>{waiting.get(a.id) ?? 0}</td>
+                          <td>{a.last_used_at ? relativeTime(a.last_used_at) : "Never"}</td>
                           <td>
                             <button
                               type="button"
                               className="button secondary"
                               disabled={!!key}
-                              aria-haspopup="dialog"
-                              aria-label={"Manage " + a.name}
-                              onClick={() => showAgent(a.id)}
+                              onClick={(event) => {
+                                drawerReturn.current = event.currentTarget;
+                                select(a.id);
+                                setTab("Activity");
+                                setDrawerOpen(true);
+                              }}
                             >
-                              Manage
+                              Open
                             </button>
                           </td>
                         </tr>
@@ -663,19 +818,30 @@ export default function Agents() {
                   </table>
                 </div>
               )}
-              {detailsOpen && agent.id === selected && (
-                <FormDialog
-                  key={agent.id}
-                  className={styles.detailDialog}
-                  close={closeDetails}
-                  busy={busy}
-                  title={<span className="sr-only">{agent.name} details</span>}
-                  error={!connecting && !editor ? error || loadError : ""}
+              {drawerOpen && (
+                <div
+                  className={styles.drawerBackdrop}
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setDrawerOpen(false);
+                  }}
                 >
-                {notice && <div className="toast-stack">
-                  <ToastMessage message={notice} kind="notice" onClose={() => setNotice("")} />
-                </div>}
-                <div className={styles.detail}>
+              <section
+                key={agent.id}
+                className={styles.detail + " " + styles.drawer}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${agent.name} details`}
+              >
+                <button
+                  ref={drawerClose}
+                  type="button"
+                  className={styles.drawerClose}
+                  aria-label={`Close ${agent.name} details`}
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <X aria-hidden="true" />
+                </button>
+
                 <header>
                   <div className={styles.identity}>
                     <AgentMark id={agent.id} size={40} />
@@ -684,7 +850,8 @@ export default function Agents() {
                         {agent.name} <span data-state={agent.access_status}>{agent.access_status} key</span>
                       </h2>
                       <small>
-                        {agent.last_used_at ? "Last used " + relativeTime(agent.last_used_at) : "Never used"} ·{" "}
+                        {agent.last_used_at ? "Last used " + relativeTime(agent.last_used_at) : "Never used"}{" "}
+                        ·{" "}
                         <span className={deadline(agent) ? "risk" : ""}>
                           {agent.expires_at
                             ? "Key expiry " + new Date(agent.expires_at).toLocaleString()
@@ -795,6 +962,18 @@ export default function Agents() {
                 </div>
                 {tab === "Activity" && (
                   <>
+                    {sessions.length > 0 && <section className={styles.sessions}>
+                      <div className={styles.connectionHeading}>
+                        <strong>Connected sessions · {sessions.length}</strong>
+                        <button className="button secondary" onClick={() => void changeAgent("suspend")}>End all &amp; suspend</button>
+                      </div>
+                      {sessions.map(s => <p key={s.id}><code>{s.id.slice(0,8)}</code> · Started {new Date(s.started_at).toLocaleString()} · Last check-in {new Date(s.seen_at).toLocaleTimeString()}{" "}
+                        <button className="button secondary" onClick={async () => {
+                          if (await ask({title: "End session for " + agent.name + "?", description: "This stops this MCP session across projects at its next check-in. The key can reconnect. To prevent reconnection, suspend the agent.", action: "End session", tone: "warning"}))
+                            await send("end_session", {session:s.id});
+                        }}>End session</button>
+                      </p>)}
+                    </section>}
                     {!links.length && (
                       <div className={styles.connectionHeading}>
                         <p>No project connected</p>
@@ -809,13 +988,8 @@ export default function Agents() {
                         )}
                       </div>
                     )}
-                    <ToastProvider>
-                      <NeedsYou cards={approvals.cards.filter(card => card.agent === agent.name)}
-                        partial={approvals.partial} refresh={approvals.refresh} />
-                    </ToastProvider>
-                    {scopedId && links.length > 1 && <p>Requests are for this project. Activity includes all connected projects.</p>}
                     <Thread
-                      data={{ ...data, requests }}
+                      data={{ ...data, requests, environments, grants, events }}
                       agent={agent}
                       blocked={!!loadError}
                       send={send}
@@ -1134,7 +1308,7 @@ export default function Agents() {
                     </details>
                   )}
                 </div>
-                <ReceiptList receipts={approvals.receipts.filter((r) => r.agent === agent.name)} />
+                <ReceiptList receipts={approvals.receipts.filter((r) => r.agent_id ? r.agent_id === agent.id : r.agent === agent.name)} />
                 <details className={styles.danger}>
                   <summary>Danger zone</summary>
                   <div className={styles.actions} role="group" aria-label="Remove agent access">
@@ -1156,8 +1330,8 @@ export default function Agents() {
                     </button>
                   </div>
                 </details>
+              </section>
                 </div>
-                </FormDialog>
               )}
             </>
           )}

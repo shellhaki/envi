@@ -145,11 +145,27 @@ describe("audit log", () => {
     const deps = await testDeps();
     const owner = await newUser(deps);
     const stranger = await newUser(deps);
-    const { env } = await newProject(deps, owner);
+    const { project, env } = await newProject(deps, owner, "audited");
     await call(deps, `/environments/${env.ID}/secrets`, { method: "PUT", token: owner.token, body: { A: "1" } });
+    // A service-token read targets the identity and carries its environment in metadata.
+    await deps.db.exec(
+      `INSERT INTO audit_events (org_id, action, target_type, target_id, metadata)
+       VALUES ($1, 'secret.read', 'service_identity', gen_random_uuid(), jsonb_build_object('environment_id', $2::uuid))`,
+      [owner.orgId, env.ID],
+    );
     const events = await call(deps, `/orgs/${owner.orgId}/audit-events`, { token: owner.token });
     expect(events.status).toBe(200);
     expect(events.json.length).toBeGreaterThan(0);
+    // Every event that belongs to a project names it (and its environment),
+    // whether the target was the secret or a service identity.
+    for (const action of ["secret.write", "secret.read"]) {
+      const event = events.json.find((e: any) => e.action === action);
+      expect(event).toMatchObject({
+        project_id: project.ID,
+        project_name: "audited",
+        environment_name: "default",
+      });
+    }
     expect((await call(deps, `/orgs/${owner.orgId}/audit-events`, { token: stranger.token })).status).toBe(403);
   });
 });

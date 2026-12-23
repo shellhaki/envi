@@ -98,7 +98,10 @@ CREATE TABLE secrets (
   deleted_at         timestamptz,
   -- Per-secret value rotation: off unless turned on; interval in days; last rotation.
   rotate_enabled       boolean NOT NULL DEFAULT false,
+  -- Transparent proxy opt-out: known-provider API keys are proxyable by default.
+  proxy_opt_out        boolean NOT NULL DEFAULT false,
   rotate_interval_days integer NOT NULL DEFAULT 30,
+  rotate_started_at    timestamptz,
   rotated_at           timestamptz,
   created_at         timestamptz NOT NULL DEFAULT now(),
   UNIQUE (environment_id, key_name)
@@ -915,6 +918,7 @@ CREATE TABLE agent_proxy_policies (
   header_template text NOT NULL DEFAULT 'Bearer {secret}',
   rate_per_minute integer NOT NULL DEFAULT 60 CHECK(rate_per_minute BETWEEN 1 AND 600),
   allow_production boolean NOT NULL DEFAULT false,
+  source text NOT NULL DEFAULT 'manual' CHECK(source IN ('manual','auto','approved')),
   created_by uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -1042,3 +1046,23 @@ CREATE TABLE agent_mint_receipts (
 );
 CREATE INDEX agent_mint_receipts_env
   ON agent_mint_receipts(environment_id, created_at DESC);
+
+CREATE TABLE agent_sessions (
+  id uuid PRIMARY KEY,
+  agent_id uuid NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  seen_at timestamptz NOT NULL DEFAULT now(),
+  ended_at timestamptz
+);
+CREATE INDEX agent_sessions_active ON agent_sessions(agent_id,seen_at DESC) WHERE ended_at IS NULL;
+
+ALTER TABLE agent_requests
+  ADD COLUMN session_id uuid REFERENCES agent_sessions(id) ON DELETE CASCADE,
+  ADD COLUMN environment_id uuid REFERENCES environments(id) ON DELETE CASCADE,
+  ADD COLUMN connection_id uuid REFERENCES agent_connections(id) ON DELETE CASCADE,
+  ADD COLUMN capability text,
+  ADD COLUMN resource text,
+  ADD COLUMN mapping_id uuid REFERENCES vercel_environments(id) ON DELETE CASCADE;
+ALTER TABLE agent_task_requests ADD COLUMN session_id uuid REFERENCES agent_sessions(id) ON DELETE CASCADE;
+ALTER TABLE agent_proxy_requests ADD COLUMN session_id uuid REFERENCES agent_sessions(id) ON DELETE CASCADE;
+ALTER TABLE agent_mint_requests ADD COLUMN session_id uuid REFERENCES agent_sessions(id) ON DELETE CASCADE;

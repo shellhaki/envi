@@ -10,6 +10,12 @@ export type AuditEvent = {
   actor: string; // email of the user; empty for a service token
   created_at: Date;
   metadata: unknown;
+  // The project (and environment, when the target has one) the event belongs
+  // to, resolved from the target; null when it cannot be resolved, e.g. the
+  // project was deleted or the target is not project-scoped.
+  project_id: string | null;
+  project_name: string | null;
+  environment_name: string | null;
 };
 
 // listEvents returns the organization's latest 200 events. Only owners and admins may read it.
@@ -24,11 +30,29 @@ export async function listEvents(db: Db, userId: string, orgId: string): Promise
     .catch(() => undefined);
   if (!admin?.ok) throw new Forbidden();
 
+  // Resolve the owning project/environment from the target: a project target
+  // is the project itself, an environment or secret target reaches it through
+  // the environment, and a service_identity read carries its environment in
+  // metadata. The uuid guard keeps a malformed metadata value from failing
+  // the whole list; it just resolves to null.
   return db.query<AuditEvent>(
     `SELECT a.action, a.target_type, COALESCE(a.target_id::text, '') AS target_id,
-            COALESCE(u.email, '') AS actor, a.created_at, a.metadata
+            COALESCE(u.email, '') AS actor, a.created_at, a.metadata,
+            p.id::text AS project_id, p.name AS project_name,
+            e.name AS environment_name
        FROM audit_events a
        LEFT JOIN users u ON u.id = a.actor_id
+       LEFT JOIN secrets s ON a.target_type = 'secret' AND s.id = a.target_id
+       LEFT JOIN environments e ON e.id = CASE
+         WHEN a.target_type = 'environment' THEN a.target_id
+         WHEN a.target_type = 'secret' THEN s.environment_id
+         WHEN a.target_type = 'service_identity'
+              AND a.metadata->>'environment_id' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+           THEN (a.metadata->>'environment_id')::uuid
+       END
+       LEFT JOIN projects p
+         ON p.org_id = a.org_id
+        AND p.id = CASE WHEN a.target_type = 'project' THEN a.target_id ELSE e.project_id END
       WHERE a.org_id = $1
       ORDER BY a.created_at DESC
       LIMIT 200`,
