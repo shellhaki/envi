@@ -15,6 +15,7 @@ export async function me(c: Ctx) {
               u.password_set_at IS NOT NULL AS "PasswordSet",
               u.password_is_default AS "DefaultPassword",
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
+              EXISTS (SELECT 1 FROM user_keys k WHERE k.user_id = u.id AND k.private_by_recovery IS NOT NULL) AS "HasRecoveryKey",
               u.remember_devices AS "RememberDevices",
               (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks"
          FROM users u

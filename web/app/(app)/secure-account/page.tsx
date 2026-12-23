@@ -11,9 +11,9 @@ export default async function SecureAccountPage() {
   const [user, server] = await Promise.all([account(), instance()]);
   if (!user) redirect("/auth?next=/secure-account");
   if (!needsSecuring(user, server)) redirect("/dashboard");
-  const needsPassword = !user.PasswordSet || user.DefaultPassword;
+  const needsPassword = !server.auth && (!user.PasswordSet || user.DefaultPassword);
   return <main className="auth-page secure-page">
     <header><Brand /><div className="secure-page-actions"><LogoutButton /></div></header>
-    <SecureFlow needsPassword={needsPassword} needsTwoFactor={!user.TwoFactor} needsCurrent={user.DefaultPassword && !user.KeyInSession} />
+    <SecureFlow needsPassword={needsPassword} needsTwoFactor={!user.TwoFactor} needsRecoveryKey={Boolean(server.auth) && !user.HasRecoveryKey} needsCurrent={user.DefaultPassword && !user.KeyInSession} />
   </main>;
 }

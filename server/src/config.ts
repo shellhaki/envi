@@ -31,6 +31,9 @@ export type Config = {
   paystack: { secretKey: string; webhookSecret: string; returnUrl: string };
   // github turns on "Continue with GitHub" when both are set. The callback is always webUrl + /auth/callback.
   github: { clientId: string; secret: string };
+  // enviAuth hands sign-in to Envi Auth when url, clientSecret and handoffKey are all set. handoffKey is the
+  // X25519 private key (32 bytes, base64url) browsers seal encryption keys to.
+  enviAuth: { url: string; apiUrl: string; clientId: string; clientSecret: string; handoffKey: string };
   vercel?: { clientId: string; secret: string; slug: string; syncKey: string; dashboardTeam: string; redirectUrl?: string };
 };
 
@@ -88,6 +91,13 @@ export function loadConfig(env: Env): Config {
       syncKey: setting(env, "ENVI_VERCEL_SYNC_KEY"),
       dashboardTeam: setting(env, "VERCEL_DASHBOARD_TEAM"),
       redirectUrl: setting(env, "VERCEL_REDIRECT_URL") || undefined,
+    },
+    enviAuth: {
+      url: setting(env, "ENVI_AUTH_URL").replace(/\/+$/, ""),
+      apiUrl: setting(env, "ENVI_AUTH_API_URL").replace(/\/+$/, ""),
+      clientId: setting(env, "ENVI_AUTH_CLIENT_ID") || "secrets",
+      clientSecret: setting(env, "ENVI_AUTH_CLIENT_SECRET"),
+      handoffKey: setting(env, "ENVI_AUTH_HANDOFF_KEY"),
     },
     github: {
       clientId: setting(env, "GITHUB_CLIENT_ID"),

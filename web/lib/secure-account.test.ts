@@ -16,6 +16,14 @@ describe("needsSecuring", () => {
     expect(needsSecuring({ ...done, TwoFactor: false }, cloud)).toBe(true);
     expect(needsSecuring({ ...done, TwoFactor: false, KeyInSession: false }, cloud)).toBe(false);
   });
+  test("with Envi Auth, only the recovery key and two-step sign-in are asked for", () => {
+    const auth = { ...cloud, auth: "https://auth.envisecrets.com" };
+    const person = { PasswordSet: false, DefaultPassword: false, TwoFactor: true, KeyInSession: true, HasRecoveryKey: true };
+    expect(needsSecuring(person, auth)).toBe(false);
+    expect(needsSecuring({ ...person, HasRecoveryKey: false }, auth)).toBe(true);
+    expect(needsSecuring({ ...person, TwoFactor: false }, auth)).toBe(true);
+    expect(needsSecuring({ ...person, TwoFactor: false, HasRecoveryKey: false, KeyInSession: false }, auth)).toBe(false);
+  });
   test("self-hosted instances and servers without passwords are left alone", () => {
     const bare = { PasswordSet: false, DefaultPassword: false, TwoFactor: false, KeyInSession: false };
     expect(needsSecuring(bare, { ...cloud, sign_in: "password" })).toBe(false);

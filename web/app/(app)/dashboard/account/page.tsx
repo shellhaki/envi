@@ -39,7 +39,7 @@ export default async function SettingsPage() {
         <section className="settings-card">
           {selfHosted
             ? <ChangePassword />
-            : <SecuritySettings twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} />}
+            : <SecuritySettings twoFactor={user.TwoFactor} rememberDevices={user.RememberDevices} keyInSession={user.KeyInSession} auth={server.auth} />}
         </section>
 
         <section className="settings-card settings-card-body"><ApiKeys /></section>

@@ -19,12 +19,12 @@ const STEPS: Record<Exclude<Step, "done">, { label: string; icon: typeof Lock }>
 // SecureFlow walks someone through what their account still needs: their own password (which also gives
 // them a recovery key), then two-step sign-in, then the recovery key, shown once at the end.
 // Someone still on a temporary password proves it as the current one, since their session holds no key.
-export default function SecureFlow({ needsPassword, needsTwoFactor, needsCurrent }: { needsPassword: boolean; needsTwoFactor: boolean; needsCurrent: boolean }) {
+export default function SecureFlow({ needsPassword, needsTwoFactor, needsRecoveryKey, needsCurrent }: { needsPassword: boolean; needsTwoFactor: boolean; needsRecoveryKey: boolean; needsCurrent: boolean }) {
   const router = useRouter();
   const steps: Exclude<Step, "done">[] = [
     ...(needsPassword ? ["password" as const] : []),
     ...(needsTwoFactor ? ["authenticator" as const] : []),
-    ...(needsPassword ? ["recovery" as const] : []),
+    ...(needsPassword || needsRecoveryKey ? ["recovery" as const] : []),
   ];
   const [step, setStep] = useState<Step>(steps[0] ?? "done");
   const [password, setPassword] = useState(""); const [repeat, setRepeat] = useState("");
@@ -71,6 +71,13 @@ export default function SecureFlow({ needsPassword, needsTwoFactor, needsCurrent
     setBusy("");
   }
 
+  async function makeRecoveryKey() {
+    setBusy("Making it..."); setError("");
+    try { setRecoveryKey((await api<{ recovery_key: string }>("/me/recovery-key", { method: "POST" })).recovery_key); }
+    catch (e) { setError((e as Error).message); }
+    setBusy("");
+  }
+
   const index = step === "done" ? steps.length : steps.indexOf(step);
   return <div className="secure-flow">
     {steps.length > 1 && <ol className="stepper" aria-label="Steps">
@@ -102,13 +109,17 @@ export default function SecureFlow({ needsPassword, needsTwoFactor, needsCurrent
 
       {step === "recovery" && <>
         <header><h1 ref={headingRef} tabIndex={-1}>Save your recovery key</h1></header>
-        <RecoveryKey value={recoveryKey} onDone={() => setStep("done")} doneLabel="Finish" />
+        {recoveryKey ? <RecoveryKey value={recoveryKey} onDone={() => setStep("done")} doneLabel="Finish" /> : <>
+          <p>If you forget your password, only this key opens your secrets again. Envi shows it once and can&apos;t reset it for you.</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="button" className="button accent large" disabled={Boolean(busy)} onClick={() => void makeRecoveryKey()}>{busy || "Show my recovery key"}</button>
+        </>}
       </>}
 
       {step === "done" && <div className="secure-done">
         <span className="done-mark"><Check /></span>
         <h1 ref={headingRef} tabIndex={-1}>Your account is secure</h1>
-        <p>Next time, sign in with your email, the emailed code{needsTwoFactor ? " and a code from your authenticator app" : ""}.</p>
+        <p>Next time, sign in with your {needsPassword ? "email, " : "email, password, "}the emailed code{needsTwoFactor ? " and a code from your authenticator app" : ""}.</p>
         <button className="button accent large" onClick={() => { router.push("/dashboard"); router.refresh(); }}>Go to your dashboard</button>
       </div>}
     </section>

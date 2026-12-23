@@ -52,7 +52,7 @@ The script detects your OS and CPU architecture, verifies a SHA-256 checksum bef
 
 - **Encrypted at rest** — every secret is sealed with AES-256-GCM before it touches Postgres. Nothing is ever stored in plaintext, including in the version history kept for every change.
 - **Scoped access** — grant a collaborator `read`, `write`, or `manage` on a project or a single environment. Production doesn't get touched by accident.
-- **Passwordless auth on Envi Cloud** — sign in with a one-time email code or approve a device from your browser. No password to leak; self-hosted instances use admin-managed accounts instead.
+- **One Envi account on Envi Cloud** — sign in with your password, which never leaves your browser, and a one-time email code. Terminals are approved from your browser; self-hosted instances use admin-managed accounts instead.
 - **Service tokens** — long-lived, scoped credentials for CI/CD pipelines and deploy scripts, independent of any human's session.
 - **Multiple environments** — dev, staging, prod as separate sets of secrets in one project. `envi origin switch prod` repoints your working directory; `envi push .env origin prod` writes to one you aren't on.
 - **No `.env` on disk** — `envi run -- npm start` injects secrets into the process that needs them and exits with that process's own status. `envi mod` edits them in a terminal editor, and `envi push --clean` removes the file once it is up. Nothing plaintext has to stay on your filesystem.
@@ -114,7 +114,7 @@ See [Contributing](CONTRIBUTING.md), [Security reporting](SECURITY.md) and the [
 
 | Command | What it does |
 |---|---|
-| `envi auth` | Sign in — browser device flow by default, `--email` for a one-time code |
+| `envi auth` | Sign in — approved in your browser |
 | `envi init` | Link the current directory to a project and environment |
 | `envi pull` | Write the environment's secrets to `.env` |
 | `envi push` | Send local `.env` changes up, with conflict detection |

@@ -176,6 +176,8 @@ paystack = box(1360, 120, 260, 100, "Paystack\npayments (USD / NGN)", "#e5dbff")
 agent_provider = box(1360, 990, 300, 90, "Agent operations\nGitHub Actions or approved\nHTTPS status endpoints", "#e5dbff")
 arrow([(874, 770), (910, 770), (910, 1035), (1356, 1035)], "scoped GET", start=api, end=agent_provider, color=PURPLE)
 resend = box(1360, 860, 260, 90, "Resend\nemail", "#e5dbff")
+envi_auth = box(1360, 260, 260, 110, "Envi Auth\nauth.envisecrets.com\nsign-in (envilabs/auth)", "#e5dbff")
+arrow([(874, 650), (920, 650), (920, 270), (1356, 270)], "code for sealed key,\naccount status", start=api, end=envi_auth, both=True, color=PURPLE)
 gh = box(0, 1060, 520, 120, "GitHub\nActions: test, then deploy\nReleases: CLI binaries", "#e5dbff")
 
 arrow([(244, 150), (386, 185)], start=browser, end=docs)

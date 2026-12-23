@@ -12,6 +12,19 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-23",
+    title: "One Envi account",
+    summary: "Envi Cloud now signs you in at auth.envisecrets.com, with one account for every Envi product.",
+    changes: [
+      "Sign in with your password and an emailed code. Your password never leaves your browser.",
+      "If you already chose a password, it still works. If you never did, use Forgot password once to set one.",
+      "Two-step sign-in, recovery keys, API keys and signed-in terminals work as before.",
+      "Reset your password? Your recovery key opens your secrets again.",
+      "envi auth --email no longer works on Envi Cloud. Run envi auth and approve it in your browser.",
+      "Self-hosted instances keep their own sign-in.",
+    ],
+  },
+  {
+    date: "2026-12-23",
     title: "A simpler dashboard and homepage",
     summary: "Every dashboard screen shows less, with the thing you came to do first.",
     changes: [
