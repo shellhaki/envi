@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { deviceCookie } from "@/lib/auth-forward";
 import { authTokenCookie, cookieFor, keepSignIn, stateCookie } from "@/lib/envi-auth";
 import { safeNext } from "@/lib/safe-next";
 import { upstream } from "@/lib/server-api";
@@ -14,8 +13,7 @@ export async function GET(request: Request) {
   if (!code || !state || store.get(stateCookie)?.value !== state) return failed("expired");
   store.set(stateCookie, "", cookieFor(0));
 
-  const device = store.get(deviceCookie)?.value ?? "";
-  const response = await upstream("/auth/envi/finish", { method: "POST", body: JSON.stringify({ code, state, device_token: device }) }).catch(() => null);
+  const response = await upstream("/auth/envi/finish", { method: "POST", body: JSON.stringify({ code, state }) }).catch(() => null);
   if (!response?.ok) return failed(response && response.status < 500 ? "expired" : "unavailable");
   const reply = await response.json().catch(() => ({}));
   const next = safeNext(reply.next);

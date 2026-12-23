@@ -330,39 +330,28 @@ export async function startEnviAuth(c: Ctx) {
   return c.json(await enviAuth.startSignIn(c.env.deps, { next: body?.next ?? "", origin: body?.origin ?? "" }));
 }
 
-// POST /auth/envi/finish {code, state, device_token}: tokens, or {challenge, next_step} when an authenticator
-// code or the recovery key is still needed.
+// POST /auth/envi/finish {code, state}: tokens, or {challenge, next_step} when the recovery key is still needed.
 export async function finishEnviAuth(c: Ctx) {
   if (!enviAuth.enviAuthOn(c.env.deps)) return enviAuthOff(c);
   if (await throttled(c, `envi-auth-finish:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
-  const body = await readBody(c, { code: "string", state: "string", device_token: "string" });
+  const body = await readBody(c, { code: "string", state: "string" });
   if (!body?.code || !body.state) return fail(c, 400, "invalid_request", "code and state required");
   try {
-    const { result, next, authToken } = await enviAuth.finishSignIn(c.env.deps, { code: body.code, state: body.state, deviceToken: body.device_token });
+    const { result, next, authToken } = await enviAuth.finishSignIn(c.env.deps, { code: body.code, state: body.state });
     return await stepReply(c, result, { next, auth_token: authToken });
   } catch (err) {
     return passwordFailure(c, err);
   }
 }
 
-// POST /auth/envi/step {challenge, code, start_over, remember_device}: the authenticator code, or the recovery
-// key. start_over makes a new key pair for someone who lost the recovery key.
+// POST /auth/envi/step {challenge, code, start_over}: the recovery key. start_over makes a new key pair for someone who lost the recovery key.
 export async function answerEnviAuth(c: Ctx) {
   if (!enviAuth.enviAuthOn(c.env.deps)) return enviAuthOff(c);
   if (await throttled(c, `envi-auth-step:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
-  const body = await readBody(c, { challenge: "string", code: "string", start_over: "boolean", remember_device: "boolean" });
+  const body = await readBody(c, { challenge: "string", code: "string", start_over: "boolean" });
   if (!body?.challenge || (!body.code && !body.start_over)) return fail(c, 400, "invalid_request", "challenge and code required");
-  const deps = c.env.deps;
   try {
-    const result = await enviAuth.answerStep(deps, { challenge: body.challenge, code: body.code, startOver: body.start_over });
-    const extra: Record<string, unknown> = {};
-    if ("userKey" in result) {
-      extra.used_recovery_code = result.usedRecoveryCode;
-      const allowed = body.remember_device && !result.usedRecoveryCode && (await totpEnabled(deps.db, result.userId))
-        && (await deps.db.one(`SELECT remember_devices FROM users WHERE id = $1`, [result.userId]))?.remember_devices;
-      if (allowed) extra.device_token = await trustDevice(deps.db, result.userId);
-    }
-    return await stepReply(c, result, extra);
+    return await stepReply(c, await enviAuth.answerStep(c.env.deps, { challenge: body.challenge, code: body.code, startOver: body.start_over }), {});
   } catch (err) {
     return passwordFailure(c, err);
   }

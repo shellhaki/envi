@@ -14,7 +14,6 @@ import { createUserKeys, hasUserKeys, openUserKey, openWithRecoveryKey, phase, r
 import { claimOnce } from "./login";
 import { forgetProfile } from "./profile";
 import { endAllSessions } from "./sessions";
-import { backfillLoginSecret, checkLoginTotp, deviceTrusted, totpEnabled } from "./twoFactor";
 import { provision } from "./workspace";
 
 const START_SECONDS = 60 * 60;
@@ -65,10 +64,11 @@ type KeyChange = { id: string; sealed: string };
 type AuthReply = { id_token: string; refresh_token: string; sealed_kek?: string; key_changes?: KeyChange[] };
 type Claims = { iss: string; aud: string; exp: number; nonce: string; sub: string; email: string; email_verified: boolean };
 
-// What a finished step gives the route. userKey: start a session holding it. Otherwise there is another step.
-export type Step = { userId: string; userKey: Uint8Array; usedRecoveryCode: boolean } | { challenge: string; step: "totp" | "recovery" };
+// What a finished step gives the route. userKey: start a session holding it. Otherwise the recovery key is needed.
+// Authenticator codes aren't asked for here: Auth emails a code every time, and Envi Authenticator comes later.
+export type Step = { userId: string; userKey: Uint8Array } | { challenge: string; step: "recovery" };
 
-export async function finishSignIn(deps: Deps, input: { code: string; state: string; deviceToken: string }): Promise<{ result: Step; next: string; authToken: string }> {
+export async function finishSignIn(deps: Deps, input: { code: string; state: string }): Promise<{ result: Step; next: string; authToken: string }> {
   const key = `envi-auth:${await sha256Hex(input.state)}`;
   const stored = await deps.redis.get(key);
   if (!stored || !(await claimOnce(deps.redis, `${key}:take`, START_SECONDS))) throw new Expired("this sign-in has expired; start again");
@@ -91,12 +91,7 @@ export async function finishSignIn(deps: Deps, input: { code: string; state: str
   const kek = await open(privateKey, Buffer.from(reply.sealed_kek, "base64url"), `handoff|${clientId}|${claims.email}`);
   if (reply.key_changes?.length) await applyKeyChanges(deps, userId, claims, privateKey, reply.key_changes);
 
-  const back = { next: started.next, authToken: reply.refresh_token };
-  if ((await totpEnabled(deps.db, userId)) && !(await deviceTrusted(deps.db, userId, input.deviceToken))) {
-    await copyAuthenticator(deps, userId, kek);
-    return { result: await askFor(deps, "totp", userId, kek), ...back };
-  }
-  return { result: await openAccount(deps, userId, kek), ...back };
+  return { result: await openAccount(deps, userId, kek), next: started.next, authToken: reply.refresh_token };
 }
 
 // The ID token came straight from Auth over TLS, in answer to our secret, so its signature adds nothing
@@ -140,20 +135,14 @@ async function applyKeyChanges(deps: Deps, userId: string, claims: Claims, priva
   if (!ack?.ok) console.warn("Envi Auth didn't take the key change receipt; it will send them again");
 }
 
-// An authenticator set up before the server kept its own copy can only be read with the person's key.
-async function copyAuthenticator(deps: Deps, userId: string, kek: Uint8Array) {
-  const userKey = await opens(deps, userId, kek);
-  if (userKey) await backfillLoginSecret(deps, userId, userKey).catch((err) => console.warn(`totp server copy for user ${userId} not stored: ${err.message}`));
-}
-
 // openAccount opens the person's key with their KEK. Someone new gets a key pair. After a password reset the
 // KEK no longer fits, and only the recovery key opens the old one.
-async function openAccount(deps: Deps, userId: string, kek: Uint8Array, usedRecoveryCode = false): Promise<Step> {
-  if (!(await hasUserKeys(deps.db, userId))) return { userId, userKey: await newKeys(deps, userId, kek), usedRecoveryCode };
+async function openAccount(deps: Deps, userId: string, kek: Uint8Array): Promise<Step> {
+  if (!(await hasUserKeys(deps.db, userId))) return { userId, userKey: await newKeys(deps, userId, kek) };
   const userKey = await opens(deps, userId, kek);
-  if (userKey) return { userId, userKey, usedRecoveryCode };
-  if (await neverChosePassword(deps, userId)) return { userId, userKey: await replaceKeys(deps, userId, kek), usedRecoveryCode };
-  return askFor(deps, "recovery", userId, kek);
+  if (userKey) return { userId, userKey };
+  if (await neverChosePassword(deps, userId)) return { userId, userKey: await replaceKeys(deps, userId, kek) };
+  return askForRecoveryKey(deps, userId, kek);
 }
 
 // Someone still on the password we made for them never saw a recovery key, so asking for it would strand them.
@@ -184,46 +173,39 @@ async function newKeys(deps: Deps, userId: string, kek: Uint8Array): Promise<Uin
 
 // --- steps after Auth ----------------------------------------------------------------
 
-type Waiting = { step: "totp" | "recovery"; userId: string; sealedKek: string };
+type Waiting = { userId: string; sealedKek: string };
 const stepBound = (userId: string) => `auth-step|${userId}`;
 
-// askFor holds a sign-in open for one more answer. The KEK waits sealed by the challenge, which only the browser has.
-async function askFor(deps: Deps, step: Waiting["step"], userId: string, kek: Uint8Array): Promise<Step> {
+// askForRecoveryKey holds a sign-in open for one more answer. The KEK waits sealed by the challenge, which only the browser has.
+async function askForRecoveryKey(deps: Deps, userId: string, kek: Uint8Array): Promise<Step> {
   const challenge = randomToken();
   const sealed = await wrap(deriveKey(challenge, STEP_PURPOSE), kek, stepBound(userId));
-  const waiting: Waiting = { step, userId, sealedKek: Buffer.from(sealed).toString("base64url") };
+  const waiting: Waiting = { userId, sealedKek: Buffer.from(sealed).toString("base64url") };
   await deps.redis.set(`envi-auth-step:${await sha256Hex(challenge)}`, JSON.stringify(waiting), STEP_SECONDS);
-  return { challenge, step };
+  return { challenge, step: "recovery" };
 }
 
-// answerStep takes an authenticator code (or the recovery key for a lost phone), or the recovery key after a
-// password reset. startOver gives up on the old key: teammates share access again, and values only that key
+// answerStep takes the recovery key after a password reset. startOver gives up on the old key: teammates share access again, and values only that key
 // could open stay closed.
 export async function answerStep(deps: Deps, input: { challenge: string; code: string; startOver: boolean }): Promise<Step> {
   const key = `envi-auth-step:${await sha256Hex(input.challenge)}`;
   const stored = await deps.redis.get(key);
   if (!stored) throw new Expired("this sign-in has expired; start again");
-  const { step, userId, sealedKek } = JSON.parse(stored) as Waiting;
+  const { userId, sealedKek } = JSON.parse(stored) as Waiting;
   const kek = await unwrap(deriveKey(input.challenge, STEP_PURPOSE), Buffer.from(sealedKek, "base64url"), stepBound(userId));
   const spend = async () => {
     if (!(await claimOnce(deps.redis, `${key}:take`, STEP_SECONDS))) throw new Expired("this sign-in has expired; start again");
     await deps.redis.del(key);
   };
 
-  if (step === "totp") {
-    const done = await checkLoginTotp(deps, userId, input.code);
-    await spend();
-    if (done.userKey) await rewrapUserKey(deps.db, userId, done.userKey, kek);
-    return openAccount(deps, userId, kek, done.usedRecoveryCode);
-  }
   if (input.startOver) {
     await spend();
-    return { userId, userKey: await replaceKeys(deps, userId, kek), usedRecoveryCode: false };
+    return { userId, userKey: await replaceKeys(deps, userId, kek) };
   }
   const userKey = await openWithRecoveryKey(deps.db, userId, input.code);
   await spend();
   await rewrapUserKey(deps.db, userId, userKey, kek);
-  return { userId, userKey, usedRecoveryCode: false };
+  return { userId, userKey };
 }
 
 // --- while signed in -----------------------------------------------------------------

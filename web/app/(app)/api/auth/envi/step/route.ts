@@ -4,10 +4,10 @@ import { keepSignIn, stepCookie } from "@/lib/envi-auth";
 import { safeNext } from "@/lib/safe-next";
 import { upstream } from "@/lib/server-api";
 
-// POST /api/auth/envi/step: the authenticator code or recovery key a sign-in still needs. The challenge stays in
+// POST /api/auth/envi/step: the recovery key a sign-in still needs. The challenge stays in
 // its cookie; the page only learns what comes next.
 export async function POST(request: Request) {
-  const body = await typedBody(request, { code: "string", start_over: "boolean", remember_device: "boolean" });
+  const body = await typedBody(request, { code: "string", start_over: "boolean" });
   if (!body) return badBody();
   let waiting: { challenge?: string; next?: string } = {};
   try {

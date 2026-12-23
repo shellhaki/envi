@@ -133,38 +133,16 @@ describe("sign in with Envi Auth", () => {
     expect((await post(deps, "/auth/envi/finish", { code: "good", state })).status).toBe(401);
   });
 
-  test("two-step sign-in still asks for the authenticator, and gives no tokens before it", async () => {
-    const old = await testDeps();
-    const user = await passwordUser(old);
-    const totp = await totpFor(old, user.token);
-    const deps = turnOn(old);
-    const waiting = await signIn(deps, person(user.email, Buffer.from(user.kek, "base64url")));
-    expect(waiting.json).toMatchObject({ next_step: "totp" });
-    expect(waiting.json.access_token).toBeUndefined();
-    deps.now = () => new Date();
-    const wrong = await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: "000000" });
-    expect(wrong.status).toBe(403);
-    // start_over can't skip the authenticator.
-    expect((await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: "000000", start_over: true })).status).toBe(403);
-    const code = await totp.next();
-    deps.now = old.now;
-    const done = await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code });
-    expect(done.status).toBe(200);
-    expect(await me(deps, done.json.access_token)).toMatchObject({ ID: user.userId, KeyInSession: true, TwoFactor: true });
-    expect((await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: await totp.next() })).status).toBe(401);
-  });
-
-  test("the recovery key gets past a lost phone and a forgotten password together", async () => {
+  test("an authenticator from before isn't asked for, and stays set up for later", async () => {
     const old = await testDeps();
     const user = await passwordUser(old);
     await totpFor(old, user.token);
     const deps = turnOn(old);
-    const who = person(user.email);
-    const waiting = await signIn(deps, who);
-    const done = await post(deps, "/auth/envi/step", { challenge: waiting.json.challenge, code: user.recoveryKey });
-    expect(done.json.used_recovery_code).toBe(true);
-    expect(await me(deps, done.json.access_token)).toMatchObject({ KeyInSession: true, TwoFactor: false });
-    expect((await signIn(deps, who)).json.access_token).toBeString();
+    const done = await signIn(deps, person(user.email, Buffer.from(user.kek, "base64url")));
+    expect(done.json.next_step).toBeUndefined();
+    expect(await me(deps, done.json.access_token)).toMatchObject({ ID: user.userId, KeyInSession: true, TwoFactor: true });
+    // A reset password still needs the recovery key.
+    expect((await signIn(deps, person(user.email, randomBytes(32), auth.person!.sub))).json).toMatchObject({ next_step: "recovery" });
   });
 
   test("after a password reset, the recovery key opens the account and the new password works from then on", async () => {
