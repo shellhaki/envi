@@ -1,0 +1,9 @@
+.card { display: grid; gap: 8px; align-content: start; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.card h3 { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.card p { margin: 0; color: var(--text-2); }
+.card dl { display: grid; gap: 3px; margin: 0; }
+.card dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; color: var(--text); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

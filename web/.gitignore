@@ -44,3 +44,6 @@ next-env.d.ts
 /.open-next/
 /.wrangler/
 /.dev.vars
+
+# Generated documentation link previews
+/public/docs-preview/

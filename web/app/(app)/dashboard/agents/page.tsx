@@ -7,22 +7,15 @@ import { AgentMark, deadline } from "./presence";
 import { relativeTime } from "@/lib/utils";
 import { ApprovalAlerts } from "./alerts";
 import Thread from "./thread";
-import { Check, ChevronDown, TriangleAlert, Search, X, LayoutGrid, List } from "lucide-react";
+import ProjectTabs from "../project-tabs";
+import { ChevronRight, Search, X } from "lucide-react";
 import RefreshButton from "@/components/refresh-button";
 import { useContext, useEffect, useRef, useState } from "react";
 import Toast, { useNotify } from "@/components/toast";
 import Select from "@/components/select";
 import Link from "next/link";
 import {
-  Folder,
-  ArrowRight,
-  KeyRound,
   Clipboard,
-  Pencil,
-  RotateCw,
-  ShieldCheck,
-  Ban,
-  Trash2,
   Plus,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -32,8 +25,10 @@ import FormDialog from "@/components/form-dialog";
 
 import { load, type Dashboard } from "./model";
 import { AgentLimitBody, AgentUsage } from "./agent-usage";
-import { projectFleet, filterAgents, sparkline, waitingFor, type FleetFilter } from "./fleet";
+import { projectFleet, filterAgents, waitingFor, type FleetFilter } from "./fleet";
 import { NeedsYou, ReceiptList, useApprovals } from "./approvals";
+
+const views: Record<string, string> = { access: "Project access", setup: "MCP setup" };
 
 export default function Agents() {
   const scope = useContext(ProjectNavigation);
@@ -45,7 +40,6 @@ export default function Agents() {
   // the fleet is never filtered to one project unless the user asks.
   const [tab, setTab] = useState("Activity");
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>("all");
-  const [view, setView] = useState<"cards" | "table">("cards");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerClose = useRef<HTMLButtonElement>(null);
   const drawerReturn = useRef<HTMLElement | null>(null);
@@ -63,7 +57,6 @@ export default function Agents() {
   const [limitMessage, setLimitMessage] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [selectedCount, setSelectedCount] = useState(projectScoped ? 1 : 0);
   const [projectFilter, setProjectFilter] = useState("");
   const [workspace, setWorkspace] = useState("");
   const [selected, select] = useState("");
@@ -103,7 +96,9 @@ export default function Agents() {
             }
             setAddingAgent(params.has("new"));
             setRequestId(params.get("request") || "");
-            if (params.get("view") === "access") setTab("Project access");
+            setTab(views[params.get("view") ?? ""] ?? "Activity");
+            const status = params.get("status") as FleetFilter;
+            if (["active", "suspended", "waiting"].includes(status)) setFleetFilter(status);
           }
         })
         .catch((e) => {
@@ -119,6 +114,18 @@ export default function Agents() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [beginRequest]);
+  // The filter, the open agent and its tab live in the URL, so a refresh or a shared link returns to them.
+  const loaded = !!data;
+  useEffect(() => {
+    if (!loaded) return;
+    const url = new URL(location.href);
+    const set = (name: string, value?: string) => value ? url.searchParams.set(name, value) : url.searchParams.delete(name);
+    set("status", fleetFilter === "all" ? undefined : fleetFilter);
+    set("agent", drawerOpen ? selected : undefined);
+    set("view", drawerOpen ? Object.keys(views).find((name) => views[name] === tab) : undefined);
+    if (!drawerOpen) url.searchParams.delete("request");
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }, [loaded, fleetFilter, drawerOpen, selected, tab]);
   async function refreshAgents() {
     const current = beginRequest();
     setRefreshing(true);
@@ -162,6 +169,7 @@ export default function Agents() {
   const approvals = useApprovals(environments.map(e => e.id));
   const waiting = waitingFor(pool, requests, approvals.cards);
   const visibleAgents = filterAgents(pool, filter, fleetFilter, waiting);
+  const canNarrow = !!scope?.id && !projectScoped && !!data?.projects.some(p => p.id === scope.id && p.org_id === org);
   const agent = pool.find(a => a.id === selected) ?? pool[0];
   const sessions = data?.sessions?.filter(s => s.agent_id === agent?.id) ?? [];
   const events = (data?.events ?? []).filter(e => !fleet || e.target === scopedId ||
@@ -175,7 +183,7 @@ export default function Agents() {
       await navigator.clipboard.writeText(prompt);
       setCopied("prompt");
     } catch {
-      setError("Open MCP setup and select the prompt to copy it manually.");
+      setError("Select the prompt and copy it manually.");
     }
   }
   const roles = data?.roles.filter((r) => r.org_id === org) ?? [];
@@ -183,7 +191,7 @@ export default function Agents() {
   const links = (fleet?.connections ?? data?.connections)?.filter((l) => l.agent_id === agent?.id) ?? [];
   const secretsLink = (link?: Dashboard["connections"][number]) =>
     link
-      ? "/dashboard/secrets?project=" +
+      ? "/dashboard/secrets?tools=requests&project=" +
         link.project_id +
         (link.pending_env ? "&environment=" + link.pending_env : "")
       : "/dashboard/secrets";
@@ -196,7 +204,6 @@ export default function Agents() {
     setLimitMessage("");
     setAddingAgent(false);
     setProjectFilter("");
-    setSelectedCount(projectScoped ? 1 : 0);
     setConnecting(false);
     setEditor(undefined);
     const url = new URL(location.href);
@@ -351,15 +358,11 @@ export default function Agents() {
   }
   return (
     <main id="main-content" className={styles.page + " product-page agent-page"}>
-      {projectScoped && scope?.id && <nav className="project-tabs" aria-label="Project sections">
-        {[["Secrets","/dashboard/secrets"],["Rotation","/dashboard/rotation"],["Access","/dashboard/sharing"],["Audit log","/dashboard/activity"],["Insights","/dashboard/insights"],["Settings","/dashboard/settings"]].map(([label,href]) =>
-          <Link key={href} href={href + "?project=" + scope.id}>{label}</Link>)}
-        <Link href={"/dashboard/agents?scope=project&project=" + scope.id} className="active" aria-current="page">Agents</Link>
-      </nav>}
+      {projectScoped && scope?.id && <ProjectTabs project={scope.id} path="/dashboard/agents" />}
       <header>
         <div>
           <h1>Agents</h1>
-          <p>{projectScoped && scope?.id ? "Agents connected to " + (scope.options.find((o) => o.value === scope.id)?.label ?? "this project") + "." : "Review requests, project access and key activity."}</p>
+
           {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
         {org && <ApprovalAlerts ids={[...requests.map(r => r.id), ...approvals.cards.map(c => c.key)]} />}
@@ -416,7 +419,7 @@ export default function Agents() {
             <FormDialog title="Save this key now" className={styles.agentDialog} busy={busy} error={error}>
               <div className={styles.keyContent}>
                 <p>
-                  1. Save the key as <code>ENVI_AGENT_KEY</code> in your MCP client’s secret settings. You won’t see it again.
+                  Save the key as <code>ENVI_AGENT_KEY</code> in your MCP client’s secret settings. You won’t see it again.
                 </p>
                 <input
                   data-initial-focus
@@ -450,7 +453,7 @@ export default function Agents() {
                       setDrawerOpen(true);
                     }}
                   >
-                    Next · Setup prompt
+                    Continue to setup
                   </button>
                 </div>
               </div>
@@ -515,11 +518,6 @@ export default function Agents() {
                   <strong>Project access</strong>
                   {available.length ? (
                     <>
-                      <p role="status">
-                        {selectedCount
-                          ? `${selectedCount} project${selectedCount === 1 ? "" : "s"} selected`
-                          : "Select projects now or connect them later."}
-                      </p>
                       {available.length > 5 && (
                         <input
                           type="search"
@@ -542,12 +540,8 @@ export default function Agents() {
                                 name="projects"
                                 defaultChecked={p.id === currentProject?.id}
                                 value={p.id}
-                                onChange={(event) => {
-                                  const form = event.currentTarget.form!;
-                                  setSelectedCount(new FormData(form).getAll("projects").length);
-                                }}
                               />
-                              <Folder /> {p.name}
+                              {p.name}
                             </label>
                             <div className={styles.checks}>
                               <label>
@@ -593,7 +587,7 @@ export default function Agents() {
                 setTab("Activity");
                 setDrawerOpen(true);
               }} cards={approvals.cards} partial={approvals.partial} refresh={approvals.refresh} />
-              <div className={styles.toolbar}>
+              {(pool.length > 5 || filter || fleetFilter !== "all" || canNarrow) && <div className={styles.toolbar}>
                 <label className={styles.search}>
                   <Search aria-hidden="true" />
                   <input
@@ -620,202 +614,64 @@ export default function Agents() {
                       onClick={() => setFleetFilter(value)}
                     >
                       {label}
-                      {value === "waiting" &&
-                        [...waiting.values()].reduce((sum, n) => sum + n, 0) > 0 &&
-                        ` · ${[...waiting.values()].reduce((sum, n) => sum + n, 0)}`}
                     </button>
                   ))}
                 </div>
-                {scope?.id && !projectScoped && data.projects.some(p => p.id === scope.id && p.org_id === org) && (
+                {canNarrow && (
                   <label className={styles.only}>
                     <input
                       type="checkbox"
                       checked={projectOnly}
                       onChange={(e) => setProjectOnly(e.target.checked)}
                     />
-                    Only {scope.options.find((p) => p.value === scope.id)?.label}
+                    Only {scope?.options.find((p) => p.value === scope.id)?.label}
                   </label>
                 )}
-                <div className={styles.viewToggle} role="group" aria-label="Fleet view">
-                  <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>
-                    <LayoutGrid aria-hidden="true" /> Cards
-                  </button>
-                  <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
-                    <List aria-hidden="true" /> Table
-                  </button>
-                </div>
-              </div>
+              </div>}
               {!visibleAgents.length && (
                 <section className={styles.empty}>
                   <h2>{projectOnly && !filter && fleetFilter === "all" ? "No agents connected" : "No matching agents"}</h2>
                   <p>{projectOnly && !filter && fleetFilter === "all" ? "Create an agent or connect one from the workspace Agents page." : "Try another name or status."}</p>
                 </section>
               )}
-              {view === "cards" && visibleAgents.length > 0 && (
+              {visibleAgents.length > 0 && (
                 <div className={styles.fleet}>
                   {visibleAgents.map((a) => {
                     const n = waiting.get(a.id) ?? 0;
                     const agentLinks = (fleet?.connections ?? data.connections).filter((c) => c.agent_id === a.id);
-                    const agentEvents = events.filter((e) => e.agent_id === a.id);
-                    const buckets = sparkline(agentEvents);
-                    const peak = Math.max(1, ...buckets);
-                    const chips = [
-                      agentLinks.length
-                        ? `${agentLinks.length} project${agentLinks.length === 1 ? "" : "s"}`
-                        : "No project",
-                      agentLinks.some((c) => c.production) ? "Includes production" : "Non-production",
-                      agentLinks.some((c) => c.runtime) ? "Tasks allowed" : "Setup only",
-                      ...(n ? [`${n} waiting`] : []),
-                    ];
-                    const open = (event: React.MouseEvent<HTMLButtonElement>) => {
-                      drawerReturn.current = event.currentTarget;
-                      select(a.id);
-                      setEditor(undefined);
-                      setProject("");
-                      setTab("Activity");
-                      setCopied("");
-                      setRequestId("");
-                      setDrawerOpen(true);
-                    };
+                    const names = agentLinks.map((c) => data.projects.find((p) => p.id === c.project_id)?.name).filter(Boolean);
                     return (
-                      <article key={a.id} className={styles.agentCard} data-state={a.state}>
-                        <header>
-                          <AgentMark id={a.id} size={40} />
-                          <div>
-                            <h2>{a.name}</h2>
-                            <small>
-                              {agentLinks.length
-                                ? agentLinks
-                                    .map((c) => data.projects.find((p) => p.id === c.project_id)?.name)
-                                    .filter(Boolean)
-                                    .join(", ")
-                                : "Not connected yet"}
-                            </small>
-                          </div>
-                          <span className={styles.health} data-state={a.access_status}>
-                            {a.access_status}
-                            <small>{a.last_used_at ? relativeTime(a.last_used_at) : "Never used"}</small>
-                          </span>
-                        </header>
-                        <div
-                          className={styles.spark}
-                          role="img"
-                          aria-label={`${buckets.reduce((sum, count) => sum + count, 0)} recorded events in the last 7 days`}
-                        >
-                          {buckets.map((count, i) => (
-                            <span key={i} style={{ height: `${Math.max(12, (count / peak) * 100)}%` }} />
-                          ))}
-                        </div>
-                        <p className={styles.sparkLabel}>
-                          <span>Activity, 7 days</span>
-                          <span>{buckets.reduce((sum, count) => sum + count, 0)} events</span>
-                        </p>
-                        <ul className={styles.chips} aria-label={`Scope for ${a.name}`}>
-                          {chips.map((chip) => (
-                            <li key={chip}>{chip}</li>
-                          ))}
-                        </ul>
-                        <p className={styles.cardLast}>
-                          {n
-                            ? `Waiting on you: ${n} approval${n === 1 ? "" : "s"} to review.`
-                            : a.last_used_at
-                              ? `Last used ${relativeTime(a.last_used_at)}.`
-                              : "Never used. Open MCP setup to connect it."}
-                        </p>
-                        <div className={styles.cardActions}>
-                          <button type="button" className="button primary" disabled={!!key} onClick={open}>
-                            {n ? "Review" : "Open"}
-                          </button>
-                          {a.state !== "revoked" && (
-                            <button
-                              type="button"
-                              className="button secondary"
-                              onClick={() => changeAgent(a.state === "active" ? "suspend" : "resume", a)}
-                            >
-                              {a.state === "active" ? "Suspend" : "Resume"}
-                            </button>
-                          )}
-                          {a.state !== "revoked" && (
-                            <button
-                              type="button"
-                              className="button ghost danger-text"
-                              onClick={() => changeAgent("revoke", a)}
-                            >
-                              Revoke
-                            </button>
-                          )}
-                        </div>
-                      </article>
+                      <button
+                        key={a.id}
+                        type="button"
+                        className={styles.agentRow}
+                        aria-haspopup="dialog"
+                        disabled={!!key}
+                        onClick={(event) => {
+                          drawerReturn.current = event.currentTarget;
+                          select(a.id);
+                          setEditor(undefined);
+                          setProject("");
+                          setTab("Activity");
+                          setCopied("");
+                          setRequestId("");
+                          setDrawerOpen(true);
+                        }}
+                      >
+                        <AgentMark id={a.id} size={24} />
+                        <span className={styles.agentName}>
+                          <strong>{a.name}</strong>
+                          <small>{projectScoped ? "" : names.join(", ") || "No project connected"}</small>
+                        </span>
+                        <span className={styles.agentFlags}>
+                          {a.access_status !== "active" && <span className="badge" data-state={a.access_status}>{a.access_status}</span>}
+                          {n > 0 && <span className="badge pending">{n} waiting</span>}
+                        </span>
+                        <small className={styles.agentUsed}>{a.last_used_at ? "Used " + relativeTime(a.last_used_at) : "Never used"}</small>
+                        <ChevronRight aria-hidden="true" />
+                      </button>
                     );
                   })}
-                  {agentLimit != null && agentsUsed < agentLimit && (
-                    <article className={styles.freeSlot}>
-                      <h2>
-                        {agentLimit - agentsUsed} free slot{agentLimit - agentsUsed === 1 ? "" : "s"}
-                      </h2>
-                      <p>
-                        {agentsUsed} of {agentLimit} free agents used. Team removes the limit.
-                      </p>
-                      <div className={styles.cardActions}>
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={() => setAddingAgent(true)}
-                        >
-                          New agent
-                        </button>
-                        <Link href="/dashboard/billing" className="button ghost">
-                          Upgrade
-                        </Link>
-                      </div>
-                    </article>
-                  )}
-                </div>
-              )}
-              {view === "table" && visibleAgents.length > 0 && (
-                <div className={styles.tableWrap}>
-                  <table className={styles.fleetTable}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Agent</th>
-                        <th scope="col">State</th>
-                        <th scope="col">Projects</th>
-                        <th scope="col">Waiting</th>
-                        <th scope="col">Last used</th>
-                        <th scope="col">
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleAgents.map((a) => (
-                        <tr key={a.id}>
-                          <th scope="row">
-                            <AgentMark id={a.id} /> {a.name}
-                          </th>
-                          <td>{a.access_status}</td>
-                          <td>{(fleet?.connections ?? data.connections).filter((c) => c.agent_id === a.id).length}</td>
-                          <td>{waiting.get(a.id) ?? 0}</td>
-                          <td>{a.last_used_at ? relativeTime(a.last_used_at) : "Never"}</td>
-                          <td>
-                            <button
-                              type="button"
-                              className="button secondary"
-                              disabled={!!key}
-                              onClick={(event) => {
-                                drawerReturn.current = event.currentTarget;
-                                select(a.id);
-                                setTab("Activity");
-                                setDrawerOpen(true);
-                              }}
-                            >
-                              Open
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
                 </div>
               )}
               {drawerOpen && (
@@ -847,16 +703,12 @@ export default function Agents() {
                     <AgentMark id={agent.id} size={40} />
                     <div>
                       <h2>
-                        {agent.name} <span data-state={agent.access_status}>{agent.access_status} key</span>
+                        {agent.name}
+                        {agent.access_status !== "active" && <> <span data-state={agent.access_status}>{agent.access_status}</span></>}
                       </h2>
                       <small>
-                        {agent.last_used_at ? "Last used " + relativeTime(agent.last_used_at) : "Never used"}{" "}
-                        ·{" "}
-                        <span className={deadline(agent) ? "risk" : ""}>
-                          {agent.expires_at
-                            ? "Key expiry " + new Date(agent.expires_at).toLocaleString()
-                            : "No expiry"}
-                        </span>
+                        {agent.last_used_at ? "Last used " + relativeTime(agent.last_used_at) : "Never used"}
+                        {agent.expires_at && <span className={deadline(agent) ? "risk" : ""}>, key expires {new Date(agent.expires_at).toLocaleString()}</span>}
                       </small>
                     </div>
                   </div>
@@ -871,7 +723,7 @@ export default function Agents() {
                           setEditor({ agent: agent.id });
                         }}
                       >
-                        <Pencil /> Edit
+                        Edit
                       </button>
                       {agent.state !== "revoked" && (
                         <>
@@ -881,13 +733,9 @@ export default function Agents() {
                             onClick={() => changeAgent(agent.state === "active" ? "suspend" : "resume")}
                           >
                             {agent.state === "active" ? (
-                              <>
-                                <Ban /> Suspend
-                              </>
+                              "Suspend"
                             ) : (
-                              <>
-                                <ShieldCheck /> Resume
-                              </>
+                              "Resume"
                             )}
                           </button>
                           <button
@@ -896,7 +744,7 @@ export default function Agents() {
                             disabled={!!key}
                             onClick={() => changeAgent("rotate")}
                           >
-                            <RotateCw /> Rotate key
+                            Rotate key
                           </button>
                         </>
                       )}
@@ -952,11 +800,9 @@ export default function Agents() {
                     <button
                       key={t}
                       aria-pressed={tab === t}
-                      aria-expanded={t === "MCP setup" ? tab === t : undefined}
-                      onClick={() => setTab(t === "MCP setup" && tab === t ? "Activity" : t)}
+                      onClick={() => setTab(t)}
                     >
                       {t}
-                      {t === "MCP setup" && <ChevronDown />}
                     </button>
                   ))}
                 </div>
@@ -964,30 +810,16 @@ export default function Agents() {
                   <>
                     {sessions.length > 0 && <section className={styles.sessions}>
                       <div className={styles.connectionHeading}>
-                        <strong>Connected sessions · {sessions.length}</strong>
+                        <strong>Connected sessions</strong>
                         <button className="button secondary" onClick={() => void changeAgent("suspend")}>End all &amp; suspend</button>
                       </div>
-                      {sessions.map(s => <p key={s.id}><code>{s.id.slice(0,8)}</code> · Started {new Date(s.started_at).toLocaleString()} · Last check-in {new Date(s.seen_at).toLocaleTimeString()}{" "}
+                      {sessions.map(s => <p key={s.id}><code>{s.id.slice(0,8)}</code> started {new Date(s.started_at).toLocaleString()}, last seen {new Date(s.seen_at).toLocaleTimeString()}{" "}
                         <button className="button secondary" onClick={async () => {
                           if (await ask({title: "End session for " + agent.name + "?", description: "This stops this MCP session across projects at its next check-in. The key can reconnect. To prevent reconnection, suspend the agent.", action: "End session", tone: "warning"}))
                             await send("end_session", {session:s.id});
                         }}>End session</button>
                       </p>)}
                     </section>}
-                    {!links.length && (
-                      <div className={styles.connectionHeading}>
-                        <p>No project connected</p>
-                        {agent.state !== "revoked" && (
-                          <button
-                            className="button secondary"
-                            aria-haspopup="dialog"
-                            onClick={openConnection}
-                          >
-                            {available.length ? "Connect project" : "Create project"}
-                          </button>
-                        )}
-                      </div>
-                    )}
                     <Thread
                       data={{ ...data, requests, environments, grants, events }}
                       agent={agent}
@@ -1000,9 +832,8 @@ export default function Agents() {
                 {tab === "MCP setup" && prompt && (
                   <div className={styles.setup}>
                     <div>
-                      <h3>Connect {agent.name}</h3>
                       <p>
-                        1. Save its key as <code>ENVI_AGENT_KEY</code> in the agent’s secret settings.
+                        1. Save the agent’s key as <code>ENVI_AGENT_KEY</code> in its secret settings.
                       </p>
                       <p>2. Give your agent this prompt. It contains no secret values.</p>
                     </div>
@@ -1015,10 +846,7 @@ export default function Agents() {
                 )}
                 <div hidden={tab !== "Project access"}>
                   <div className={styles.connectionHeading}>
-                    <div>
-                      <h2>Project connections</h2>
-                      {!links.length && <p>No project connected</p>}
-                    </div>
+                    {!links.length && <p>No project connected</p>}
                     {agent.state !== "revoked" && (
                       <button
                         type="button"
@@ -1035,9 +863,6 @@ export default function Agents() {
                       {links.map((l) => (
                         <article key={l.id} className={styles.connectionCard}>
                           <div className={styles.connectionDetails}>
-                            <span className={styles.connectionIcon}>
-                              <Folder />
-                            </span>
                             <div>
                               <h3>
                                 {data.projects.find((p) => p.id === l.project_id)?.name ??
@@ -1051,11 +876,10 @@ export default function Agents() {
                                   title="Whether this connection can include production environments"
                                   className={l.production ? "risk" : ""}
                                 >
-                                  {l.production && <TriangleAlert />}{" "}
                                   {l.production ? "Includes production" : "Non-production"}
                                 </li>
                                 <li title="Whether the agent can create new environments">
-                                  {l.create_env ? "Create environments" : "Existing environments"}
+                                  {l.create_env ? "Can create environments" : "Existing environments only"}
                                 </li>
                                 <li title="Whether approved tasks can receive secret values">
                                   {l.runtime ? "Tasks allowed" : "Setup only"}
@@ -1064,14 +888,9 @@ export default function Agents() {
                             </div>
                           </div>
                           <div className={styles.connectionFooter}>
-                            {l.missing === 0 && !l.pending_env ? (
-                              <span className={styles.ready}>
-                                <Check /> All required values filled
-                              </span>
-                            ) : (
+                            {(l.missing > 0 || l.pending_env) && (
                               <Link className={styles.connectionSecrets} href={secretsLink(l)}>
-                                {l.missing ? "Fill missing values (" + l.missing + ")" : "Review requests"}{" "}
-                                <ArrowRight />
+                                {l.missing ? `Fill ${l.missing} missing ${l.missing === 1 ? "value" : "values"}` : "Review requests"}
                               </Link>
                             )}
                             <div className={styles.connectionActions}>
@@ -1084,7 +903,7 @@ export default function Agents() {
                                   setEditor({ agent: agent.id, connection: l.id });
                                 }}
                               >
-                                <Pencil /> Edit permissions
+                                Edit permissions
                               </button>
                               <button
                                 type="button"
@@ -1166,11 +985,6 @@ export default function Agents() {
                       close={closeForm}
                       busy={busy}
                     >
-                      <p id="connect-project-description">
-                        {creatingProject
-                          ? "Create a cloud project, then choose the agent’s access."
-                          : `Choose what ${agent.name} can do in the project.`}
-                      </p>
                       <form
                         key={String(creatingProject)}
                         onSubmit={(event) => {
@@ -1272,7 +1086,7 @@ export default function Agents() {
                   {grants.length > 0 && (
                     <details>
                       <summary>
-                        <KeyRound /> Existing secret grants ({grants.length})
+                        Secret grants
                       </summary>
                       {grants.map((g) => {
                         const e = environments.find((v) => v.id === g.environment_id);
@@ -1283,8 +1097,7 @@ export default function Agents() {
                                 {e?.project} / {e?.name} / {g.secret_name}
                               </strong>
                               <p>
-                                {roles.find((r) => r.id === g.role_id)?.name} · {g.repository}{" "}
-                                {g.approval ? "Approval required" : ""}
+                                {roles.find((r) => r.id === g.role_id)?.name}, {g.repository}{g.approval ? ". Approval required" : ""}
                               </p>
                             </div>
                             <button
@@ -1310,7 +1123,7 @@ export default function Agents() {
                 </div>
                 <ReceiptList receipts={approvals.receipts.filter((r) => r.agent_id ? r.agent_id === agent.id : r.agent === agent.name)} />
                 <details className={styles.danger}>
-                  <summary>Danger zone</summary>
+                  <summary>Revoke or delete</summary>
                   <div className={styles.actions} role="group" aria-label="Remove agent access">
                     {agent.state !== "revoked" && (
                       <button
@@ -1326,7 +1139,7 @@ export default function Agents() {
                       className={`button ${styles.deleteAgent}`}
                       onClick={() => changeAgent("delete_agent")}
                     >
-                      <Trash2 /> Delete agent
+                      Delete agent
                     </button>
                   </div>
                 </details>

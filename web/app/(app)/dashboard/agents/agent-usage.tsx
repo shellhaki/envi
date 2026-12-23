@@ -8,13 +8,8 @@ export function AgentUsage({ used, limit }: { used: number; limit: number | null
   const atLimit = used >= limit;
   return (
     <p className={styles.usage} data-at-limit={atLimit || undefined}>
-      <span className={styles.usageDots} aria-hidden="true">
-        {Array.from({ length: limit }, (_, i) => (
-          <span key={i} data-filled={i < used || undefined} />
-        ))}
-      </span>
       <span>
-        {used <= limit ? `${used} of ${limit} free agents` : `${used} agents · free plan includes ${limit}`}
+        {used <= limit ? `${used} of ${limit} free agents` : `${used} agents, free plan includes ${limit}`}
       </span>
       {atLimit && (
         <Link href="/dashboard/billing" className={styles.usageUpgrade}>

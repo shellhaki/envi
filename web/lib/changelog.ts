@@ -11,6 +11,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-23",
+    title: "A simpler dashboard and homepage",
+    summary: "Every dashboard screen shows less, with the thing you came to do first.",
+    changes: [
+      "Agents lists each agent in one row. Click a row to edit, suspend or revoke it.",
+      "Approval requests look the same on Agents and in Agent tools, and list the secrets, destinations and changed files.",
+      "Sort secrets from the Key heading. Agent filters and the open Agent tools section stay in the link you share.",
+      "Settings has four sections. Theme and sign out are under Account.",
+      "Integrations shows Vercel and the setup guides you can use today.",
+      "Secondary text is easier to read for people whose device uses a light theme.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Agent tools and project audit history",
+    summary: "Secrets opens directly to the masked key list. Agent tools keeps requests and policies together for the selected environment.",
+    changes: [
+      "Review pending requests, expand completed requests and manage proxy or mint policies from Agent tools.",
+      "A project's audit log shows its own latest 100 events, even when other projects are busier.",
+      "Search people in Access and Users, and see the current plan first in Billing.",
+      "Each docs link now shows its own title, summary and three topics in the preview image.",
+    ],
+  },
+  {
     date: "2026-12-22",
     version: "v1.16.0",
     title: "Self-host on Boxd and manage secret rotation",

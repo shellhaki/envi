@@ -5,18 +5,12 @@
 .intro {
   margin: 8px 0 28px;
 }
-.brand,
 .step,
 .line {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.brand {
-  color: var(--muted);
-  font: 13px var(--font-mono, monospace);
-}
-.brand svg,
 .step[aria-current] {
   color: var(--accent);
 }
@@ -24,7 +18,7 @@
   font-size: clamp(26px, 3vw, 36px);
   letter-spacing: -0.04em;
   line-height: 1.18;
-  margin: 14px 0 8px;
+  margin: 0 0 8px;
 }
 .page p {
   max-width: 62ch;
@@ -156,3 +150,4 @@
 .transfer { margin-bottom: 24px; font-size: 14px; }
 .transfer summary { cursor: pointer; }
 .transfer p { margin-top: 10px; max-width: 80ch; }
+.specs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

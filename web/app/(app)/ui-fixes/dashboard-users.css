@@ -2,7 +2,7 @@
 
 /* Shown-once password must fit the dialog at narrow widths. */
 .password-reveal code { min-width: 0; overflow-wrap: anywhere; }
-.password-reveal > svg, .password-reveal button.icon-btn { flex: none; }
+.password-reveal button.icon-btn { flex: none; }
 
 /* GiveAccess environment load failure: message + retry together; the submit
    button stays disabled until this project's list has actually loaded. */
@@ -24,4 +24,9 @@
   .users-table button.icon-btn { width: 40px; height: 40px; }
   .grant-chip button { width: 40px; height: 40px; flex: none; }
   .password-reveal button.icon-btn { width: 40px; height: 40px; }
+}
+
+.grant-chip small { color: var(--muted); font-size: 12px; }
+@media (min-width: 641px) {
+  .users-table .thead, .users-table .trow { grid-template-columns: minmax(200px, 1fr) minmax(200px, 2fr) 124px; }
 }

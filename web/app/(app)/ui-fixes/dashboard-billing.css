@@ -4,8 +4,6 @@
 .billing-page .page-title .eyebrow { color: var(--muted); }
 
 /* Saved-card title: icon aligned on the text line (pattern from .billing-card). */
-.billing-current-main .billing-brand { display: flex; align-items: center; gap: 7px; }
-.billing-brand svg { width: 20px; height: 20px; flex: none; }
 
 /* Load failure: message + retry stay together in the panel that would hold billing. */
 .billing-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px; }
@@ -35,7 +33,8 @@
   .billing-invoices .trow { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px; gap: 6px 12px; }
   .billing-current-side { align-items: flex-start; }
   .billing-next-billing { text-align: left; }
-  .billing-row-actions { justify-content: flex-end; }
+  .billing-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .billing-row-actions:empty { display: none; }
 }
 
 .billing-page .billing-start-team {
@@ -45,3 +44,5 @@
 .billing-start-team .billing-copy { display: grid; gap: 6px; flex: 1 1 320px; min-width: 0; }
 .billing-start-team .billing-copy strong { font-size: 17px; letter-spacing: -.025em; }
 .billing-page .billing-label { font-size: 12px; text-transform: none; letter-spacing: 0; }
+
+.billing-invoices .billing-failed { color: var(--danger); }

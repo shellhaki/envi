@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock3, KeyRound, ShieldQuestion } from "lucide-react";
-import { relativeTime } from "@/lib/utils";
 import { Retry, Skeleton, useResource } from "../resource";
 import { load, type Agent, type Dashboard } from "./model";
 
@@ -41,9 +40,7 @@ export function agentUrl(agent: string) {
 export function Attention() {
   const { data, error, retry } = useResource(load);
   if (error) return <Retry error={error} retry={retry} />;
-  if (!data) return <Skeleton rows={3} />;
-  if (!data.orgs.length)
-    return <p className="ov-panel-empty">Only workspace administrators can review agent requests.</p>;
+  if (!data) return null;
   const items = data.agents.flatMap((a) => {
     const name = (
       <>
@@ -79,7 +76,7 @@ export function Attention() {
             key={c.id}
             className="review-line"
             href={
-              "/dashboard/secrets?project=" +
+              "/dashboard/secrets?tools=requests&project=" +
               c.project_id +
               (c.pending_env ? "&environment=" + c.pending_env : "")
             }
@@ -90,7 +87,7 @@ export function Attention() {
                 {c.missing} required {c.missing === 1 ? "value" : "values"} missing
               </b>
               <small>
-                {data.projects.find((p) => p.id === c.project_id)?.name} · {a.name}
+                {a.name} in {data.projects.find((p) => p.id === c.project_id)?.name}
               </small>
             </span>
             <span>
@@ -114,12 +111,12 @@ export function Attention() {
         : []),
     ];
   });
-  return items.length ? (
-    <div className="attention-list">{items}</div>
-  ) : (
-    <p className="ov-panel-empty">
-      No pending agent requests, missing required values or upcoming key deadlines.
-    </p>
+  if (!items.length) return null;
+  return (
+    <section className="ov-panel" aria-label="Needs attention">
+      <div className="ov-panel-head"><h2>Needs attention</h2></div>
+      <div className="attention-list">{items}</div>
+    </section>
   );
 }
 
@@ -135,7 +132,7 @@ export function AccessMatrix({ project }: { project: string }) {
       <div className="ov-panel-head">
         <h2>Agent access</h2>
         <Link href={projectAgents}>
-          Manage agents <ArrowUpRight />
+          Manage agents
         </Link>
       </div>
       {!links.length && <p className="ov-panel-empty">No agent connections for this project.</p>}
@@ -148,18 +145,16 @@ export function AccessMatrix({ project }: { project: string }) {
               <AgentMark id={a.id} />
               <span>
                 <b>{a.name}</b>
-                <small><span className="matrix-status">{a.access_status}</span> · {a.last_used_at ? "Used " + relativeTime(a.last_used_at) : "Never used"}</small>
+                {a.access_status !== "active" && <small className="matrix-status">{a.access_status}</small>}
               </span>
             </span>
             <span className={c.production ? "risk" : ""}>
               {c.production ? "Includes production" : "Non-production"}
-              <small>{c.create_env ? "Can create environments" : "Existing environments"}</small>
+              {c.create_env && <small>Can create environments</small>}
             </span>
             <span>
               {c.runtime ? "Tasks allowed" : "Setup only"}
-              <small>
-                {a.expires_at ? "Expires " + new Date(a.expires_at).toLocaleDateString() : "No expiry"}
-              </small>
+              {a.expires_at && <small>Expires {new Date(a.expires_at).toLocaleDateString()}</small>}
             </span>
           </Link>
         );

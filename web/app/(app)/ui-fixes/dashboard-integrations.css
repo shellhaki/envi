@@ -1,58 +1,19 @@
-/* Deployment platforms and workflows. */
-.ig-page { display: grid; gap: 8px; }
-.ig-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.ig-head h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 500; }
-.ig-section { scroll-margin-top: 90px; }
-.ig-section header { margin-bottom: 16px; }
-.ig-section header p { margin-top: 4px; font-size: 14px; color: var(--muted); }
-.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
-.ig-card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 16px;
-}
-.ig-card:hover { border-color: var(--line-strong); }
-.ig-card-heading { display: flex; align-items: center; gap: 10px; }
-.ig-card-heading h3 { margin: 0; font-size: 15px; font-weight: 600; }
-.ig-tile {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface-2);
-  color: var(--text);
-}
-.ig-logo, .ig-tile svg { width: 26px; height: 26px; object-fit: contain; }
+/* The Vercel connection, then guides for CLI setups. */
+.ig-page { display: grid; grid-template-columns: minmax(0,1fr); gap: 32px; }
+.ig-card { display: grid; gap: 16px; min-width: 0; padding: 16px; }
+.ig-card-heading { display: flex; align-items: center; gap: 12px; }
+.ig-page h2 { font-size: 15px; font-weight: 600; }
+.ig-card-heading a { margin-left: auto; color: var(--text-2); font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+.ig-tile { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: var(--r); background: #fff; }
+.ig-logo { width: 20px; height: 20px; object-fit: contain; }
 .ig-card p { color: var(--text-2); font-size: 14px; line-height: 1.55; }
-.ig-card code { font-size: .9em; color: var(--text); }
-.ig-action { margin-top: auto; align-self: flex-start; min-height: 36px; font-size: 13px; }
-@media (max-width: 540px) {
-  .ig-suggest { width: 100%; justify-content: center; }
-  .ig-action { min-height: 40px; }
-}
+.ig-guides ul { display: grid; margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: #1d1d1d; }
+.ig-guides li + li { border-top: 1px solid var(--line); }
+.ig-guides li a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; }
+.ig-guides li a:hover { background: var(--hover); }
+.ig-guides strong { flex: 1; font-size: 14px; font-weight: 550; }
+.ig-guides li a > span:last-child { color: var(--text-2); font-size: 13px; }
 
-.ig-status {
-  align-self: flex-start;
-  margin-top: auto;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px 9px;
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.ig-tile:has(img:is([src$="/vercel.png"], [src$="/render.png"])) { background: #fff; }
-
-.ig-vercel-card { grid-column: 1 / -1; }
 .ig-vercel-panel { display: grid; gap: 12px; min-width: 0; }
 .ig-vercel-panel > button { justify-self: start; }
 .ig-vercel-connect { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
@@ -60,12 +21,6 @@
 .ig-vercel-team { display: grid; flex-basis: 100%; gap: 6px; min-width: 0; font-size: 14px; }
 .ig-vercel-team input { width: min(100%, 320px); padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--text); }
 .ig-vercel-team span { color: var(--muted); font-size: 13px; }
-.ig-links {display:flex;gap:14px;color:var(--text-2);font-size:13px}
-.ig-links a {text-decoration:underline;text-underline-offset:4px}
-.ig-card:not(.ig-vercel-card) {background:transparent;gap:10px}
-.ig-card:not(.ig-vercel-card) .ig-tile {width:32px;height:32px}
-.ig-card:not(.ig-vercel-card) img {width:20px;height:20px}
-.ig-page>[hidden] {display:none}
 
 .vi, .vi-picker, .vi-modal .vi-checks { display:grid; min-width:0; gap:12px; }
 .vi { border-top:1px solid var(--line); padding-top:16px; }
@@ -81,7 +36,16 @@
 .vi-targets svg,.vi-state svg {color:var(--success);}
 .vi-targets .lucide-circle-alert,.vi-state .lucide-circle-alert {color:var(--warning);}
 .vi-state,.vi-history,.vi-foot,.ig-card .vi p {font-size:13px;color:var(--muted);}
+.vi-summary { display:grid; gap:10px; min-width:0; overflow-wrap:anywhere; }
 .vi-state {gap:6px;}
+.vi-state[data-state="Synced"] { color: var(--success); }
+.vi-state[data-state="Needs review"] { color: var(--warning); }
+.vi-summary .vi-actions { margin-top: 6px; }
+.vi-summary p[role=alert] {
+  padding: 10px 12px; border-radius: var(--r); background: var(--danger-weak);
+}
+.vi-summary .vi-path a { min-width: 0; }
+
 .vi-path {font-size:14px;font-weight:550;gap:8px;}
 .vi-path a {display:inline-flex;align-items:center;gap:3px;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:4px;}
 .vi-path a:hover {text-decoration-color:currentColor;}
@@ -100,7 +64,7 @@
 .vi-checks code {flex:1 1 140px;overflow-wrap:anywhere;}
 .vi-checks small {color:var(--muted);}
 .vi-toggle,.vi-search {font-size:14px;}
-.vi-search {padding:8px 12px;border:1px solid var(--line-strong);border-radius:4px;}
+.vi-search {padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--r);}
 .vi-search input {min-width:0;flex:1;background:transparent;}
 .vi-modal input[type=checkbox] {width:16px;height:16px;accent-color:var(--accent);}
 .ig-card .ig-vercel-panel [role=alert] {color:var(--danger);font-size:14px;overflow-wrap:anywhere;}

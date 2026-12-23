@@ -166,13 +166,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
     return (
       <div className="vi">
         <div className="vi-line">
-          <div>
-            <h4 className="vi-overview-title">Overview</h4>
-            <p>
-              {summaries.length} linked {summaries.length === 1 ? "project" : "projects"} on Vercel. Open one
-              to see its environments and sync.
-            </p>
-          </div>
+          <h3 className="vi-overview-title">Linked projects</h3>
           {teams.length === 1 && addButton(teams[0].installation)}
         </div>
         {teams.map((group) => (
@@ -227,8 +221,6 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
                       ))}
                     </span>
                     <span className="vi-project-meta">
-                      {p.team_slug ? p.team_slug + " · " : ""}
-                      {p.secretCount} {p.secretCount === 1 ? "secret" : "secrets"} ·{" "}
                       {p.lastSyncedAt ? "Last sync " + relativeTime(p.lastSyncedAt) : "No sync yet"}
                     </span>
                   </button>
@@ -279,16 +271,17 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
           </button>
         ))}
       </div>
+      <section className="vi-summary" aria-label={name + " sync"}>
       <div className="vi-line">
         <div className="vi-path">
           <Link href={`/dashboard/secrets?project=${active.project_id}&environment=${active.environment_id}`}>
-            {active.environment} · {active.secret_count} {active.secret_count === 1 ? "secret" : "secrets"}
+            {active.environment} ({active.secret_count} {active.secret_count === 1 ? "secret" : "secrets"})
             <ArrowUpRight size={14} />
           </Link>
           <ArrowRight size={16} aria-hidden="true" />
           Vercel / {name}
         </div>
-        <span className="vi-state" role="status">
+        <span className="vi-state" data-state={status} role="status">
           {active.error ? (
             <AlertCircle size={15} />
           ) : active.enabled && !active.pending ? (
@@ -300,10 +293,12 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
         </span>
       </div>
       <p>
-        {active.synced_at ? "Last sync " + relativeTime(active.synced_at) : "No sync yet"}
+        {active.synced_at ? <time dateTime={active.synced_at} title={new Date(active.synced_at).toLocaleString()}>
+          Last sync {relativeTime(active.synced_at)}
+        </time> : "No sync yet"}
         {active.target !== "development" &&
           active.enabled &&
-          " · Auto-redeploy " + (active.redeploy ? "on" : "off")}
+          ". Auto-redeploy " + (active.redeploy ? "on" : "off")}
       </p>
       {active.error && <p role="alert">{active.error}</p>}
       {error && !settings && !source && <p role="alert">{error}</p>}
@@ -370,6 +365,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
           )
         )}
       </div>
+      </section>
       <details key={active.id} className="vi-history">
         <summary>
           <History size={15} />
@@ -386,7 +382,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
             </div>
           ))
         ) : (
-          <p>Sync results will appear here.</p>
+          <p>No syncs yet.</p>
         )}
       </details>
       <details className="vi-history vi-foot">
@@ -395,7 +391,7 @@ export default function Manager({ links, refresh }: { links: Mapping[]; refresh:
         </summary>
         <div className="vi-line">
           <span>
-            {team} · {siblings.length} linked {siblings.length === 1 ? "project" : "projects"}
+            {team}, {siblings.length} linked {siblings.length === 1 ? "project" : "projects"}
           </span>
           <button
             className="button ghost danger-text"

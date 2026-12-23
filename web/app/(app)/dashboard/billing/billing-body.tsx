@@ -73,13 +73,6 @@ function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
-function statusClass(status: InvoiceStatus): string {
-  if (status === "paid") return "success";
-  if (status === "open") return "pending";
-  if (status === "failed") return "prod";
-  return "dev";
-}
-
 function payable(invoice: Invoice): boolean {
   return invoice.status === "open" || invoice.status === "failed";
 }
@@ -88,9 +81,7 @@ function PageHeader() {
   return (
     <div className="page-title">
       <div>
-        <span className="eyebrow">Workspace</span>
         <h1>Billing</h1>
-        <p>Your plan, payment method and invoices.</p>
       </div>
     </div>
   );
@@ -172,6 +163,7 @@ export function BillingBody({
     : account.card_last4
       ? "•••• " + account.card_last4
       : "Card saved";
+  const canStart = account.plan === "free" && !account.card_saved && !nextInvoice && !!onStartTeam;
   const nextBillingLine = nextBilling
     ? "Next billing date is " + formatDate(nextBilling) + "."
     : "Your first invoice will appear here after your first month.";
@@ -181,12 +173,10 @@ export function BillingBody({
       <>
         <PageHeader />
         <section className="panel">
-          <div className="panel-head"><h2>Billing is off</h2></div>
           <div className="billing-off">
-            <CreditCard aria-hidden="true" />
             <div>
-              <strong>Everything on this instance is free.</strong>
-              <p>Billing is not turned on here, so there is nothing to pay.</p>
+              <strong>Billing is off</strong>
+              <p>Everything on this instance is free.</p>
             </div>
           </div>
         </section>
@@ -197,27 +187,6 @@ export function BillingBody({
   return (
     <>
       <PageHeader />
-
-      {account.plan === "free" && !account.card_saved && !nextInvoice && onStartTeam ? (
-        <section className="panel billing-start-team">
-          <div className="billing-copy">
-            <span className="billing-label">Start Team</span>
-            <strong>
-              {canTrial ? "Your first month is free." : "Start Team for " + price + " per month."}
-            </strong>
-            <span className="admin-dim">
-              {canTrial
-                ? "No card needed today. After one month, pay your first " + price + " invoice to continue. Team renews monthly."
-                : "Pay the first invoice at checkout. A reusable card will be charged monthly."}
-            </span>
-          </div>
-          <div className="billing-actions">
-            <button type="button" className="button primary large" disabled={startingTeam} onClick={onStartTeam}>
-              {startingTeam ? "Starting…" : canTrial ? "Start free month" : "Continue to checkout"}
-            </button>
-          </div>
-        </section>
-      ) : null}
 
       {payError && <Toast kind="error" message={payError} onClose={onDismissPayError ?? (() => {})} />}
       {error ? (
@@ -232,45 +201,61 @@ export function BillingBody({
       <section className="panel">
         <div className="panel-head">
           <h2>Current plan</h2>
-          {freeInvoice ? <span className="badge selected">Free first month</span> : null}
         </div>
         <div className="billing-current">
           <div className="billing-current-main">
-            <span className="billing-label">Plan</span>
             <strong>{planLabel(account.plan)}</strong>
-            <p className="billing-current-sub">
-              Status: {nextInvoice && account.subscription_status === "trialing" ? "Payment due" : statusLabel(account.subscription_status)}
-            </p>
+            {account.subscription_status && account.subscription_status !== "active" && <p className="billing-current-sub">
+              {nextInvoice && account.subscription_status === "trialing" ? "Payment due" : statusLabel(account.subscription_status)}
+            </p>}
           </div>
           <div className="billing-current-side">
-            <span className="billing-price">
-              {price ?? "—"}
-              <small>{account.plan === "team" ? "/month" : "Team price/month"}</small>
-            </span>
-            <span className="billing-next-billing">
-              Next billing date: {nextBilling ? formatDate(nextBilling) : "—"}
-            </span>
+            {account.plan === "team"
+              ? <span className="billing-price">{price ?? "—"}<small>/month</small></span>
+              : !canStart && <span className="billing-label">Team costs {price ?? "—"} per month</span>}
+            {nextBilling && <span className="billing-next-billing">
+              Next billing date: {formatDate(nextBilling)}
+            </span>}
           </div>
         </div>
         {inTrial ? (
           <p className="billing-free-note">Your free month ends on {formatDate(account.trial_ends_at)}. Pay the {price} invoice here to continue with Team.</p>
         ) : freeInvoice ? (
-          <p className="billing-free-note">Your first month was free — that invoice was {money(freeInvoice.amount_minor, freeInvoice.currency) ?? "₦0.00"}.</p>
+          <p className="billing-free-note">Your first month was free.</p>
         ) : null}
       </section>
+
+      {canStart ? (
+        <section className="panel billing-start-team">
+          <div className="billing-copy">
+            <strong>
+              {canTrial ? "Try Team free for one month" : "Start Team for " + price + " per month"}
+            </strong>
+            <span className="admin-dim">
+              {canTrial
+                ? "No card needed today. After one month, Team costs " + price + " per month."
+                : "Pay the first invoice at checkout. A reusable card will be charged monthly."}
+            </span>
+          </div>
+          <div className="billing-actions">
+            <button type="button" className="button primary" disabled={startingTeam} onClick={onStartTeam}>
+              {startingTeam ? "Starting…" : canTrial ? "Start free month" : "Continue to checkout"}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       {nextInvoice ? (
         <section className="panel">
           <div className="panel-head">
             <h2>Next invoice</h2>
-            <span className={"badge " + statusClass(nextInvoice.status)}>{statusLabel(nextInvoice.status)}</span>
+            {nextInvoice.status === "failed" && <span className="badge prod">Failed</span>}
           </div>
           <div className="billing-next-invoice">
             <div>
-              <span className="billing-label">Amount due</span>
               <span className="billing-due-amount">{money(nextInvoice.amount_minor, nextInvoice.currency) ?? "—"}</span>
               <p className="billing-muted">
-                Due {formatDate(nextInvoice.due_at || nextInvoice.period_end)} · {nextInvoice.number}
+                Due {formatDate(nextInvoice.due_at || nextInvoice.period_end)}. Invoice {nextInvoice.number}
               </p>
             </div>
             <button
@@ -295,7 +280,7 @@ export function BillingBody({
               {cardText}
             </span>
           ) : (
-            <p className="billing-muted">No card saved — you&apos;ll pay the invoice at checkout and can save the card there.</p>
+            <p className="billing-muted">No card saved. You can save one when you pay an invoice.</p>
           )}
         </div>
       </section>
@@ -314,14 +299,14 @@ export function BillingBody({
               <span>Period</span>
               <span>Amount</span>
               <span>Status</span>
-              <span>Action</span>
+              <span />
             </div>
             {historyInvoices.map((invoice) => (
               <div className="trow" key={invoice.id}>
                 <span className="billing-invoice-number">{invoice.number}</span>
                 <span>{formatDate(invoice.period_start, true)} – {formatDate(invoice.period_end, true)}</span>
                 <span className="billing-amount">{money(invoice.amount_minor, invoice.currency) ?? "—"}</span>
-                <span><span className={"badge " + statusClass(invoice.status)}>{statusLabel(invoice.status)}</span></span>
+                <span className={invoice.status === "failed" ? "billing-failed" : undefined}>{statusLabel(invoice.status)}</span>
                 <span className="billing-row-actions">
                   {payable(invoice) ? (
                     <>

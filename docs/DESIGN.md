@@ -65,8 +65,7 @@ on them uses fixed dark colours (see `.auth-aside .cli-box` in `globals.css`), n
 - **Inter** (`--font-inter`) for everything, 14px body, `letter-spacing: var(--tracking-body)` (-0.006em), including secret keys, values, commands, IDs and code.
 - Headings are weight 600 with tight tracking: `--tracking-tight` (-0.019em) for h2/h3 and dialog titles,
   `--tracking-tighter` (-0.032em) for page titles (26px) and large numbers.
-- Eyebrows and table heads: 11px, weight 600, uppercase, `letter-spacing: .1em`, colour `--faint` or
-  `--muted` (`.kicker`, `.page-title .eyebrow`).
+- Table heads: 12–13px, weight 500, sentence case, colour `--muted`. No eyebrow labels, uppercase or zero-padded numbers.
 - Numbers that change or line up use `font-variant-numeric: tabular-nums`.
 
 ## Shape and depth
@@ -90,14 +89,15 @@ separately), so a token change goes in both files.
 | Other actions | `.button.secondary`, `.button.ghost`; `.button.large` for 44px auth and hero buttons |
 | Destructive | `.button.danger` in a confirm step, `.button.danger-text` or `.button.ghost.danger` inline |
 | Icon only | `.icon-button` (36px square), always with `aria-label` |
-| Status label | `.badge` with `.prod`, `.dev`, `.success`, `.pending`, `.selected` |
-| Page header | `.page-title` with `.eyebrow`, `h1`, one-line `p`, and the page action on the right |
+| Status label | `.badge` in sentence case, only for a state someone must notice (`.prod`, `.pending`). Do not badge the default state. |
+| Page header | `.page-title` with `h1` and the page action on the right. No eyebrow or subtitle that repeats the title. |
 | Section | `.panel` with `.panel-head` |
-| Numbers | `.stat-cards` / `.stat-card` |
+| Project numbers | `.insight-list` rows on Insights, each linking to the screen behind the number. No stat tiles on Overview. |
 | Lists | `.data-table` (`.secrets-table` adds the rotation column, `.access-table` the role/scope columns) |
-| Sections inside a project | `.project-tabs`: Secrets, Access, Audit log, Insights, Integrations |
-| Project library | Overview and Projects share name and description search, the result count and grid/list controls. New project opens a sheet. |
-| Secrets toolbar | Filter, A–Z/Z–A sort, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
+| Sections inside a project | `ProjectTabs` in `dashboard/project-tabs.tsx`: Secrets, Rotation, Access, Audit log, Insights, Settings, Agents |
+| Project library | Projects has name and description search and a grid/list switch. New project opens a sheet. |
+| Agent approvals | `ApprovalCard` in `dashboard/approval-card.tsx`, on Agents and in Agent tools: the request, why it asks, the facts, then Allow once, Always allow and Deny. |
+| Secrets toolbar | Filter, sort on the Key column heading, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
 | Per-secret rotation | `.rotation-switch` arms the schedule; the Rotation tab lists active schedules by environment with frequency, confirmed replacement and turn-off controls |
 | Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
 | Project and environment pickers | `.context-bar` with `components/select.tsx` |
@@ -139,11 +139,11 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
 
 ## The homepage
 
-The homepage uses a framed column, centered headline and a masked dashboard preview.
+The homepage uses a framed column, a headline beside a masked dashboard preview, and one ember action in the hero.
 
 - Highlight “secrets” with a flat ember fill. Use the dashboard button shapes, navigation icons and selected row in the product preview. The dotted waves pause offscreen and stay static with reduced motion.
 - Place the GitHub mark beside the theme toggle. The dismissible ember banner links to Envi Cloud at /billing. Compare self-hosting with Envi Cloud Individual, PayGo and Team.
-- The product index follows the illustrated environment, access and audit chapters. Security, installation and hosting follow.
+- Three sections pair a short text with a plain product window: access, approvals and audit log. Key limits, installation and hosting follow. No decorative wiring, icons or arrows on links.
 - The homepage reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
 
 ## Layout
@@ -191,6 +191,10 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
 
+Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests and receipts collapsed and count only outstanding work. The open section is in the URL as `tools=requests`, `proxy` or `minted`.
+
+Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard is always dark; Settings follows the theme.
+
 
 ## Documentation navigation
 
@@ -203,7 +207,7 @@ Desktop uses the shared SVG library through the relative link at `desktop/src/ic
 ### Theme controls
 
 Default to System and follow OS changes live. Only the homepage and docs header show
-the quick theme switch. Settings → Appearance offers System, Light and Dark. Store
+the quick theme switch. Settings → Account offers System, Light and Dark. Store
 explicit choices per origin in this browser. Returning to System clears the override.
 
 ## Dashboard controls

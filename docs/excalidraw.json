@@ -1333,8 +1333,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n166 endpoints, see below\ncron trigger: billing pass, hourly",
-   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n166 endpoints, see below\ncron trigger: billing pass, hourly",
+   "text": "envi-api · server/src/worker.ts\napi.envisecrets.com\n167 endpoints, see below\ncron trigger: billing pass, hourly",
+   "originalText": "envi-api · server/src/worker.ts\napi.envisecrets.com\n167 endpoints, see below\ncron trigger: billing pass, hourly",
    "fontSize": 18,
    "fontFamily": 5,
    "textAlign": "center",
@@ -3525,8 +3525,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "API endpoints · 166 · api.envisecrets.com",
-   "originalText": "API endpoints · 166 · api.envisecrets.com",
+   "text": "API endpoints · 167 · api.envisecrets.com",
+   "originalText": "API endpoints · 167 · api.envisecrets.com",
    "fontSize": 36,
    "fontFamily": 5,
    "textAlign": "left",
@@ -6332,7 +6332,7 @@
    "x": 10797.0,
    "y": 2545.5,
    "width": 3970.7999999999997,
-   "height": 146.75,
+   "height": 181.75,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "#d0bfff",
@@ -6438,8 +6438,8 @@
    "type": "text",
    "x": 10821.0,
    "y": 2633.25,
-   "width": 294.0,
-   "height": 35.0,
+   "width": 327.59999999999997,
+   "height": 70.0,
    "angle": 0,
    "strokeColor": "#1e1e1e",
    "backgroundColor": "transparent",
@@ -6461,8 +6461,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
-   "originalText": "GET  /orgs/:id/audit-events  [Auth]\n     ↳ path id",
+   "text": "GET  /projects/:id/audit-events  [Auth]\n     ↳ path id (project UUID)\nGET  /orgs/:id/audit-events      [Auth]\n     ↳ path id",
+   "originalText": "GET  /projects/:id/audit-events  [Auth]\n     ↳ path id (project UUID)\nGET  /orgs/:id/audit-events      [Auth]\n     ↳ path id",
    "fontSize": 14,
    "fontFamily": 3,
    "textAlign": "left",
@@ -6475,7 +6475,7 @@
    "id": "rec161",
    "type": "rectangle",
    "x": 10797.0,
-   "y": 2732.25,
+   "y": 2767.25,
    "width": 3970.7999999999997,
    "height": 566.75,
    "angle": 0,
@@ -6487,7 +6487,7 @@
    "roughness": 0,
    "opacity": 100,
    "groupIds": [
-    "card23992"
+    "card24027"
    ],
    "frameId": null,
    "roundness": {
@@ -6506,7 +6506,7 @@
    "id": "tex162",
    "type": "text",
    "x": 10821.0,
-   "y": 2756.25,
+   "y": 2791.25,
    "width": 193.60000000000002,
    "height": 27.5,
    "angle": 0,
@@ -6518,7 +6518,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23992"
+    "card24027"
    ],
    "frameId": null,
    "roundness": null,
@@ -6544,7 +6544,7 @@
    "id": "tex163",
    "type": "text",
    "x": 10821.0,
-   "y": 2789.75,
+   "y": 2824.75,
    "width": 0.0,
    "height": 16.25,
    "angle": 0,
@@ -6556,7 +6556,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23992"
+    "card24027"
    ],
    "frameId": null,
    "roundness": null,
@@ -6582,7 +6582,7 @@
    "id": "tex164",
    "type": "text",
    "x": 10821.0,
-   "y": 2820.0,
+   "y": 2855.0,
    "width": 3922.7999999999997,
    "height": 455.0,
    "angle": 0,
@@ -6594,7 +6594,7 @@
    "roughness": 1,
    "opacity": 100,
    "groupIds": [
-    "card23992"
+    "card24027"
    ],
    "frameId": null,
    "roundness": null,

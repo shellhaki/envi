@@ -1,0 +1,25 @@
+import { expect, test } from "bun:test";
+import { groupRequests } from "./request-status";
+
+const saved = { filled: true, runtime: true, authorized: true };
+const setup = { filled: true, runtime: false, authorized: false };
+const runtime = { ...saved, authorized: false };
+const optional = { ...setup, optional: true, filled: false };
+
+test("bulk actions keep pending and completed requests separate", () => {
+  const missing = { ...setup, filled: false };
+  expect(groupRequests([saved, setup, runtime, optional, missing])).toEqual({
+    pending: [runtime, optional, missing], ready: [saved, setup],
+  });
+});
+
+test("an optional request can be outstanding when the rest is ready", () => {
+  expect(groupRequests([saved, optional])).toEqual({
+    pending: [optional], ready: [saved],
+  });
+});
+
+test("completed requests do not add to the badge", () => {
+  expect(groupRequests([saved, setup]).pending).toEqual([]);
+  expect(groupRequests([])).toEqual({ pending: [], ready: [] });
+});

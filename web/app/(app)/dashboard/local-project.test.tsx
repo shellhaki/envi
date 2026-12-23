@@ -7,11 +7,10 @@ describe("encrypted env files panel", () => {
     const html = renderToStaticMarkup(
       <LocalProjectPanel projectId="p1" projectName="acme-api" hasFileKey refresh={() => {}} />,
     );
-    expect(html).toContain("Encrypted .env files");
     expect(html).toContain("audit log");
     expect(html).toContain("envi init --project acme-api");
     expect(html).toContain("envi encrypt");
-    expect(html).toContain("Stored in Envi, sealed");
+    expect(html).not.toContain("Create encryption key");
   });
 
   test("without a key: offers to create one on the normal project", () => {
@@ -19,6 +18,5 @@ describe("encrypted env files panel", () => {
       <LocalProjectPanel projectId="p1" projectName="acme-api" hasFileKey={false} refresh={() => {}} />,
     );
     expect(html).toContain("Create encryption key");
-    expect(html).toContain("Not created yet");
   });
 });

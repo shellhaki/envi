@@ -5,8 +5,9 @@ import { X } from "lucide-react";
 import styles from "./confirmation.module.css";
 
 export default function FormDialog({
-  title, close, busy, children, className = "", error,
+  title, close, busy, children, open = true, className = "", error,
 }: {
+  open?: boolean;
   title: ReactNode;
   close?: () => void;
   busy: boolean;
@@ -17,14 +18,16 @@ export default function FormDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useLayoutEffect(() => {
+    if (!open) return;
     const el = ref.current!;
     el.showModal();
     el.querySelector<HTMLElement>("[data-initial-focus]")?.focus({ preventScroll: true });
     return () => el.close();
-  }, []);
+  }, [open]);
   return (
     <dialog
       ref={ref}
+      data-shortcut="ignore"
       className={styles.dialog + " " + className}
       aria-labelledby={heading}
       aria-busy={busy}

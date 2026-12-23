@@ -32,8 +32,6 @@ html[data-theme="dark"] {
 .auth-body > small,
 .stepper li,
 .stepper-label small,
-.activity-when,
-.library-count,
 .admin-row-head dt,
 .admin-row-head dd span,
 .admin-chart-foot,
@@ -56,8 +54,7 @@ html[data-theme="dark"] {
 .code-window,
 .auth-card,
 .auth-aside,
-.install-tab-icon,
-.lp-scatter-icon { border-radius: var(--r-xl); }
+.install-tab-icon { border-radius: var(--r-xl); }
 
 @media (max-width: 900px) {
   /* globals.css zeroes the auth card radius at this width (full-bleed);
@@ -75,8 +72,6 @@ html[data-theme="dark"] {
 .settings-content input:focus,
 .settings-content select:focus,
 .settings-content textarea:focus,
-.context-bar input:focus,
-.context-bar select:focus,
 .panel-search input:focus,
 .code-input input:focus {
   outline: 2px solid var(--text);
@@ -145,13 +140,24 @@ html:not([data-theme="dark"]) .select-option .select-check { color: var(--text);
     scroll-behavior: auto !important;
     transition: none !important;
   }
-  .select-menu, .add-menu-list, .code-window pre,
-  .success-mark, .success-card, .secure-card, .greeting-lang,
-  .dialog, .dialog-backdrop, .dialog-backdrop.leaving,
-  .dialog-backdrop.leaving .dialog,
-  .palette, .palette-backdrop, .toast,
-  .lp-rotator > span, .greeting h1 > span, .lp-scatter-tiles li,
-  .logo-loader-bar, .logo-loader-dot { animation: none !important; }
+  .select-menu,
+.add-menu-list,
+.code-window pre,
+.success-mark,
+.success-card,
+.secure-card,
+.greeting-lang,
+.dialog,
+.dialog-backdrop,
+.dialog-backdrop.leaving,
+.dialog-backdrop.leaving .dialog,
+.palette,
+.palette-backdrop,
+.toast,
+.lp-rotator > span,
+.greeting h1 > span,
+.logo-loader-bar,
+.logo-loader-dot { animation: none !important; }
   /* Slowed, not stopped — see globals.css and motion.css. */
   .spinner { animation: spin 1.8s linear infinite !important; }
   .skeleton { animation: shimmer 1.3s ease-in-out infinite !important; }

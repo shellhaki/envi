@@ -1,5 +1,6 @@
 import "@/components/toast.css";
 import { ToastProvider } from "@/components/toast";
+import { docMetadata } from "@/lib/doc-preview";
 import "../mobile-forms.css";
 import type { Metadata, Viewport } from "next";
 import ThemeHead from "@/components/theme-head";
@@ -14,8 +15,8 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
+  ...docMetadata("/"),
   title: { default: "Envi Docs", template: "%s · Envi Docs" },
-  description: "Environment secrets, encrypted, scoped, and audited.",
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
