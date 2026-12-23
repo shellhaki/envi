@@ -194,7 +194,7 @@ Source: `projects.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | POST | `/projects` | Auth | body `{org_id, name, description?, kind?}` | Creates a project with one default environment. The optional description defaults to empty. `kind: "local"` makes an encrypted-.env project: Envi stores only a sealed file-encryption key (no secret values), which the CLI fetches to encrypt/decrypt `.env` files locally. On a self-hosted instance with a users file, only the admin may. |
-| GET | `/projects` | Auth | optional query `summary=counts` | With summary, returns only `{secrets: number}` for visible cloud environments, excluding deleted secrets. Otherwise, Projects you own or were invited to, each with its description and environment count. |
+| GET | `/projects` | Auth | optional query `summary=counts` | With summary, returns only `{secrets: number, keys: number}` across the environments you can see, excluding deleted secrets. `keys` counts names that look like a key, token, password or database address (`isKeyName` in `services/keyNames.ts`); no value is opened. Otherwise, Projects you own or were invited to, each with its description and environment count. |
 | PATCH | `/projects/:id` | Auth | path `id`, body `{name, description?}` | Update project details. |
 | DELETE | `/projects/:id` | Auth | path `id` | Deletes a project and everything in it. Owner only. |
 | POST | `/projects/:id/environments` | Auth | path `id`, body `{name, is_production}` | Adds an environment. |

@@ -1,5 +1,6 @@
 // Projects and their environments, and who may see or change them.
 
+import { isKeyName } from "./keyNames";
 import type { Db } from "../db";
 import { Forbidden, NotFound } from "../errors";
 
@@ -114,11 +115,11 @@ export async function listProjects(db: Db, userId: string): Promise<Project[]> {
   );
 }
 
-// Count only cloud secrets visible under the same scope as listKeyNames.
+// Count only cloud secrets visible under the same scope as listKeyNames, and how many of them are keys.
 // EXISTS avoids counting a key twice when both membership and a grant apply.
-export async function visibleSecretCount(db: Db, userId: string): Promise<number> {
-  const row = await db.one<{ total: number }>(
-    `SELECT count(*)::int AS total
+export async function visibleCounts(db: Db, userId: string): Promise<{ secrets: number; keys: number }> {
+  const rows = await db.query<{ name: string; total: number }>(
+    `SELECT s.key_name AS name, count(*)::int AS total
        FROM projects p
        JOIN environments e ON e.project_id = p.id
        JOIN secrets s ON s.environment_id = e.id AND s.deleted_at IS NULL
@@ -127,11 +128,12 @@ export async function visibleSecretCount(db: Db, userId: string): Promise<number
           AND (NOT e.is_production OR m.role IN ('owner','admin')))
         OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = $1
           AND (g.environment_id = e.id OR (g.environment_id IS NULL AND NOT e.is_production)))
-      )`,
+      )
+      GROUP BY s.key_name`,
     [userId],
   );
-  if (!row) throw new Error("Secret count unavailable");
-  return row.total;
+  const sum = (list: typeof rows) => list.reduce((n, row) => n + row.total, 0);
+  return { secrets: sum(rows), keys: sum(rows.filter((row) => isKeyName(row.name))) };
 }
 
 // updateProject renames a project / changes description. Owner/admin only, audit-logged.

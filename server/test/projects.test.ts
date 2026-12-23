@@ -75,13 +75,13 @@ test("workspace count includes only live secrets in visible projects", async () 
   const owner = await newUser(deps);
   const stranger = await newUser(deps);
   const count = async (token: string) => (await call(deps, "/projects?summary=counts", { token })).json;
-  expect(await count(owner.token)).toEqual({ secrets: 0 });
+  expect(await count(owner.token)).toEqual({ secrets: 0, keys: 0 });
   for (const name of ["first", "second"]) {
     const { env } = await newProject(deps, owner, name);
     const path = `/environments/${env.ID}/secrets`;
-    expect((await call(deps, path, { method: "PUT", token: owner.token, body: { KEEP: "one", REMOVE: "two" } })).status).toBe(204);
-    expect((await call(deps, path + "/REMOVE", { method: "DELETE", token: owner.token })).status).toBe(204);
+    expect((await call(deps, path, { method: "PUT", token: owner.token, body: { API_KEY: "one", LOG_LEVEL: "info", REMOVE_TOKEN: "two" } })).status).toBe(204);
+    expect((await call(deps, path + "/REMOVE_TOKEN", { method: "DELETE", token: owner.token })).status).toBe(204);
   }
-  expect(await count(owner.token)).toEqual({ secrets: 2 });
-  expect(await count(stranger.token)).toEqual({ secrets: 0 });
+  expect(await count(owner.token)).toEqual({ secrets: 4, keys: 2 });
+  expect(await count(stranger.token)).toEqual({ secrets: 0, keys: 0 });
 });

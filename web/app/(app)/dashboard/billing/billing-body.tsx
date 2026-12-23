@@ -62,7 +62,7 @@ function formatDate(value: string | null | undefined, short = false): string {
   return date.toLocaleDateString(undefined, short ? { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } : { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
-function planLabel(plan: string): string {
+export function planLabel(plan: string): string {
   if (plan === "team") return "Team";
   if (plan === "payg") return "Pay as you go";
   return "Free";

@@ -22,6 +22,31 @@ export type OverviewEvent = {
   created_at: string;
 };
 
+// Undefined while loading, null when the request failed.
+type Loaded<T> = T | null | undefined;
+export type Totals = { counts: Loaded<{ secrets: number; keys?: number }>; plan?: Loaded<string>; hasPlan: boolean };
+
+function Figure({ label, value, href }: { label: string; value: Loaded<string | number>; href?: string }) {
+  const text = typeof value === "number" ? value.toLocaleString() : value ?? "Unavailable";
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value === undefined ? <span className="skeleton" aria-label="Loading" /> : href ? <Link href={href}>{text}</Link> : text}</dd>
+    </div>
+  );
+}
+
+function Figures({ counts, plan, hasPlan }: Totals) {
+  return (
+    <dl className="ov-figures">
+      <Figure label="Secrets" value={counts && counts.secrets} />
+      {/* An older server sends no key count. */}
+      {(!counts || counts.keys !== undefined) && <Figure label="Keys and passwords" value={counts && counts.keys} />}
+      {hasPlan && <Figure label="Plan" value={plan} href="/dashboard/billing" />}
+    </dl>
+  );
+}
+
 export function actionLabel(a: string) {
   const m: Record<string, string> = {
     "secret.read": "Read secrets",
@@ -33,7 +58,8 @@ export function actionLabel(a: string) {
   return m[a] || a.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
-export default function Overview({ projectError, retryProjects, auditError, retryAudit, canCreate, loading, projects, events, onNewProject, onOpenProject }: {
+export default function Overview({ projectError, retryProjects, auditError, retryAudit, canCreate, loading, projects, events, onNewProject, onOpenProject, totals }: {
+  totals?: Totals;
   projectError?: string;
   auditError?: string;
   retryProjects?: () => void;
@@ -69,6 +95,7 @@ export default function Overview({ projectError, retryProjects, auditError, retr
         </div>
       ) : (
         <>
+          {totals && <Figures {...totals} />}
           <Attention />
           <div className="ov-grid">
             <section className="ov-panel" aria-label="Projects">
@@ -77,8 +104,8 @@ export default function Overview({ projectError, retryProjects, auditError, retr
                 <Link href="/dashboard/projects">All projects<ArrowRight aria-hidden="true" /></Link>
               </div>
               {projects.length > 5 && (
-                <label className="find-project">
-                  <Search width={16} height={16} aria-hidden="true" />
+                <label className="panel-search ov-search">
+                  <Search aria-hidden="true" />
                   <input type="search" aria-label="Find a project" placeholder="Find a project" value={search} onChange={(e) => setSearch(e.target.value)} />
                 </label>
               )}
