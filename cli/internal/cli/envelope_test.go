@@ -8,6 +8,8 @@ import (
 	"crypto/ecdh"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -65,7 +67,8 @@ func TestDeviceKeyGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got, mustHex(t, goldenDkey)) {
+	// The X25519 half; the X-Wing half comes before it.
+	if len(got) != 64 || !bytes.Equal(got[32:], mustHex(t, goldenDkey)) {
 		t.Fatalf("derived %x, want %s", got, goldenDkey)
 	}
 }
@@ -102,7 +105,7 @@ func TestSealedLayoutPinned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := sealKey(shared, ephPub, recipPub)
+	key, err := sealKey(shared, ephPub, recipPub, sealInfo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,5 +158,94 @@ func TestOpenRefuses(t *testing.T) {
 	tampered[len(tampered)-1] ^= 1
 	if _, err := sealedOpen(priv, tampered, []byte("envelope|environment|env-1|1")); err == nil {
 		t.Fatal("tampered box opened")
+	}
+}
+
+// xwingVectors holds the published X-Wing vector and boxes both languages must open (server/test).
+func xwingVectors(t *testing.T) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile("../../../server/test/xwing-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v map[string]string
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestXWingPublishedVector(t *testing.T) {
+	v := xwingVectors(t)
+	pair, err := openXWing(mustHex(t, v["seed"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(pair.public, mustHex(t, v["publicKey"])) {
+		t.Fatal("public key differs from the published vector")
+	}
+	shared, err := pair.decapsulate(mustHex(t, v["ciphertext"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(shared, mustHex(t, v["sharedSecret"])) {
+		t.Fatal("shared secret differs from the published vector")
+	}
+}
+
+func TestXWingBoxes(t *testing.T) {
+	v := xwingVectors(t)
+	got, err := sealedOpen(mustHex(t, v["serverPrivateKey"]), mustHex(t, v["serverBox"]), []byte("test|box"))
+	if err != nil || string(got) != "from the server" {
+		t.Fatalf("server box: %q, %v", got, err)
+	}
+
+	key, err := newPostQuantumKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, err := publicKeyOf(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := sealedBox(public, []byte("hello"), []byte("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sealedOpen(key, box, []byte("a")); err != nil || string(got) != "hello" {
+		t.Fatalf("round trip: %q, %v", got, err)
+	}
+	if _, err := sealedOpen(key, box, []byte("b")); err == nil {
+		t.Fatal("opened for another purpose")
+	}
+	if _, err := sealedOpen(key[32:], box, []byte("a")); err == nil {
+		t.Fatal("an X25519 key opened a post-quantum box")
+	}
+	if _, err := sealedOpen(key, box[:200], []byte("a")); err == nil {
+		t.Fatal("opened a cut box")
+	}
+
+	// The X25519 half opens boxes from before the upgrade.
+	classic, err := publicKeyOf(key[32:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := sealedBox(classic, []byte("older"), []byte("a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sealedOpen(key, old, []byte("a")); err != nil || string(got) != "older" {
+		t.Fatalf("older box: %q, %v", got, err)
+	}
+}
+
+func TestCurrentKeyFromPreviousOne(t *testing.T) {
+	v := xwingVectors(t)
+	got, err := currentKey(mustHex(t, v["previousKey"]), mustHex(t, v["previousBox"]), "user-1")
+	if err != nil || !bytes.Equal(got, mustHex(t, v["serverPrivateKey"])) {
+		t.Fatalf("previous key box: %v", err)
+	}
+	if _, err := currentKey(mustHex(t, v["previousKey"]), mustHex(t, v["previousBox"]), "user-2"); err == nil {
+		t.Fatal("opened for another person")
 	}
 }

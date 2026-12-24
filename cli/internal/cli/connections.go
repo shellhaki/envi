@@ -2,8 +2,6 @@ package cli
 
 import (
 	"context"
-	"crypto/ecdh"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -56,12 +54,41 @@ type taskState struct {
 	Status string `json:"status"`
 }
 
+// recipientKey is the public key values are sealed to for this process: post-quantum, or X25519 when the
+// server is too old for that. The private key holds both halves, so it opens either.
+type recipientKey struct {
+	mu             sync.Mutex
+	current, older string
+}
+
+func (r *recipientKey) get() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.current
+}
+
+func (r *recipientKey) fallBack() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	changed := r.current != r.older
+	r.current = r.older
+	return changed
+}
+
 func connectionTools(session context.Context, s *mcp.Server, client agentToolClient) error {
-	private, err := ecdh.X25519().GenerateKey(rand.Reader)
+	private, err := newPostQuantumKey()
 	if err != nil {
 		return err
 	}
-	recipient := base64.StdEncoding.EncodeToString(private.PublicKey().Bytes())
+	public, err := publicKeyOf(private)
+	if err != nil {
+		return err
+	}
+	classic, err := publicKeyOf(private[32:])
+	if err != nil {
+		return err
+	}
+	box := &recipientKey{current: base64.StdEncoding.EncodeToString(public), older: base64.StdEncoding.EncodeToString(classic)}
 	tasks := map[string][]string{}
 	if raw := os.Getenv("ENVI_AGENT_TASKS"); raw != "" && json.Unmarshal([]byte(raw), &tasks) != nil {
 		return errors.New("ENVI_AGENT_TASKS must map task names to command arrays")
@@ -81,7 +108,11 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	}
 	sort.Strings(names)
 	readiness := func(ctx context.Context, action, env string, keys []requestedName) (map[string]any, error) {
-		data, err := client.call(ctx, action, map[string]any{"environment": env, "keys": keys, "recipient": recipient})
+		data, err := client.call(ctx, action, map[string]any{"environment": env, "keys": keys, "recipient": box.get()})
+		if err != nil && action == "placeholders" && box.fallBack() {
+			// A server from before X-Wing refuses the longer key. Any other mistake fails again below.
+			data, err = client.call(ctx, action, map[string]any{"environment": env, "keys": keys, "recipient": box.get()})
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +231,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		var data []byte
 		for {
 			status, body, err := client.callRaw(ctx, "runtime", map[string]any{
-				"environment": in.Environment, "recipient": recipient,
+				"environment": in.Environment, "recipient": box.get(),
 				"task": map[string]any{
 					"name": in.Task, "argv": argv,
 					"fingerprint": fingerprint, "changed_files": changed,
@@ -302,7 +333,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 				cmd.Env = append(cmd.Env, item.Name+"=envi-proxy-placeholder")
 				continue
 			}
-			plain, err := sealedOpen(private.Bytes(), box, []byte("secret|"+in.Environment+"|"+item.Name))
+			plain, err := sealedOpen(private, box, []byte("secret|"+in.Environment+"|"+item.Name))
 			if err != nil {
 				return nil, nil, errors.New("renew runtime approval in Secrets")
 			}

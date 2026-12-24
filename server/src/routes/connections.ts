@@ -1,4 +1,4 @@
-import { seal } from "../envelope";
+import { isPostQuantumKey, seal } from "../envelope";
 import { autoProxyPolicies } from "./proxy";
 import type { Queryable, Row } from "../db";
 import { fail, param, whoOf, type Ctx } from "../http";
@@ -127,7 +127,7 @@ export async function connections(
       conn.runtime && typeof b.recipient === "string"
         ? Buffer.from(b.recipient, "base64")
         : null;
-    if (recipient && recipient.length !== 32) return invalid(c);
+    if (recipient && recipient.length !== 32 && !isPostQuantumKey(recipient)) return invalid(c);
     for (const k of b.keys)
       await tx.exec(
         `INSERT INTO agent_placeholders AS h

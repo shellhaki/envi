@@ -175,6 +175,14 @@ async function cutover(deps: Deps, log: (line: string) => void) {
           + (SELECT count(*) FROM projects p WHERE p.kv_encryption = 'master' AND EXISTS (SELECT 1 FROM kv_entries k WHERE k.project_id = p.id)) AS n`,
   );
   if (Number(left!.n) > 0) throw new Error(`${left!.n} environments or key-value stores still use the server key; run the move first`);
+  // Replacing data keys (post-quantum.ts) leaves escrow as the only way in until someone comes back.
+  const onlyEscrow = await db.one(
+    `SELECT (SELECT count(*) FROM environments e WHERE e.encryption = 'dek' AND EXISTS (SELECT 1 FROM secrets s WHERE s.environment_id = e.id)
+               AND NOT EXISTS (SELECT 1 FROM key_envelopes k WHERE k.environment_id = e.id AND k.key_version = e.key_version AND k.user_id IS NOT NULL))
+          + (SELECT count(*) FROM projects p WHERE p.kv_encryption = 'dek' AND EXISTS (SELECT 1 FROM kv_entries v WHERE v.project_id = p.id)
+               AND NOT EXISTS (SELECT 1 FROM key_envelopes k WHERE k.project_id = p.id AND k.key_version = p.kv_key_version AND k.user_id IS NOT NULL)) AS n`,
+  );
+  if (Number(onlyEscrow!.n) > 0) throw new Error(`${onlyEscrow!.n} environments or key-value stores can only be opened through escrow; cutover would lose their values`);
   const unsealed = await db.query(
     `SELECT t.id FROM api_tokens t JOIN service_identities si ON si.id = t.service_identity_id
       WHERE t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())

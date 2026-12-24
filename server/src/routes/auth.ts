@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../deps";
-import { clientIp, fail, isEmail, readBody, throttled, tooMany, type Ctx } from "../http";
+import { clientIp, fail, isEmail, knowsXWing, readBody, throttled, tooMany, type Ctx } from "../http";
 import { Conflict, Forbidden, Invalid, RateLimited } from "../errors";
 import { authenticateKey } from "../services/apiKeys";
 import { approveDeviceLogin, denyDeviceLogin, DevicePending, DEVICE_CODE_SECONDS, DEVICE_POLL_SECONDS, finishDeviceLogin, startDeviceLogin } from "../services/device";
@@ -442,7 +442,7 @@ export async function finishDevice(c: Ctx) {
   const body = await readBody(c, { device_code: "string", client_crypto: "boolean" });
   if (!body?.device_code) return fail(c, 400, "invalid_request", "device_code required");
   try {
-    const done = await finishDeviceLogin(c.env.deps.db, body.device_code, body.client_crypto);
+    const done = await finishDeviceLogin(c.env.deps.db, body.device_code, body.client_crypto, knowsXWing(c));
     return c.json({
       ...tokensReply({ access: done.access, refresh: done.refresh }),
       ...(done.userKeySealed ? { user_id: done.userId, user_key_sealed: done.userKeySealed } : {}),

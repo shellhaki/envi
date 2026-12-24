@@ -1,0 +1,625 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:58b2fa3e-f6c7-4808-972c-17f7255aa00a",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-24T00:00:00Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "envi-secrets",
+      "name": "envi-secrets"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/x-wing",
+      "name": "X-Wing (X25519 and ML-KEM-768)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "combiner",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 3,
+          "parameterSetIdentifier": "768"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/envelope.ts"
+          },
+          {
+            "location": "cli/internal/cli/envelope.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Data keys, private keys and two-step secrets sealed to people, agents and devices"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "1"
+        },
+        {
+          "name": "envi:action",
+          "value": "In use for new keys"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/x25519",
+      "name": "X25519 sealed box",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "Curve25519"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/envelope.ts"
+          },
+          {
+            "location": "cli/internal/cli/envelope.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Older boxes, until each is replaced"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "1"
+        },
+        {
+          "name": "envi:action",
+          "value": "Replace with X-Wing: scripts/post-quantum.ts"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/x25519-handoff",
+      "name": "X25519 sealed box (sign-in handoff)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "Curve25519"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/services/enviAuth.ts"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "The key that opens a person's private key"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "2"
+        },
+        {
+          "name": "envi:action",
+          "value": "X-Wing accepted here; the sender changes next"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/x25519-server",
+      "name": "X25519 sealed box (agent proxy, minted credentials)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "Curve25519"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/routes/proxy.ts"
+          },
+          {
+            "location": "server/src/routes/minted.ts"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Values a person opted in"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "2"
+        },
+        {
+          "name": "envi:action",
+          "value": "Remove, or wrap with AES-256-GCM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/tls",
+      "name": "TLS 1.3 with X25519MLKEM768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "combiner",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 3,
+          "parameterSetIdentifier": "768"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "Cloudflare"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Everything in transit to Envi Cloud"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "done"
+        },
+        {
+          "name": "envi:action",
+          "value": "In use"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/ed25519",
+      "name": "Ed25519 (minisign)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "Ed25519"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "desktop/src-tauri/tauri.conf.json"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Mac app updates"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "3"
+        },
+        {
+          "name": "envi:action",
+          "value": "ML-DSA when the updater supports it"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/ecdsa-p256",
+      "name": "ECDSA P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "P-256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "cli/internal/cli/transparent_proxy.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "A local certificate authority that lives 24 hours"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "3"
+        },
+        {
+          "name": "envi:action",
+          "value": "ML-DSA when TLS clients support it"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/rs256",
+      "name": "RSA PKCS#1 v1.5 with SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "classicalSecurityLevel": 112,
+          "nistQuantumSecurityLevel": 0,
+          "parameterSetIdentifier": "2048"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/services/minted.ts"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Tokens for GitHub Apps"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "yes"
+        },
+        {
+          "name": "envi:priority",
+          "value": "3"
+        },
+        {
+          "name": "envi:action",
+          "value": "Decided by GitHub"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/aes-256-gcm",
+      "name": "AES-256-GCM",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 5,
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/crypto.ts"
+          },
+          {
+            "location": "server/src/envelope.ts"
+          },
+          {
+            "location": "cli/internal/cli/envelope.go"
+          },
+          {
+            "location": "cli/internal/cli/envfile.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Secret values, .env files and wrapped keys"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "none"
+        },
+        {
+          "name": "envi:action",
+          "value": "Keep"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/argon2id",
+      "name": "Argon2id",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kdf",
+          "classicalSecurityLevel": 128,
+          "parameterSetIdentifier": "64 MiB, 3 passes"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "web/lib/password.ts"
+          },
+          {
+            "location": "cli/internal/cli/password.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Keys made from passwords"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "none"
+        },
+        {
+          "name": "envi:action",
+          "value": "Keep. Strength depends on the password"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/hkdf-sha256",
+      "name": "HKDF-SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kdf",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 5,
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/envelope.ts"
+          },
+          {
+            "location": "cli/internal/cli/envelope.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Keys made from tokens and shared secrets"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "none"
+        },
+        {
+          "name": "envi:action",
+          "value": "Keep"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/sha-256",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 2,
+          "parameterSetIdentifier": "256"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/crypto.ts"
+          },
+          {
+            "location": "cli/internal/cli/release.go"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Stored tokens, download checksums"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "none"
+        },
+        {
+          "name": "envi:action",
+          "value": "Keep"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg/hmac",
+      "name": "HMAC (SHA-1, SHA-256, SHA-512)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "server/src/services/twoFactor.ts"
+          },
+          {
+            "location": "server/src/services/paystack.ts"
+          },
+          {
+            "location": "web/lib/web-session.ts"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "envi:protects",
+          "value": "Authenticator codes, webhooks, session cookies"
+        },
+        {
+          "name": "envi:quantum-vulnerable",
+          "value": "no"
+        },
+        {
+          "name": "envi:priority",
+          "value": "none"
+        },
+        {
+          "name": "envi:action",
+          "value": "Keep"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib/@noble/post-quantum",
+      "name": "@noble/post-quantum",
+      "version": "0.8.1",
+      "purl": "pkg:npm/%40noble/post-quantum@0.8.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib/@noble/curves",
+      "name": "@noble/curves",
+      "version": "2.5.0",
+      "purl": "pkg:npm/%40noble/curves@2.5.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib/@noble/hashes",
+      "name": "@noble/hashes",
+      "version": "2.5.0",
+      "purl": "pkg:npm/%40noble/hashes@2.5.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "lib/std",
+      "name": "std",
+      "version": "1.26",
+      "purl": "pkg:golang/std@1.26"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "envi-secrets",
+      "dependsOn": [
+        "lib/@noble/post-quantum",
+        "lib/@noble/curves",
+        "lib/@noble/hashes",
+        "lib/std"
+      ]
+    },
+    {
+      "ref": "lib/@noble/post-quantum",
+      "provides": [
+        "alg/x-wing"
+      ]
+    },
+    {
+      "ref": "lib/@noble/curves",
+      "provides": [
+        "alg/x25519",
+        "alg/x25519-handoff",
+        "alg/x25519-server"
+      ]
+    },
+    {
+      "ref": "lib/@noble/hashes",
+      "provides": [
+        "alg/hkdf-sha256",
+        "alg/argon2id"
+      ]
+    },
+    {
+      "ref": "lib/std",
+      "provides": [
+        "alg/x-wing",
+        "alg/x25519",
+        "alg/aes-256-gcm",
+        "alg/hkdf-sha256",
+        "alg/ecdsa-p256"
+      ]
+    }
+  ]
+}

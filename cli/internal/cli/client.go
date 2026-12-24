@@ -40,6 +40,8 @@ type Client struct {
 	Refresh func() (string, error)
 	// UserKey, when set, decrypts secrets locally instead of the server doing it.
 	UserKey []byte
+	// SaveUserKey, when set, stores a newer key than UserKey, once the server has handed one over.
+	SaveUserKey func([]byte) error
 }
 
 func (c Client) Do(ctx context.Context, method, path string, in, out any) error {
@@ -74,6 +76,7 @@ func (c Client) do(ctx context.Context, method, path string, in, out any) error 
 		return e
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-Envi-Crypto", "2") // This CLI opens post-quantum boxes.
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

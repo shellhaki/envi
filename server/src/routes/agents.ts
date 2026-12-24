@@ -5,9 +5,9 @@ import { agentMint } from "./minted";
 import { canRotate } from "../services/rotation";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
-import { deriveKey, publicKeyOf, seal, open } from "../envelope";
+import { concat, deriveKey, isPostQuantumBox, isPostQuantumKey, publicKeyOf, seal, open } from "../envelope";
 import { fail, whoOf, throttled, param, type Ctx } from "../http";
-import { cipherFor, openDataKey, secretBound } from "../services/keys";
+import { agentBound, cipherFor, classicBoxMade, openDataKey, postQuantumOn, secretBound } from "../services/keys";
 import { writeVersion, checkSecretMap, randomSecret, replacementLength } from "../services/secrets";
 import type { Queryable } from "../db";
 import { validAccessMinutes } from "../services/access";
@@ -22,9 +22,8 @@ const permissions = [
   "delete",
   "activity",
 ];
-const privateKey = (key: string) => deriveKey(key, "envi/agent/v1");
-const binding = (agent: string, env: string, version: number) =>
-  `agent|${agent}|${env}|${version}`;
+// The agent key is a random secret, so both halves of its private key can be derived from it.
+const privateKey = (key: string) => concat(deriveKey(key, "envi/agent/v2"), deriveKey(key, "envi/agent/v1"));
 const uuid = (s: unknown) =>
   typeof s === "string" &&
   /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s);
@@ -214,7 +213,7 @@ export async function manage(c: Ctx) {
         const args = [
           org,
           await hashToken(key),
-          Buffer.from(publicKeyOf(privateKey(key))),
+          Buffer.from(publicKeyOf((await postQuantumOn(tx)) ? privateKey(key) : privateKey(key).subarray(32))),
           minutes,
         ];
         let row;
@@ -411,12 +410,13 @@ export async function manage(c: Ctx) {
           r.permissions.includes("create"),
         );
         const version = Number(cipher.mark.split(":")[1] || 0);
+        if (version && !isPostQuantumKey(agent.public_key)) await classicBoxMade(tx, scope);
         const box = version
           ? Buffer.from(
               await seal(
                 agent.public_key,
                 await openDataKey(deps, whoOf(c), scope, version),
-                binding(id, env, version),
+                agentBound(id, env, version),
               ),
             )
           : null;
@@ -780,6 +780,9 @@ export async function invoke(c: Ctx) {
           "conflict",
           "Secret state does not match operation",
         );
+      // An agent made before X-Wing gets its new public key the first time it is used.
+      if (state.encryption !== "master" && !isPostQuantumBox(state.envelope) && (await postQuantumOn(tx)))
+        await tx.exec("UPDATE agents SET public_key=$2 WHERE id=$1 AND length(public_key)=32", [id, Buffer.from(publicKeyOf(privateKey(key)))]);
       const cipher =
         state.encryption === "master"
           ? deps.cipher
@@ -787,7 +790,7 @@ export async function invoke(c: Ctx) {
               await open(
                 privateKey(key),
                 state.envelope,
-                binding(id, env, state.key_version),
+                agentBound(id, env, state.key_version),
               ),
               true,
             );

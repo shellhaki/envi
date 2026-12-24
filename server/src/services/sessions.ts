@@ -4,7 +4,7 @@
 import { hashToken, randomToken } from "../crypto";
 import type { Db, Queryable } from "../db";
 import { deriveKey, unwrap, wrap } from "../envelope";
-import { PURPOSE } from "./keys";
+import { currentUserKey, PURPOSE } from "./keys";
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
@@ -127,7 +127,8 @@ export async function refreshSession(db: Db, refreshToken: string): Promise<Toke
       );
       if (spent?.used) throw new Error("invalid refresh token");
     }
-    const userKey = await userKeyFromToken(row.user_id, refreshToken, row.user_key_by_refresh);
+    const held = await userKeyFromToken(row.user_id, refreshToken, row.user_key_by_refresh);
+    const userKey = held && (await currentUserKey(tx, row.user_id, held));
     const next = await insertSession(tx, row.user_id, row.permission ?? "", row.api_key_id ?? "", userKey);
     if (!row.revoked_at) {
       await tx.exec(`UPDATE sessions SET revoked_at = now(), replaced_by = $2 WHERE id = $1`, [row.id, next.id]);
@@ -186,10 +187,11 @@ export async function userForAccessToken(db: Db, accessToken: string) {
     [await hashToken(accessToken)],
   );
   if (!row) return undefined;
+  const held = await userKeyFromToken(row.user_id, accessToken, row.user_key_by_access);
   return {
     userId: row.user_id as string,
     permission: (row.permission ?? "") as string,
-    userKey: await userKeyFromToken(row.user_id, accessToken, row.user_key_by_access),
+    userKey: held && (await currentUserKey(db, row.user_id, held)),
   };
 }
 

@@ -124,6 +124,9 @@ export async function call(deps: Deps, path: string, options: RequestOptions = {
   return { status: response.status, json, text, headers: response.headers };
 }
 
+// What a CLI that can open X-Wing boxes sends.
+export const currentCli = { "X-Envi-Crypto": "2" };
+
 let counter = 0;
 
 // newUser creates an account and returns a signed-in access token for it.
