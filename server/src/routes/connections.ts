@@ -181,7 +181,7 @@ export async function connections(
     // Approval binds to what the task runs, not its name: the wrapper sends a
     // fingerprint of the command and working tree, and secrets only move when
     // that fingerprint is allowlisted, allowed once, or newly approved.
-    const secretNames = keys.filter((k) => k.filled).map((k) => k.name).sort();
+    const secretNames = keys.filter((k) => k.filled && (!k.optional || k.runnable)).map((k) => k.name).sort();
     const allRunnable = keys.every((k) => k.optional || k.runnable);
     if (!secretNames.length) return c.json({ boxes: [] });
     const task = b.task;

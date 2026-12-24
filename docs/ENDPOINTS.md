@@ -114,6 +114,9 @@ Source: `account.ts`
 | POST | `/me/totp/confirm` | Auth | body `{code}` | Turns two-step sign-in on when the code matches the pending secret, and returns `{two_factor: true}`. No separate recovery codes: the recovery key gets past a lost phone. Needs a session holding the key. |
 | POST | `/me/totp/disable` | Auth | body `{code}` | Turns two-step sign-in off after a current code; deletes recovery codes and remembered devices. |
 | PUT | `/me/agent-tasks` | Auth | user session, body `{enabled: boolean}` | Automatically approve newly filled requests for the requesting session when the project allows tasks. Defaults on. Does not modify earlier approvals. |
+| GET | `/me/notifications` | Auth | none | The bell: latest 50 notifications (agent secret requests and command approvals) with unread count. |
+| POST | `/me/notifications/read` | Auth | body `{id?}` | Mark one notification, or all, read. |
+| PUT | `/me/notifications` | Auth | body `{email?, push?}` | Email and push notification switches. On by default. |
 | PUT | `/me/security` | Auth | body `{remember_devices}` | Whether a device that passed every step may skip the authenticator code for 30 days. Off by default; turning it off forgets every remembered device. |
 | POST | `/me/onboarded` | Auth | none | Marks the welcome screen done. Idempotent. |
 

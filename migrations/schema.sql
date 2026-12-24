@@ -1074,7 +1074,7 @@ ALTER TABLE agent_task_approvals ADD COLUMN IF NOT EXISTS description text NOT N
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications boolean NOT NULL DEFAULT true;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS push_notifications boolean NOT NULL DEFAULT true;
 
-CREATE TABLE IF NOT EXISTS notifications (
+CREATE TABLE notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind text NOT NULL CHECK (kind IN ('secret_request','task_approval')),
