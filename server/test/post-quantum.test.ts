@@ -317,7 +317,7 @@ describe("scripts/post-quantum.ts", () => {
   });
 
   test("cutover refuses while escrow is the only way into a value", async () => {
-    const deps = await testDeps();
+    const deps = await testDeps({ fileKeySecret: "f".repeat(32) } as never);
     const { project, env } = await before(deps);
     await deps.db.exec(`DELETE FROM projects WHERE id <> $1`, [project.ID]);
     await setState(deps, "escrow", true);
