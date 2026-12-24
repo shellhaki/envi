@@ -1,7 +1,5 @@
 import { agentInstructions } from "./agent-instructions";
 import { connections, optionalField } from "./connections";
-import { agentProxy, agentProxyRoutes } from "./proxy";
-import { agentMint } from "./minted";
 import { canRotate } from "../services/rotation";
 import { createHmac } from "node:crypto";
 import { aesCipher, hashToken, randomToken } from "../crypto";
@@ -305,11 +303,9 @@ export async function manage(c: Ctx) {
           [b.connection, id, production, create_env, runtime],
         );
         if (!connection) return denied(c);
-        for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"]) {
-          await tx.exec(`UPDATE ${table} r SET status='expired' FROM environments e
+        await tx.exec(`UPDATE agent_task_requests r SET status='expired' FROM environments e
             WHERE r.connection_id=$1 AND e.id=r.environment_id AND r.status IN ('pending','approved_once')
-            AND ((e.is_production AND NOT $2) OR $3)`, [b.connection,production,table==="agent_task_requests" && !runtime]);
-        }
+            AND ((e.is_production AND NOT $2) OR $3)`, [b.connection,production,!runtime]);
         if (!production) await tx.exec("DELETE FROM agent_requests WHERE connection_id=$1 AND environment_id IN (SELECT id FROM environments WHERE is_production)",[b.connection]);
         if (!runtime) await tx.exec("DELETE FROM agent_task_approvals WHERE connection_id=$1",[b.connection]);
         if (!production || !runtime) {
@@ -363,8 +359,7 @@ export async function manage(c: Ctx) {
         if (state !== "active") {
           await tx.exec("UPDATE agent_sessions SET ended_at=now() WHERE agent_id=$1 AND ended_at IS NULL",[id]);
           await tx.exec("DELETE FROM agent_requests WHERE agent_id=$1", [id]);
-          for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"])
-            await tx.exec(`UPDATE ${table} SET status='expired' WHERE connection_id IN
+          await tx.exec(`UPDATE agent_task_requests SET status='expired' WHERE connection_id IN
               (SELECT id FROM agent_connections WHERE agent_id=$1) AND status IN ('pending','approved_once')`,[id]);
         }
         if (state === "revoked") {
@@ -557,8 +552,7 @@ async function workflow(
 
 async function expireDecisions(tx: Queryable, session: string) {
   await tx.exec("UPDATE agent_requests SET status='expired' WHERE session_id=$1 AND status IN ('approved','pending')",[session]);
-  for (const table of ["agent_task_requests","agent_proxy_requests","agent_mint_requests"])
-    await tx.exec(`UPDATE ${table} SET status='expired' WHERE session_id=$1 AND status IN ('pending','approved_once')`, [session]);
+  await tx.exec(`UPDATE agent_task_requests SET status='expired' WHERE session_id=$1 AND status IN ('pending','approved_once')`, [session]);
 }
 
 export async function invoke(c: Ctx) {
@@ -593,14 +587,6 @@ export async function invoke(c: Ctx) {
     }
     return a;
   }
-  // External calls cannot hold the authentication transaction open.
-  if (action === "proxy" || action === "mint" || action === "proxy_routes") {
-    const a = await deps.db.transaction(authenticate);
-    if (!a) return denied(c);
-    if (await throttled(c, "agent:" + a.id, 100, 60))
-      return fail(c, 429, "limited", "Try again later");
-    return action === "proxy" ? agentProxy(c, a, b) : action === "proxy_routes" ? agentProxyRoutes(c, a, b) : agentMint(c, a, b);
-  }
   try {
     return await deps.db.transaction(async (tx) => {
       const a = await authenticate(tx);
@@ -628,7 +614,6 @@ export async function invoke(c: Ctx) {
           "placeholders",
           "readiness",
           "runtime",
-          "egress_receipt",
         ].includes(action)
       )
         return connections(c, tx, a, action, b);
@@ -663,12 +648,14 @@ export async function invoke(c: Ctx) {
           ),
         });
       async function alertOwners(request: string) {
-        const recipients = await tx.query(`SELECT DISTINCT u.email FROM users u JOIN memberships m ON m.user_id=u.id
+        const recipients = await tx.query(`SELECT DISTINCT u.id,u.email,
+          u.email_notifications
+          FROM users u JOIN memberships m ON m.user_id=u.id
           WHERE m.org_id=$1 AND m.role IN ('owner','admin') AND NOT EXISTS (
           SELECT 1 FROM agent_requests r WHERE r.agent_id=$2 AND r.id<>$3 AND r.status='pending' AND r.expires_at>now())`,[a!.org_id,id,request]);
         if (!recipients.length || await throttled(c,"agent-inbox:"+id,1,300)) return;
         const url=deps.config.webUrl.replace(/\/+$/,"")+"/dashboard/agents?scope=workspace&agent="+id+"&request="+request;
-        deps.background(deps.mailer.sendMany(recipients.map(({email})=>({
+        deps.background(deps.mailer.sendMany(recipients.filter((r:any)=>r.email_notifications!==false).map(({email}:any)=>({
           to:email, subject:"Envi · An agent request needs review",
           text:"Open your signed-in approval inbox to review this request. "+url,
           html:'<p>An agent request needs review.</p><a href="'+url.replaceAll("&","&amp;")+'">Review in Envi</a>'
@@ -682,10 +669,8 @@ export async function invoke(c: Ctx) {
           AND (NOT e.is_production OR ac.production)`,[id,b.environment,a.org_id]);
         if (!connection) return denied(c);
         const args=[connection.id,b.environment];
-        const mint=await tx.query("SELECT provider,name,scope,max_ttl_seconds,allow_production FROM agent_mint_policies WHERE connection_id=$1 AND environment_id=$2",args);
-        const proxy=await tx.query("SELECT secret_name,host,methods,path_prefix,allow_production FROM agent_proxy_policies WHERE connection_id=$1 AND environment_id=$2",args);
         const vercel=await tx.one("SELECT target FROM vercel_environments WHERE environment_id=$1 AND enabled AND redeploy AND error IS NULL AND target IN ('preview','production') AND (target!='production' OR $2)",[b.environment,connection.is_production]);
-        return c.json({environment:b.environment,production:connection.is_production,mint,proxy,vercel:vercel??null});
+        return c.json({environment:b.environment,production:connection.is_production,vercel:vercel??null});
       }
       if (action === "capability" || action === "deploy") {
         if (!uuid(b.environment) || !label(b.reason)) return invalid(c);
@@ -703,7 +688,7 @@ export async function invoke(c: Ctx) {
           capability="vercel.redeploy";
           resource=ve.target;
           mapping=ve.id;
-        } else if (!["task.run","http.proxy","github.token","aws.session","secret.use"].includes(capability)
+        } else if (!["task.run","secret.use"].includes(capability)
           || !label(resource)) return invalid(c);
         const existing=await tx.one(`SELECT id FROM agent_requests WHERE agent_id=$1 AND environment_id=$2
           AND capability=$3 AND resource=$4 AND status='pending' AND expires_at>now()`,[id,b.environment,capability,resource]);

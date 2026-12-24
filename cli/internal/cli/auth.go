@@ -382,7 +382,7 @@ func savedBySomeoneElse(store TokenStore, used string) (string, bool) {
 	return t.Access, true
 }
 
-// refresh exchanges a refresh token for a new pair and persists it. The Mac app and other envi processes
+// refresh exchanges a refresh token for a new pair and persists it. Other envi processes
 // share the store, so a pair one of them already rotated to is used instead of failing.
 func refresh(c Client, store TokenStore, refreshToken string) (string, error) {
 	if access, ok := savedBySomeoneElse(store, refreshToken); ok {

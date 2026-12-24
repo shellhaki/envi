@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -47,10 +49,14 @@ type checkInput struct {
 	Environment string `json:"environment"`
 }
 type taskInput struct {
-	Environment string `json:"environment"`
-	Task        string `json:"task,omitempty"`
-	Action      string `json:"action" jsonschema:"list, preview, start, status or stop"`
+	Environment string   `json:"environment"`
+	Task        string   `json:"task,omitempty"`
+	Command     []string `json:"command,omitempty" jsonschema:"Exact command to run, as an argv array, for example [\"npm\",\"run\",\"deploy\"]"`
+	Description string   `json:"description,omitempty" jsonschema:"Plain English: what this command does, shown to the person approving it"`
+	Action      string   `json:"action" jsonschema:"list, preview, start, status or stop"`
 }
+
+// Status is waiting (for a person), running, completed or failed.
 type taskState struct {
 	cmd    *exec.Cmd
 	Status string `json:"status"`
@@ -65,10 +71,6 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	tasks := map[string][]string{}
 	if raw := os.Getenv("ENVI_AGENT_TASKS"); raw != "" && json.Unmarshal([]byte(raw), &tasks) != nil {
 		return errors.New("ENVI_AGENT_TASKS must map task names to command arrays")
-	}
-	egress := map[string][]string{}
-	if raw := os.Getenv("ENVI_AGENT_TASK_EGRESS"); raw != "" && json.Unmarshal([]byte(raw), &egress) != nil {
-		return errors.New("ENVI_AGENT_TASK_EGRESS must map task names to host:port arrays")
 	}
 	agentTool[struct{}](s, client, "connections", "List connected projects, environment IDs and setup permissions")
 	agentTool[envCreate](s, client, "environment", "Create an environment on a connected project")
@@ -91,7 +93,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		}
 		state["tasks"] = names
 		if len(names) == 0 {
-			state["task_setup"] = "No local tasks configured. Ask the developer to set ENVI_AGENT_TASKS in the MCP client."
+			state["task_setup"] = "Send envi_task start with command (exact argv) and description (plain English, what it does)."
 		}
 		return state, nil
 	}
@@ -113,7 +115,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	})
 	var mu sync.Mutex
 	running := map[[2]string]*taskState{}
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "List local tasks or preview a task for an environment. Use start, status or stop for execution. Start fingerprints the command and working tree; a person may need to approve that exact code in Dashboard → Secrets, and start waits for their decision. Preview reveals variable names only and never runs the task."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "Run a command with this environment\u2019s secrets. Send command (argv array) and description (plain English, what it does); a person approves once or always allows this command from their notifications. Start waits for their decision. Preview reveals variable names only and never runs anything."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
 		if in.Action == "list" || in.Action == "preview" {
 			state, err := readiness(ctx, "readiness", in.Environment, nil)
 			if err != nil {
@@ -131,8 +133,11 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			}
 			if in.Action == "preview" {
 				argv := tasks[in.Task]
+				if len(in.Command) > 0 {
+					argv = in.Command
+				}
 				if len(argv) == 0 {
-					return nil, nil, errors.New("Task is not configured. Use envi_task with action list")
+					return nil, nil, errors.New("Send command (exact argv) and description (plain English, what it does)")
 				}
 				var keys []struct {
 					Name     string
@@ -162,11 +167,22 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			}
 			return nil, result, nil
 		}
-		mu.Lock()
-		defer mu.Unlock()
+		argv := tasks[in.Task]
+		if len(in.Command) > 0 {
+			argv = in.Command
+			if in.Task == "" {
+				in.Task = strings.Join(in.Command, " ")
+				if len(in.Task) > 128 {
+					sum := sha256.Sum256([]byte(in.Task))
+					in.Task = in.Task[:111] + "-" + hex.EncodeToString(sum[:8])
+				}
+			}
+		}
 		id := [2]string{in.Environment, in.Task}
-		current := running[id]
 		if in.Action == "status" || in.Action == "stop" {
+			mu.Lock()
+			defer mu.Unlock()
+			current := running[id]
 			if current == nil {
 				return nil, map[string]string{"status": "idle"}, nil
 			}
@@ -175,13 +191,31 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			}
 			return nil, map[string]string{"status": current.Status}, nil
 		}
-		argv := tasks[in.Task]
-		if in.Action != "start" || len(argv) == 0 || current != nil && current.Status == "running" {
-			return nil, nil, errors.New("choose an available idle task")
+		if in.Action != "start" || len(argv) == 0 {
+			return nil, nil, errors.New("Send action start with command (exact argv) and description")
 		}
+		if strings.TrimSpace(in.Description) == "" {
+			return nil, nil, errors.New("Send a plain-English description of what this command does; the person approving it reads that first")
+		}
+		// Take the slot before waiting for a person, so the same command can't start twice.
+		job := &taskState{Status: "waiting"}
+		mu.Lock()
+		if current := running[id]; current != nil && (current.Status == "waiting" || current.Status == "running") {
+			mu.Unlock()
+			return nil, nil, errors.New("This command is already " + current.Status + ". Check it with action status")
+		}
+		running[id] = job
+		mu.Unlock()
+		defer func() {
+			mu.Lock()
+			defer mu.Unlock()
+			if job.Status == "waiting" {
+				delete(running, id)
+			}
+		}()
 		// The wrapper fingerprints what the task will run before asking for
 		// secrets. If a person must approve this exact code, wait for their
-		// decision in Secrets instead of failing.
+		// decision instead of failing.
 		cwd, err := os.Getwd()
 		if err != nil {
 			return nil, nil, err
@@ -204,7 +238,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 				"task": map[string]any{
 					"name": in.Task, "argv": argv,
 					"fingerprint": fingerprint, "changed_files": changed,
-					"egress": egress[in.Task],
+					"description": in.Description,
 				},
 			})
 			if err != nil {
@@ -223,7 +257,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			}
 			_ = json.Unmarshal(body, &refusal)
 			if refusal.Approval.Status == "denied" {
-				return nil, nil, errors.New("A person denied this exact task in Secrets. Do not retry it unchanged")
+				return nil, nil, errors.New("A person denied this exact command. Do not retry it unchanged")
 			}
 			if refusal.Approval.Status != "pending" {
 				if refusal.Message != "" {
@@ -232,7 +266,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 				return nil, nil, errors.New("Task access is unavailable. Check project task permissions and required approvals with envi_readiness")
 			}
 			if time.Now().After(deadline) {
-				return nil, nil, errors.New("Still waiting for a person to approve this task in Dashboard → Secrets. Ask them to answer the card, then start it again")
+				return nil, nil, errors.New("Still waiting for a person to answer. Ask them to open the bell in the Envi dashboard, then start it again")
 			}
 			select {
 			case <-ctx.Done():
@@ -252,37 +286,12 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			return nil, nil, errors.New("The code changed after approval. Start the task again so the new code can be approved")
 		}
 		var result struct {
-			Boxes  []struct{ Name, Box string }
-			Egress struct{ Hosts []string }
+			Boxes []struct{ Name, Box string }
 		}
 		if json.Unmarshal(data, &result) != nil || result.Boxes == nil {
 			return nil, nil, errors.New("missing runtime approvals")
 		}
-		// Transparent proxy by default: known API-key hosts are forwarded to
-		// Envi, which attaches the secret server-side; the child only ever
-		// sees a placeholder. Other destinations keep egress allowlist rules.
-		routes := fetchProxyRoutes(session, client.callRaw, in.Environment)
-		routed := map[string]bool{}
-		for _, route := range routes {
-			routed[route.Secret] = true
-		}
-		proxy, err := startTransparentProxy(session, in.Environment, routes, result.Egress.Hosts,
-			client.callRaw, func(host string, port int, outcome string) {
-				_, _, _ = client.callRaw(session, "egress_receipt", map[string]any{
-					"environment": in.Environment, "task_name": in.Task,
-					"host": host, "port": port, "outcome": outcome,
-				})
-			})
-		if err != nil {
-			return nil, nil, errors.New("could not start transparent proxy")
-		}
-		proxyEnv, cleanupCA, err := proxy.env()
-		if err != nil {
-			proxy.close()
-			return nil, nil, errors.New("could not prepare proxy CA bundle")
-		}
 		cmd := exec.CommandContext(session, argv[0], argv[1:]...)
-		cmd.Env = append(cmd.Env, proxyEnv...)
 		for _, k := range []string{"PATH", "HOME", "TMPDIR", "LANG", "SystemRoot"} {
 			if v, ok := os.LookupEnv(k); ok {
 				cmd.Env = append(cmd.Env, k+"="+v)
@@ -296,30 +305,21 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			if err != nil {
 				return nil, nil, err
 			}
-			if routed[item.Name] {
-				// Proxyable by default: placeholder only, Envi attaches the
-				// real value server-side. The box is never opened.
-				cmd.Env = append(cmd.Env, item.Name+"=envi-proxy-placeholder")
-				continue
-			}
 			plain, err := sealedOpen(private.Bytes(), box, []byte("secret|"+in.Environment+"|"+item.Name))
 			if err != nil {
-				return nil, nil, errors.New("renew runtime approval in Secrets")
+				return nil, nil, errors.New("could not open the approved secrets. Start the command again")
 			}
 			cmd.Env = append(cmd.Env, item.Name+"="+string(plain))
 		}
 		if err := cmd.Start(); err != nil {
-			proxy.close()
-			cleanupCA()
 			return nil, nil, errors.New("could not start configured task")
 		}
 		cmd.Env = nil
-		job := &taskState{cmd: cmd, Status: "running"}
-		running[id] = job
+		mu.Lock()
+		job.cmd, job.Status = cmd, "running"
+		mu.Unlock()
 		go func() {
 			err := cmd.Wait()
-			proxy.close()
-			cleanupCA()
 			mu.Lock()
 			job.Status = "completed"
 			if err != nil {

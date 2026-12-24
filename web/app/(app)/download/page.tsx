@@ -8,7 +8,7 @@ import { SECRETS_DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Download Envi",
-  description: "A menu bar panel and a window for your secrets. Find a secret and copy it from any app with Option-Command-E.",
+  description: "Install the envi command line tool for macOS, Windows or Linux.",
 };
 
 export default function Download() {
@@ -31,10 +31,7 @@ export default function Download() {
       <div className="changelog-head">
         <span className="kicker">Download</span>
         <h1>Get Envi</h1>
-        <p>
-          The Mac app puts your secrets a keystroke away: press <kbd>⌥⌘E</kbd> in any app, type a name and press
-          Return to copy it. The CLI runs your apps with their secrets on any system.
-        </p>
+        <p>The CLI runs your apps with their secrets on any system.</p>
       </div>
 
       <Platforms />

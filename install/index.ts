@@ -4,19 +4,12 @@
 import installSh from "./install.sh";
 import installPs1 from "./install.ps1";
 import instanceSh from "./instance.sh";
-import desktopSh from "./desktop.sh";
 import authenticatorSh from "./authenticator.sh";
 
 const sh = { "Content-Type": "text/x-sh; charset=utf-8" };
 const ps1 = { "Content-Type": "text/plain; charset=utf-8" };
 
-const REPO = "shellhaki/envi";
 const AUTHENTICATOR_REPO = "envilabs/envi-authenticator";
-// The Mac app's releases are tagged desktop-v<version> and never marked "latest", so the CLI
-// installer, which reads the latest release, keeps finding the CLI.
-const DESKTOP_TAG = "desktop-v";
-const DMG = "Envi.dmg";
-const UPDATE_MANIFEST = "latest.json";
 
 type Release = { tag_name: string; draft: boolean; prerelease: boolean; assets: { name: string; browser_download_url: string }[] };
 
@@ -37,13 +30,6 @@ export async function serveInstall(request: Request, get: typeof fetch = fetch):
   const { pathname } = new URL(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("method not allowed", { status: 405 });
   if (pathname === "/health") return Response.json({ status: "ok" });
-  // The Mac app: /desktop downloads it; /desktop/latest.json is what the app's updater reads.
-  if (pathname === "/desktop" || pathname === "/desktop/latest.json") {
-    const file = pathname === "/desktop" ? DMG : UPDATE_MANIFEST;
-    const url = await newestAsset(REPO, DESKTOP_TAG, (name) => name === file, get).catch(() => null);
-    if (!url) return new Response("No desktop release yet.", { status: 404 });
-    return Response.redirect(url, 302);
-  }
   // Envi Authenticator for Mac. Its file name has the version in it.
   if (pathname === "/authenticator") {
     const url = await newestAsset(AUTHENTICATOR_REPO, "v", (name) => name.endsWith("_universal.dmg"), get).catch(() => null);
@@ -51,9 +37,9 @@ export async function serveInstall(request: Request, get: typeof fetch = fetch):
     return Response.redirect(url, 302);
   }
   if (pathname === "/authenticator.sh") return new Response(authenticatorSh, { headers: sh });
+  if (pathname.startsWith("/desktop")) return new Response("The desktop app is gone. Install the CLI instead.", { status: 404 });
   if (pathname === "/install.ps1") return new Response(installPs1, { headers: ps1 });
   if (pathname === "/instance.sh") return new Response(instanceSh, { headers: sh });
-  if (pathname === "/desktop.sh") return new Response(desktopSh, { headers: sh });
   // curl | sh ignores the path, so every other path serves the shell script.
   return new Response(installSh, { headers: sh });
 }

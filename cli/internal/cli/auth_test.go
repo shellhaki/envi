@@ -225,7 +225,7 @@ func TestExpiredRefreshTokenAsksForReauth(t *testing.T) {
 	}
 }
 
-// Another envi process or the Mac app rotated the token first: the server refuses the old one, and the
+// Another envi process rotated the token first: the server refuses the old one, and the
 // pair already in the store is used instead of signing the person out.
 func TestRefreshUsesAPairRotatedElsewhere(t *testing.T) {
 	t.Setenv("ENVI_TOKEN", "")

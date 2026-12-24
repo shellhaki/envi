@@ -39,7 +39,7 @@ export const POSTS: Post[] = [
         heading: "What we've changed",
         blocks: [
           { list: [
-            "Passwords that never leave your device. Your browser, the CLI and the Mac app run Argon2id (64 MiB of memory, 3 passes) over your password. They send us two keys derived from the result: one that proves it's you, of which we keep only a hash, and one that unlocks your key for the session, which we never store.",
+            "Passwords that never leave your device. Your browser and the CLI run Argon2id (64 MiB of memory, 3 passes) over your password. They send us two keys derived from the result: one that proves it's you, of which we keep only a hash, and one that unlocks your key for the session, which we never store.",
             "A key pair for every person. Your private key is stored only wrapped by the key from your password, plus a second copy wrapped by a recovery key that only you hold.",
             "A key for every environment. Each environment, and each project's key-value store, now has its own data key. It is stored only sealed to the public key of each person with access, and wrapped for each service token. Every value is also bound to its environment and name, so it can't be moved onto another row.",
             "Sessions that carry your key, not our database. When you sign in, your key travels with your session, wrapped by keys derived from your own tokens. Our database holds only copies it cannot open. Signing out deletes them.",

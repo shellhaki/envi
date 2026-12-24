@@ -96,7 +96,7 @@ separately), so a token change goes in both files.
 | Lists | `.data-table` (`.secrets-table` adds the rotation column, `.access-table` the role/scope columns) |
 | Sections inside a project | `ProjectTabs` in `dashboard/project-tabs.tsx`: Secrets, Rotation, Access, Audit log, Insights, Settings, Agents |
 | Project library | Projects has name and description search and a grid/list switch. New project opens a sheet. |
-| Agent approvals | `ApprovalCard` in `dashboard/approval-card.tsx`, on Agents and in Agent tools: the request, why it asks, the facts, then Allow once, Always allow and Deny. |
+| Agent approvals | `ApprovalCard` in `dashboard/approval-card.tsx`, only in the bell (`dashboard/inbox.tsx`): the command, why it asks, the facts, then Allow once, Always allow and Deny. `allow` renames the first button, as in Unlock secrets. |
 | Secrets toolbar | Filter, sort on the Key column heading, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
 | Per-secret rotation | `.rotation-switch` arms the schedule; the Rotation tab lists active schedules by environment with frequency, confirmed replacement and turn-off controls |
 | Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
@@ -207,7 +207,7 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
 
-Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests and receipts collapsed and count only outstanding work. The open section is in the URL as `tools=requests`, `proxy` or `minted`.
+Keep the masked key list first on Secrets. The bell beside the profile is the one place to answer agents: commands to allow, secrets to add and access to review, for every project the person manages. Its count is what still waits. Don't show the same request elsewhere. Agent tools holds the values one environment still needs and its always-allowed commands. Keep completed requests collapsed.
 
 Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard follows the chosen theme. Its light and dark colours are one list of tokens at the top of `dashboard/experiment.css`, shared with dialogs and menus, so never write a colour directly. Use `--accent-text` for ember text: it turns to the normal text colour on light. Account settings live at `/dashboard/account`, inside the sidebar; `/settings` redirects there.
 
@@ -215,10 +215,6 @@ Write only what someone needs to act. Say each fact once per screen, keep state 
 ## Documentation navigation
 
 Use the topic mapping in `web/components/docs/topic-icon.tsx` for the sidebar and guide cards. Keep topic icons beside their labels, the active row raised with an ember dot, and the search input above the collapsible groups. Below 761px the topic list slides in from the left. Long commands scroll inside their code blocks so the copy control stays visible.
-
-## Mac app
-
-Desktop uses the shared SVG library through the relative link at `desktop/src/icons.tsx`. Vite preserves the link so the Mac build only needs the desktop dependencies. Keep the translucent sidebar, 28px window titles, 17px navigation icons, flat ember actions and the selection dot. Reserve space for the dot in the command menu and menu-bar panel so moving the selection keeps labels aligned.
 
 ### Theme controls
 

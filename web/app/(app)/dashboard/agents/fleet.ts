@@ -17,21 +17,15 @@ export function filterAgents(
   );
 }
 
-// Pending work per agent: dashboard requests carry the agent id, while
-// environment approval cards (task, proxy, minted) carry the agent name.
+// Pending work per agent: access requests and commands waiting for approval.
 export function waitingFor(
   agents: Agent[],
   requests: { agent_id: string }[],
-  cards: { agent: string; agent_id?: string }[],
+  commands: { agent_id: string }[],
 ) {
   const counts = new Map(agents.map((a) => [a.id, 0]));
-  const byName = new Map(agents.map((a) => [a.name, a.id]));
-  for (const request of requests)
-    if (counts.has(request.agent_id)) counts.set(request.agent_id, counts.get(request.agent_id)! + 1);
-  for (const card of cards) {
-    const id = card.agent_id ?? byName.get(card.agent);
-    if (id && counts.has(id)) counts.set(id, counts.get(id)! + 1);
-  }
+  for (const { agent_id: id } of [...requests, ...commands])
+    if (counts.has(id)) counts.set(id, counts.get(id)! + 1);
   return counts;
 }
 

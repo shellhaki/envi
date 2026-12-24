@@ -7,7 +7,7 @@ private key, holds it in the session, and decrypts values in memory per request.
 
 This document proposes moving the server to a key-blind role: it stores ciphertext
 and authorizes access, but never holds a KEK, a private key, or a project data key.
-Client applications (CLI, dashboard, desktop app, CI consumers) do all unwrap,
+Client applications (CLI, dashboard, CI consumers) do all unwrap,
 seal, encrypt, and decrypt work locally.
 
 Rule: the existing server-side unwrapping path stays until the new architecture has
@@ -143,7 +143,7 @@ pair, teammates re-share). Do not remove the old path until the new one is teste
 Do not claim absolute zero-knowledge until the malicious-update story is addressed,
 not just the database-access story.
 
-- CLI, desktop app, CI consumers: pinned, independently distributed binaries with
+- CLI, CI consumers: pinned, independently distributed binaries with
   published hashes. These earn the strong claim: no server compromise reads secrets.
 - Dashboard: JavaScript served by Envi itself. Client-side crypto there still trusts
   every deploy. Document it as operator-trusted, and keep the dashboard's guarantees

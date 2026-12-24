@@ -27,6 +27,8 @@ CREATE TABLE users (
   totp_login_sealed   bytea,
   -- Whether a device that passed every sign-in step may skip the authenticator code for 30 days.
   auto_approve_agent_tasks boolean NOT NULL DEFAULT true,
+  email_notifications boolean NOT NULL DEFAULT true,
+  push_notifications boolean NOT NULL DEFAULT true,
   remember_devices    boolean NOT NULL DEFAULT false,
   -- The person's id at Envi Auth (Envi Cloud only), set at their first sign-in there.
   auth_id             uuid UNIQUE
@@ -816,6 +818,7 @@ CREATE TABLE agent_task_approvals (
   task_name text NOT NULL,
   argv jsonb NOT NULL,
   fingerprint text NOT NULL,
+  description text NOT NULL DEFAULT '',
   secret_names text[] NOT NULL,
   egress_hosts text[] NOT NULL DEFAULT '{}',
   approved_by uuid REFERENCES users(id) ON DELETE SET NULL,
@@ -830,10 +833,12 @@ CREATE TABLE agent_task_requests (
   task_name text NOT NULL,
   argv jsonb NOT NULL,
   fingerprint text NOT NULL,
+  description text NOT NULL DEFAULT '',
   secret_names text[] NOT NULL,
   changed_files text[] NOT NULL DEFAULT '{}',
   egress_hosts text[] NOT NULL DEFAULT '{}',
-  reason text NOT NULL CHECK(reason IN ('new','changed','new_secret','production','new_destination')),
+  reason text NOT NULL
+    CHECK(reason IN ('new','changed','new_secret','production','new_destination','unlock')),
   status text NOT NULL DEFAULT 'pending'
     CHECK(status IN ('pending','approved_once','approved_always','denied','consumed','expired')),
   decided_by uuid REFERENCES users(id) ON DELETE SET NULL,

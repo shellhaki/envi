@@ -18,11 +18,11 @@ describe("agents fleet", () => {
     expect(filterAgents(agents, "zzz", "all", waiting)).toEqual([]);
   });
 
-  test("waiting counts merge dashboard requests and environment cards by agent", () => {
+  test("waiting counts add access requests and commands by agent", () => {
     const counts = waitingFor(
       agents,
       [{ agent_id: "1" }, { agent_id: "1" }, { agent_id: "9" }],
-      [{ agent: "coder" }, { agent: "deployer" }, { agent: "ghost" }],
+      [{ agent_id: "1" }, { agent_id: "3" }, { agent_id: "8" }],
     );
     expect(counts.get("1")).toBe(3);
     expect(counts.get("2")).toBe(0);
@@ -45,7 +45,7 @@ test("a shared agent only carries requests in the selected project", () => {
     ]
   } as unknown as Dashboard, "p");
   expect(result.requests.map(r => r.id)).toEqual(["right","named"]);
-  expect(waitingFor(agents, [], [{agent:"coder",agent_id:"3"}]).get("3")).toBe(1);
+  expect(waitingFor(agents, [], [{agent_id:"3"}]).get("3")).toBe(1);
 });
 
 test("an expired key cannot appear in the active filter", () => {

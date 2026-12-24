@@ -27,9 +27,6 @@
 - [ ] Looked at the page (desktop and phone width) when the change is visible; otherwise said it wasn't seen.
 - [ ] `docs/DESIGN.md` updated when a token or shared component changed.
 
-## desktop/
-- [ ] `make test-desktop` passes.
-
 ## install/ and selfhost/
 - [ ] `bun test` in `install/`; `shellcheck` on changed scripts (or `sh -n`/`bash -n`, and say so).
 - [ ] Ran the script into scratch folders (`ENVI_INSTALL_DIR`, `ENVI_CONFIG_DIR`), with an explicit version.
