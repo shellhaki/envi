@@ -14,6 +14,9 @@ export function whoOf(c: Ctx) {
   };
 }
 
+// knowsXWing says whether the CLI asking can open X-Wing boxes. Older ones send no such header.
+export const knowsXWing = (c: Ctx) => c.req.header("x-envi-crypto") === "2";
+
 type FieldType = "string" | "number" | "boolean" | "number?" | "strings";
 type Schema = Record<string, FieldType>;
 type Value<T extends FieldType> = T extends "string" ? string

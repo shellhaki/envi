@@ -8,14 +8,12 @@ import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
 import { open, randomBytes, seal } from "../envelope";
 import { Forbidden, Invalid, KeyMissing, RateLimited } from "../errors";
-import { base32, fromBase32, openWithRecoveryKey, userPublicKey } from "./keys";
+import { base32, fromBase32, openWithRecoveryKey, totpBound, userPublicKey } from "./keys";
 import { claimOnce } from "./login";
 
 const STEP_SECONDS = 30;
 export const TRUSTED_DEVICE_DAYS = 30;
 const GUESSES_PER_15_MINUTES = 10;
-
-const totpBound = (userId: string) => `totp|${userId}`;
 
 // hotp is RFC 4226: HMAC-SHA1 over the counter, cut down to six digits.
 export async function hotp(secret: Uint8Array, counter: number): Promise<string> {

@@ -98,7 +98,7 @@ export async function selectedVercelProjects(call: Awaited<ReturnType<typeof ver
   return projects as string[];
 }
 
-const mappingBound = (id: string, version: number) => `vercel-sync|${id}|${version}`;
+export const mappingBound = (id: string, version: number) => `vercel-sync|${id}|${version}`;
 
 export async function grantVercelSync(deps: Deps, row: Row, who: Who) {
   const settings = vercelSettings(deps.config);

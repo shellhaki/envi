@@ -51,16 +51,9 @@ it easily.
   `app/(app)/globals.css`. Read `docs/DESIGN.md` before any UI work.
 - Grids that hold long text use `minmax(0, 1fr)`, or phones overflow.
 
-## Desktop (desktop/)
-
-- Rust side (`src-tauri/src`) holds the session and passes API calls through an allowlist (`allowed()` in
-  `lib.rs`). New API routes usually need no Rust change; check `allowed()`.
-- React side calls the API through `src/lib/envi.ts`. Pages in `src/pages/`.
-- `make test-desktop` before you're done.
-
 ## Shell (install/, selfhost/)
 
-- POSIX `sh` for `install.sh` and `desktop.sh` (they run with `| sh`), bash for `instance.sh` and
+- POSIX `sh` for `install.sh` (it runs with `| sh`), bash for `instance.sh` and
   `envi-instance`. `set -eu` (or `-euo pipefail` in bash).
 - `fail()` helper that prints `envi: <problem>` and exits.
 - Run `shellcheck` on scripts you change. If it isn't installed, at least `sh -n` / `bash -n`, and say

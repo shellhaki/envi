@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { aesCipher } from "../src/crypto";
 import { open } from "../src/envelope";
 import { createUserKeys, openUserKey } from "../src/services/keys";
-import { call, newProject, newUser, testDeps, type TestDeps } from "./helpers";
+import { call, currentCli, newProject, newUser, testDeps, type TestDeps } from "./helpers";
 import { passwordUser } from "./passwords.test";
 
 const setPhase = (deps: TestDeps, phase: string) => deps.db.exec(`UPDATE encryption_state SET phase = $1 WHERE id = 1`, [phase]);
@@ -141,7 +141,7 @@ describe("client-sealed writes", () => {
     });
     expect(put.status).toBe(200);
 
-    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: p.token });
+    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: p.token });
     expect(snap.status).toBe(200);
     expect(snap.json.values["__proto__"]).toBe(box);
   });
@@ -239,7 +239,7 @@ describe("client-driven sharing", () => {
     expect(second.json).toEqual({ stored: 0, skipped: 1 });
 
     const huge = await call(deps, `/environments/${env.ID}/key-envelopes`, {
-      method: "POST", token: p.token, body: { version, envelopes: [{ user_id: mate.userId, sealed: Buffer.alloc(300).toString("base64") }] },
+      method: "POST", token: p.token, body: { version, envelopes: [{ user_id: mate.userId, sealed: Buffer.alloc(1400).toString("base64") }] },
     });
     expect(huge.status).toBe(400);
   });

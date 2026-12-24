@@ -12,6 +12,30 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Secrets are protected against quantum computers",
+    summary: "The keys to your environments are now sealed with post-quantum encryption, and every value has been encrypted again.",
+    changes: [
+      "You don't need to do anything. Your account gets its new key the next time you use Envi.",
+      "Update the CLI with envi update now. Older versions can still read secrets, but can't change them.",
+      "Your next envi push may ask you to run envi pull first, once.",
+      "The inventory of all our cryptography is in the repository, in docs/POST-QUANTUM.md.",
+    ],
+  },
+  {
+    date: "2026-12-24",
+    title: "Answer your agents from one place",
+    summary: "Everything an agent needs from you now waits in the bell beside your profile.",
+    changes: [
+      "See the exact command, what the agent says it does and which secrets it gets. Allow it once, always allow it, or deny it.",
+      "Always allow survives a restart. The agent then only asks you to unlock the secrets again. Changed code and production still ask.",
+      "Envi emails you and notifies your browser. Turn either off in Settings.",
+      "Update the CLI with envi update now. Agents on an older version can’t run commands any more.",
+      "Secret proxy and minted credentials are gone. An allowed command gets the real values, so allow only code you trust.",
+      "The Envi Secrets Mac app is retired. Use the dashboard and the CLI. Envi Authenticator for Mac isn’t affected.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "The CLI opens your secrets again",
     summary: "After signing in through the browser, envi could refuse with \"the stored key doesn't open this environment\".",
     changes: [

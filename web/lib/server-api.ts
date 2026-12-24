@@ -14,7 +14,7 @@ export const accountStatus = cache(async () => {
   const response = await upstream("/me", { headers: { Authorization: `Bearer ${session.access}` } }).catch(() => null);
   if (response?.status === 401) return null;
   if (!response?.ok) return "unavailable" as const;
-  return response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; AutoApproveAgentTasks: boolean; KeyInSession: boolean; HasRecoveryKey?: boolean; Username?: string | null; Picture?: string | null; Role: "" | "admin" | "contributor" }>;
+  return response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; EmailNotifications?: boolean; PushNotifications?: boolean; KeyInSession: boolean; HasRecoveryKey?: boolean; Username?: string | null; Picture?: string | null; Role: "" | "admin" | "contributor" }>;
 });
 
 export async function account() {

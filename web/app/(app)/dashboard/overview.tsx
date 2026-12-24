@@ -2,7 +2,7 @@ import ProjectJump from "./project-jump";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Folder, Plus, Search } from "@/components/icons";
-import { Attention } from "./agents/presence";
+import { ExpiringKeys } from "./agents/presence";
 import { Retry, Skeleton } from "./resource";
 import { relativeTime } from "@/lib/utils";
 
@@ -96,7 +96,7 @@ export default function Overview({ projectError, retryProjects, auditError, retr
       ) : (
         <>
           {totals && <Figures {...totals} />}
-          <Attention />
+          <ExpiringKeys />
           <div className="ov-grid">
             <section className="ov-panel" aria-label="Projects">
               <div className="ov-panel-head">

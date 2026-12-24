@@ -26,8 +26,6 @@ export type Deps = {
   // background keeps work running after the response is sent (waitUntil on Workers).
   background(work: Promise<unknown>): void;
   now(): Date;
-  // fetchFn is how the secret proxy reaches upstream APIs. Tests replace it.
-  fetchFn?: typeof fetch;
 };
 
 export type AppEnv = {

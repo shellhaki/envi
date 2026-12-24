@@ -19,7 +19,8 @@ export async function me(c: Ctx) {
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
               EXISTS (SELECT 1 FROM user_keys k WHERE k.user_id = u.id AND k.private_by_recovery IS NOT NULL) AS "HasRecoveryKey",
               u.remember_devices AS "RememberDevices",
-              (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks"
+              COALESCE((to_jsonb(u)->>'email_notifications')::boolean,true) AS "EmailNotifications",
+              COALESCE((to_jsonb(u)->>'push_notifications')::boolean,true) AS "PushNotifications"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
@@ -31,12 +32,6 @@ export async function me(c: Ctx) {
       return undefined;
     });
   if (!row) return fail(c, 500, "internal", "account unavailable");
-  // Older databases may still be rolling out migration 040. Missing consent
-  // must disable automatic task access without blocking account lookup.
-  if (row.AutoApproveAgentTasks == null) {
-    console.warn("account: missing agent task preference (migration 040)");
-    row.AutoApproveAgentTasks = false;
-  }
   // KeyInSession: whether this session holds the user's key (signed in with a password), which opening
   // values under data keys needs.
   const { auth_id: authId, ...account } = row;
@@ -139,16 +134,6 @@ export async function disableTotp(c: Ctx) {
   return c.body(null, 204);
 }
 
-// PUT /me/agent-tasks applies only to newly filled requests.
-export async function agentTasks(c: Ctx) {
-  const user = c.get("userId");
-  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
-  const body = await readBody(c, { enabled: "boolean" });
-  if (!body) return fail(c, 400, "invalid_request", "enabled required");
-  await c.env.deps.db.exec("UPDATE users SET auto_approve_agent_tasks=$2 WHERE id=$1", [user, body.enabled]);
-  return c.body(null, 204);
-}
-
 // PUT /me/security {remember_devices}: whether a device may skip the authenticator code for 30 days.
 // Turning it off forgets every remembered device.
 export async function updateSecurity(c: Ctx) {
@@ -225,4 +210,20 @@ export async function projectAuditEvents(c: Ctx) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "Project activity is unavailable. Try again.");
   }
+}
+
+// PUT /me/notifications {email?, push?}: notification switches, on by default.
+export async function updateNotifications(c: Ctx) {
+  const user = c.get("userId");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const body = await c.req.json().catch(() => null);
+  if (!body || (body.email !== undefined && typeof body.email !== "boolean") ||
+      (body.push !== undefined && typeof body.push !== "boolean") ||
+      (body.email === undefined && body.push === undefined))
+    return fail(c, 400, "invalid_request", "email or push required");
+  if (body.email !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET email_notifications=$2 WHERE id=$1", [user, body.email]);
+  if (body.push !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET push_notifications=$2 WHERE id=$1", [user, body.push]);
+  return c.body(null, 204);
 }

@@ -44,14 +44,3 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
           bun test
-
-  desktop:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-        working-directory: desktop
-      - run: bun run build
-        working-directory: desktop
-      - run: make test-desktop

@@ -39,9 +39,9 @@ const APPROVALS = [
 
 const EVENTS = [
   { label: "Task approved", detail: "coder in development", when: "2m ago" },
-  { label: "Call to api.stripe.com allowed", detail: "coder in production", when: "14m ago" },
-  { label: "Destination blocked", detail: "reviewer in staging", when: "1h ago" },
-  { label: "GitHub credential minted", detail: "deployer in production", when: "3h ago" },
+  { label: "Secrets requested", detail: "coder in development", when: "14m ago" },
+  { label: "Command denied", detail: "reviewer in staging", when: "1h ago" },
+  { label: "Command allowed", detail: "deployer in production", when: "3h ago" },
 ];
 
 export default async function SecretsPage() {
@@ -107,7 +107,7 @@ export default async function SecretsPage() {
           <article className="tour-step" id="access" tabIndex={-1}>
             <div data-reveal>
               <h3>Approve each task</h3>
-              <p>When an agent needs secrets, allow the task once, always allow it, or deny it. Envi asks again if the code or destination changes. Production always asks.</p>
+              <p>When an agent needs secrets, allow the task once, always allow it, or deny it. Envi asks again if the code changes. Production always asks.</p>
             </div>
             <div className="tour-window" data-reveal aria-hidden="true">
               <div className="tour-bar"><Shield />Approval requests</div>
@@ -120,7 +120,7 @@ export default async function SecretsPage() {
           <article className="tour-step" id="audit" tabIndex={-1}>
             <div data-reveal>
               <h3>See every use</h3>
-              <p>Envi records approvals, proxy calls, blocked destinations and minted credentials with the agent and time. Secret values never appear in the log.</p>
+              <p>Envi records requests, approvals and denials with the agent and time. Secret values never appear in the log.</p>
             </div>
             <div className="tour-window" data-reveal aria-hidden="true">
               <div className="tour-bar"><History />Audit log</div>
@@ -134,9 +134,9 @@ export default async function SecretsPage() {
         <section className="protection">
           <h2 data-reveal>Limit how keys are used</h2>
           <ul data-reveal>
-            <li><h3>Secret proxy</h3><p>The agent calls an API through Envi. Envi adds the key and returns only the response.</p></li>
-            <li><h3>Minted credentials</h3><p>For GitHub and AWS, Envi creates a credential limited to the job. It expires within the hour.</p></li>
-            <li><h3>Declared destinations</h3><p>An approved task lists where it may connect. A new destination needs a new approval.</p></li>
+            <li><h3>One place to answer</h3><p>Requests from every project wait in the bell. Envi can also email you and notify your browser.</p></li>
+            <li><h3>See what it will do</h3><p>The agent shows the exact command, what it’s for and the secrets it needs. Allow it once, or always.</p></li>
+            <li><h3>Changed code asks again</h3><p>Always allow covers the code you approved. If the code changes, the agent has to ask again.</p></li>
           </ul>
           <a className="story-link" href={`${DOCS}/agents`}>Read the agent guide <ArrowRight /></a>
         </section>

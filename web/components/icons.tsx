@@ -133,14 +133,5 @@ export const StickyNote = glyph("Sticky note", "M3 3H21V13H13V21H3Z", "", "M15 1
 export const NotebookText = glyph("Notebook", "M5 2H21V22H5ZM10 7V9H18V7ZM10 12V14H16V12Z", "M2 7H6M2 12H6M2 17H6");
 export { Terminal as TerminalSquare };
 
-// Mac app
-export const MoreHorizontal = glyph("More", "M1 12A2.5 2.5 0 1 0 6 12A2.5 2.5 0 1 0 1 12M9.5 12A2.5 2.5 0 1 0 14.5 12A2.5 2.5 0 1 0 9.5 12M18 12A2.5 2.5 0 1 0 23 12A2.5 2.5 0 1 0 18 12");
-export const ArrowLeftRight = glyph("Compare", "M2 5H15V1L22 7L15 13V9H2ZM22 15H9V11L2 17L9 23V19H22Z");
-export const FolderPlus = glyph("New project", "M2 7V3H9L12 6H21V7ZM2 9H21V11H12V15H9V21H2Z", "M16 13V22M11.5 17.5H20.5");
+// Dashboard
 export const Settings = glyph("Settings", "M10 1H14L15 4L18 5L21 4L23 8L20 11V13L23 16L21 20L18 19L15 20L14 23H10L9 20L6 19L3 20L1 16L4 13V11L1 8L3 4L6 5L9 4ZM7.5 12A4.5 4.5 0 1 0 16.5 12A4.5 4.5 0 1 0 7.5 12");
-export const Settings2 = glyph("Controls", "M6 7A4 4 0 1 0 14 7A4 4 0 1 0 6 7M11 17A4 4 0 1 0 19 17A4 4 0 1 0 11 17", "M2 7H22M2 17H22");
-export const Ticket = glyph("Service token", "M2 4H22V9A3 3 0 0 0 22 15V20H2V15A3 3 0 0 0 2 9ZM14 6V9H16V6ZM14 11V13H16V11ZM14 15V18H16V15Z");
-export const AppWindow = glyph("Window", "M2 3H22V21H2ZM4 9V19H20V9ZM4 5V7H6V5ZM8 5V7H10V5Z", "", "M4 9H10V19H4Z");
-export const Zap = glyph("Action", "M14 1L3 14H10L9 23L21 9H14Z");
-export const LogIn = glyph("Sign in", "M21 2H11V5H18V19H11V22H21ZM1 10H9V6L16 12L9 18V14H1Z");
-export const CloudOff = glyph("Offline cloud", "M5 9L16 20H6A5.6 5.6 0 0 1 5 9ZM8 5A7.5 7.5 0 0 1 20 11A4.6 4.6 0 0 1 21 19Z", "M2 2L22 22");

@@ -4,7 +4,7 @@ Status: draft 1, 2026-12-09. For review before any code is built on it.
 
 This document says exactly how Envi encrypts secrets so that its server cannot read them. Anyone should be
 able to check the design from this page alone, and two independent implementations (Go in the CLI,
-TypeScript in the dashboard and the Mac app) must produce the same bytes from it. Each section explains why,
+TypeScript in the dashboard) must produce the same bytes from it. Each section explains why,
 not only what.
 
 ## 1. What this protects, and what it doesn't
@@ -21,9 +21,9 @@ not only what.
   `envi diff` and access requests.
 - **A compromised device.** Malware on a laptop with Envi signed in can read what that person can read.
 - **The browser more than the other clients.** The dashboard's code is sent by the server on every visit, so
-  a server that turns malicious could send code that leaks keys. The CLI and the Mac app don't have this
-  problem: their code is installed, signed and updated separately. People who need the strongest guarantee
-  use those.
+  a server that turns malicious could send code that leaks keys. The CLI doesn't have this
+  problem: its code is installed, signed and updated separately. People who need the strongest guarantee
+  use it.
 - **Whole-environment rollback.** A malicious server can show an older, complete, valid state of an
   environment. Clients notice only if they remember a newer revision (the CLI keeps one in `envi.toml`).
 - **What a removed member already saw.** Removing someone rotates the key, but they may have copied values.
@@ -72,7 +72,7 @@ service token ──opens──▶ environment key
 
 | Key | Type | Made where | Kept where |
 |---|---|---|---|
-| **Device key** | X25519 pair | On each device, when it first signs in | Never leaves the device. CLI: `device.key` in the config folder, mode 0600. Mac app: the macOS Keychain. Browser: IndexedDB for that site |
+| **Device key** | X25519 pair | On each device, when it first signs in | Never leaves the device. CLI: `device.key` in the config folder, mode 0600. Browser: IndexedDB for that site |
 | **User key** | X25519 pair | On the person's first device, at sign-up | Public half on the server. Private half on the server only inside envelopes (section 5): one per device, one for the recovery key, one per API key |
 | **Recovery key** | 32 random bytes | At sign-up | Shown once for the person to print or save. The server keeps only the public half of the key pair derived from it |
 | **Environment key** | 32 random bytes, numbered from 1 | By a member's device when the environment is created, and again at every rotation | On the server only inside envelopes: one per member with access, one per service token |
@@ -181,7 +181,7 @@ key handed over as part of the approval.
 2. **The code it prints is computed from that public key**, on the new device:
    `code = first 10 characters of base32(SHA256("envi/device-code/v1" || device_public))`, shown as
    `XXXXX-XXXXX`. The server stores the code it is given but doesn't make it.
-3. An existing device (the Mac app, or the dashboard in a browser already set up) asks the server for the
+3. An existing device (the dashboard in a browser already set up) asks the server for the
    pending request matching the code typed or opened from the link, gets the device public key, **recomputes
    the code from that key**, and shows it: "Approve the device showing `K7M2Q-…`?". The person checks it
    matches the terminal.

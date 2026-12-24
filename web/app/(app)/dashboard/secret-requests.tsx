@@ -4,7 +4,6 @@ import { useConfirmation } from "@/components/confirmation";
 import { useNotify } from "@/components/toast";
 import { useState, useEffect, useRef } from "react";
 import { ChevronDown, X } from "@/components/icons";
-import ApprovalCard from "./approval-card";
 import { usePanelStatus, type Report } from "./panel-status";
 import styles from "./requests.module.css";
 import { groupRequests } from "./request-status";
@@ -19,27 +18,7 @@ type Request = {
   filled: boolean;
   authorized: boolean;
 };
-type TaskCard = {
-  id: string;
-  agent: string;
-  task_name: string;
-  command: string;
-  fingerprint: string;
-  secret_names: string[];
-  changed_files?: string[];
-  egress_hosts?: string[];
-  reason?: string;
-  environment?: string;
-  is_production?: boolean;
-  project?: string;
-};
-const reasonText: Record<string, string> = {
-  new: "This task has not been approved before.",
-  changed: "The code this command runs changed since it was approved.",
-  new_secret: "It asks for a secret it was not approved for before.",
-  production: "Production tasks ask every run. Secrets are exposed to the code as it changes while it runs.",
-  new_destination: "It wants to reach a destination that was not approved before.",
-};
+type Allowed = { id: string; agent: string; command: string; secret_names: string[] };
 type Props = {
   report: Report;
   env: string;
@@ -51,9 +30,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
   const ask = useConfirmation();
   const notify = useNotify();
   const [rows, setRows] = useState<Request[]>([]);
-  const [cards, setCards] = useState<TaskCard[]>([]);
-  const [allowed, setAllowed] = useState<TaskCard[]>([]);
-  const [receipts, setReceipts] = useState<{id:string;agent:string;task_name:string;host:string;port:number;outcome:string}[]>([]);
+  const [allowed, setAllowed] = useState<Allowed[]>([]);
   const [attempt, retry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [taskError, setTaskError] = useState("");
@@ -73,23 +50,19 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
     const refresh = () => {
       if (document.hidden || pending) return;
       pending = true;
-      const tasks = api<{ pending: TaskCard[]; allowed: TaskCard[]; egress_receipts?: typeof receipts }>(cardsUrl)
+      const tasks = api<{ allowed: Allowed[] }>(cardsUrl)
         .then((data) => {
           if (active) {
             setTaskError("");
-            setCards(list(data.pending));
             setAllowed(list(data.allowed));
-            setReceipts(list(data.egress_receipts ?? []));
           }
         })
         .catch(e => {
           if (!active) return;
           if (e.status === 403) {
-            setCards([]);
             setAllowed([]);
-            setReceipts([]);
-            setTaskError("You don’t have access to task approvals.");
-          } else setTaskError("Could not load task approvals.");
+            setTaskError("You don’t have access to allowed commands.");
+          } else setTaskError("Could not load allowed commands.");
         });
       const placeholders = api<Request[]>(url)
         .then((data) => {
@@ -133,7 +106,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
   const drafts = (checked.length ? checked : pending).filter((r) => !r.filled && entered.includes(r.id));
   const allChecked = pending.length > 0 && checked.length === pending.length;
 
-  async function apply(action: "save" | "dismiss" | "approve", targets: Request[]) {
+  async function apply(action: "save" | "dismiss", targets: Request[]) {
     if (busy || !targets.length) return;
     if (action === "save") {
       const names = new Set<string>();
@@ -153,17 +126,11 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
       if (action === "dismiss" && !await ask({
         title: multiple ? `Dismiss ${count} requests?` : `Dismiss ${first.key_name}?`,
         description: multiple
-          ? "This removes the selected requests, their task access and any unsaved entries. Saved secrets stay in this environment."
-          : `This removes ${first.agent}’s request and its task access. The saved secret stays in this environment.`,
+          ? "This removes the selected requests and any unsaved entries. Saved secrets stay in this environment."
+          : `This removes ${first.agent}’s request. The saved secret stays in this environment.`,
         action: multiple ? "Dismiss requests" : "Dismiss request",
         tone: "danger",
       })) return;
-      if (action === "approve" && !await ask({
-        title: `Allow runtime access to ${first.key_name}?`,
-        description: `Task code running in ${first.agent}’s current session will be able to read this secret’s saved value.`,
-        action: "Approve runtime", tone: "warning",
-      })) return;
-
       // Serialize writes to the same environment. Keep drafts in their password
       // fields and refresh once, after all independent requests have settled.
       const completed = new Set<string>();
@@ -172,8 +139,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
         const field = fields.current.get(id);
         if (action === "save" && !field?.value) continue;
         const body = action === "dismiss" ? { dismiss: true }
-          : action === "approve" ? { existing: true, runtime: true }
-          : { value: field?.value, runtime: "default" };
+          : { value: field?.value };
         try {
           await api(url, { method: "POST", body: JSON.stringify({ id, ...body }) });
           completed.add(id);
@@ -193,32 +159,23 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
       } else if (multiple) {
         notify(action === "save" ? `${count} secrets saved` : `${count} requests dismissed`);
       } else {
-        notify(action === "dismiss" ? "Request dismissed" : action === "approve" ? "Runtime access approved" : "Secret saved");
+        notify(action === "dismiss" ? "Request dismissed" : "Secret saved");
       }
     } finally {
       setBusy("");
     }
   }
-  async function decide(card: TaskCard, decision: "once" | "always" | "deny" | "revoke") {
-    if (busy) return;
-    if (decision === "deny" && !await ask({
-      title: `Deny ${card.agent} running "${card.command}"?`,
-      description: "This exact code will be refused without asking again. Changed code asks as a new request.",
-      action: "Deny task", tone: "danger",
-    })) return;
-    if (decision === "revoke" && !await ask({
-      title: `Revoke "${card.command}"?`,
-      description: `${card.agent} will need a fresh approval before this task receives secrets again.`,
-      action: "Revoke approval", tone: "danger",
+  async function revoke(card: Allowed) {
+    if (busy || !await ask({
+      title: `Stop allowing “${card.command}”?`,
+      description: `${card.agent} will ask again before it runs this command.`,
+      action: "Stop allowing", tone: "danger",
     })) return;
     setBusy(card.id);
     try {
-      await api(cardsUrl, { method: "POST", body: JSON.stringify({ id: card.id, decision }) });
-      setCards((old) => old.filter((c) => c.id !== card.id));
-      if (decision === "revoke") setAllowed((old) => old.filter((c) => c.id !== card.id));
-      notify(decision === "once" ? "Allowed once" : decision === "always"
-        ? "Always allowed for this exact code" : decision === "deny" ? "Task denied" : "Approval revoked");
-      retry((n) => n + 1);
+      await api(cardsUrl, { method: "POST", body: JSON.stringify({ id: card.id, decision: "revoke" }) });
+      setAllowed((old) => old.filter((c) => c.id !== card.id));
+      notify("The agent will ask next time");
     } catch (e) {
       notify((e as Error).message || "Request failed", "error");
     } finally {
@@ -226,62 +183,11 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
     }
   }
 
-  usePanelStatus(report, "Requests", pending.length + cards.length, !!busy, entered.length > 0,
+  usePanelStatus(report, "Requests", pending.length, !!busy, entered.length > 0,
     !!(entered.length || selected.length || selectedReady.length || guide));
   if (loading) return <Skeleton rows={3} />;
   return (
     <section className={styles.requests}>
-      {cards.map((card) => (
-        <div key={card.id} className={styles.taskCard}>
-          <ApprovalCard
-            label={`Approval request from ${card.agent}`}
-            title={<>Allow {card.agent} to run <code>{card.command}</code>?</>}
-            production={card.is_production}
-            reason={reasonText[card.reason ?? "new"]}
-            facts={[
-              ["Secrets", card.secret_names.join(", ")],
-              ["Destinations", card.egress_hosts?.join(", ") || "None declared"],
-              ["Changed", card.changed_files?.length
-                ? card.changed_files.slice(0, 8).join(", ") + (card.changed_files.length > 8 ? ` and ${card.changed_files.length - 8} more` : "")
-                : undefined],
-            ]}
-            always={!card.is_production}
-            disabled={!!busy}
-            working={busy === card.id}
-            decide={(decision) => decide(card, decision)}
-          />
-        </div>
-      ))}
-      {cards.length > 0 && <p className={styles.proxyNote}>
-        Envi blocks undeclared destinations only for clients that follow proxy settings. It is not a firewall.
-      </p>}
-      {allowed.length > 0 && (
-        <div className={styles.allowedList}>
-          <h3>Approved tasks</h3>
-          {allowed.map((card) => (
-            <div key={card.id} className={styles.allowedRow}>
-              <code>{card.command}</code>
-              <span title={card.egress_hosts?.length ? "Destinations: " + card.egress_hosts.join(", ") : undefined}>{card.agent} with {card.secret_names.join(", ")}</span>
-              <button type="button" className="button ghost danger-text" disabled={!!busy}
-                onClick={() => decide(card, "revoke")}>
-                Revoke
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {receipts.length > 0 && (
-        <details className={styles.allowedList}>
-          <summary>Recent destinations</summary>
-          {receipts.slice(0, 10).map((r) => (
-            <div key={r.id} className={styles.allowedRow}>
-              <code>{r.host}:{r.port}</code>
-              <span>{r.agent}, {r.task_name}</span>
-              <span className={styles.outcome} data-blocked={r.outcome === "blocked" || undefined}>{r.outcome}</span>
-            </div>
-          ))}
-        </details>
-      )}
       {pending.length > 1 && (
         <div className={styles.toolbar}>
           <label>
@@ -305,14 +211,14 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
         </div>
       )}
       {taskError && <Retry error={taskError} retry={() => retry(n => n + 1)} />}
-      {!taskError && !error && !pending.length && !cards.length && <p className={styles.proxyNote}>No pending requests in this environment.</p>}
+      {!taskError && !error && !pending.length && <p className={styles.note}>No secrets are missing in this environment.</p>}
       {error && <Retry error={error} retry={()=>retry(n=>n+1)}/>}
       {pending.map((r) => (
         <form
           key={r.id}
           onSubmit={(e) => {
             e.preventDefault();
-            apply(r.filled ? "approve" : "save", [r]);
+            apply("save", [r]);
           }}
         >
           <div className={styles.identity}>
@@ -362,15 +268,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             <button disabled={!!busy} className="button secondary">
               {busy === r.id ? "Saving…" : "Save value"}
             </button>
-          ) : (
-            <button
-              disabled={!!busy}
-              className="button secondary"
-              type="submit"
-            >
-              {busy === r.id ? "Updating…" : "Approve runtime"}
-            </button>
-          )}
+          ) : null}
           <button
             type="button"
             className="button ghost"
@@ -383,6 +281,14 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
           <SetupGuide request={r} expanded={guide === r.id} />
         </form>
       ))}
+      {allowed.length > 0 && <div className={styles.allowedList}>
+        <h3>Always allowed</h3>
+        {allowed.map((card) => <div key={card.id} className={styles.allowedRow}>
+          <code>{card.command}</code>
+          <span>{card.agent} with {card.secret_names.join(", ")}</span>
+          <button type="button" className="button ghost danger-text" disabled={!!busy} onClick={() => revoke(card)}>Stop allowing</button>
+        </div>)}
+      </div>}
       {ready.length > 0 && <details className={styles.allowedList}>
         <summary>Completed requests ({ready.length})</summary>
         {ready.length > 1 && <div className={styles.toolbar}>

@@ -5,12 +5,12 @@ import { Retry, Skeleton } from "../resource";
 import { ProjectNavigation } from "@/components/project-navigation";
 import { AgentMark, deadline } from "./presence";
 import { relativeTime } from "@/lib/utils";
-import { ApprovalAlerts } from "./alerts";
 import Thread from "./thread";
 import ProjectTabs from "../project-tabs";
 import { ChevronRight, Search, X } from "lucide-react";
 import RefreshButton from "@/components/refresh-button";
 import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Toast, { useNotify } from "@/components/toast";
 import Select from "@/components/select";
 import Link from "next/link";
@@ -26,7 +26,7 @@ import FormDialog from "@/components/form-dialog";
 import { load, type Dashboard } from "./model";
 import { AgentLimitBody, AgentUsage } from "./agent-usage";
 import { projectFleet, filterAgents, waitingFor, type FleetFilter } from "./fleet";
-import { NeedsYou, ReceiptList, useApprovals } from "./approvals";
+import { useApprovals } from "../use-approvals";
 
 const views: Record<string, string> = { access: "Project access", setup: "MCP setup" };
 
@@ -166,8 +166,8 @@ export default function Agents() {
   const pool = fleet?.agents ?? agents;
   const environments = fleet?.environments ?? data?.environments.filter(e => e.org_id === org) ?? [];
   const requests = fleet?.requests ?? data?.requests.filter(r => agents.some(a => a.id === r.agent_id)) ?? [];
-  const approvals = useApprovals(environments.map(e => e.id));
-  const waiting = waitingFor(pool, requests, approvals.cards);
+  const approvals = useApprovals();
+  const waiting = waitingFor(pool, requests, approvals.commands.filter(c => environments.some(e => e.id === c.environment_id)));
   const visibleAgents = filterAgents(pool, filter, fleetFilter, waiting);
   const canNarrow = !!scope?.id && !projectScoped && !!data?.projects.some(p => p.id === scope.id && p.org_id === org);
   const agent = pool.find(a => a.id === selected) ?? pool[0];
@@ -365,7 +365,6 @@ export default function Agents() {
 
           {data && org && <AgentUsage used={agentsUsed} limit={agentLimit} />}
         </div>
-        {org && <ApprovalAlerts ids={[...requests.map(r => r.id), ...approvals.cards.map(c => c.key)]} />}
         {data && !projectScoped && data.orgs.length > 1 && (
           <Select
             ariaLabel="Workspace"
@@ -579,14 +578,6 @@ export default function Agents() {
           )}
           {agent && (
             <>
-              <NeedsYou requests={requests} agents={pool} review={(r, button) => {
-                drawerReturn.current = button;
-                select(r.agent_id);
-                setEditor(undefined);
-                setRequestId(r.id);
-                setTab("Activity");
-                setDrawerOpen(true);
-              }} cards={approvals.cards} partial={approvals.partial} refresh={approvals.refresh} />
               {(pool.length > 5 || filter || fleetFilter !== "all" || canNarrow) && <div className={styles.toolbar}>
                 <label className={styles.search}>
                   <Search aria-hidden="true" />
@@ -674,7 +665,7 @@ export default function Agents() {
                   })}
                 </div>
               )}
-              {drawerOpen && (
+              {drawerOpen && createPortal(
                 <div
                   className={styles.drawerBackdrop}
                   onMouseDown={(event) => {
@@ -1121,7 +1112,6 @@ export default function Agents() {
                     </details>
                   )}
                 </div>
-                <ReceiptList receipts={approvals.receipts.filter((r) => r.agent_id ? r.agent_id === agent.id : r.agent === agent.name)} />
                 <details className={styles.danger}>
                   <summary>Revoke or delete</summary>
                   <div className={styles.actions} role="group" aria-label="Remove agent access">
@@ -1144,8 +1134,7 @@ export default function Agents() {
                   </div>
                 </details>
               </section>
-                </div>
-              )}
+                </div>, document.querySelector('.product-shell') ?? document.body)}
             </>
           )}
         </fieldset>
