@@ -9,6 +9,8 @@ export const ORG_URL = "https://github.com/envilabs";
 export const AUTHENTICATOR_GITHUB_URL = "https://github.com/envilabs/envi-authenticator";
 export const GITHUB_URL = "https://github.com/shellhaki/envi";
 
+export const VAULT_URL = "https://vault.envisecrets.com";
+export const VAULT_GITHUB_URL = "https://github.com/envilabs/envi-vault";
 export const AUTHENTICATOR_URL = "https://authenticator.envisecrets.com";
 
 export const INSTALL_AUTHENTICATOR = "curl -fsSL https://install.envisecrets.com/authenticator.sh | sh";

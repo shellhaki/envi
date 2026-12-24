@@ -4,10 +4,10 @@ import { GitHubMark } from "@/app/(app)/auth/oauth-buttons";
 import Brand from "@/components/brand";
 import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
 import { PRODUCTS, type ProductId } from "@/lib/products";
-import { AUTHENTICATOR_URL, CLOUD_URL, DOCS_URL as DOCS, ORG_URL, SIGN_IN_URL } from "@/lib/site";
+import { AUTHENTICATOR_URL, CLOUD_URL, DOCS_URL as DOCS, ORG_URL, SIGN_IN_URL, VAULT_URL } from "@/lib/site";
 
-// Where "Sign in" goes: a product's page opens that product, once it is released.
-const START: Record<ProductId, string> = { vault: SIGN_IN_URL, authenticator: AUTHENTICATOR_URL, secrets: `${CLOUD_URL}/auth` };
+// Where "Sign in" goes: a product's page opens that product.
+const START: Record<ProductId, string> = { vault: VAULT_URL, authenticator: AUTHENTICATOR_URL, secrets: `${CLOUD_URL}/auth` };
 
 // The header and footer of the public pages.
 export function SiteHeader({ current }: { current?: ProductId }) {

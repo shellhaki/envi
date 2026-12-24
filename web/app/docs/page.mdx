@@ -1,8 +1,8 @@
 Envi keeps the three things people sign in with: passwords, sign-in codes and API keys. Each has its own product. They share one account and nothing else.
 
 <CardGroup cols={3}>
-  <Card title="Vault" icon={<ProductMark id="vault" />} href="https://envisecrets.com/vault">
-    Coming soon. Passwords, cards and notes.
+  <Card title="Vault" icon={<ProductMark id="vault" />} href="/vault">
+    Passwords, cards, notes, contacts and secret phrases.
   </Card>
   <Card title="Authenticator" icon={<ProductMark id="authenticator" />} href="/authenticator">
     Sign-in codes on your Mac, your phone and in any browser.
@@ -17,7 +17,7 @@ Envi keeps the three things people sign in with: passwords, sign-in codes and AP
 <Diagram
   nodes={[
     { from: "You", label: "sign in once", to: "Envi Auth" },
-    { from: "Envi Auth", label: "says who you are", to: "Vault, coming soon" },
+    { from: "Envi Auth", label: "says who you are", to: "Vault" },
     { from: "Envi Auth", label: "says who you are", to: "Authenticator" },
     { from: "Envi Auth", label: "says who you are", to: "Secrets" },
   ]}
@@ -32,14 +32,14 @@ Signing in says who you are. It doesn't open anything by itself.
 
 | | What it keeps | Where it is unlocked | Can Envi read it? |
 | --- | --- | --- | --- |
-| **Vault** | Passwords, cards and notes | On your devices only | It will not be able to |
+| **Vault** | Passwords, cards, notes, contacts and secret phrases | On your devices only | No |
 | **Authenticator** | Setup keys for your sign-in codes | On your devices only | No |
 | **Secrets** on Envi Cloud | API keys and `.env` values | On our server, in memory, while it answers you | Only at that moment |
 | **Secrets** on your own server | The same | On your server | No, we never have it |
 
 The difference has a reason. Your build server and your agents need secrets while you are asleep, so a server has to open them. Your sign-in codes are only for you, so no server ever needs to.
 
-Read more about [security in Authenticator](/authenticator/security) and [security in Secrets](/secrets/security).
+Read more about [security in Vault](/vault/security), [security in Authenticator](/authenticator/security) and [security in Secrets](/secrets/security).
 
 ## Moving between products
 
@@ -52,6 +52,7 @@ Read more about [security in Authenticator](/authenticator/security) and [securi
 
 | You want to | Account |
 | --- | --- |
+| Use Vault | Needed |
 | Use Authenticator on one Mac | Not needed |
 | Sync Authenticator, or use the web app | Needed |
 | Use Secrets on Envi Cloud | Needed |
@@ -59,4 +60,4 @@ Read more about [security in Authenticator](/authenticator/security) and [securi
 
 ## Read the code
 
-Authenticator and Secrets are open source: [Authenticator](https://github.com/envilabs/envi-authenticator) and [Secrets](https://github.com/shellhaki/envi). Envi Auth is not public for now.
+All three are open source: [Vault](https://github.com/envilabs/envi-vault), [Authenticator](https://github.com/envilabs/envi-authenticator) and [Secrets](https://github.com/shellhaki/envi). Envi Auth is not public for now.

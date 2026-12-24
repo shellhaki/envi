@@ -159,7 +159,7 @@ term = box(0, 560, 240, 100, "Terminal or MCP client\nenvi CLI · envi mcp", "#e
 frame(340, 40, 560, 960, "Cloudflare Workers", "#fff4e6", size=20)
 frame(370, 100, 500, 300, "envi-web · Next.js on Workers (OpenNext)", "#d0ebff", size=20)
 docs = box(390, 150, 460, 70, "Docs\ndocs.envisecrets.com")
-dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\nVault: vault.envisecrets.com\n/api/envi proxy")
+dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\n/api/envi proxy")
 text(370, 420, "make deploy-web", 16, GREY)
 
 live = box(370, 460, 500, 90, "ProjectLive · Durable Object (server/src/live.ts)\none per project: holds watching apps' WebSockets,\nsays \"changed\" after a write")

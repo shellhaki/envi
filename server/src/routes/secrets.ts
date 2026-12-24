@@ -65,7 +65,8 @@ export async function getClientSnapshot(c: Ctx) {
   if (isServiceToken(c)) return forbidden(c);
   const envId = param(c, "id");
   try {
-    return c.json(await secrets.clientSnapshot(c.env.deps, whoOf(c), envId));
+    const { keyVersion, ...snapshot } = await secrets.clientSnapshot(c.env.deps, whoOf(c), envId);
+    return c.json({ ...snapshot, key_version: keyVersion });
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);
