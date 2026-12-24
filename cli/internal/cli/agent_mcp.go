@@ -22,22 +22,6 @@ type agentToolClient struct {
 	http      *http.Client
 	session   string
 }
-type grantArgs struct {
-	Grant   string `json:"grant" jsonschema:"Grant ID from envi_discover"`
-	Request string `json:"request,omitempty" jsonschema:"Approved single-use request ID"`
-}
-type writeArgs struct {
-	Request string `json:"request,omitempty"`
-	Grant   string `json:"grant"`
-	Value   string `json:"value"`
-}
-type rotationArgs struct {
-	Grant     string `json:"grant"`
-	Operation string `json:"operation" jsonschema:"status, generate (missing key only), enable, disable or rotate (replace now)"`
-	Length    int    `json:"length,omitempty" jsonschema:"generate only: 16 to 256 characters, default 32"`
-	Interval  int    `json:"interval_days,omitempty" jsonschema:"enable only: 1 to 3650 days"`
-	Request   string `json:"request,omitempty" jsonschema:"Approved request ID for the same operation"`
-}
 type deploymentArgs struct {
 	Environment string `json:"environment" jsonschema:"Exact environment ID from envi_connections"`
 	Reason      string `json:"reason" jsonschema:"Short explanation without credentials (80 characters maximum)"`
@@ -140,7 +124,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 
 // This is the Envi tool contract, independent of the MCP wire protocol and
 // the CLI release string (local builds always use dev-envii).
-const agentMCPRevision = 8
+const agentMCPRevision = 9
 
 const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
 
@@ -181,21 +165,13 @@ func (a App) agentMCP() int {
 	client := agentToolClient{base, key, &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("redirect refused") }}, fmt.Sprintf("%x-%x-%x-%x-%x", nonce[:4], nonce[4:6], nonce[6:8], nonce[8:10], nonce[10:])}
 	s := mcp.NewServer(&mcp.Implementation{Name: "envi", Version: a.Version}, &mcp.ServerOptions{Instructions: client.instructions()})
 	agentTool[struct{}](s, client, "whoami", "Verify identity, check mcp.update_available and follow mcp.instructions for this session")
-	agentTool[struct{}](s, client, "discover", "List grants, projects, environments, operations and permitted names")
 	agentTool[deploymentArgs](s, client, "deploy", "Request human approval for a Vercel redeploy. Use envi_requests for the decision. Queue acceptance does not confirm deployment.")
 	agentTool[capabilityArgs](s, client, "capability", "Request a missing capability in one connected environment. Acknowledgement alone does not confer access.")
 	agentTool[struct {
 		Environment string `json:"environment"`
 	}](s, client, "workflows", "List Vercel targets for envi_deploy. Never assume approval.")
-	agentTool[requestArgs](s, client, "request", "Send a short access request to the workspace owner. The owner must assign a named grant separately.")
+	agentTool[requestArgs](s, client, "request", "Ask the workspace owner for access that is missing, such as a project. They change the access themselves.")
 	agentTool[struct{}](s, client, "requests", "Check request decisions")
-	agentTool[grantArgs](s, client, "activity", "List recent actions for one grant")
-	agentTool[grantArgs](s, client, "use", "Check the configured service status using a grant ID with use permission from envi_discover")
-	agentTool[grantArgs](s, client, "read", "Reveal a raw value only when explicitly requested and authorized")
-	agentTool[grantArgs](s, client, "delete", "Delete the granted secret")
-	agentTool[writeArgs](s, client, "create", "Create a missing secret")
-	agentTool[writeArgs](s, client, "update", "Replace an existing secret")
-	agentTool[rotationArgs](s, client, "rotation", "Check or change a named secret. Generate requires create, other operations require update. Changes require one-time approval. Retry identical arguments with request after approval. Never returns the value.")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := connectionTools(ctx, s, client); err != nil {

@@ -31,7 +31,6 @@ export type Phase = "master" | "escrow" | "keys";
 export const column = (scope: Scope) => (scope.kind === "environment" ? "environment_id" : "project_id");
 export const envelopeBound = (scope: Scope, version: number) => `envelope|${scope.kind}|${scope.id}|${version}`;
 // An agent's copy of an environment's data key, kept with its grant.
-export const agentBound = (agent: string, envId: string, version: number) => `agent|${agent}|${envId}|${version}`;
 // An authenticator app's secret, sealed to the person whose sign-in it guards.
 export const totpBound = (userId: string) => `totp|${userId}`;
 const userKeyBound = (userId: string, how: string) => `user-key|${userId}|${how}`;
@@ -312,7 +311,7 @@ export async function setPostQuantumVersion(db: Queryable, scope: Scope, version
     ? `UPDATE environments SET pq_key_version = $2 WHERE id = $1`
     : `UPDATE projects SET kv_pq_key_version = $2 WHERE id = $1`, [scope.id, version]);
 }
-export const classicBoxMade = (db: Queryable, scope: Scope) => setPostQuantumVersion(db, scope, 0);
+const classicBoxMade = (db: Queryable, scope: Scope) => setPostQuantumVersion(db, scope, 0);
 
 // sealToPerson makes someone's envelope. Returns 1 when it was stored, 0 when they already had one.
 async function sealToPerson(db: Queryable, scope: Scope, version: number, userId: string, publicKey: Uint8Array, dek: Uint8Array): Promise<number> {

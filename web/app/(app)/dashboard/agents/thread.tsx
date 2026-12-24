@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useConfirmation } from "@/components/confirmation";
 import { relativeTime } from "@/lib/utils";
-import { scopeFor } from "./presence";
 import type { Agent, Dashboard } from "./model";
 import styles from "./agents.module.css";
 
@@ -58,21 +57,15 @@ export default function Thread({
         {agent.name}, {agent.access_status}, {pending.length} pending requests
       </span>
       {pending.map((r, index) => {
-        const scope = scopeFor(data, r);
-        const general = r.action === "access" || r.action === "capability";
         const deploy = r.action === "deploy";
         const env = data.environments.find(e => e.id === r.environment_id);
         const destination = env ? env.project + " / " + env.name + (env.is_production ? " (production)" : "") : "";
         const summary = r.capability ? [destination, r.capability, r.resource].filter(Boolean).join(", ") : "";
         const expired = Date.parse(r.expires_at) <= now;
-        const allow = deploy ? "Queue redeploy" : general ? "Acknowledge request" : r.action === "read" ? "Allow one read" : "Allow once";
-        const consequence = r.action === "rotation" ? r.reason + ". This authorizes one change without returning the value." : deploy ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here." : general
-          ? "Acknowledging this request does not change permissions. Edit access separately."
-          : !scope
-            ? "Scope unavailable. Refresh to verify access."
-            : r.action === "read"
-              ? agent.name + " will receive the raw value and can retain a copy after expiry."
-              : "Authorizes one " + r.action + " operation for this exact request.";
+        const allow = deploy ? "Queue redeploy" : "Acknowledge request";
+        const consequence = deploy
+          ? "Vercel will sync current secrets and redeploy the latest eligible deployment for this target. This cannot be undone here."
+          : "Acknowledging this request does not change permissions. Edit access separately.";
         return (
           <div key={r.id} className={styles.request}>
             <header>
@@ -83,42 +76,15 @@ export default function Thread({
             </header>
             <div>
               <h3>
-                {deploy ? "Redeploy on Vercel for " + agent.name + "?" : general
-                  ? "Review access for " + agent.name
-                  : "Allow " + agent.name + " to " + r.action + " this secret?"}
+                {deploy ? "Redeploy on Vercel for " + agent.name + "?" : "Review access for " + agent.name}
               </h3>
               {summary && <strong className={env?.is_production ? "risk" : ""}>{summary}</strong>}
               <p>{consequence}</p>
-              {scope ? (
-                <dl className={styles.scope}>
-                  <div>
-                    <dt>Project</dt>
-                    <dd>{scope.env.project}</dd>
-                  </div>
-                  <div>
-                    <dt>Environment</dt>
-                    <dd className={scope.env.is_production ? "risk" : ""}>{scope.env.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Secret</dt>
-                    <dd>
-                      <code>{scope.grant.secret_name}</code>
-                    </dd>
-                  </div>
-                  {r.action === "use" && (
-                    <div>
-                      <dt>Destination</dt>
-                      <dd>{scope.grant.repository}</dd>
-                    </div>
-                  )}
-                </dl>
-              ) : (
-                <p>{r.reason}</p>
-              )}
+              <p>{r.reason}</p>
               <div className="studio-actions">
                 <button
                   className={index ? "button secondary" : "button primary"}
-                  disabled={blocked || expired || agent.access_status !== "active" || (r.capability ? !env : !general && !scope)}
+                  disabled={blocked || expired || agent.access_status !== "active" || (!!r.capability && !env)}
                   onClick={async () => {
                     if (
                       await ask({
@@ -159,10 +125,8 @@ export default function Thread({
         <p>No activity yet. Connect a project, then follow MCP setup.</p>
       )}
       {events.map((e) => {
-        const grant = data.grants.find((g) => g.agent_id === agent.id && g.id === e.target);
         const target =
           data.requests.find((r) => r.id === e.target && r.agent_id === agent.id)?.reason ||
-          grant?.secret_name ||
           data.environments.find((v) => v.id === e.target)?.name ||
           data.projects.find((p) => p.id === e.target)?.name ||
           (e.action.startsWith("reported_") ? (data.environments.find(env => env.id === e.target.split("/")[0])?.name ?? "Environment") + ", " + e.target.split("/").slice(1,-1).join("/") + ", " + e.target.split("/").at(-1)?.slice(0,8) :

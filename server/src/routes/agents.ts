@@ -1,25 +1,15 @@
 import { agentInstructions } from "./agent-instructions";
 import { connections, optionalField } from "./connections";
-import { canRotate } from "../services/rotation";
-import { createHmac } from "node:crypto";
-import { aesCipher, hashToken, randomToken } from "../crypto";
-import { concat, deriveKey, isPostQuantumBox, isPostQuantumKey, publicKeyOf, seal, open } from "../envelope";
-import { fail, whoOf, throttled, param, type Ctx } from "../http";
-import { agentBound, cipherFor, classicBoxMade, openDataKey, postQuantumOn, secretBound } from "../services/keys";
-import { writeVersion, checkSecretMap, randomSecret, replacementLength } from "../services/secrets";
+import { hashToken, randomToken } from "../crypto";
+import { concat, deriveKey, publicKeyOf } from "../envelope";
+import { fail, throttled, param, type Ctx } from "../http";
+import { postQuantumOn } from "../services/keys";
 import type { Queryable } from "../db";
 import { validAccessMinutes } from "../services/access";
 import { agentLimit, allowNewAgent, Refusal } from "../services/billing";
 
-const permissions = [
-  "discover",
-  "read",
-  "use",
-  "create",
-  "update",
-  "delete",
-  "activity",
-];
+// Named secret grants were removed on 25 December 2026. Older CLIs still offer their tools.
+const removedActions = ["discover", "read", "use", "create", "update", "delete", "activity", "rotation"];
 // The agent key is a random secret, so both halves of its private key can be derived from it.
 const privateKey = (key: string) => concat(deriveKey(key, "envi/agent/v2"), deriveKey(key, "envi/agent/v1"));
 const uuid = (s: unknown) =>
@@ -65,17 +55,10 @@ export async function dashboard(c: Ctx) {
           AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds' ORDER BY s.seen_at DESC
       ) entry), '[]') AS sessions,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT * FROM agent_roles WHERE org_id IN (SELECT org_id FROM managed)
-      ) entry), '[]') AS roles,
-      COALESCE((SELECT json_agg(entry) FROM (
         SELECT e.id,e.project_id,e.name,e.is_production,p.name project,p.org_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.kind='cloud' AND p.org_id IN (SELECT org_id FROM managed) ORDER BY p.name,e.name
       ) entry), '[]') AS environments,
       COALESCE((SELECT json_agg(entry) FROM (
-        SELECT id,agent_id,environment_id,secret_name,role_id,repository,approval FROM agent_grants WHERE agent_id IN (SELECT id FROM owned)
-      ) entry), '[]') AS grants,
-      COALESCE((SELECT json_agg(entry) FROM (
-        SELECT id,agent_id,grant_id,action,reason,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id IN (SELECT id FROM agents WHERE id IN (SELECT id FROM owned) AND state='active' AND expires_at>now()) AND status='pending' AND expires_at>now()
-          AND (session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=session_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
+        SELECT id,agent_id,action,reason,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id IN (SELECT id FROM agents WHERE id IN (SELECT id FROM owned) AND state='active' AND expires_at>now()) AND status='pending' AND expires_at>now()
       ) entry), '[]') AS requests,
       COALESCE((SELECT json_agg(entry) FROM (
         SELECT * FROM agent_events WHERE agent_id IN (SELECT id FROM owned) ORDER BY created_at DESC LIMIT 100
@@ -113,8 +96,9 @@ export async function dashboard(c: Ctx) {
   return c.json({
     ...dashboard,
     orgs,
-    endpoints: c.env.deps.config.agentEndpoints ?? [],
-    permissions,
+    // A dashboard tab opened before grants were removed refuses a reply without these.
+    roles: [],
+    grants: [],
   });
 }
 
@@ -137,71 +121,6 @@ export async function manage(c: Ctx) {
   try {
     return await deps.db.transaction(async (tx) => {
       const { org, action, name } = b;
-      if (action === "remove_role" && uuid(b.role)) {
-        const role = await tx.one(
-          "SELECT id FROM agent_roles WHERE id=$1 AND org_id=$2 FOR UPDATE",
-          [b.role, org],
-        );
-        if (!role) return denied(c);
-        if (
-          await tx.one("SELECT 1 FROM agent_grants WHERE role_id=$1", [b.role])
-        )
-          return fail(
-            c,
-            409,
-            "role_assigned",
-            "Remove this role’s grants first",
-          );
-        await tx.exec("DELETE FROM agent_roles WHERE id=$1", [b.role]);
-        return c.json({ ok: true });
-      }
-      if (action === "role") {
-        if (
-          !label(name) ||
-          !Array.isArray(b.permissions) ||
-          !b.permissions.length ||
-          !b.permissions.every((v: string) => permissions.includes(v))
-        )
-          return invalid(c);
-        if (b.role) {
-          if (!uuid(b.role)) return invalid(c);
-          const current = await tx.one(
-            "SELECT * FROM agent_roles WHERE id=$1 AND org_id=$2 FOR UPDATE",
-            [b.role, org],
-          );
-          if (!current) return denied(c);
-          const assigned = await tx.query(
-            "SELECT DISTINCT agent_id FROM agent_grants WHERE role_id=$1",
-            [b.role],
-          );
-          if (
-            assigned.length &&
-            b.permissions.some((p: string) => !current.permissions.includes(p))
-          )
-            return fail(
-              c,
-              409,
-              "role_assigned",
-              "Create a new role to expand assigned permissions. Confirm each new grant separately.",
-            );
-          await tx.exec(
-            "UPDATE agent_roles SET name=$2,permissions=$3 WHERE id=$1",
-            [b.role, name, b.permissions],
-          );
-          await tx.exec(
-            "DELETE FROM agent_requests WHERE grant_id IN (SELECT id FROM agent_grants WHERE role_id=$1)",
-            [b.role],
-          );
-          for (const a of assigned)
-            await event(tx, a.agent_id, "role_updated", name, user);
-          return c.json({ id: b.role });
-        }
-        const role = await tx.one(
-          "INSERT INTO agent_roles(org_id,name,permissions) VALUES($1,$2,$3) RETURNING *",
-          [org, name, b.permissions],
-        );
-        return c.json(role, 201);
-      }
       if (action === "create" || action === "rotate") {
         const key = "envi_agent_" + randomToken();
         const days = b.days;
@@ -258,7 +177,6 @@ export async function manage(c: Ctx) {
           await tx.exec("DELETE FROM agent_connections WHERE agent_id=$1", [
             row.id,
           ]);
-          await tx.exec("DELETE FROM agent_grants WHERE agent_id=$1", [row.id]);
           await tx.exec("DELETE FROM agent_requests WHERE agent_id=$1", [
             row.id,
           ]);
@@ -365,90 +283,12 @@ export async function manage(c: Ctx) {
           await tx.exec("DELETE FROM agent_connections WHERE agent_id=$1", [
             id,
           ]);
-          await tx.exec("DELETE FROM agent_grants WHERE agent_id=$1", [id]);
         }
-      } else if (action === "grant") {
-        const { env, role, secret, repository = "" } = b;
-        if (
-          !uuid(env) ||
-          !uuid(role) ||
-          typeof secret !== "string" ||
-          checkSecretMap({ [secret]: "" }) ||
-          typeof repository !== "string" ||
-          (repository &&
-            !deps.config.agentEndpoints?.includes(repository) &&
-            !/^[\w.-]+\/[\w.-]+$/.test(repository)) ||
-          repository.split("/").some((v) => v === "." || v === "..")
-        )
-          return invalid(c);
-        const r = await tx.one(
-          "SELECT * FROM agent_roles WHERE org_id=$1 AND id=$2 FOR SHARE",
-          [org, role],
-        );
-        const e = await tx.one(
-          "SELECT e.* FROM environments e JOIN projects p ON p.id=e.project_id WHERE p.org_id=$1 AND p.kind='cloud' AND e.id=$2",
-          [org, env],
-        );
-        if (
-          !r ||
-          !e ||
-          (e.is_production && b.production !== true) ||
-          (r.permissions.includes("use") && !repository) ||
-          (r.permissions.includes("read") && b.reveal !== true)
-        )
-          return invalid(c);
-        const scope = { kind: "environment" as const, id: env };
-        const cipher = await cipherFor(
-          deps,
-          whoOf(c),
-          scope,
-          r.permissions.includes("create"),
-        );
-        const version = Number(cipher.mark.split(":")[1] || 0);
-        if (version && !isPostQuantumKey(agent.public_key)) await classicBoxMade(tx, scope);
-        const box = version
-          ? Buffer.from(
-              await seal(
-                agent.public_key,
-                await openDataKey(deps, whoOf(c), scope, version),
-                agentBound(id, env, version),
-              ),
-            )
-          : null;
-        await tx.exec(
-          "DELETE FROM agent_grants WHERE agent_id=$1 AND environment_id=$2 AND secret_name=$3",
-          [id, env, secret],
-        );
-        await tx.exec(
-          "INSERT INTO agent_grants(agent_id,environment_id,role_id,secret_name,repository,approval,envelope,key_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
-          [
-            id,
-            env,
-            role,
-            secret,
-            repository,
-            b.approval === true,
-            box,
-            version,
-          ],
-        );
-        target = env + "/" + secret + " " + r.name;
-      } else if (action === "ungrant" && uuid(b.grant)) {
-        if (
-          !(await tx.exec(
-            "DELETE FROM agent_grants WHERE agent_id=$1 AND id=$2",
-            [id, b.grant],
-          ))
-        )
-          return denied(c);
-        target = b.grant;
       } else if (["approve", "deny"].includes(action) && uuid(b.request)) {
         const pending = await tx.one(`SELECT r.* FROM agent_requests r JOIN agents a ON a.id=r.agent_id
           WHERE r.id=$1 AND r.agent_id=$2 AND r.status='pending' AND r.expires_at>now()
             AND a.state='active' AND a.expires_at>now()
-            AND (r.session_id IS NULL OR EXISTS (SELECT 1 FROM agent_sessions s WHERE s.id=r.session_id AND s.ended_at IS NULL AND s.seen_at>now()-interval '60 seconds'))
-            AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM environments e WHERE e.project_id=$3
-              AND e.id=COALESCE(r.environment_id,(SELECT environment_id FROM agent_grants WHERE id=r.grant_id))))
+            AND ($3::uuid IS NULL OR r.environment_id IN (SELECT id FROM environments WHERE project_id=$3))
           FOR UPDATE OF r`,[b.request,id,b.project ?? null]);
         if (!pending) return invalid(c);
         if (pending.action==="deploy" && action==="approve") {
@@ -466,7 +306,7 @@ export async function manage(c: Ctx) {
         }
         if (
           !(await tx.exec(
-            "UPDATE agent_requests SET status=$3 WHERE agent_id=$1 AND id=$2 AND status='pending' AND expires_at>now() AND EXISTS(SELECT 1 FROM agents WHERE id=$1 AND state='active' AND expires_at>now()) AND ($4::uuid IS NULL OR environment_id IN (SELECT id FROM environments WHERE project_id=$4) OR grant_id IN (SELECT g.id FROM agent_grants g JOIN environments e ON e.id=g.environment_id WHERE g.agent_id=$1 AND e.project_id=$4))",
+            "UPDATE agent_requests SET status=$3 WHERE agent_id=$1 AND id=$2 AND status='pending' AND expires_at>now() AND EXISTS(SELECT 1 FROM agents WHERE id=$1 AND state='active' AND expires_at>now()) AND ($4::uuid IS NULL OR environment_id IN (SELECT id FROM environments WHERE project_id=$4))",
             [id, b.request, action === "approve" ? "approved" : "denied", b.project ?? null],
           ))
         )
@@ -482,76 +322,12 @@ export async function manage(c: Ctx) {
       c,
       409,
       "conflict",
-      "Check for a duplicate name or unlock the environment before granting access",
+      "Check for a duplicate name",
     );
   }
 }
 
-// Return only known workflow states. Provider responses and credentials never reach the caller.
-async function workflow(
-  repository: string,
-  value: string,
-  endpoints: string[],
-) {
-  const custom = repository.startsWith("https://");
-  if (custom && !endpoints.includes(repository))
-    throw Error("Endpoint disabled");
-  const res = await fetch(
-    custom
-      ? repository
-      : "https://api.github.com/repos/" +
-          repository +
-          "/actions/runs?per_page=1",
-    {
-      headers: {
-        Authorization: "Bearer " + value,
-        "User-Agent": "Envi-Agents",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    },
-  );
-  if (custom) {
-    await res.body?.cancel();
-    return { status: res.ok ? "success" : "failure" };
-  }
-  if (!res.ok || !res.body) throw Error();
-  const reader = res.body.getReader();
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > 262144) {
-      await reader.cancel();
-      throw Error();
-    }
-    chunks.push(Buffer.from(value));
-  }
-  const run = JSON.parse(Buffer.concat(chunks).toString()).workflow_runs?.[0];
-  const status = run?.conclusion || run?.status;
-  return {
-    status: [
-      "success",
-      "failure",
-      "cancelled",
-      "skipped",
-      "queued",
-      "in_progress",
-      "waiting",
-      "pending",
-      "timed_out",
-      "neutral",
-      "action_required",
-    ].includes(status)
-      ? status
-      : "unknown",
-  };
-}
-
 async function expireDecisions(tx: Queryable, session: string) {
-  await tx.exec("UPDATE agent_requests SET status='expired' WHERE session_id=$1 AND status IN ('approved','pending')",[session]);
   await tx.exec(`UPDATE agent_task_requests SET status='expired' WHERE session_id=$1 AND status IN ('pending','approved_once')`, [session]);
 }
 
@@ -617,33 +393,14 @@ export async function invoke(c: Ctx) {
         ].includes(action)
       )
         return connections(c, tx, a, action, b);
-      const grants = await tx.query(
-        `SELECT g.id,g.environment_id,g.secret_name,g.repository,g.approval,r.permissions,e.name environment,p.name project,p.id project_id FROM agent_grants g JOIN agent_roles r ON r.id=g.role_id JOIN environments e ON e.id=g.environment_id JOIN projects p ON p.id=e.project_id WHERE g.agent_id=$1 AND r.org_id=$2 AND p.org_id=$2 AND p.kind='cloud'`,
-        [id, a.org_id],
-      );
-      if (action === "whoami" || action === "discover")
-        return c.json({
-          agent: a,
-          ...(action === "whoami" ? {
-            mcp: agentInstructions(b.mcp_revision),
-            access: {
-              named_grants: grants.length
-                ? "Use envi_discover for grant IDs and permissions. envi_use needs a grant with use permission."
-                : "No named grants assigned. envi_request can ask the owner to assign one.",
-              project_tasks: "Project connections are separate from named grants. Choose an environment with envi_connections, then check envi_task list or preview for task availability.",
-            },
-          } : {}),
-          grants: grants.map((g) => ({
-            ...g,
-            secret_name: g.permissions.includes("discover")
-              ? g.secret_name
-              : undefined,
-          })),
-        });
+      if (removedActions.includes(action))
+        return fail(c, 410, "removed", "Agents no longer use secret grants. Update the Envi CLI, then use envi_placeholders and envi_task.");
+      if (action === "whoami")
+        return c.json({ agent: a, mcp: agentInstructions(b.mcp_revision) });
       if (action === "requests")
         return c.json({
           requests: await tx.query(
-            "SELECT id,grant_id,action,status,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id=$1 AND expires_at>now()",
+            "SELECT id,action,status,expires_at,environment_id,capability,resource FROM agent_requests WHERE agent_id=$1 AND expires_at>now()",
             [id],
           ),
         });
@@ -708,171 +465,12 @@ export async function invoke(c: Ctx) {
         await alertOwners(req!.id);
         return c.json(req, 202);
       }
-      const grant = grants.find((g) => g.id === b.grant);
-      const rotation = action === "rotation";
-      const op = rotation ? b.operation : "";
-      const permission = rotation ? (op === "generate" ? "create" : "update") : action;
-      const length = b.length ?? 32;
-      const days = b.interval_days;
-      if (rotation && (!["status","generate","rotate","enable","disable"].includes(op)
-        || (op === "enable" && (!Number.isInteger(days) || days < 1 || days > 3650))
-        || (op !== "enable" && days !== undefined)
-        || (op !== "generate" && b.length !== undefined)
-        || !Number.isInteger(length) || length < 16 || length > 256)) return invalid(c);
-      if (
-        !grant ||
-        !permissions.includes(permission) ||
-        !grant.permissions.includes(permission)
-      ) {
-        await event(
-          tx,
-          id,
-          "denied",
-          permissions.includes(action) ? action : "unknown",
-        );
-        return denied(c);
-      }
-      const target = grant.id;
-      if (action === "activity")
-        return c.json({
-          events: await tx.query(
-            "SELECT action,created_at FROM agent_events WHERE agent_id=$1 AND target=$2 ORDER BY created_at DESC LIMIT 50",
-            [id, target],
-          ),
-        });
-      const env = grant.environment_id,
-        name = grant.secret_name;
-      const writing = action === "update" || action === "create";
-      if (
-        writing &&
-        (typeof b.value !== "string" || checkSecretMap({ [name]: b.value }))
-      )
-        return invalid(c);
-      const state = await tx.one(
-        "SELECT e.encryption,e.key_version,g.envelope,g.key_version AS granted FROM environments e JOIN agent_grants g ON g.environment_id=e.id WHERE g.id=$1 FOR UPDATE OF e",
-        [target],
-      );
-      if (!state || state.key_version !== state.granted)
-        return fail(c, 409, "grant_stale", "Ask an owner to renew this grant");
-      const secret = await tx.one(
-        "SELECT s.id,s.current_version_id,s.rotate_enabled,s.rotate_interval_days,s.rotated_at,s.rotate_started_at,v.ciphertext FROM secrets s JOIN secret_versions v ON v.id=s.current_version_id WHERE s.environment_id=$1 AND s.key_name=$2 AND s.deleted_at IS NULL",
-        [env, name],
-      );
-      if (Boolean(secret) === (permission === "create"))
-        return fail(
-          c,
-          409,
-          "conflict",
-          "Secret state does not match operation",
-        );
-      // An agent made before X-Wing gets its new public key the first time it is used.
-      if (state.encryption !== "master" && !isPostQuantumBox(state.envelope) && (await postQuantumOn(tx)))
-        await tx.exec("UPDATE agents SET public_key=$2 WHERE id=$1 AND length(public_key)=32", [id, Buffer.from(publicKeyOf(privateKey(key)))]);
-      const cipher =
-        state.encryption === "master"
-          ? deps.cipher
-          : await aesCipher(
-              await open(
-                privateKey(key),
-                state.envelope,
-                agentBound(id, env, state.key_version),
-              ),
-              true,
-            );
-      const previous = rotation && secret && op !== "disable" ? await cipher.open(secret.ciphertext, secretBound(env,name)) : "";
-      const eligible = rotation && canRotate(name,previous);
-      if (rotation && op === "status") return c.json({eligible, enabled:secret!.rotate_enabled,
-        interval_days:secret!.rotate_interval_days, rotated_at:secret!.rotated_at});
-      if (rotation && (op === "enable" || op === "rotate") && !eligible)
-        return fail(c,400,"invalid_request","This variable cannot be rotated");
-      const detail = op === "enable" ? "Enable rotation every " + days + " days"
-        : op === "disable" ? "Disable rotation" : op === "generate" ? "Generate a new " + length + "-character value" : "Replace the current secret now";
-      if (grant.approval || rotation) {
-        // A decision only authorizes this exact payload. Never persist a proposed value.
-        const tag = writing || rotation || session
-          ? createHmac("sha256", key)
-              .update(JSON.stringify([target, action, rotation ? [op,days,length,secret?.current_version_id,secret?.rotate_enabled,secret?.rotate_interval_days,secret?.rotate_started_at] : writing ? b.value : null, session ?? null]))
-              .digest("hex")
-          : "";
-        if (!b.request) {
-          const req = await tx.one(
-            "INSERT INTO agent_requests(agent_id,grant_id,action,reason,argument_tag,session_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
-            [
-              id,
-              target,
-              action,
-              grant.project +
-                "/" +
-                grant.environment +
-                "/" +
-                name +
-                (rotation ? " · " + detail : action === "use" ? " → " + grant.repository : ""),
-              tag, session ?? null,
-            ],
-          );
-          await event(tx, id, "pending", target);
-          await alertOwners(req!.id);
-          return c.json({ status: "pending", request: req!.id }, 202);
-        }
-        if (
-          !uuid(b.request) ||
-          !(await tx.exec(
-            "UPDATE agent_requests SET status='consumed' WHERE id=$1 AND agent_id=$2 AND grant_id=$3 AND action=$4 AND argument_tag=$5 AND status='approved' AND expires_at>now()",
-            [b.request, id, target, action, tag],
-          ))
-        )
-          return denied(c);
-      }
-      if (rotation) {
-        if (op === "enable" || op === "disable") {
-          await tx.exec(`UPDATE secrets SET rotate_enabled=$2,rotate_interval_days=COALESCE($3,rotate_interval_days),
-            rotate_started_at=CASE WHEN $2 AND NOT rotate_enabled THEN now() ELSE rotate_started_at END WHERE id=$1`,
-            [secret!.id,op === "enable",days ?? null]);
-        } else {
-          const size = op === "generate" ? length : replacementLength(previous);
-          await tx.exec("UPDATE environments SET revision=revision+1 WHERE id=$1",[env]);
-          await writeVersion(tx,cipher,"",env,name,randomSecret(size));
-          if (op === "rotate") await tx.exec("UPDATE secrets SET rotated_at=now() WHERE id=$1",[secret!.id]);
-        }
-        await event(tx,id,"rotation."+op,target);
-        return c.json({ok:true});
-      }
-      if (writing || action === "delete") {
-        await tx.exec(
-          "UPDATE environments SET revision=revision+1 WHERE id=$1",
-          [env],
-        );
-        if (writing) await writeVersion(tx, cipher, "", env, name, b.value);
-        else
-          await tx.exec("UPDATE secrets SET deleted_at=now() WHERE id=$1", [
-            secret!.id,
-          ]);
-        await event(tx, id, action, target);
-        return c.json({ ok: true });
-      }
-      const value = await cipher.open(
-        secret!.ciphertext,
-        secretBound(env, name),
-      );
-      if (action === "read") {
-        await event(tx, id, action, target);
-        return c.json({ value });
-      }
-      if (action !== "use") return denied(c);
-      const result = await workflow(
-        grant.repository,
-        value,
-        deps.config.agentEndpoints ?? [],
-      ).catch(() => null);
-      await event(tx, id, result ? "use" : "provider_error", target);
-      return result
-        ? c.json(result)
-        : fail(c, 502, "provider_error", "Workflow status unavailable");
+      return invalid(c);
     });
   } catch (error) {
     if (action === "placeholders" && (error as { code?: string })?.code === "42703") {
       return fail(c, 503, "migration_required", "Secret requests need database migrations 038 and 039. Ask the Envi administrator to apply them.");
     }
-    return fail(c, 409, "unavailable", "Check the grant and environment");
+    return fail(c, 409, "unavailable", "Check the environment and try again");
   }
 }
