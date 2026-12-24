@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { provision } from "../src/services/workspace";
 import { call, newProject, newUser, testDeps } from "./helpers";
 
 describe("login codes", () => {
@@ -306,4 +307,17 @@ describe("environment-scoped managers", () => {
     // The owner is unaffected.
     expect((await call(deps, `/projects/${project.ID}/collaborators`, { token: owner.token })).status).toBe(200);
   });
+});
+
+test("a new account is counted once, and only by number", async () => {
+  const deps = await testDeps();
+  const calls: unknown[][] = [];
+  deps.countAccount = async (...given: unknown[]) => void calls.push(given);
+  const email = `counted-${crypto.randomUUID()}@example.test`;
+  await provision(deps, email);
+  await provision(deps, email);
+  expect(calls).toEqual([[]]);
+  deps.countAccount = () => Promise.reject(new Error("down"));
+  expect((await provision(deps, `counted-${crypto.randomUUID()}@example.test`)).created).toBe(true);
+  await deps.settle();
 });
