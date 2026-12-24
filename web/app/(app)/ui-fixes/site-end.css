@@ -1,0 +1,20 @@
+/* The footer of every public page, and the product name beside the logo. */
+.site-end {
+  display: grid; grid-template-columns: 2fr repeat(3, 1fr); align-items: start; gap: 32px;
+  padding: 56px max(clamp(20px, 4vw, 56px), (100vw - 1240px) / 2) 80px; border-top: 1px solid var(--line);
+}
+.site-end nav { display: grid; justify-items: start; gap: 4px; font-size: 14px; }
+.site-end nav strong { margin-bottom: 6px; font-weight: 600; }
+.site-end nav a { padding: 5px 0; color: var(--text-2); }
+.site-end nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.site-header nav a[aria-current] { color: var(--text); font-weight: 550; }
+.site-header .repo-button svg { height: 17px; }
+.site-page .site-header .button { border-radius: 9px; }
+.product-brand { display: flex; align-items: center; gap: 10px; }
+.product-brand > a:last-child { padding-left: 10px; border-left: 1px solid var(--line-strong); font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
+@media (max-width: 480px) { .site-header .repo-button { display: none; } }
+@media (max-width: 900px) { .product-brand { margin-right: auto; } }
+@media (max-width: 720px) {
+  .site-end { grid-template-columns: repeat(2, 1fr); padding-block: 40px 64px; }
+  .site-end .brand { grid-column: 1 / -1; }
+}

@@ -18,7 +18,9 @@ crons = ["0 * * * *", "* * * * *"]
 
 # Secrets are set with `wrangler secret bulk <file.env>` (or `secret put NAME`), never written here:
 #   DATABASE_URL, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, ENVI_ENCRYPTION_KEY,
-#   RESEND_API_KEY, RESEND_FROM, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, ENVI_ADMINS
+#   RESEND_API_KEY, RESEND_FROM, PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, ENVI_ADMINS,
+#   ENVI_AUTH_CLIENT_SECRET, ENVI_AUTH_HANDOFF_KEY (sign-in moves to Envi Auth once both are set;
+#   delete ENVI_AUTH_CLIENT_SECRET to go back to the old sign-in)
 # DATABASE_URL must be Neon's direct connection string (no "-pooler" in the host): the billing
 # job holds a session advisory lock, which a transaction-mode pooler would lose.
 [vars]
@@ -27,4 +29,7 @@ ENVI_MODE = "hosted"
 ENVI_CURRENCY = "NGN"
 ENVI_WEB_URL = "https://cloud.envisecrets.com"
 ENVI_DOCS_URL = "https://docs.envisecrets.com"
+ENVI_VAULT_URL = "https://cloud.envisecrets.com"
+ENVI_AUTH_URL = "https://auth.envisecrets.com"
+ENVI_AUTH_API_URL = "https://api.auth.envisecrets.com"
 PAYSTACK_RETURN_URL = "https://cloud.envisecrets.com"

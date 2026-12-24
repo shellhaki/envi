@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Terminal } from "lucide-react";
 import Brand from "@/components/brand";
 import { parseSafeNext } from "@/lib/safe-next";
-import { account, firstName, instance } from "@/lib/server-api";
+import { account, displayName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
 import AuthForm from "./auth-form";
 import CopyCommand from "./copy-command";
@@ -15,20 +16,30 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   const rawNext = params.next;
   const email = (Array.isArray(params.email) ? params.email[0] : params.email) ?? "";
   const next = (Array.isArray(rawNext) ? rawNext[0] : rawNext) ?? "";
-  const failed = (Array.isArray(params.error) ? params.error[0] : params.error) === "github";
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  const failed = error === "github";
   // Only allow same-site relative paths; lib/safe-next rejects "//host",
   // backslash and encoded-separator tricks by parsing against a dummy origin.
   const safeNext = parseSafeNext(next);
   const [user, server] = await Promise.all([account(), instance()]);
   const password = server.sign_in === "password";
+  const start = `/api/auth/envi/start${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
+  // Envi Auth has the sign-in page. This one only stops to say what went wrong.
+  if (server.auth && !user && !error) redirect(start);
 
   let body;
   if (user) {
     body = <>
-      <h1>Welcome back, {firstName(user.Email)}</h1>
+      <h1>Welcome back, {displayName(user)}</h1>
       <p>Your Envi session is active.</p>
       <Link className="button accent large" href={safeNext ?? "/dashboard"}>{safeNext ? "Continue" : "Go to dashboard"}</Link>
       <Link className="text-link" href="/">Return home</Link>
+    </>;
+  } else if (server.auth) {
+    body = <>
+      <h1>Sign in to Envi</h1>
+      <p role="alert" className="form-error">{error === "unavailable" ? "Sign-in isn't available right now. Try again in a minute." : "That sign-in didn't finish. Start again."}</p>
+      <a className="button accent large" href={start}>Sign in</a>
     </>;
   } else if (password) {
     body = <>

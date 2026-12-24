@@ -1,5 +1,6 @@
 import Brand from "@/components/brand";
-import { account, upstream } from "@/lib/server-api";
+import { signOutUpstream } from "@/lib/envi-auth";
+import { account } from "@/lib/server-api";
 import { readSession, sessionCookie } from "@/lib/web-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -25,7 +26,7 @@ async function switchAccount(formData: FormData) {
   const session = readSession(store.get(sessionCookie)?.value);
   if (session) {
     try {
-      await upstream("/auth/logout", { method: "POST", body: JSON.stringify({ refresh_token: session.refresh }) });
+      await signOutUpstream(session.refresh);
     } catch {
       // The local cookie is deleted below regardless, so switching still works.
     }

@@ -1,8 +1,11 @@
+import type { MiddlewareHandler } from "hono";
+import type { AppEnv } from "../deps";
 import { clientIp, fail, isEmail, readBody, throttled, tooMany, type Ctx } from "../http";
 import { Conflict, Forbidden, Invalid, RateLimited } from "../errors";
 import { authenticateKey } from "../services/apiKeys";
 import { approveDeviceLogin, denyDeviceLogin, DevicePending, DEVICE_CODE_SECONDS, DEVICE_POLL_SECONDS, finishDeviceLogin, startDeviceLogin } from "../services/device";
 import * as emailAuth from "../services/emailAuth";
+import * as enviAuth from "../services/enviAuth";
 import { checkLoginCode, hasAccount, sendLoginCode } from "../services/login";
 import * as oauth from "../services/oauth";
 import * as passwords from "../services/passwords";
@@ -310,23 +313,79 @@ export async function recover(c: Ctx) {
   }
 }
 
+// --- sign in with Envi Auth (Envi Cloud) ---------------------------------------------------
+
+// oldSignIn closes the sign-in Envi Auth replaced: left open, an emailed code alone would go around it.
+export const oldSignIn: MiddlewareHandler<AppEnv> = async (c, next) =>
+  enviAuth.enviAuthOn(c.env.deps) ? fail(c, 410, "use_envi_auth", "sign in through your browser. In a terminal, run: envi auth") : next();
+
+const enviAuthOff = (c: Ctx) => fail(c, 404, "not_found", "this instance doesn't use Envi Auth");
+
+// POST /auth/envi/start {next, origin}: the Envi Auth page that signs someone in, and the state that proves
+// the same browser came back.
+export async function startEnviAuth(c: Ctx) {
+  if (!enviAuth.enviAuthOn(c.env.deps)) return enviAuthOff(c);
+  if (await throttled(c, `envi-auth:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { next: "string", origin: "string" });
+  return c.json(await enviAuth.startSignIn(c.env.deps, { next: body?.next ?? "", origin: body?.origin ?? "" }));
+}
+
+// POST /auth/envi/finish {code, state}: tokens, or {challenge, next_step} when the recovery key is still needed.
+export async function finishEnviAuth(c: Ctx) {
+  if (!enviAuth.enviAuthOn(c.env.deps)) return enviAuthOff(c);
+  if (await throttled(c, `envi-auth-finish:${clientIp(c)}`, 120, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { code: "string", state: "string" });
+  if (!body?.code || !body.state) return fail(c, 400, "invalid_request", "code and state required");
+  try {
+    const { result, next, authToken } = await enviAuth.finishSignIn(c.env.deps, { code: body.code, state: body.state });
+    return await stepReply(c, result, { next, auth_token: authToken });
+  } catch (err) {
+    return passwordFailure(c, err);
+  }
+}
+
+// POST /auth/envi/step {challenge, code, start_over}: the recovery key. start_over makes a new key pair for someone who lost the recovery key.
+export async function answerEnviAuth(c: Ctx) {
+  if (!enviAuth.enviAuthOn(c.env.deps)) return enviAuthOff(c);
+  if (await throttled(c, `envi-auth-step:${clientIp(c)}`, 60, 15 * 60)) return tooMany(c);
+  const body = await readBody(c, { challenge: "string", code: "string", start_over: "boolean" });
+  if (!body?.challenge || (!body.code && !body.start_over)) return fail(c, 400, "invalid_request", "challenge and code required");
+  try {
+    return await stepReply(c, await enviAuth.answerStep(c.env.deps, { challenge: body.challenge, code: body.code, startOver: body.start_over }), {});
+  } catch (err) {
+    return passwordFailure(c, err);
+  }
+}
+
+const stepReply = (c: Ctx, result: enviAuth.Step, extra: Record<string, unknown>) =>
+  "userKey" in result ? signedInReply(c, result.userId, result.userKey, extra) : c.json({ challenge: result.challenge, next_step: result.step, ...extra });
+
 // POST /auth/refresh {refresh_token}
 export async function refresh(c: Ctx) {
   if (await throttled(c, `refresh:${clientIp(c)}`, 3000, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { refresh_token: "string" });
+  const body = await readBody(c, { refresh_token: "string", auth_token: "string" });
   if (!body?.refresh_token) return fail(c, 400, "invalid_request", "refresh_token required");
+  const deps = c.env.deps;
   try {
-    return c.json(tokensReply(await refreshSession(c.env.deps.db, body.refresh_token)));
+    const { userId, startedAt, fromApiKey, ...tokens } = await refreshSession(deps.db, body.refresh_token);
+    // Signing out everywhere at Envi Auth leaves API keys alone; disabling the account does not.
+    if (enviAuth.enviAuthOn(deps) && !(await enviAuth.stillAllowed(deps, userId, fromApiKey ? null : startedAt, body.auth_token))) {
+      await endSession(deps.db, tokens.refresh);
+      return fail(c, 401, "invalid_token", "this sign-in was ended at Envi Auth");
+    }
+    return c.json(tokensReply(tokens));
   } catch {
     return fail(c, 401, "invalid_token", "invalid refresh token");
   }
 }
 
-// POST /auth/logout {refresh_token}
+// POST /auth/logout {refresh_token, auth_token?}: with the auth_token from an Envi Auth sign-in, that
+// sign-in ends too. Other Envi apps stay signed in.
 export async function logout(c: Ctx) {
   if (await throttled(c, `logout:${clientIp(c)}`, 3000, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { refresh_token: "string" });
+  const body = await readBody(c, { refresh_token: "string", auth_token: "string" });
   if (!body?.refresh_token) return fail(c, 400, "invalid_request", "refresh_token required");
+  if (body.auth_token && enviAuth.enviAuthOn(c.env.deps)) await enviAuth.signOut(c.env.deps, body.auth_token);
   try {
     await endSession(c.env.deps.db, body.refresh_token);
   } catch {
@@ -342,6 +401,7 @@ export async function exchangeApiKey(c: Ctx) {
   if (!body?.key) return fail(c, 400, "invalid_request", "key required");
   const key = await authenticateKey(c.env.deps.db, body.key);
   if (!key) return fail(c, 401, "invalid_key", "invalid or expired api key");
+  if (enviAuth.enviAuthOn(c.env.deps) && !(await enviAuth.stillAllowed(c.env.deps, key.userId, null))) return fail(c, 401, "invalid_key", "this account is disabled");
   return c.json(tokensReply(await startSession(c.env.deps.db, key.userId, { permission: key.permission, apiKeyId: key.keyId, userKey: key.userKey })));
 }
 

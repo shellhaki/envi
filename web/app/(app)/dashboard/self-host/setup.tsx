@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Copy, Plus, Trash2 } from "lucide-react";
 import { connect, deploy, phases, validate, type Person } from "@/lib/boxd";
-import { DOCS_URL } from "@/lib/site";
+import { SECRETS_DOCS_URL } from "@/lib/site";
 import css from "./setup.module.css";
 
 function CopyValue({ value, label }: { value: string; label: string }) {
@@ -104,7 +104,7 @@ export default function Setup({ email }: { email: string }) {
     <main id="main-content" className={"product-page " + css.page + (email ? "" : " " + css.publicPage)}>
       <nav className={css.links} aria-label="Self-hosting">
         {!email && <Link href="/">Envi</Link>}
-        <a href={DOCS_URL + "/self-hosting#what-you-need"} target="_blank" rel="noreferrer">Manual setup</a>
+        <a href={SECRETS_DOCS_URL + "/self-hosting#what-you-need"} target="_blank" rel="noreferrer">Manual setup</a>
       </nav>
       <div className={css.intro}>
         <h1>

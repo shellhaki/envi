@@ -159,7 +159,7 @@ term = box(0, 560, 240, 100, "Terminal or MCP client\nenvi CLI · envi mcp", "#e
 frame(340, 40, 560, 960, "Cloudflare Workers", "#fff4e6", size=20)
 frame(370, 100, 500, 300, "envi-web · Next.js on Workers (OpenNext)", "#d0ebff", size=20)
 docs = box(390, 150, 460, 70, "Docs\ndocs.envisecrets.com")
-dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\nVault: vault.envisecrets.com\n/api/envi proxy")
+dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envisecrets.com\n/api/envi proxy")
 text(370, 420, "make deploy-web", 16, GREY)
 
 live = box(370, 460, 500, 90, "ProjectLive · Durable Object (server/src/live.ts)\none per project: holds watching apps' WebSockets,\nsays \"changed\" after a write")
@@ -176,6 +176,8 @@ paystack = box(1360, 120, 260, 100, "Paystack\npayments (USD / NGN)", "#e5dbff")
 agent_provider = box(1360, 990, 300, 90, "Agent operations\nGitHub Actions or approved\nHTTPS status endpoints", "#e5dbff")
 arrow([(874, 770), (910, 770), (910, 1035), (1356, 1035)], "scoped GET", start=api, end=agent_provider, color=PURPLE)
 resend = box(1360, 860, 260, 90, "Resend\nemail", "#e5dbff")
+envi_auth = box(1360, 260, 260, 110, "Envi Auth\nauth.envisecrets.com\nsign-in (envilabs/auth)", "#e5dbff")
+arrow([(874, 650), (920, 650), (920, 270), (1356, 270)], "code for sealed key,\naccount status", start=api, end=envi_auth, both=True, color=PURPLE)
 gh = box(0, 1060, 520, 120, "GitHub\nActions: test, then deploy\nReleases: CLI binaries", "#e5dbff")
 
 arrow([(244, 150), (386, 185)], start=browser, end=docs)

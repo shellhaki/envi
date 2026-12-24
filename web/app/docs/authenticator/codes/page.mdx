@@ -1,0 +1,56 @@
+## Add a site
+
+Turn on two-step sign-in on the site. It shows a QR code. Then press **+** in Authenticator and choose one of these:
+
+- **Scan the QR code.** On a computer, leave it open on screen and press Scan. On a phone, point the camera at it.
+- **Choose a file.** A picture of the QR code works.
+- **Paste.** Copy the picture, the `otpauth://` link or the setup key, and paste it.
+
+A **setup key** is the text a site shows under "Can't scan the code?". It looks like `JBSWY3DPEHPK3PXP`. It is what the QR code holds.
+
+<Tip>
+  Type the new code on the site before you close its page. The site turns on two-step sign-in only after that. Save the site's own backup codes too.
+</Tip>
+
+## Bring codes from another app
+
+Press **+**, then **Move from another app**, and choose your old app. You see the steps for it.
+
+| App | What works |
+| --- | --- |
+| Google Authenticator | Its transfer QR codes. Hold your phone up to the camera of your computer |
+| Ente Auth | Its export file, encrypted or plain text |
+| Proton Authenticator | Its export file, with or without a password |
+| 2FAS, Aegis, Bitwarden | Their export file without a password |
+| Microsoft Authenticator, Salesforce Authenticator | They can't export codes. Set up each site again |
+| Others | A text file of `otpauth://` links |
+
+Authenticator shows what it found before it saves anything. It tells you if it couldn't read some of them. Delete the export file after you check your codes.
+
+For Microsoft and Salesforce, sign in to each site with your old code, change the authenticator app in its security settings, and scan the new QR code. Keep the old app until every site works. Some work accounts only accept their own app, so ask your IT team first.
+
+## Use a code
+
+Click or tap a code to copy it. The bar shows how long it still works. A new code comes every 30 seconds.
+
+If a site refuses your codes, check that your device sets its clock by itself. Codes depend on the time.
+
+## Fill codes in the browser
+
+With the Mac app and the browser extension, one click fills the code in. It works in Chrome, Edge, Brave, Arc, Vivaldi, Chromium and Firefox.
+
+The extension isn't in the browser stores yet. To try it in Chrome, Edge or Brave:
+
+<Steps>
+  <Step title="Get the code">Download [envi-authenticator](https://github.com/envilabs/envi-authenticator) from GitHub.</Step>
+  <Step title="Load it">Open `chrome://extensions`, turn on Developer mode, press **Load unpacked** and choose the `extension` folder.</Step>
+  <Step title="Connect it">In the Mac app, open Settings and turn on **Fill codes in the browser**.</Step>
+</Steps>
+
+## Remove a code
+
+Press the pencil beside it, then remove it. It waits in Settings for 30 days in case you change your mind.
+
+<Warning>
+  Turn off two-step sign-in on the site first. Removing a code here doesn't turn it off there.
+</Warning>

@@ -1,0 +1,48 @@
+A code is worth little to a thief: it stops working within a minute or so. The **setup key** behind it is worth a lot, because it makes every future code. So the whole design has one rule: codes come out easily, setup keys don't.
+
+## What Envi can see
+
+| | On one Mac, without sync | With sync |
+| --- | --- | --- |
+| Your setup keys and codes | No | No |
+| Which sites you use | No | No |
+| Your email and username | No | Yes, from your Envi account |
+| How many codes you have, and when they changed | No | Yes |
+| Your internet address when you sync | No | Yes, as with any website |
+
+## What protects you
+
+| If someone | What happens |
+| --- | --- |
+| Steals our database | They get locked boxes. The keys are only on your devices |
+| Takes over your Envi account | They get the same locked boxes. A new device needs a code typed on one you have, or your recovery key |
+| Makes a copycat site | The extension reads the real address from your browser. No match, no code |
+| Picks up your open computer | The app lock asks for your face, fingerprint or password after five minutes |
+| Changes or swaps your data on our server | Your devices notice and refuse it |
+
+## What we can't stop
+
+- **A program running as you.** Software with full access to your computer can read what you can read. No authenticator can fully prevent that.
+- **A site you type the code into yourself.** If you copy a code into a fake page, it can use that one code at once. Filling with the extension avoids this.
+- **An attack on our web server while you use the web app.** A web page is sent again on each visit. The [web page](/authenticator/security/web#what-is-weaker-than-the-desktop-app) explains this.
+- **Losing everything.** If you lose every device, your recovery key and your backup, nobody can bring your codes back.
+
+## Go deeper
+
+<CardGroup cols={2}>
+  <Card title="How sync is locked" href="/authenticator/security/sync">The sync key, new devices and the recovery key.</Card>
+  <Card title="On your computer" href="/authenticator/security/desktop">The encrypted file, the app lock and the extension.</Card>
+  <Card title="In your browser" href="/authenticator/security/web">What the browser keeps, and the passkey lock.</Card>
+  <Card title="On your phone" href="/authenticator/security/phone">The home screen app now, and a phone app later.</Card>
+</CardGroup>
+
+## The methods, by name
+
+| Job | Method |
+| --- | --- |
+| Locking codes | XChaCha20-Poly1305, with a new random number each time |
+| Turning a password or a short code into a key | Argon2id, 64 MB of memory, three rounds |
+| Making codes | TOTP, RFC 6238 |
+| Signing in | OAuth 2 with PKCE |
+
+All of it is [open source](https://github.com/envilabs/envi-authenticator). Nobody outside Envi has audited it yet. If you find a problem, please [tell us privately](https://envisecrets.com/support) first.

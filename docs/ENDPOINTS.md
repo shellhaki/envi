@@ -1,6 +1,6 @@
 # Envi API endpoints
 
-Every route the API server registers, grouped by area. 70 in total.
+Every route the API server registers, grouped by area. 170 in total.
 
 All source paths are under `server/src/routes/`. Every route is registered in one place: `server/src/app.ts`.
 `server/test/routes.test.ts` fails when this file and the routes stop matching.
@@ -27,7 +27,22 @@ Source: `server/src/app.ts`
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
 | GET | `/health` | none | none | Liveness check. Returns `{"status":"ok"}`. |
-| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", passwords, billing, oauth}`. `passwords` is true when Envi Cloud accounts sign in email-first (a password only when the address is new). `oauth` lists wired providers (`["github"]`), empty when off. The dashboard and CLI read it. |
+| GET | `/instance` | none | none | How this server signs people in: `{mode, sign_in: "email" or "password", passwords, billing, oauth, auth?}`. `passwords` is true when Envi Cloud accounts sign in email-first (a password only when the address is new). `oauth` lists wired providers (`["github"]`), empty when off. `auth` is the address of Envi Auth, present when it signs people in. The dashboard and CLI read it. |
+
+## Sign-in (Envi Auth, Envi Cloud)
+
+On when `ENVI_AUTH_URL`, `ENVI_AUTH_CLIENT_SECRET` and `ENVI_AUTH_HANDOFF_KEY` are set; 404 otherwise. People prove
+who they are at Envi Auth and come back with a code. Auth passes along the KEK sealed to this server and can't open
+it. While this is on, every endpoint in the next two sections except `/auth/refresh` and `/auth/logout`, and
+`/me/password`, answers 410 `use_envi_auth`: an emailed code alone would go around Auth.
+
+Source: `auth.ts` (`enviAuth.ts` for the flow)
+
+| Method | Path | Middleware | Input | What it does |
+|---|---|---|---|---|
+| POST | `/auth/envi/start` | none | body `{next, origin}` | Returns `{url, state}`: the Envi Auth page to send the browser to, and the state the dashboard keeps in a cookie. Lasts an hour, works once. `origin` picks the dashboard or Vault to return to; anything else means the dashboard. 120 per 15 minutes per IP. |
+| POST | `/auth/envi/finish` | none | body `{code, state}` | Swaps the code at Auth, links or makes the account by its checked email, and opens the person's key. Returns tokens whose session holds the key, or `{challenge, next_step}` with `next_step` `"recovery"` (the password was reset). Never asks for an authenticator code, even when two-step sign-in was set up before. Also `next` and `auth_token` (for signing out). 401 `expired`, 403 when the answer wasn't for this sign-in. 120 per 15 minutes per IP. |
+| POST | `/auth/envi/step` | none | body `{challenge, code, start_over}` | The recovery key. `start_over` makes a new key pair instead, turns two-step sign-in off and ends every other session. Returns tokens like `finish`. Someone still on a password Envi made for them is never asked for the recovery key while the server keeps its copy of the data keys: they get a new key pair. A challenge lasts 10 minutes. 60 per 15 minutes per IP. |
 
 ## Sign-in (email-first, Envi Cloud)
 
@@ -51,8 +66,8 @@ Source: `auth.ts` (`emailAuth.ts` for the flow)
 | POST | `/auth/verify-otp` | none | body `{email, code, device_token?}` | Checks the code for an existing account. 404 `account_not_found` for a new address (it signs up first, so this step never creates one). 401 `invalid_code` when wrong; 429 after 10 wrong guesses. With two-step sign-in on and no remembered `device_token`, returns `{challenge, next: "totp"}` instead of tokens: no session exists yet. Otherwise returns access and refresh tokens (whose session holds no key). 404 on a password instance. |
 | POST | `/auth/verify-totp` | none | body `{challenge, code, remember_device}` | The authenticator code for an existing account (one used before is refused), or the recovery key (for a lost phone; a recovery code from before still works), which turns two-step sign-in off (`used_recovery_code: true`). Returns tokens (holding the key only after a recovery key) and `two_factor`; with `remember_device` and the person's setting on, also `device_token` (30 days). 10 wrong codes per 15 minutes per account. |
 | POST | `/auth/password-login` | none | body `{email, kek}` | The password bridge for accounts made before passwordless sign-in: the password-derived KEK opens the account key and backfills the server-sealed authenticator copy from the legacy secret, then returns `{challenge, next: "totp"}` — or tokens holding the key when two-step is off. 401 `invalid_password` (generic, no oracle) when the KEK doesn't open the key; 15 tries per 15 minutes per IP and email. 404 on a password instance. |
-| POST | `/auth/refresh` | none | body `{refresh_token}` | Swaps a refresh token for a new pair, in one transaction. Refresh tokens are single use, except that a second use within 30 seconds gets its own pair while the session the first use made is still signed in (two requests refreshing at once). Later reuse is a 401 and is logged. Rate limited per client IP. |
-| POST | `/auth/logout` | none | body `{refresh_token}` | Revokes the refresh token. 401 when it is unknown or already revoked. Rate limited per client IP. |
+| POST | `/auth/refresh` | none | body `{refresh_token, auth_token?}` | Swaps a refresh token for a new pair, in one transaction. Refresh tokens are single use, except that a second use within 30 seconds gets its own pair while the session the first use made is still signed in (two requests refreshing at once). Later reuse is a 401 and is logged. With Envi Auth, also 401 when the account is disabled or was signed out everywhere, or when the Envi sign-in `auth_token` came from was ended; when Auth can't be reached the session goes on. Rate limited per client IP. |
+| POST | `/auth/logout` | none | body `{refresh_token, auth_token?}` | Revokes the refresh token, and ends the Secrets sign-in `auth_token` came from at Envi Auth. Other Envi apps stay signed in. 401 when it is unknown or already revoked. Rate limited per client IP. |
 
 ## Sign-in (passwords, settings and recovery, Envi Cloud)
 
@@ -96,7 +111,7 @@ Source: `auth.ts` (exchange) and `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| POST | `/auth/api-key` | none | body `{key}` | Exchanges a personal API key for a session (access and refresh tokens), capped at the key's permission. A key made from a session holding the person's key carries a copy wrapped by itself, so its sessions open values too. |
+| POST | `/auth/api-key` | none | body `{key}` | Exchanges a personal API key for a session (access and refresh tokens), capped at the key's permission. A key made from a session holding the person's key carries a copy wrapped by itself, so its sessions open values too. 401 when the account is disabled at Envi Auth. |
 | POST | `/me/api-keys` | Auth | body `{name, permission, ttl_seconds}` | Creates an API key. The raw key is shown once. |
 | GET | `/me/api-keys` | Auth | none | Lists your API keys (no raw values). |
 | DELETE | `/me/api-keys/:id` | Auth | path `id` | Revokes an API key. |
@@ -107,7 +122,7 @@ Source: `account.ts`
 
 | Method | Path | Middleware | Input | What it does |
 |---|---|---|---|---|
-| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise), `Onboarded` (whether the welcome screen is done), `PasswordSet`, `DefaultPassword` (still on the re-encryption script's random password), `TwoFactor`, `RememberDevices`, `AutoApproveAgentTasks`, and `KeyInSession` (whether this session holds the person's key, which values under data keys need). Needs a user session; a service token has no user. |
+| GET | `/me` | Auth | none | The signed-in user, their personal org, `Role` (`admin` or `contributor` on a self-hosted instance, empty otherwise), `Onboarded` (whether the welcome screen is done), `PasswordSet`, `DefaultPassword` (still on the re-encryption script's random password), `TwoFactor`, `RememberDevices`, `AutoApproveAgentTasks`, and `KeyInSession` (whether this session holds the person's key, which values under data keys need), `HasRecoveryKey`, and `Username` and `Picture` from Envi Auth (up to 5 minutes old; null on self-hosted instances or when Auth can't be reached). Needs a user session; a service token has no user. |
 | GET | `/me/salt` | Auth | none | The salt and Argon2id settings for your own password, so this device can derive its keys (to prove the current password when changing it). 404 without a password of your own. |
 | POST | `/me/recovery-key` | Auth | none | Makes a new recovery key and returns `{recovery_key}` once; the old one stops working. 409 `password_session_required` from a session without the key. |
 | POST | `/me/totp/start` | Auth | none | A new authenticator secret, `{secret, uri}` (`otpauth://` for a QR code), kept pending and sealed to your public key. 409 `password_session_required` without a password. |
@@ -115,6 +130,9 @@ Source: `account.ts`
 | POST | `/me/totp/disable` | Auth | body `{code}` | Turns two-step sign-in off after a current code; deletes recovery codes and remembered devices. |
 | PUT | `/me/agent-tasks` | Auth | user session, body `{enabled: boolean}` | Automatically approve newly filled requests for the requesting session when the project allows tasks. Defaults on. Does not modify earlier approvals. |
 | PUT | `/me/security` | Auth | body `{remember_devices}` | Whether a device that passed every step may skip the authenticator code for 30 days. Off by default; turning it off forgets every remembered device. |
+| PUT | `/me/username` | Auth | user session, body `{username}` | Changes your username at Envi Auth, for every Envi product. 409 `username_taken` or `username_cooldown` (one change every 30 days). 404 without an Envi Auth account. |
+| PUT | `/me/picture` | Auth | user session, body `{picture}` (PNG, JPEG or WebP as base64url, up to 1,000,000 characters) | Changes your picture at Envi Auth, for every Envi product. 404 without an Envi Auth account. |
+| DELETE | `/me/picture` | Auth | user session | Removes your picture. |
 | POST | `/me/onboarded` | Auth | none | Marks the welcome screen done. Idempotent. |
 
 ## Vault Personal workspace
@@ -214,7 +232,7 @@ Source: `secrets.ts`
 |---|---|---|---|---|
 | GET | `/environments/:id/secrets` | Auth | path `id` | Lists secret keys and values for the environment. |
 | GET | `/environments/:id/secrets/snapshot` | Auth | path `id`, optional header `If-None-Match` | All values as `{KEY: value}` plus the current `revision`, with `ETag: "rev-<revision>"` and `Cache-Control: no-store`. A person who sends back the ETag of the current revision gets 304 with no body: no decryption and no audit event. This is what `envi run` and `envi pull` read, and what the desktop app checks in the background. |
-| GET | `/environments/:id/secrets/client-snapshot` | Auth | path `id` | Ciphertext values as base64 plus the caller's DEK envelope and the key version, for clients that decrypt locally. Person-only: service tokens are refused. Scopes still on the server key answer 409 `dek_required`; callers with no envelope answer 403 `key_required`. Reads are audited like server-side reads. |
+| GET | `/environments/:id/secrets/client-snapshot` | Auth | path `id` | `{format, values, revision, envelope, key_version}`: ciphertext values as base64 plus the caller's DEK envelope and the key version, for clients that decrypt locally. Person-only: service tokens are refused. Scopes still on the server key answer 409 `dek_required`; callers with no envelope answer 403 `key_required`. Reads are audited like server-side reads. |
 | PUT | `/environments/:id/secrets` | Auth | path `id`, body `{KEY: value, ...}` | Sets or updates the given keys. Others are left alone. |
 | PUT | `/environments/:id/secrets/snapshot` | Auth | path `id`, body `{values, expected_revision, rotate_keys?}` | Optional array of eligible names included in values. Starts new 30-day schedules atomically and preserves active intervals. Writes every given key in one write; keys left out are kept. Returns 409 `stale_revision` if someone else wrote first. This is what `envi push` uses. |
 | PUT | `/environments/:id/secrets/client-snapshot` | Auth | path `id`, body `{values: {KEY: base64box}, expected_revision}` | Stores client-sealed boxes without opening them; the client proves them by reading back. Write-keyed service tokens may use it like the server-side write; read-only tokens are refused. Sealed writes are audited with `local: true`. Scopes still on the server key answer 409 `dek_required`; a moved revision answers 409 `stale_revision`. |

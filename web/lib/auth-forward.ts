@@ -5,7 +5,7 @@ import { createSession, sessionCookie, sessionOptions } from "@/lib/web-session"
 // A remembered device's token (30 days, only when the person allows it in Settings), kept where page
 // scripts can't read it.
 export const deviceCookie = "envi_device";
-const deviceOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/api/auth", maxAge: 30 * 24 * 60 * 60 };
+export const deviceOptions = { httpOnly: true, sameSite: "strict" as const, secure: process.env.NODE_ENV === "production" && process.env.ENVI_PLAIN_HTTP !== "1", path: "/api/auth", maxAge: 30 * 24 * 60 * 60 };
 
 // forward sends a checked body to the API and passes its reply on. Never cached: some replies carry a
 // default password.

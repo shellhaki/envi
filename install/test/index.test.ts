@@ -61,3 +61,20 @@ test("/desktop is a 404 until there is a desktop release, or when GitHub fails",
   const broken = (async () => { throw new Error("network"); }) as unknown as typeof fetch;
   expect((await get("/desktop/latest.json", "GET", broken)).status).toBe(404);
 });
+
+test("/authenticator sends the newest Mac build that has a file, and its script installs it", async () => {
+  const release = (tag_name: string, assets: unknown[], draft = false) => ({ tag_name, draft, prerelease: false, assets });
+  let asked = "";
+  const github = (async (url: string) => {
+    asked = url;
+    return Response.json([
+      release("v0.3.0", [asset("Envi.Authenticator_0.3.0_universal.dmg")], true),
+      release("v0.2.0", []), // still building
+      release("v0.1.1", [asset("Envi.Authenticator_universal.app.tar.gz"), asset("Envi.Authenticator_0.1.1_universal.dmg")]),
+    ]);
+  }) as unknown as typeof fetch;
+  expect((await get("/authenticator", "GET", github)).headers.get("Location")).toBe("https://github.com/dl/Envi.Authenticator_0.1.1_universal.dmg");
+  expect(asked).toStartWith("https://api.github.com/repos/envilabs/envi-authenticator/releases");
+  expect((await get("/authenticator", "GET", releases([]))).status).toBe(404);
+  expect(await (await get("/authenticator.sh")).text()).toBe(await script("authenticator.sh"));
+});

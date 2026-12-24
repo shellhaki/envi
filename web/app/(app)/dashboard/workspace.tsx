@@ -69,7 +69,7 @@ function scheduleLoad(load: () => void) {
   return () => { active = false; };
 }
 
-export default function Workspace({ billing, myOrg, name, email, initials, instance = false, admin = false, staging = false, navigation, children }: {
+export default function Workspace({ billing, myOrg, name, email, initials, picture, instance = false, admin = false, staging = false, navigation, children }: {
   myOrg: string;
   name: string;
   staging?: boolean;
@@ -78,6 +78,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
   admin?: boolean;
   email: string;
   initials: string;
+  picture?: string | null;
   navigation: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -1017,7 +1018,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         <Search /><span>Search…</span><kbd aria-hidden="true">{shortcut}</kbd>
       </button>
       <a className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></a>
-      <ProfileMenu variant="topbar" name={name} email={email} initials={initials} />
+      <ProfileMenu variant="topbar" name={name} email={email} initials={initials} picture={picture} />
     </div>
   </header>;
   const rail = <nav className={"product-rail" + (railOpen ? " open" : "")} aria-label="Primary">
@@ -1034,7 +1035,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         {railOpen ? <ChevronsLeft aria-hidden="true" /> : <ChevronsRight aria-hidden="true" />}
         <span className="rail-label">Collapse</span>
       </button>
-      <ProfileMenu variant="rail" expanded={railOpen} name={name} email={email} initials={initials} />
+      <ProfileMenu variant="rail" expanded={railOpen} name={name} email={email} initials={initials} picture={picture} />
     </div>
   </nav>;
 

@@ -11,6 +11,68 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24",
+    title: "The CLI opens your secrets again",
+    summary: "After signing in through the browser, envi could refuse with \"the stored key doesn't open this environment\".",
+    changes: [
+      "Fixed on our side, so there is nothing to update. Your secrets were never lost or changed.",
+      "If you run your own Envi server, update it to get the fix.",
+    ],
+  },
+  {
+    date: "2026-12-24",
+    title: "Envi Vault is open, as a beta",
+    summary: "Keep passwords, cards, notes, contacts and secret phrases at vault.envisecrets.com. Only you can open them.",
+    changes: [
+      "Use it in any modern browser, or add it to your phone or computer. It opens without a connection too.",
+      "Your master password never leaves your device. Neither we nor your Envi account can open your Vault.",
+      "Secret phrases for crypto wallets are locked twice, and need your master password each time.",
+      "Bring items from Chrome, Safari, Firefox, Bitwarden, 1Password, Proton Pass, LastPass and others.",
+      "Vault hasn't had an outside security audit yet. Keep a backup, and a paper copy of any secret phrase.",
+      "Adding Envi Authenticator to your home screen now fits every phone, and shows the steps for iPhone.",
+    ],
+  },
+  {
+    date: "2026-12-24",
+    title: "Envi Authenticator is here",
+    summary: "Sign-in codes on your Mac, your phone and in any browser. Free and open source.",
+    changes: [
+      "Get the Mac app, or add the web app to your home screen, at envisecrets.com/authenticator. Windows and Linux are coming soon.",
+      "Move your codes from Google Authenticator, Ente Auth, Proton Authenticator and others, with steps for each app.",
+      "Signing in from the home page now asks which product to open.",
+      "Signing out of one product leaves the others signed in. Envi asks before it signs you in to that product again.",
+      "Signing out of your Envi account now also ends the Secrets dashboard session in that browser, within 15 minutes.",
+      "The docs have a page on how Envi fits together, and a section with its own security pages for each product.",
+      "Tables in the docs show as tables again.",
+    ],
+  },
+  {
+    date: "2026-12-24",
+    title: "One home page for every Envi product",
+    summary: "envisecrets.com now shows Vault, Authenticator and Secrets. Each has its own page.",
+    changes: [
+      "The Secrets page moved to envisecrets.com/secrets. Old links to its sections still work.",
+      "Vault is marked as coming soon, because it is not released yet.",
+      "The Envi logo no longer disappears from public pages after you collapse the dashboard sidebar.",
+      "Docs for Secrets moved to docs.envisecrets.com/secrets. Old addresses take you there.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "One Envi account",
+    summary: "Envi Cloud now signs you in at auth.envisecrets.com, with one account for every Envi product.",
+    changes: [
+      "Sign in with your password and an emailed code. Your password never leaves your browser.",
+      "If you already chose a password, it still works. If you never did, use Forgot password once to set one.",
+      "Your username and picture show in the dashboard. Change them in Settings.",
+      "Envi Cloud no longer asks for a code from an authenticator app.",
+      "Recovery keys, API keys and signed-in terminals work as before.",
+      "Reset your password? Your recovery key opens your secrets again.",
+      "envi auth --email no longer works on Envi Cloud. Run envi auth and approve it in your browser.",
+      "Self-hosted instances keep their own sign-in.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "A simpler dashboard and homepage",
     summary: "Every dashboard screen shows less, with the thing you came to do first.",

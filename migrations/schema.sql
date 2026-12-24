@@ -27,7 +27,9 @@ CREATE TABLE users (
   totp_login_sealed   bytea,
   -- Whether a device that passed every sign-in step may skip the authenticator code for 30 days.
   auto_approve_agent_tasks boolean NOT NULL DEFAULT true,
-  remember_devices    boolean NOT NULL DEFAULT false
+  remember_devices    boolean NOT NULL DEFAULT false,
+  -- The person's id at Envi Auth (Envi Cloud only), set at their first sign-in there.
+  auth_id             uuid UNIQUE
 );
 
 -- Each person's X25519 key pair. The private half is stored only wrapped: by the key derived from their

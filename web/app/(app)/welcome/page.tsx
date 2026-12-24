@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Brand from "@/components/brand";
 import LogoutButton from "@/components/logout-button";
-import { account, firstName, instance } from "@/lib/server-api";
+import { account, displayName, instance } from "@/lib/server-api";
 import { INSTALL_CLI } from "@/lib/site";
 import CopyCommand from "../auth/copy-command";
 import SkipButton from "./skip-button";
@@ -24,7 +24,7 @@ export default async function WelcomePage() {
       </div>
       <div className="page-title">
         <div>
-          <span className="eyebrow welcome-eyebrow">Welcome, {firstName(user.Email)}</span>
+          <span className="eyebrow welcome-eyebrow">Welcome, {displayName(user)}</span>
           <h1>Set up the Envi CLI</h1>
           {local ? <p>Sign in with the local CLI built by <code>make dev</code>.</p> : <p>Run the two commands below in your terminal to install the Envi CLI and sign in this machine — <code>envi auth</code> opens your browser to approve it.</p>}
         </div>
