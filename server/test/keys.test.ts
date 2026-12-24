@@ -269,6 +269,8 @@ describe("the re-encryption script", () => {
     const owner = await newUser(deps);
     const { env } = await newProject(deps, owner);
     await put(deps, owner.token, env.ID, { A: "1" });
-    expect(run(deps, { cutover: true, log: () => {} })).rejects.toThrow(/still use the server key/);
+    const ready = { ...deps, config: { ...deps.config, fileKeySecret: "f".repeat(32) } };
+    await run(ready, { fileKeys: true, log: () => {} });
+    await expect(run(ready, { cutover: true, log: () => {} })).rejects.toThrow(/still use the server key/);
   });
 });

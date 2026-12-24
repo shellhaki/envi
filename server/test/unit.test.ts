@@ -138,6 +138,11 @@ describe("config", () => {
     expect(readConfig(retired).encryptionKey).toBe("");
   });
 
+  test("a file key secret is optional, but never short", () => {
+    expect(readConfig(complete).fileKeySecret).toBe("");
+    expect(() => readConfig({ ...complete, ENVI_FILE_KEY_SECRET: "short" })).toThrow("ENVI_FILE_KEY_SECRET");
+  });
+
   test("a deployed server needs a public web URL", () => {
     expect(() => readConfig({ ...complete, ENVIRONMENT: "production" })).toThrow("ENVI_WEB_URL");
     expect(() => readConfig({ ...complete, ENVIRONMENT: "production", ENVI_WEB_URL: "http://127.0.0.1:3000" })).toThrow("ENVI_WEB_URL");

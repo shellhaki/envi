@@ -37,18 +37,24 @@ export async function createProject(
 
 // --- Local-project file keys -------------------------------------------------
 // A 'local' project's file key is generated at creation, sealed with
-// AES-256-GCM under a storage key derived (SHA-256) from the deployment's
-// server secret material (pre-login secret after master-key cutover, else
-// the encryption key), and bound to this purpose. The plaintext key is
+// AES-256-GCM under a storage key derived (SHA-256) from
+// ENVI_FILE_KEY_SECRET, and bound to this purpose. The plaintext key is
 // handed only to project viewers over the authenticated API, so the CLI can
 // encrypt/decrypt .env files locally. Trust note, stated plainly: unlike
 // Cloud secrets (client-sealed), a server operator with both the database
 // and the deployment secret could recover a local project's file key —
 // that is the accepted trade-off of "Envi stores the key, not the secrets".
 
+import type { Config } from "../config";
 import { aesCipher } from "../crypto";
 
 const FILE_KEY_BOUND = "envi/file-key/v1";
+
+// fileKeySecrets lists the secrets a file key may be locked with. New keys use the first. The others are
+// from before ENVI_FILE_KEY_SECRET existed, and stay readable until `reencrypt.ts --file-keys` has run.
+export function fileKeySecrets(config: Pick<Config, "fileKeySecret" | "preloginSecret" | "encryptionKey">): string[] {
+  return [config.fileKeySecret, config.preloginSecret, config.encryptionKey].filter(Boolean);
+}
 
 async function fileKeyCipher(material: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("envi/file-key-storage/v1\0" + material));
@@ -61,10 +67,13 @@ export async function sealFileKey(material: string, plain: Uint8Array): Promise<
   return cipher.seal(Buffer.from(plain).toString("base64"), FILE_KEY_BOUND);
 }
 
-export async function openFileKey(material: string, sealed: Uint8Array): Promise<Uint8Array> {
-  const cipher = await fileKeyCipher(material);
-  const text = await cipher.open(sealed, FILE_KEY_BOUND);
-  return Buffer.from(text, "base64");
+export async function openFileKey(secrets: string[], sealed: Uint8Array): Promise<Uint8Array> {
+  for (const secret of secrets) {
+    const cipher = await fileKeyCipher(secret);
+    const text = await cipher.open(sealed, FILE_KEY_BOUND).catch(() => null);
+    if (text !== null) return Buffer.from(text, "base64");
+  }
+  throw new Error("no configured secret opens this file key");
 }
 
 // projectFileKey returns the project's kind and sealed file key. Only someone
