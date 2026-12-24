@@ -14,10 +14,10 @@ export async function createProject(c: Ctx) {
   if (kind !== "cloud" && kind !== "local") return fail(c, 400, "invalid_request", "kind must be cloud or local");
   let fileKeySealed: Buffer | null = null;
   if (kind === "local") {
-    const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
-    if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
+    const secrets = projects.fileKeySecrets(c.env.deps.config);
+    if (!secrets.length) return fail(c, 500, "internal", "file keys are not configured on this server");
     const key = crypto.getRandomValues(new Uint8Array(32));
-    fileKeySealed = await projects.sealFileKey(material, key);
+    fileKeySealed = await projects.sealFileKey(secrets[0], key);
   }
   if (c.env.deps.users && (await roleOf(c.env.deps, c.get("userId"))) !== "admin") {
     return fail(c, 403, "forbidden", "on this instance, only the admin creates projects");
@@ -70,12 +70,12 @@ export async function deleteProject(c: Ctx) {
 // (base64), for the CLI to encrypt/decrypt .env files locally. Anyone who
 // can view the project may fetch it; every fetch is audit-logged.
 export async function fileKey(c: Ctx) {
-  const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
-  if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
+  const secrets = projects.fileKeySecrets(c.env.deps.config);
+  if (!secrets.length) return fail(c, 500, "internal", "file keys are not configured on this server");
   try {
     const row = await projects.projectFileKey(c.env.deps.db, c.get("userId"), param(c, "id"));
     if (!row?.sealed) return fail(c, 404, "not_found", "this project has no file key");
-    const key = await projects.openFileKey(material, row.sealed);
+    const key = await projects.openFileKey(secrets, row.sealed);
     await projects.auditFileKey(c.env.deps.db, c.get("userId"), param(c, "id"), "file_key.read");
     return c.json({ key: Buffer.from(key).toString("base64") });
   } catch (err) {
@@ -88,16 +88,16 @@ export async function fileKey(c: Ctx) {
 // it has none (manage permission), audit-logged, and returns it. Calling it
 // again returns the existing key, so encrypt/decrypt keeps working.
 export async function createFileKey(c: Ctx) {
-  const material = c.env.deps.config.preloginSecret || c.env.deps.config.encryptionKey;
-  if (!material) return fail(c, 500, "internal", "file keys are not configured on this server");
+  const secrets = projects.fileKeySecrets(c.env.deps.config);
+  if (!secrets.length) return fail(c, 500, "internal", "file keys are not configured on this server");
   try {
     const fresh = crypto.getRandomValues(new Uint8Array(32));
     const created = await projects.setFileKey(
-      c.env.deps.db, c.get("userId"), param(c, "id"), await projects.sealFileKey(material, fresh),
+      c.env.deps.db, c.get("userId"), param(c, "id"), await projects.sealFileKey(secrets[0], fresh),
     );
     const row = await projects.projectFileKey(c.env.deps.db, c.get("userId"), param(c, "id"));
     if (!row?.sealed) return fail(c, 404, "not_found", "this project has no file key");
-    const key = await projects.openFileKey(material, row.sealed);
+    const key = await projects.openFileKey(secrets, row.sealed);
     await projects.auditFileKey(c.env.deps.db, c.get("userId"), param(c, "id"), created ? "file_key.create" : "file_key.read");
     return c.json({ key: Buffer.from(key).toString("base64") }, created ? 201 : 200);
   } catch (err) {

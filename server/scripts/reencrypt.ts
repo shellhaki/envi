@@ -5,11 +5,16 @@
 //   bun scripts/reencrypt.ts                      everyone and everything, then the set-password emails
 //   bun scripts/reencrypt.ts --verify             opens every moved value through escrow, writes nothing
 //   bun scripts/reencrypt.ts --resend             a new link to everyone still on a default password
+//   bun scripts/reencrypt.ts --file-keys          locks local projects' file keys with ENVI_FILE_KEY_SECRET
+//                                                 (works with --dry-run)
 //   bun scripts/reencrypt.ts --cutover            deletes the escrow copies: from then on only people's
 //                                                 keys and service tokens open anything
 //
 // Needs DATABASE_URL and ENVI_ENCRYPTION_KEY (and RESEND_API_KEY, RESEND_FROM, ENVI_WEB_URL for the
 // emails). It prints counts and ids, never a value, a key, a password or a link.
+//
+// --file-keys and --cutover also need ENVI_FILE_KEY_SECRET. Set it on the API first, with the same value:
+// the API can't open a file key locked with a secret it doesn't have.
 //
 // Step 0 gives every person without a key pair a random default password, their key pair wrapped by it,
 // and a set-password link. The link's page shows the password once: it is stored wrapped by a key from the
@@ -25,11 +30,12 @@ import { setPasswordEmail } from "../src/emails/password";
 import type { Message } from "../src/mail";
 import { memoryRedis } from "../src/redis";
 import { createUserKeys, moveScope, phase, verifyScope, type Scope } from "../src/services/keys";
+import { fileKeySecrets, openFileKey, sealFileKey } from "../src/services/projects";
 import { createSetupToken, newDefaultPassword, setupLink, storePassword } from "../src/services/passwords";
 import { endAllSessions } from "../src/services/sessions";
 import { makeDeps } from "../src/setup";
 
-export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; resend?: boolean; log?: (line: string) => void };
+export type Options = { dryRun?: boolean; only?: string; verify?: boolean; cutover?: boolean; resend?: boolean; fileKeys?: boolean; log?: (line: string) => void };
 
 // Same derivation as the CLI and the web; kept exported for the tests.
 export { derivePasswordKeys } from "../src/services/passwords";
@@ -54,6 +60,7 @@ export async function run(deps: Deps, options: Options = {}): Promise<{ ok: bool
     return { ok: true, counts };
   }
 
+  if (options.fileKeys) return moveFileKeys(deps, !!options.dryRun, log);
   if (options.cutover) return cutover(deps, log);
   if (options.resend) return resend(deps, log);
 
@@ -168,8 +175,45 @@ async function resend(deps: Deps, log: (line: string) => void) {
   return { ok: !failed || failed < emails.length, counts };
 }
 
+const fileKeyRows = (db: Db) =>
+  db.query<{ id: string; file_key_sealed: Buffer }>(`SELECT id, file_key_sealed FROM projects WHERE file_key_sealed IS NOT NULL ORDER BY created_at`);
+
+const opensWith = (secrets: string[], sealed: Buffer) => openFileKey(secrets, sealed).catch(() => null);
+
+// moveFileKeys locks every file key with ENVI_FILE_KEY_SECRET, so the older secrets can be deleted. The
+// file key itself stays the same: encrypted .env files in people's repositories keep opening.
+async function moveFileKeys(deps: Deps, dryRun: boolean, log: (line: string) => void) {
+  const { config, db } = deps;
+  if (!config.fileKeySecret) throw new Error("ENVI_FILE_KEY_SECRET is required to move file keys");
+  const counts = { "file keys moved": 0, "file keys already moved": 0, "file keys that don't open": 0 };
+  for (const row of await fileKeyRows(db)) {
+    if (await opensWith([config.fileKeySecret], row.file_key_sealed)) {
+      counts["file keys already moved"]++;
+      continue;
+    }
+    const key = await opensWith(fileKeySecrets(config), row.file_key_sealed);
+    if (!key) {
+      counts["file keys that don't open"]++;
+      log(`project ${row.id}: no secret set here opens its file key; left as it was`);
+      continue;
+    }
+    const sealed = await sealFileKey(config.fileKeySecret, key);
+    const check = await openFileKey([config.fileKeySecret], sealed);
+    if (!key.every((byte, i) => byte === check[i])) throw new Error(`project ${row.id}: the new copy doesn't match; stopped`);
+    if (!dryRun) await db.exec(`UPDATE projects SET file_key_sealed = $2 WHERE id = $1 AND file_key_sealed = $3`, [row.id, sealed, row.file_key_sealed]);
+    counts["file keys moved"]++;
+  }
+  log(`${dryRun ? "dry run (nothing written): " : ""}${summary(counts)}`);
+  return { ok: !counts["file keys that don't open"], counts };
+}
+
 async function cutover(deps: Deps, log: (line: string) => void) {
   const { db } = deps;
+  // The next steps delete the secrets that lock older file keys, so none may still depend on them.
+  if (!deps.config.fileKeySecret) throw new Error("ENVI_FILE_KEY_SECRET is required; set it on the API too, then run --file-keys");
+  let oldFileKeys = 0;
+  for (const row of await fileKeyRows(db)) if (!(await opensWith([deps.config.fileKeySecret], row.file_key_sealed))) oldFileKeys++;
+  if (oldFileKeys) throw new Error(`${oldFileKeys} file keys aren't locked with ENVI_FILE_KEY_SECRET; run --file-keys first`);
   const left = await db.one(
     `SELECT (SELECT count(*) FROM environments e WHERE e.encryption = 'master' AND EXISTS (SELECT 1 FROM secrets s WHERE s.environment_id = e.id))
           + (SELECT count(*) FROM projects p WHERE p.kv_encryption = 'master' AND EXISTS (SELECT 1 FROM kv_entries k WHERE k.project_id = p.id)) AS n`,
@@ -188,7 +232,7 @@ async function cutover(deps: Deps, log: (line: string) => void) {
   });
   log(`cutover: ${summary(counts)}`);
   for (const t of unsealed) log(`service token ${t.id} was never used since the move and can't open its environment; replace it`);
-  log("next: set ENVI_PRELOGIN_SECRET and ENVI_MASTER_KEY=retired on the API, then delete ENVI_ENCRYPTION_KEY everywhere");
+  log("next: check that the API has the same ENVI_FILE_KEY_SECRET, set ENVI_PRELOGIN_SECRET and ENVI_MASTER_KEY=retired on it, then delete ENVI_ENCRYPTION_KEY everywhere");
   return { ok: true, counts };
 }
 
@@ -203,6 +247,7 @@ function parseArgs(argv: string[]): Options {
     else if (arg === "--verify") options.verify = true;
     else if (arg === "--cutover") options.cutover = true;
     else if (arg === "--resend") options.resend = true;
+    else if (arg === "--file-keys") options.fileKeys = true;
     else if (arg === "--only") options.only = argv[++i] ?? "";
     else throw new Error(`unknown argument ${arg}`);
   }
@@ -220,7 +265,7 @@ if (import.meta.main) {
   console.log(`database host: ${new URL(config.databaseUrl).hostname}`);
   const deps = await makeDeps(config, db, memoryRedis(), (w) => void w.catch(() => {}));
   try {
-    await run(deps, options);
+    if (!(await run(deps, options)).ok) process.exitCode = 1;
   } catch (err) {
     console.error(`stopped: ${(err as Error).message}`);
     process.exitCode = 1;

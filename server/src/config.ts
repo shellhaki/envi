@@ -27,6 +27,9 @@ export type Config = {
   masterKeyRetired: boolean;
   // preloginSecret makes the stable made-up salts for unknown emails. Falls back to the encryption key.
   preloginSecret: string;
+  // fileKeySecret (ENVI_FILE_KEY_SECRET) locks local projects' file keys. Used for nothing else, so the
+  // other secrets can change without losing them.
+  fileKeySecret: string;
   currency: "NGN" | "USD";
   paystack: { secretKey: string; webhookSecret: string; returnUrl: string };
   // github turns on "Continue with GitHub" when both are set. The callback is always webUrl + /auth/callback.
@@ -75,6 +78,7 @@ export function loadConfig(env: Env): Config {
     usersFile: setting(env, "ENVI_USERS_FILE"),
     masterKeyRetired: setting(env, "ENVI_MASTER_KEY").toLowerCase() === "retired",
     preloginSecret: setting(env, "ENVI_PRELOGIN_SECRET"),
+    fileKeySecret: setting(env, "ENVI_FILE_KEY_SECRET"),
     currency,
     paystack: {
       secretKey: setting(env, "PAYSTACK_SECRET_KEY"),
@@ -104,6 +108,7 @@ export function readConfig(env: Env): Config {
     throw new Error("REDIS_URL (or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) is required");
   }
   if (!c.usersFile && (!c.resendApiKey || !c.resendFrom)) throw new Error("RESEND_API_KEY and RESEND_FROM are required");
+  if (c.fileKeySecret && c.fileKeySecret.length < 32) throw new Error("ENVI_FILE_KEY_SECRET must be at least 32 characters");
   if (c.masterKeyRetired) {
     if (c.preloginSecret.length < 32) throw new Error("ENVI_MASTER_KEY=retired needs ENVI_PRELOGIN_SECRET (at least 32 characters)");
     // Ignored rather than refused, so the key can be deleted after this is set, with no moment the API

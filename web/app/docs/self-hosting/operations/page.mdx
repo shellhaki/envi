@@ -77,6 +77,7 @@ Edit `/opt/envi/.env`, then `sudo envi-instance restart`.
 | `WEB_PORT`, `API_PORT` | Local ports for the dashboard and the API, when they have one. |
 | `ENVI_PROXY` | `caddy`, `own` or `none`: how people reach the instance. |
 | `ENVI_PLAIN_HTTP` | `1` when there is no HTTPS, so sign-in cookies work over plain HTTP. |
+| `ENVI_FILE_KEY_SECRET` | Optional. Locks the keys of encrypted `.env` files, so `ENVI_ENCRYPTION_KEY` can be retired later. At least 32 characters; back it up and don't change it. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Offer "Continue with GitHub" on the sign-in page (register an OAuth app with callback `<dashboard>/auth/callback`). Not used on users-file instances. |
 
 Never change `ENVI_ENCRYPTION_KEY`: secrets stored under the old key can't be read with a new one.
