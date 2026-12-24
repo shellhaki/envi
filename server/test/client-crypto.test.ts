@@ -31,13 +31,15 @@ describe("client-snapshot", () => {
     const { p, env } = await dekEnv(deps);
     const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: p.token });
     expect(snap.status).toBe(200);
+    // The exact names the CLI reads, in cli/internal/cli/secrets.go. A renamed field locks people out.
+    expect(Object.keys(snap.json).sort()).toEqual(["envelope", "format", "key_version", "revision", "values"]);
     expect(snap.json.format).toBe(1);
     expect(snap.json.revision).toBe(1);
     // Ciphertext on the wire, not values.
     expect(Object.values(snap.json.values as Record<string, string>).every((v) => v !== "one" && v !== "two")).toBe(true);
 
     const userKey = await openUserKey(deps.db, p.userId, b64url(p.kek));
-    const dek = await open(userKey!, b64(snap.json.envelope), `envelope|environment|${env.ID}|${snap.json.keyVersion}`);
+    const dek = await open(userKey!, b64(snap.json.envelope), `envelope|environment|${env.ID}|${snap.json.key_version}`);
     const cipher = await aesCipher(dek, true);
     const plain: Record<string, string> = {};
     for (const [key, box] of Object.entries(snap.json.values as Record<string, string>)) {
