@@ -4,7 +4,10 @@ import { GitHubMark } from "@/app/(app)/auth/oauth-buttons";
 import Brand from "@/components/brand";
 import ThemeToggle, { MobileMenu } from "@/components/theme-toggle";
 import { PRODUCTS, type ProductId } from "@/lib/products";
-import { CLOUD_URL, DOCS_URL as DOCS, ORG_URL } from "@/lib/site";
+import { AUTHENTICATOR_URL, CLOUD_URL, DOCS_URL as DOCS, ORG_URL, SIGN_IN_URL } from "@/lib/site";
+
+// Where "Sign in" goes: a product's page opens that product, once it is released.
+const START: Record<ProductId, string> = { vault: SIGN_IN_URL, authenticator: AUTHENTICATOR_URL, secrets: `${CLOUD_URL}/auth` };
 
 // The header and footer of the public pages.
 export function SiteHeader({ current }: { current?: ProductId }) {
@@ -23,7 +26,7 @@ export function SiteHeader({ current }: { current?: ProductId }) {
           <a className="icon-button repo-button" href={ORG_URL} aria-label="Envi on GitHub"><GitHubMark /></a>
           <ThemeToggle />
           <MobileMenu className="site-nav-mobile" label="Menu" panelId="site-nav-mobile-nav" panelLabel="Primary" trigger={<Menu aria-hidden="true" />}>{links}</MobileMenu>
-          <a className="button primary" href={`${CLOUD_URL}/auth`}>Sign in</a>
+          <a className="button primary" href={current ? START[current] : SIGN_IN_URL}>Sign in</a>
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { safeNext } from "@/lib/safe-next";
-import { upstream } from "@/lib/server-api";
+import { refreshUpstream } from "@/lib/envi-auth";
 import { accessExpired, createSession, readSession, sessionCookie, sessionOptions } from "@/lib/web-session";
 
 // Only same-origin absolute paths, so ?next= cannot be used as an open redirect.
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(retry, { status: 303 });
   };
 
-  const rotated = await upstream("/auth/refresh", { method: "POST", body: JSON.stringify({ refresh_token: session.refresh }) }).catch(() => null);
+  const rotated = await refreshUpstream(session.refresh).catch(() => null);
   if (!rotated?.ok) return fail();
   const tokens = await rotated.json().catch(() => ({}));
   if (!tokens.access_token || !tokens.refresh_token) return fail();
@@ -71,7 +71,7 @@ export async function POST() {
   // redeeming again, so the caller just retries against the fresh cookie.
   if (!accessExpired(session)) return new NextResponse(null, { status: 204 });
 
-  const rotated = await upstream("/auth/refresh", { method: "POST", body: JSON.stringify({ refresh_token: session.refresh }) }).catch(() => null);
+  const rotated = await refreshUpstream(session.refresh).catch(() => null);
   if (!rotated?.ok) return new NextResponse(null, { status: 401 });
   const tokens = await rotated.json().catch(() => ({}));
   if (!tokens.access_token || !tokens.refresh_token) return new NextResponse(null, { status: 401 });

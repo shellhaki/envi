@@ -7,10 +7,18 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Menu, Search, X } from
 import Brand from "@/components/docs/brand";
 import TopicIcon from "./topic-icon";
 import ThemeToggle from "@/components/theme-toggle";
-import { SITE_URL, docsNav, findDoc } from "@/lib/docs-nav";
-import { CLOUD_URL } from "@/lib/site";
+import ProductMark from "@/components/product-mark";
+import { DOCS_PRODUCTS, SITE_URL, docsNav, findDoc } from "@/lib/docs-nav";
+import { AUTHENTICATOR_GITHUB_URL, AUTHENTICATOR_URL, CLOUD_URL, GITHUB_URL, ORG_URL, SIGN_IN_URL } from "@/lib/site";
 
 type Heading = { id: string; text: string };
+
+// The links at the top right follow the product you are reading about.
+const LINKS = {
+  authenticator: { code: AUTHENTICATOR_GITHUB_URL, app: AUTHENTICATOR_URL, label: "Open app" },
+  secrets: { code: GITHUB_URL, app: `${CLOUD_URL}/dashboard`, label: "Envi Cloud" },
+  none: { code: ORG_URL, app: SIGN_IN_URL, label: "Sign in" },
+};
 
 export function slugifyHeading(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -60,7 +68,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   const notify = useNotify();
   const copyIcons = useRef<HTMLSpanElement>(null);
   // The group the open page sits in, shown above the title as orientation.
-  const group = docsNav.find((g) => g.pages.some((p) => p.slug === doc?.page.slug))?.group;
+  const group = doc?.group.group;
+  const product = doc?.group.product ?? null;
+  const links = LINKS[product === "authenticator" || product === "secrets" ? product : "none"];
 
   // Adjust state during render (React's reset-on-prop-change pattern): DocsShell
   // persists in the layout, so clear the previous page's TOC/active heading and
@@ -286,11 +296,14 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
     };
   }, [navOpen]);
 
-  // Filtering narrows every group at once; a group with no matches hides.
+  // The sidebar holds one product. Searching looks through all of them; a group with no matches hides.
   const q = query.trim().toLowerCase();
   const groups = docsNav
+    .filter((g) => q || g.product === product)
     .map((g) => ({
       ...g,
+      id: `${g.product}-${g.group}`,
+      name: q && g.product ? `${DOCS_PRODUCTS.find((p) => p.id === g.product)?.name}: ${g.group}` : g.group,
       pages: g.pages.filter(
         (p) => !q || p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
       ),
@@ -316,12 +329,12 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         {q ? <button className="docs-search-clear" onClick={() => setQuery("")} aria-label="Clear search"><X /></button> : <kbd>⌘K</kbd>}
       </div>
       {groups.map((g) => (
-        <div className="docs-nav-group" key={g.group}>
-          <button className="docs-nav-toggle" onClick={() => toggleGroup(g.group)} aria-expanded={!shut(g.group)}>
-            <span className="docs-nav-label">{g.group}</span>
-            <ChevronDown className={shut(g.group) ? "shut" : undefined} />
+        <div className="docs-nav-group" key={g.id}>
+          <button className="docs-nav-toggle" onClick={() => toggleGroup(g.id)} aria-expanded={!shut(g.id)}>
+            <span className="docs-nav-label">{g.name}</span>
+            <ChevronDown className={shut(g.id) ? "shut" : undefined} />
           </button>
-          {!shut(g.group) && g.pages.map((page) => (
+          {!shut(g.id) && g.pages.map((page) => (
             // Closing on click too, though the pathname render-reset above
             // also closes it — that covers pager links and back/forward.
             <Link
@@ -335,6 +348,9 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </div>
+      ))}
+      {!q && !product && DOCS_PRODUCTS.map((p) => (
+        <Link key={p.id} href={p.href} className="docs-nav-product" onClick={() => setNavOpen(false)}><ProductMark id={p.id} />{p.name}</Link>
       ))}
       {q && !groups.length && <p className="docs-search-empty">No pages match &ldquo;{query.trim()}&rdquo;.</p>}
     </nav>
@@ -358,15 +374,15 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         </button>
         <div className="docs-topbar-right">
           <a className="docs-topbar-link" href={SITE_URL}>Home</a>
-          <a className="docs-topbar-link" href="https://github.com/shellhaki/envi" target="_blank" rel="noreferrer">GitHub</a>
+          <a className="docs-topbar-link" href={links.code} target="_blank" rel="noreferrer">GitHub</a>
           <ThemeToggle />
-          <a className="button accent" href={`${CLOUD_URL}/dashboard`}>Envi Cloud</a>
+          <a className="button accent" href={links.app}>{links.label}</a>
         </div>
       </header>
 
       <nav className="docs-tabs" aria-label="Documentation sections">
-        {docsNav.map((g) => (
-          <Link key={g.group} href={g.pages[0].slug} className={g.group === group ? "active" : undefined} aria-current={g.group === group ? "page" : undefined}>{g.group}</Link>
+        {[{ id: null, name: "Overview", href: "/" }, ...DOCS_PRODUCTS].map((p) => (
+          <Link key={p.href} href={p.href} className={p.id === product ? "active" : undefined} aria-current={p.id === product ? "true" : undefined}>{p.name}</Link>
         ))}
       </nav>
       <div className="docs-shell">

@@ -1,3 +1,19 @@
+.get-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.get-buttons svg { width: 18px; }
+.envi-page .soon { font-size: 15px; }
+.get-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: clamp(32px, 4vw, 48px); }
+.get article { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; padding: 28px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); scroll-margin-top: 96px; }
+.get article > svg { width: 26px; height: 26px; }
+.get h3 { margin: 0; font-size: 21px; font-weight: 550; letter-spacing: -.03em; }
+.envi-page .get article p { font-size: 16px; }
+.get .copy-command { width: 100%; border-radius: 11px; background: var(--surface-2); }
+.get details { width: 100%; margin-top: auto; padding-top: 6px; font-size: 15px; }
+.get summary { width: fit-content; padding: 6px 0; color: var(--text-2); cursor: pointer; }
+.get summary:hover { color: var(--text); }
+.envi-page .get details p { padding-top: 6px; font-size: 15px; }
+.get details a, .pair a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.envi-page .get-note { margin-top: 24px; font-size: 16px; }
+
 .ways ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 24px; margin: clamp(36px, 4vw, 56px) 0 0; padding: 0; list-style: none; }
 .ways li > div { height: 270px; margin-bottom: 22px; border-radius: 22px; overflow: hidden; }
 .ways h3 { margin: 0 0 6px; font-size: 21px; font-weight: 550; letter-spacing: -.03em; }
@@ -42,6 +58,7 @@
 .last .button svg { width: 17px; }
 
 @media (max-width: 900px) {
+  .get-grid { grid-template-columns: minmax(0, 1fr); }
   .ways ul { grid-template-columns: minmax(0, 1fr); }
   .ways li > div { height: 230px; }
 }

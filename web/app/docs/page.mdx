@@ -1,20 +1,62 @@
-Pick a product. They all use the same Envi account.
+Envi keeps the three things people sign in with: passwords, sign-in codes and API keys. Each has its own product. They share one account and nothing else.
 
 <CardGroup cols={3}>
-  <Card title="Secrets" icon={<ProductMark id="secrets" />} href="/secrets">
-    Keep API keys and `.env` values for your team and your agents.
-  </Card>
-  <Card title="Authenticator" icon={<ProductMark id="authenticator" />} href="https://github.com/envilabs/envi-authenticator">
-    Coming soon. Until then, the design and the code are on GitHub.
-  </Card>
   <Card title="Vault" icon={<ProductMark id="vault" />} href="https://envisecrets.com/vault">
-    Coming soon. See what it will do.
+    Coming soon. Passwords, cards and notes.
+  </Card>
+  <Card title="Authenticator" icon={<ProductMark id="authenticator" />} href="/authenticator">
+    Sign-in codes on your Mac, your phone and in any browser.
+  </Card>
+  <Card title="Secrets" icon={<ProductMark id="secrets" />} href="/secrets">
+    API keys and `.env` values for your team and your agents.
   </Card>
 </CardGroup>
 
-## Start with Secrets
+## The shape of it
 
-- [Install the CLI](/secrets/installation) on macOS, Linux, Windows or Termux.
-- [Quickstart](/secrets/quickstart): sign in, link a project and push your first `.env`.
-- [Connect an agent](/secrets/agents) and choose which keys it can use.
-- [Run Envi on your own server](/secrets/self-hosting).
+<Diagram
+  nodes={[
+    { from: "You", label: "sign in once", to: "Envi Auth" },
+    { from: "Envi Auth", label: "says who you are", to: "Vault, coming soon" },
+    { from: "Envi Auth", label: "says who you are", to: "Authenticator" },
+    { from: "Envi Auth", label: "says who you are", to: "Secrets" },
+  ]}
+  caption="Every product has its own address, server and database. One product can't read another's data."
+/>
+
+**Envi Auth** at `auth.envisecrets.com` is the only shared part. It holds your email, username and picture, and it checks your password and the code we email you. It holds no sign-in codes and no API keys.
+
+## Signing in is not unlocking
+
+Signing in says who you are. It doesn't open anything by itself.
+
+| | What it keeps | Where it is unlocked | Can Envi read it? |
+| --- | --- | --- | --- |
+| **Vault** | Passwords, cards and notes | On your devices only | It will not be able to |
+| **Authenticator** | Setup keys for your sign-in codes | On your devices only | No |
+| **Secrets** on Envi Cloud | API keys and `.env` values | On our server, in memory, while it answers you | Only at that moment |
+| **Secrets** on your own server | The same | On your server | No, we never have it |
+
+The difference has a reason. Your build server and your agents need secrets while you are asleep, so a server has to open them. Your sign-in codes are only for you, so no server ever needs to.
+
+Read more about [security in Authenticator](/authenticator/security) and [security in Secrets](/secrets/security).
+
+## Moving between products
+
+- **Sign in from the home page** and Envi asks which product to open. After that, you can open the others without typing your password again.
+- **Sign out of one product** and the others stay signed in. The next time you open that product, Envi asks before it signs you in again.
+- **Sign out of your Envi account** and every product you opened from that browser is signed out too. For Secrets it can take 15 minutes.
+- **Sign out everywhere** on your [account page](https://auth.envisecrets.com/account) does this on every device.
+
+## Do I need an account?
+
+| You want to | Account |
+| --- | --- |
+| Use Authenticator on one Mac | Not needed |
+| Sync Authenticator, or use the web app | Needed |
+| Use Secrets on Envi Cloud | Needed |
+| Run Secrets on your own server | Not needed. Your server has its own users |
+
+## Read the code
+
+Authenticator and Secrets are open source: [Authenticator](https://github.com/envilabs/envi-authenticator) and [Secrets](https://github.com/shellhaki/envi). Envi Auth is not public for now.

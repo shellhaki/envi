@@ -16,7 +16,7 @@ import ProductMark from "@/components/product-mark";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { PRODUCTS, type ProductId } from "@/lib/products";
 import { isSelfHosted } from "@/lib/self-hosted";
-import { CLOUD_URL } from "@/lib/site";
+import { SIGN_UP_URL } from "@/lib/site";
 import "./envi.css";
 
 // Whether this is a self-hosted instance is only known when the page is asked for.
@@ -24,7 +24,7 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Envi: one safe place for your passwords, codes and keys",
-  description: "Envi Vault for passwords, Envi Authenticator for sign-in codes and Envi Secrets for API keys. Secrets is available now, the others are coming soon.",
+  description: "Envi Vault for passwords, Envi Authenticator for sign-in codes and Envi Secrets for API keys. Authenticator and Secrets are available now. Vault is coming soon.",
   alternates: { canonical: "https://envisecrets.com" },
 };
 
@@ -37,8 +37,8 @@ const CHAPTERS: Record<ProductId, { title: string; text: string; sight: ReactNod
   },
   authenticator: {
     title: "Sign-in codes on the computer you’re using",
-    text: "Envi Authenticator will put the code in the page for you, so your phone stays in your pocket. For Mac, Windows and Linux.",
-    sight: "Your codes stay on your computer. If you turn on sync, your computer locks them first, and we can’t open them.",
+    text: "Envi Authenticator puts the code in the page for you, so your phone stays in your pocket. On your Mac, or in any browser.",
+    sight: "Your device locks your codes before they sync, and we can’t open them. On a Mac you can leave sync off.",
     scene: <div className="scene code-panel" aria-hidden="true"><span className="code-site"><SiteBadge name="GitHub" /><b>GitHub</b>ada@example.com</span><LiveCode /></div>,
   },
   secrets: {
@@ -95,8 +95,8 @@ export default async function Home() {
 
       <section className="last ember-panel">
         <h2>One Envi account for all three</h2>
-        <p>Use it for Secrets today, and for Authenticator and Vault when they arrive.</p>
-        <div className="actions"><a className="button primary large" href={`${CLOUD_URL}/auth`}>Create your account</a></div>
+        <p>Use it for Authenticator and Secrets today, and for Vault when it arrives.</p>
+        <div className="actions"><a className="button primary large" href={SIGN_UP_URL}>Create your account</a></div>
       </section>
     </main>
     <SiteFooter />

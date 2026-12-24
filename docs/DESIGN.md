@@ -236,8 +236,10 @@ Dashboard typography uses Inter at 14px with 1.5 line height for body text and 1
 ## Docs redesign (2026-12-21)
 
 The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a centred search pill,
-section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
-and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
+one tab per product under it, a left sidebar that holds only that product's groups, right "On this page" rail with an ember active tick,
+and a Secrets hero (headline, CTAs, dark terminal panel) above Start-here card grids. The first page, "How Envi fits
+together", covers all products. Search looks through every product. The button at the top right opens the product you are
+reading about. A new product adds itself to `DOCS_PRODUCTS` and `docsNav` in `web/lib/docs-nav.ts`. Ember stays
 the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.
 
 ## Account and agent controls

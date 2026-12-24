@@ -25,6 +25,7 @@
     "next": "16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
+    "remark-gfm": "^4.0.1",
     "simple-icons": "16.41.0",
     "uqr": "^0.1.3"
   },

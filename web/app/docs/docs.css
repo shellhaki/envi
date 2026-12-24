@@ -380,8 +380,8 @@ a.doc-card:hover { border-color: var(--line-strong); background: var(--surface-2
   .docs-nav-toggle { min-height: 40px; align-items: center; }
   .docs-nav-toggle .docs-nav-label { padding-bottom: 0; }
   .docs-nav-toggle > svg { margin-bottom: 0; }
-  .doc-body table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; width: max-content; max-width: 100%; }
-  .doc-body th, .doc-body td { padding: 8px 10px; white-space: nowrap; }
+  .doc-body table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .doc-body th, .doc-body td { min-width: 116px; padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
@@ -544,3 +544,6 @@ html[data-theme=dark] .doc-body pre { background: #0a0a0a; }
 }
 
 .doc-body a.button, .doc-body a.button:hover { text-decoration: none; }
+
+.docs-nav .docs-nav-product { gap: 11px; font-weight: 550; color: var(--text); }
+.docs-nav-product .product-mark { width: 18px; height: auto; overflow: visible; }
