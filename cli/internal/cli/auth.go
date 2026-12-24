@@ -347,7 +347,7 @@ func authorize(c Client, store TokenStore) (Client, error) {
 	// password sign-ins never receive the key — and leaves reads server-side.
 	if ks, ok := store.(UserKeyStore); ok {
 		if key, err := ks.LoadUserKey(); err == nil {
-			c.UserKey = key
+			c.UserKey, c.SaveUserKey = key, ks.SaveUserKey
 		} else if !errors.Is(err, session.ErrNoUserKey) {
 			return c, err
 		}

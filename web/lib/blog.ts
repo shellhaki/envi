@@ -14,6 +14,80 @@ export type Post = {
 
 export const POSTS: Post[] = [
   {
+    slug: "secrets-that-outlast-quantum-computers",
+    date: "2026-12-24",
+    title: "Your secrets are now sealed against quantum computers",
+    summary: "The computer that breaks today's encryption doesn't exist yet. The copies it would open can be taken now. Here is what we found in our own code, what we changed, and what is left.",
+    author: "The Envi team",
+    sections: [
+      {
+        blocks: [
+          "A database password can stay the same for years. Someone who steals an encrypted copy of it today doesn't have to break the encryption today. They can keep the copy and wait.",
+          "What they would be waiting for is a large quantum computer. Nobody has built one that can do this, and nobody knows when one will exist. But a secret stolen now is still a secret then, so the time to change the lock is before, not after.",
+          "We've changed ours. You don't need to do anything, except update the CLI if you use it.",
+        ],
+      },
+      {
+        heading: "What a quantum computer would break",
+        blocks: [
+          "Less than you might think. Encryption comes in two kinds, and only one of them is in trouble.",
+          { list: [
+            "One key that locks and unlocks. Your values are locked this way, with AES-256. A quantum computer makes guessing the key somewhat easier, and 256 bits leaves plenty of room. Nothing to change.",
+            "A public key that locks, and a private key that unlocks. This is how we give each person their own copy of an environment's key. We used X25519 for it, which is excellent against the computers of today. A large quantum computer could work out the private key from the public one.",
+          ] },
+          "So the values were locked well, but the keys to them were handed out in boxes that might not hold forever.",
+        ],
+      },
+      {
+        heading: "First, a list",
+        blocks: [
+          "You can't replace what you don't know you have. Before touching any code, we wrote down every place Envi uses cryptography: what it does, what it protects, and how long that has to stay secret. This is called a cryptography bill of materials.",
+          "Then we sorted it. Stored keys came first, because a stolen copy of those can wait for years. Signatures came later, because forging one needs the quantum computer on the day itself. The list also brought some good news: connections to our websites and API already used post-quantum key exchange.",
+          "It turned up an ordinary bug too. The CLI and our API disagreed on the name of one field, so a CLI signed in through the browser couldn't open secrets on your own machine. That is fixed.",
+        ],
+      },
+      {
+        heading: "What we changed",
+        blocks: [
+          { list: [
+            "Two locks instead of one. Keys are now sealed with X-Wing, which combines X25519 with ML-KEM-768, a method standardised by NIST in 2024. An attacker has to break both. If a flaw is ever found in the newer one, you are still as safe as you were before.",
+            "A new key for you. It is made the next time you use Envi, and your old public key is removed. Your password, your recovery key and your API keys all still work.",
+            "A new key for every environment. Putting the same key in a better box would leave it exposed in any older copy of our database. So we made new ones, and encrypted every version of every value again.",
+          ] },
+          "The boxes are bigger. One that took 92 bytes now takes 1,188. You won't notice: sealing or opening one takes about a thousandth of a second.",
+        ],
+      },
+      {
+        heading: "What this does not do",
+        blocks: [
+          { list: [
+            "It can't reach back in time. If someone had already copied our database, that copy keeps its old locks. If a secret must stay safe for decades, change it: that is the only thing that makes every old copy worthless.",
+            "It isn't finished. Signatures, such as the ones on app updates, still use today's methods, and so do some short steps during sign-in. They are next on our list.",
+            "It isn't end-to-end encryption. While our API handles one of your requests, it still sees the keys that request needs.",
+            "It hasn't been audited from outside. We tested our two implementations against the published examples and against each other, but that is our own work. X-Wing itself is still a draft standard, so every box is labelled, and we can move to a newer version when there is one.",
+          ] },
+        ],
+      },
+      {
+        heading: "What about Vault and Authenticator?",
+        blocks: [
+          "What they store was already fine. Your passwords and sign-in codes are locked with keys that never leave your devices, and there is no public key for a quantum computer to work from.",
+        ],
+      },
+      {
+        heading: "What you need to do",
+        blocks: [
+          { list: [
+            "Nothing, if you only use the website.",
+            "If you use the CLI, run `envi update now`. Older versions can still read your secrets, but can't change them.",
+            "If you run Envi yourself, follow the steps in `docs/POST-QUANTUM.md`.",
+          ] },
+          "The full list, the plan and the code are all in our public repository. If you find something we missed, please tell us.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "one-key-was-too-few",
     date: "2026-12-10",
     title: "One key was too few: how we've changed the way Envi protects your secrets",

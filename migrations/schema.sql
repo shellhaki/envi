@@ -34,13 +34,15 @@ CREATE TABLE users (
   auth_id             uuid UNIQUE
 );
 
--- Each person's X25519 key pair. The private half is stored only wrapped: by the key derived from their
+-- Each person's key pair: X-Wing (a 1216-byte public key), or X25519 (32 bytes) until they next use Envi. The private half is stored only wrapped: by the key derived from their
 -- password (the KEK, which the server never stores) and by their recovery key.
 CREATE TABLE user_keys (
   user_id             uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   public_key          bytea NOT NULL,
   private_by_password bytea NOT NULL,
   private_by_recovery bytea,
+  -- The X-Wing private key wrapped by the X25519 one it replaced, for sessions and keys that still hold that.
+  private_by_previous bytea,
   created_at          timestamptz NOT NULL DEFAULT now()
 );
 
@@ -76,6 +78,7 @@ CREATE TABLE projects (
   kind             text NOT NULL DEFAULT 'cloud' CHECK (kind IN ('cloud', 'local')),
   file_key_sealed  bytea,
   kv_key_version integer NOT NULL DEFAULT 0,
+  kv_pq_key_version integer NOT NULL DEFAULT 0, -- as environments.pq_key_version
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (org_id, name)
 );
@@ -89,6 +92,8 @@ CREATE TABLE environments (
   -- 'master': values encrypted with the server key (before the move); 'dek': with this environment's data key.
   encryption    text NOT NULL DEFAULT 'master' CHECK (encryption IN ('master', 'dek')),
   key_version   integer NOT NULL DEFAULT 0,
+  -- Equal to key_version when that data key was never in an X25519 box, so quantum computers can't reach it.
+  pq_key_version integer NOT NULL DEFAULT 0,
   created_at    timestamptz NOT NULL DEFAULT now(),
   UNIQUE (project_id, name)
 );
@@ -288,9 +293,12 @@ CREATE INDEX key_envelopes_user_idx ON key_envelopes(user_id) WHERE user_id IS N
 CREATE TABLE encryption_state (
   id         integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   phase      text NOT NULL DEFAULT 'master' CHECK (phase IN ('master', 'escrow', 'keys')),
+  -- New key pairs use X-Wing. Turned on by scripts/post-quantum.ts --start in a database from before X-Wing.
+  post_quantum boolean NOT NULL DEFAULT false,
   changed_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO encryption_state (id, phase) VALUES (1, 'master');
+-- A new database has no older API to stay readable for, so it starts on X-Wing.
+INSERT INTO encryption_state (id, phase, post_quantum) VALUES (1, 'master', true);
 
 -- Two-step sign-in ---------------------------------------------------------------
 

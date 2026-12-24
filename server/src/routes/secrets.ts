@@ -2,7 +2,7 @@
 // A service token may only touch its own environment, and a read token may not write.
 
 import { Conflict, DekRequired, Forbidden, Invalid, KeyMissing, NotFound } from "../errors";
-import { fail, forbidden, readBody, readStringMap, param, whoOf, type Ctx } from "../http";
+import { fail, forbidden, knowsXWing, readBody, readStringMap, param, whoOf, type Ctx } from "../http";
 import * as kv from "../services/kv";
 import * as projects from "../services/projects";
 import * as secrets from "../services/secrets";
@@ -64,8 +64,8 @@ export async function getClientSnapshot(c: Ctx) {
   if (isServiceToken(c)) return forbidden(c);
   const envId = param(c, "id");
   try {
-    const { keyVersion, ...snapshot } = await secrets.clientSnapshot(c.env.deps, whoOf(c), envId);
-    return c.json({ ...snapshot, key_version: keyVersion });
+    const { keyVersion, userId, previousKey, ...snapshot } = await secrets.clientSnapshot(c.env.deps, whoOf(c), envId, knowsXWing(c));
+    return c.json({ ...snapshot, key_version: keyVersion, user_id: userId, previous_key: previousKey });
   } catch (err) {
     if (err instanceof Forbidden) return forbidden(c);
     if (err instanceof KeyMissing) return keyMissing(c, err);

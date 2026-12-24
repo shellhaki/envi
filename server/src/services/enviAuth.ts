@@ -87,7 +87,9 @@ export async function finishSignIn(deps: Deps, input: { code: string; state: str
   const userId = await findUser(deps, claims);
   await forgetProfile(deps, claims.sub);
   const { clientId, handoffKey } = deps.config.enviAuth;
-  const privateKey = decode(handoffKey, 32, "ENVI_AUTH_HANDOFF_KEY");
+  // 32 bytes (X25519), or 64 once Auth seals to a post-quantum key: a new X-Wing seed, then the same X25519 key,
+  // so boxes Auth already holds still open.
+  const privateKey = decode(handoffKey, handoffKey.length > 43 ? 64 : 32, "ENVI_AUTH_HANDOFF_KEY");
   const kek = await open(privateKey, Buffer.from(reply.sealed_kek, "base64url"), `handoff|${clientId}|${claims.email}`);
   if (reply.key_changes?.length) await applyKeyChanges(deps, userId, claims, privateKey, reply.key_changes);
 

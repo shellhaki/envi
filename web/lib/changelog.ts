@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Secrets are protected against quantum computers",
+    summary: "The keys to your environments are now sealed with post-quantum encryption, and every value has been encrypted again.",
+    changes: [
+      "You don't need to do anything. Your account gets its new key the next time you use Envi.",
+      "Update the CLI with envi update now. Older versions can still read secrets, but can't change them.",
+      "Your next envi push may ask you to run envi pull first, once.",
+      "The inventory of all our cryptography is in the repository, in docs/POST-QUANTUM.md.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Answer your agents from one place",
     summary: "Everything an agent needs from you now waits in the bell beside your profile.",
     changes: [

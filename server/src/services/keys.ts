@@ -8,7 +8,7 @@
 import { aesCipher, type Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
-import { concat, deriveKey, newKeyPair, open, publicKeyOf, randomBytes, seal, unwrap, wrap } from "../envelope";
+import { concat, deriveKey, isPostQuantumBox, isPostQuantumKey, newKeyPair, open, publicKeyOf, randomBytes, seal, unwrap, wrap } from "../envelope";
 import { Conflict, DekRequired, Forbidden, KeyMissing, NotFound } from "../errors";
 
 // The purposes keys are derived for. Changing one makes every key derived for it unreadable.
@@ -17,7 +17,9 @@ export const PURPOSE = {
   token: "envi/token-key/v1",
   apiKey: "envi/api-key/v1",
   device: "envi/device-key/v1",
+  devicePostQuantum: "envi/device-key/v2",
   recovery: "envi/recovery/v1",
+  previous: "envi/previous-key/v1",
 } as const;
 
 // Who is asking: a person (with their private key when the session carries it) or a service token.
@@ -26,9 +28,19 @@ export type Who = { userId: string; userKey: Uint8Array | null; tokenId: string;
 export type Scope = { kind: "environment" | "project"; id: string };
 export type Phase = "master" | "escrow" | "keys";
 
-const column = (scope: Scope) => (scope.kind === "environment" ? "environment_id" : "project_id");
-const envelopeBound = (scope: Scope, version: number) => `envelope|${scope.kind}|${scope.id}|${version}`;
+export const column = (scope: Scope) => (scope.kind === "environment" ? "environment_id" : "project_id");
+export const envelopeBound = (scope: Scope, version: number) => `envelope|${scope.kind}|${scope.id}|${version}`;
+// An agent's copy of an environment's data key, kept with its grant.
+export const agentBound = (agent: string, envId: string, version: number) => `agent|${agent}|${envId}|${version}`;
+// An authenticator app's secret, sealed to the person whose sign-in it guards.
+export const totpBound = (userId: string) => `totp|${userId}`;
 const userKeyBound = (userId: string, how: string) => `user-key|${userId}|${how}`;
+
+// postQuantumOn says whether new key pairs use X-Wing. scripts/post-quantum.ts turns it on once every
+// running server understands them. It is never turned off again.
+export async function postQuantumOn(db: Queryable): Promise<boolean> {
+  return Boolean((await db.one(`SELECT post_quantum FROM encryption_state WHERE id = 1`))?.post_quantum);
+}
 
 // --- user key pairs ------------------------------------------------------------
 
@@ -36,7 +48,7 @@ const userKeyBound = (userId: string, how: string) => `user-key|${userId}|${how}
 // recovery key, and returns the recovery key (shown to them once). A key pair replaced this way takes
 // its envelopes and two-factor secret with it: both were made for the old key.
 export async function createUserKeys(db: Queryable, userId: string, kek: Uint8Array) {
-  const pair = newKeyPair();
+  const pair = newKeyPair(await postQuantumOn(db));
   const recovery = randomBytes(32);
   await db.exec(`DELETE FROM key_envelopes WHERE user_id = $1`, [userId]);
   await db.exec(
@@ -46,7 +58,7 @@ export async function createUserKeys(db: Queryable, userId: string, kek: Uint8Ar
   await db.exec(
     `INSERT INTO user_keys (user_id, public_key, private_by_password, private_by_recovery) VALUES ($1, $2, $3, $4)
          ON CONFLICT (user_id) DO UPDATE SET public_key = EXCLUDED.public_key, private_by_password = EXCLUDED.private_by_password,
-            private_by_recovery = EXCLUDED.private_by_recovery, created_at = now()`,
+            private_by_recovery = EXCLUDED.private_by_recovery, private_by_previous = NULL, created_at = now()`,
     [
       userId, Buffer.from(pair.publicKey),
       Buffer.from(await wrap(kek, pair.privateKey, userKeyBound(userId, "password"))),
@@ -54,6 +66,63 @@ export async function createUserKeys(db: Queryable, userId: string, kek: Uint8Ar
     ],
   );
   return { privateKey: pair.privateKey, recoveryKey: formatRecoveryKey(recovery) };
+}
+
+// currentUserKey returns a person's post-quantum private key, given the X25519 one an older session, API key,
+// password or recovery key still holds. The first time, it makes the new key.
+//
+// The new key is random, never derived from the old one: a quantum computer could work the old private key
+// out from its public half, and then anything derived from it. The new key is stored wrapped by the old one,
+// so nobody has to sign in again, and the old public key is deleted here. Someone would need an older copy
+// of the database, a newer copy and a quantum computer to follow that step.
+//
+// If anything goes wrong the old key is returned, and keeps opening what it always opened.
+export async function currentUserKey(db: Queryable, userId: string, key: Uint8Array): Promise<Uint8Array> {
+  if (key.length !== 32) return key;
+  try {
+    const read = () => db.one(`SELECT public_key, private_by_previous FROM user_keys WHERE user_id = $1`, [userId]);
+    let row = await read();
+    if (!row) return key;
+    if (!isPostQuantumKey(row.public_key)) {
+      const oldPublic = publicKeyOf(key);
+      if (!oldPublic.every((byte, i) => byte === row!.public_key[i]) || !(await postQuantumOn(db))) return key;
+      const next = concat(randomBytes(32), key);
+      const changed = await db.exec(
+        `UPDATE user_keys SET public_key = $2, private_by_previous = $3 WHERE user_id = $1 AND public_key = $4`,
+        [
+          userId, Buffer.from(publicKeyOf(next)),
+          Buffer.from(await wrap(deriveKey(key, PURPOSE.previous), next, userKeyBound(userId, "previous"))), Buffer.from(oldPublic),
+        ],
+      );
+      if (changed) {
+        await resealTotp(db, userId, next);
+        return next;
+      }
+      row = await read(); // Another request upgraded it first.
+    }
+    if (!row?.private_by_previous) return key;
+    return await unwrap(deriveKey(key, PURPOSE.previous), row.private_by_previous, userKeyBound(userId, "previous"));
+  } catch (err) {
+    console.error(`upgrading a user key failed: ${(err as Error).message}`);
+    return key;
+  }
+}
+
+// resealTotp moves the two-step sign-in secret into a post-quantum box. If it can't, the old box still opens.
+async function resealTotp(db: Queryable, userId: string, userKey: Uint8Array) {
+  const row = await db.one(`SELECT totp_sealed FROM users WHERE id = $1`, [userId]);
+  if (!row?.totp_sealed || isPostQuantumBox(row.totp_sealed)) return;
+  const secret = await open(userKey, row.totp_sealed, totpBound(userId)).catch(() => null);
+  if (!secret) return;
+  await db.exec(`UPDATE users SET totp_sealed = $2 WHERE id = $1 AND totp_sealed = $3`, [
+    userId, Buffer.from(await seal(publicKeyOf(userKey), secret, totpBound(userId))), row.totp_sealed,
+  ]);
+}
+
+// previousKeyBox is the box that takes a client from the X25519 key it cached to the current one.
+export async function previousKeyBox(db: Queryable, userId: string): Promise<Uint8Array | null> {
+  const row = await db.one(`SELECT private_by_previous FROM user_keys WHERE user_id = $1`, [userId]);
+  return row?.private_by_previous ? new Uint8Array(row.private_by_previous) : null;
 }
 
 export async function hasUserKeys(db: Queryable, userId: string): Promise<boolean> {
@@ -65,11 +134,15 @@ export async function hasUserKeys(db: Queryable, userId: string): Promise<boolea
 export async function openUserKey(db: Queryable, userId: string, kek: Uint8Array): Promise<Uint8Array | null> {
   const row = await db.one(`SELECT private_by_password FROM user_keys WHERE user_id = $1`, [userId]);
   if (!row) return null;
+  let stored: Uint8Array;
   try {
-    return await unwrap(kek, row.private_by_password, userKeyBound(userId, "password"));
+    stored = await unwrap(kek, row.private_by_password, userKeyBound(userId, "password"));
   } catch {
     throw new Forbidden("the password key doesn't open this account's key");
   }
+  const key = await currentUserKey(db, userId, stored);
+  if (key.length !== stored.length) await rewrapUserKey(db, userId, key, kek);
+  return key;
 }
 
 // openWithRecoveryKey unwraps a person's private key with the recovery key they saved.
@@ -77,11 +150,13 @@ export async function openWithRecoveryKey(db: Queryable, userId: string, recover
   const row = await db.one(`SELECT private_by_recovery FROM user_keys WHERE user_id = $1`, [userId]);
   const raw = parseRecoveryKey(recoveryKey);
   if (!row?.private_by_recovery || !raw) throw new Forbidden("that recovery key doesn't match this account");
+  let stored: Uint8Array;
   try {
-    return await unwrap(deriveKey(raw, PURPOSE.recovery), row.private_by_recovery, userKeyBound(userId, "recovery"));
+    stored = await unwrap(deriveKey(raw, PURPOSE.recovery), row.private_by_recovery, userKeyBound(userId, "recovery"));
   } catch {
     throw new Forbidden("that recovery key doesn't match this account");
   }
+  return currentUserKey(db, userId, stored);
 }
 
 // rewrapUserKey stores the private key under a new KEK (a changed password).
@@ -151,13 +226,13 @@ export async function phase(db: Queryable): Promise<Phase> {
   return (row?.phase ?? "master") as Phase;
 }
 
-async function scopeState(db: Queryable, scope: Scope, lock = false) {
+export async function scopeState(db: Queryable, scope: Scope, lock = false) {
   const sql = scope.kind === "environment"
-    ? `SELECT encryption, key_version FROM environments WHERE id = $1`
-    : `SELECT kv_encryption AS encryption, kv_key_version AS key_version FROM projects WHERE id = $1`;
+    ? `SELECT encryption, key_version, pq_key_version FROM environments WHERE id = $1`
+    : `SELECT kv_encryption AS encryption, kv_key_version AS key_version, kv_pq_key_version AS pq_key_version FROM projects WHERE id = $1`;
   const row = await db.one(sql + (lock ? " FOR UPDATE" : ""), [scope.id]);
   if (!row) throw new NotFound(`${scope.kind} not found`);
-  return { encryption: row.encryption as "master" | "dek", version: Number(row.key_version) };
+  return { encryption: row.encryption as "master" | "dek", version: Number(row.key_version), pqVersion: Number(row.pq_key_version) };
 }
 
 async function isEmpty(db: Queryable, scope: Scope): Promise<boolean> {
@@ -218,7 +293,8 @@ async function startDataKey(deps: Deps, who: Who, scope: Scope): Promise<Uint8Ar
     const dek = randomBytes(32);
     let given = 0;
     if (current === "escrow" && deps.config.encryptionKey) given += await putEnvelope(tx, scope, 1, { escrow: true }, await escrowBox(deps, scope, 1, dek));
-    if (who.userId && who.userKey) given += await putEnvelope(tx, scope, 1, { userId: who.userId }, await seal(publicKeyOf(who.userKey), dek, envelopeBound(scope, 1)));
+    if (await postQuantumOn(tx)) await setPostQuantumVersion(tx, scope, 1);
+    if (who.userId && who.userKey) given += await sealToPerson(tx, scope, 1, who.userId, publicKeyOf(who.userKey), dek);
     if (who.tokenId && who.tokenKey) given += await putEnvelope(tx, scope, 1, { tokenId: who.tokenId }, await wrap(who.tokenKey, dek, envelopeBound(scope, 1)));
     if (given === 0) throw new KeyMissing("sign in with your password to add values here");
     const sql = scope.kind === "environment"
@@ -229,9 +305,24 @@ async function startDataKey(deps: Deps, who: Who, scope: Scope): Promise<Uint8Ar
   });
 }
 
+// setPostQuantumVersion records that this version of a scope's data key has never been in an X25519 box.
+// classicBoxMade takes that back, so the upgrade script replaces the data key again.
+export async function setPostQuantumVersion(db: Queryable, scope: Scope, version: number) {
+  await db.exec(scope.kind === "environment"
+    ? `UPDATE environments SET pq_key_version = $2 WHERE id = $1`
+    : `UPDATE projects SET kv_pq_key_version = $2 WHERE id = $1`, [scope.id, version]);
+}
+export const classicBoxMade = (db: Queryable, scope: Scope) => setPostQuantumVersion(db, scope, 0);
+
+// sealToPerson makes someone's envelope. Returns 1 when it was stored, 0 when they already had one.
+async function sealToPerson(db: Queryable, scope: Scope, version: number, userId: string, publicKey: Uint8Array, dek: Uint8Array): Promise<number> {
+  if (!isPostQuantumKey(publicKey)) await classicBoxMade(db, scope);
+  return putEnvelope(db, scope, version, { userId }, await seal(publicKey, dek, envelopeBound(scope, version)));
+}
+
 type Recipient = { userId?: string; tokenId?: string; escrow?: true };
 
-async function putEnvelope(db: Queryable, scope: Scope, version: number, to: Recipient, box: Uint8Array): Promise<number> {
+export async function putEnvelope(db: Queryable, scope: Scope, version: number, to: Recipient, box: Uint8Array): Promise<number> {
   // Returns 1 when the envelope landed, 0 when one was already there. First writer wins on purpose:
   // an existing envelope (even a broken one) is never silently replaced, so a squat is visible as a
   // skip instead of corrupting someone's access.
@@ -256,7 +347,7 @@ async function upsertEnvelope(db: Queryable, scope: Scope, version: number, to: 
   );
 }
 
-const masterBytes = (deps: Deps) => new TextEncoder().encode(deps.config.encryptionKey);
+export const masterBytes = (deps: Deps) => new TextEncoder().encode(deps.config.encryptionKey);
 
 export async function escrowBox(deps: Deps, scope: Scope, version: number, dek: Uint8Array) {
   return wrap(masterBytes(deps), dek, envelopeBound(scope, version));
@@ -287,7 +378,7 @@ export async function openDataKey(deps: Deps, who: Who, scope: Scope, version: n
     const dek = await unwrap(masterBytes(deps), escrow.sealed, bound);
     if (who.userId && who.userKey) {
       await deps.db.exec(`DELETE FROM key_envelopes WHERE ${column(scope)} = $1 AND key_version = $2 AND user_id = $3`, [scope.id, version, who.userId]);
-      await putEnvelope(deps.db, scope, version, { userId: who.userId }, await seal(publicKeyOf(who.userKey), dek, bound));
+      await sealToPerson(deps.db, scope, version, who.userId, publicKeyOf(who.userKey), dek);
     } else if (who.tokenId && who.tokenKey) {
       await putEnvelope(deps.db, scope, version, { tokenId: who.tokenId }, await wrap(who.tokenKey, dek, bound));
     }
@@ -306,7 +397,7 @@ export async function missingEnvelopes(
 ): Promise<{ version: number; missing: { userId: string; publicKey: Uint8Array }[] }> {
   const state = await scopeState(db, scope);
   if (state.encryption !== "dek") throw new DekRequired("this scope hasn't moved to data keys yet");
-  const readers = await db.query(readersSql(scope), [scope.id]);
+  const readers = await sealable(db, await db.query(readersSql(scope), [scope.id]));
   const have = new Set(
     (
       await db.query(
@@ -335,9 +426,10 @@ export async function storeEnvelopes(
   const readers = new Set((await db.query(readersSql(scope), [scope.id])).map((r) => r.user_id as string));
   // Revoked users are not pruned here: their envelopes linger, but every read is still allow-gated,
   // so a leftover envelope alone opens nothing. Rotation (not built yet) is what finally retires keys.
+  const postQuantum = await postQuantumOn(db);
   let stored = 0, skipped = 0;
   for (const box of boxes) {
-    if (!readers.has(box.userId)) {
+    if (!readers.has(box.userId) || (postQuantum && !isPostQuantumBox(box.sealed))) {
       skipped++;
       continue;
     }
@@ -388,15 +480,21 @@ function readersSql(scope: Scope) {
           OR EXISTS (SELECT 1 FROM active_access_grants g WHERE g.project_id = p.id AND g.subject_user_id = uk.user_id))`;
 }
 
+// sealable leaves out people still on an X25519 key once post-quantum keys are on. They get a new key, and
+// with it an envelope, the next time they use Envi.
+async function sealable<T extends Record<string, any>>(db: Queryable, readers: T[]): Promise<T[]> {
+  return (await postQuantumOn(db)) ? readers.filter((r) => isPostQuantumKey(r.public_key)) : readers;
+}
+
 export async function shareDataKey(db: Queryable, scope: Scope, version: number, dek: Uint8Array): Promise<number> {
   const readers = await db.query(readersSql(scope), [scope.id]);
   const have = new Set((await db.query(
     `SELECT user_id FROM key_envelopes WHERE ${column(scope)} = $1 AND key_version = $2 AND user_id IS NOT NULL`, [scope.id, version],
   )).map((r) => r.user_id as string));
   let sealed = 0;
-  for (const r of readers) {
+  for (const r of await sealable(db, readers)) {
     if (have.has(r.user_id)) continue;
-    await putEnvelope(db, scope, version, { userId: r.user_id }, await seal(new Uint8Array(r.public_key), dek, envelopeBound(scope, version)));
+    await sealToPerson(db, scope, version, r.user_id, new Uint8Array(r.public_key), dek);
     sealed++;
   }
   const keep = readers.map((r) => r.user_id as string);

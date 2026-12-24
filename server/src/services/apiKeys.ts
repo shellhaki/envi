@@ -3,7 +3,7 @@
 
 import { hashToken, randomToken } from "../crypto";
 import { deriveKey, unwrap, wrap } from "../envelope";
-import { PURPOSE } from "./keys";
+import { currentUserKey, PURPOSE } from "./keys";
 import { isInvalidText, type Db } from "../db";
 import { Invalid, NotFound } from "../errors";
 
@@ -86,7 +86,12 @@ export async function authenticateKey(db: Db, secret: string) {
   await db.exec(`UPDATE api_tokens SET last_used_at = now() WHERE id = $1`, [row.id]).catch(() => {});
   let userKey: Uint8Array | null = null;
   if (row.user_key_wrapped) {
-    userKey = await unwrap(deriveKey(secret, PURPOSE.apiKey), row.user_key_wrapped, apiKeyBound(row.user_id)).catch(() => null);
+    const wrapping = deriveKey(secret, PURPOSE.apiKey);
+    const held = await unwrap(wrapping, row.user_key_wrapped, apiKeyBound(row.user_id)).catch(() => null);
+    userKey = held && (await currentUserKey(db, row.user_id, held));
+    if (held && userKey && userKey.length !== held.length) {
+      await db.exec(`UPDATE api_tokens SET user_key_wrapped = $2 WHERE id = $1`, [row.id, Buffer.from(await wrap(wrapping, userKey, apiKeyBound(row.user_id)))]);
+    }
   }
   return { userId: row.user_id as string, permission: row.permission as string, keyId: row.id as string, userKey };
 }
