@@ -50,7 +50,7 @@ Ranked by how sensitive the data is, how long it has to stay secret, and whether
 | 1 | Q1, Q2, Q3 | X-Wing, and new data keys for every environment, production first | Built |
 | 1 | Q4, Q5 | X-Wing | Built |
 | 2 | Q6 | X-Wing. This side accepts the new key; the sending side changes next | Half built |
-| 2 | Done | Q8 | X25519MLKEM768 was negotiated with `api.` and `envisecrets.com` on 24 December 2026 | In use |
+| Done | Q8 | X25519MLKEM768 was negotiated with `api.` and `envisecrets.com` on 24 December 2026 | In use |
 
 ## 4. What replaces X25519
 
