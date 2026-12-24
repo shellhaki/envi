@@ -17,8 +17,9 @@ import { makeDeps } from "./setup";
 useTypes(types);
 neonConfig.poolQueryViaFetch = false;
 
-// Settings are strings; LIVE is the Durable Object binding from wrangler.toml.
-type Env = Record<string, string> & { LIVE?: DurableObjectNamespace<ProjectLive> };
+// Settings are strings; LIVE is the Durable Object binding from wrangler.toml, ADMIN the envi-admin Worker.
+type Env = Record<string, string> & { LIVE?: DurableObjectNamespace<ProjectLive>; ADMIN?: Admin };
+type Admin = { accountCreated(service: "secrets"): Promise<void> };
 
 export { ProjectLive };
 
@@ -31,6 +32,7 @@ async function depsFor(env: Env, ctx: ExecutionContext) {
   const redis = upstashRedis(config.upstashUrl, config.upstashToken);
   const live = env.LIVE ? durableLive(env.LIVE) : null;
   const deps = await makeDeps(config, db, redis, (work) => ctx.waitUntil(work.catch((err) => console.error(err))), null, live);
+  if (env.ADMIN) deps.countAccount = () => env.ADMIN!.accountCreated("secrets");
   return { deps, db };
 }
 

@@ -9,6 +9,12 @@ routes = [{ pattern = "api.envisecrets.com", custom_domain = true }]
 name = "LIVE"
 class_name = "ProjectLive"
 
+# The admin page counts new accounts. It is told that one was made, never whose.
+[[services]]
+binding = "ADMIN"
+service = "envi-admin"
+entrypoint = "Events"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ProjectLive"]

@@ -177,6 +177,8 @@ arrow([(874, 770), (910, 770), (910, 1035), (1356, 1035)], "scoped GET", start=a
 resend = box(1360, 860, 260, 90, "Resend\nemail", "#e5dbff")
 envi_auth = box(1360, 260, 260, 110, "Envi Auth\nauth.envisecrets.com\nsign-in (envilabs/auth)", "#e5dbff")
 arrow([(874, 650), (920, 650), (920, 270), (1356, 270)], "code for sealed key,\naccount status", start=api, end=envi_auth, both=True, color=PURPLE)
+envi_admin = box(1360, 560, 260, 90, "Envi Admin\nadmin.envisecrets.com\n(envilabs/admin)", "#e5dbff")
+arrow([(874, 640), (905, 640), (905, 580), (1356, 580)], "new account, no names", start=api, end=envi_admin, color=PURPLE)
 gh = box(0, 1060, 520, 120, "GitHub\nActions: test, then deploy\nReleases: CLI binaries", "#e5dbff")
 
 arrow([(244, 150), (386, 185)], start=browser, end=docs)
