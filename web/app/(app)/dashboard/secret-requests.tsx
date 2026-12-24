@@ -233,7 +233,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             label={`Approval request from ${card.agent}`}
             title={<>Allow {card.agent} to run <code>{card.command}</code>?</>}
             production={card.is_production}
-            reason={card.description || reasonText[card.reason ?? "new"]}
+            reason={[card.description ? `Agent says: ${card.description}` : "", reasonText[card.reason ?? "new"]].filter(Boolean).join(" ")}
             facts={[
               ["Secrets", card.secret_names.join(", ")],
               ["Changed", card.changed_files?.length

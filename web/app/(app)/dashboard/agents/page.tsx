@@ -1145,7 +1145,7 @@ export default function Agents() {
                   </div>
                 </details>
               </section>
-                </div>, document.body)}
+                </div>, document.querySelector('.product-shell') ?? document.body)}
             </>
           )}
         </fieldset>

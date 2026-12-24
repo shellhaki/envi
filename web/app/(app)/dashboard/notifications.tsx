@@ -14,7 +14,8 @@ type Notice = {
 // The bell beside the profile: agent secret requests and command approvals
 // land here, so nobody has to navigate into a project to find them. New
 // unread items also raise a browser notification when push is on.
-export default function Notifications({ push = true }: { push?: boolean }) {
+export default function Notifications() {
+  const [push, setPush] = useState(true);
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const seen = useRef<Set<string> | null>(null);
@@ -24,7 +25,8 @@ export default function Notifications({ push = true }: { push?: boolean }) {
     let active = true;
     const load = async () => {
       try {
-        const data = await api<{ notifications: Notice[] }>("/me/notifications");
+        const data = await api<{ notifications: Notice[]; push?: boolean }>("/me/notifications");
+        setPush(data.push !== false);
         if (!active) return;
         const list = data.notifications ?? [];
         if (seen.current && push && "Notification" in window && Notification.permission === "granted") {
@@ -40,6 +42,13 @@ export default function Notifications({ push = true }: { push?: boolean }) {
     const timer = setInterval(() => { if (!document.hidden) void load(); }, 20000);
     return () => { active = false; clearInterval(timer); };
   }, [push]);
+
+useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   async function toggle() {
     const next = !open;
@@ -60,11 +69,11 @@ export default function Notifications({ push = true }: { push?: boolean }) {
         {!!unread && <span className={styles.badge}>{unread > 9 ? "9+" : unread}</span>}
       </button>
       {open && (
-        <div className={styles.panel} role="menu" aria-label="Notifications">
+        <div className={styles.panel} aria-label="Notifications">
           <div className={styles.head}><strong>Notifications</strong></div>
           {!items.length && <p className={styles.empty}>Nothing yet. Agent requests will show up here.</p>}
           {items.map((n) => (
-            <Link key={n.id} role="menuitem" className={styles.item} href="/dashboard/agents?scope=workspace"
+            <Link key={n.id} className={styles.item} href={n.project_id ? `/dashboard/agents?scope=project&project=${n.project_id}` : "/dashboard/agents?scope=workspace"}
               onClick={() => setOpen(false)}>
               <strong>{n.title}</strong>
               {n.body && <span>{n.body}</span>}

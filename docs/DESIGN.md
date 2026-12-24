@@ -191,7 +191,7 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
 
-Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests and receipts collapsed and count only outstanding work. The open section is in the URL as `tools=requests`, `proxy` or `minted`.
+Keep the masked key list first on Secrets. Agent tools shows requests for a single environment in one dialog. Keep completed requests collapsed and count only outstanding work. The bell beside the profile carries secret requests and command approvals (command plus the agent's description, approve once or always allow), so nobody navigates into a project to find them.
 
 Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard follows the chosen theme. Its light and dark colours are one list of tokens at the top of `dashboard/experiment.css`, shared with dialogs and menus, so never write a colour directly. Use `--accent-text` for ember text: it turns to the normal text colour on light. Account settings live at `/dashboard/account`, inside the sidebar; `/settings` redirects there.
 
@@ -199,10 +199,6 @@ Write only what someone needs to act. Say each fact once per screen, keep state 
 ## Documentation navigation
 
 Use the topic mapping in `web/components/docs/topic-icon.tsx` for the sidebar and guide cards. Keep topic icons beside their labels, the active row raised with an ember dot, and the search input above the collapsible groups. Below 761px the topic list slides in from the left. Long commands scroll inside their code blocks so the copy control stays visible.
-
-## Mac app
-
-Desktop uses the shared SVG library through the relative link at `desktop/src/icons.tsx`. Vite preserves the link so the Mac build only needs the desktop dependencies. Keep the translucent sidebar, 28px window titles, 17px navigation icons, flat ember actions and the selection dot. Reserve space for the dot in the command menu and menu-bar panel so moving the selection keeps labels aligned.
 
 ### Theme controls
 

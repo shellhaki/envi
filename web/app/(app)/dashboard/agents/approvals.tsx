@@ -79,7 +79,7 @@ export function useApprovals(envIds: string[]) {
           nextCards.push({
             key: `task-${env}-${card.id}`, kind: "task", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
             title: `Allow ${card.agent} to run ${card.command}?`,
-            reason: card.description || taskReason[card.reason ?? "new"],
+            reason: [card.description ? `Agent says: ${card.description}` : "", taskReason[card.reason ?? "new"]].filter(Boolean).join(" "),
             facts: [
               ["Command", card.command],
               ["Secrets", card.secret_names.join(", ")],

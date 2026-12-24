@@ -425,7 +425,7 @@
 .agentUsed { min-width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
 .page .agentRow > svg:last-child { width: 16px; height: 16px; color: var(--muted); }
 .drawerBackdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.42); backdrop-filter: blur(2px); animation: drawer-fade .18s ease-out; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; height: 100dvh; width: min(560px, 100dvw); max-width: 100dvw; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; padding: 20px; overscroll-behavior: contain; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--surface); box-shadow: var(--shadow-lg); animation: drawer-in .28s cubic-bezier(.32,.72,0,1); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; height: 100dvh; width: min(560px, 100dvw); max-width: 100dvw; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; overflow-wrap: anywhere; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); overscroll-behavior: contain; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--surface); box-shadow: var(--shadow-lg); animation: drawer-in .28s cubic-bezier(.32,.72,0,1); }
 @keyframes drawer-fade { from { opacity: 0; } }
 @keyframes drawer-in { from { transform: translateX(32px); opacity: .4; } }
 .drawerClose { position: sticky; top: 0; float: right; z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -455,3 +455,8 @@
 
 .drawer :is(pre, code) { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
 .drawer img { max-width: 100%; }
+
+.drawer pre { padding: 10px 12px; background: var(--bg); color: inherit; border: 1px solid var(--line-strong); border-radius: 8px; margin-top: 14px; overflow: auto; font-size: 13px; }
+.drawer input:not([type="checkbox"]) { padding: 10px 12px; background: var(--bg); color: inherit; border: 1px solid var(--line-strong); border-radius: 8px; width: 100%; box-sizing: border-box; }
+.drawer .identity h2 { font-size: 24px; line-height: 1.25; letter-spacing: -.028em; font-weight: 630; margin: 0; }
+@media (max-width: 700px) { .drawer { animation: drawer-fade .18s ease-out; } }

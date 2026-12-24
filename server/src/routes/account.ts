@@ -218,7 +218,8 @@ export async function listNotifications(c: Ctx) {
        LEFT JOIN agents a ON a.id=n.agent_id
       WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50`, [user],
   ).catch(() => []);
-  return c.json({ notifications: rows, unread: rows.filter((r: any) => !r.read_at).length });
+  const pref = await c.env.deps.db.query("SELECT COALESCE((to_jsonb(u)->>'push_notifications')::boolean,true) push FROM users u WHERE u.id=$1",[user]).catch(() => []);
+  return c.json({ notifications: rows, unread: rows.filter((r: any) => !r.read_at).length, push: pref[0]?.push !== false });
 }
 
 // POST /me/notifications/read {id?}: mark one, or all, read.

@@ -9,7 +9,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS push_notifications boolean NOT NULL D
 CREATE TABLE IF NOT EXISTS notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('secret_request','task_approval')),
+  kind text NOT NULL CHECK (kind IN ('secret_request','task_approval','agent_request')),
   title text NOT NULL,
   body text NOT NULL DEFAULT '',
   project_id uuid REFERENCES projects(id) ON DELETE CASCADE,

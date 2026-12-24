@@ -15,9 +15,6 @@ export type Config = {
   docsUrl: string;
   environment: string;
   agentEndpoints?: string[];
-  // proxyPrivateKey (ENVI_PROXY_PRIVATE_KEY, base64 32 bytes) opens secrets a person
-  // explicitly opted into the secret proxy. Empty: the proxy is off.
-  proxyPrivateKey: string;
   admins: string[];
   mode: Mode;
   // usersFile turns on password sign-in with the users kept in this file (a self-hosted instance).
@@ -69,7 +66,6 @@ export function loadConfig(env: Env): Config {
       const u = new URL(s);
       return u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && !u.port;
     }),
-    proxyPrivateKey: setting(env, "ENVI_PROXY_PRIVATE_KEY"),
     admins: setting(env, "ENVI_ADMINS").split(",").map(normaliseEmail).filter(Boolean),
     mode,
     usersFile: setting(env, "ENVI_USERS_FILE"),

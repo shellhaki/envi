@@ -652,12 +652,18 @@ export async function invoke(c: Ctx) {
           ),
         });
       async function alertOwners(request: string) {
-        const recipients = await tx.query(`SELECT DISTINCT u.email FROM users u JOIN memberships m ON m.user_id=u.id
+        const recipients = await tx.query(`SELECT DISTINCT u.id,u.email,
+          COALESCE((to_jsonb(u)->>'email_notifications')::boolean,true) email_notifications
+          FROM users u JOIN memberships m ON m.user_id=u.id
           WHERE m.org_id=$1 AND m.role IN ('owner','admin') AND NOT EXISTS (
           SELECT 1 FROM agent_requests r WHERE r.agent_id=$2 AND r.id<>$3 AND r.status='pending' AND r.expires_at>now())`,[a!.org_id,id,request]);
         if (!recipients.length || await throttled(c,"agent-inbox:"+id,1,300)) return;
+        for (const r of recipients)
+          await tx.exec(`INSERT INTO notifications(user_id,kind,title,body,agent_id,request_id)
+            VALUES($1,'agent_request','An agent request needs review','Open your approval inbox to review this request.',$2,$3)`,
+            [r.id,id,request]).catch(() => 0);
         const url=deps.config.webUrl.replace(/\/+$/,"")+"/dashboard/agents?scope=workspace&agent="+id+"&request="+request;
-        deps.background(deps.mailer.sendMany(recipients.map(({email})=>({
+        deps.background(deps.mailer.sendMany(recipients.filter((r:any)=>r.email_notifications!==false).map(({email}:any)=>({
           to:email, subject:"Envi · An agent request needs review",
           text:"Open your signed-in approval inbox to review this request. "+url,
           html:'<p>An agent request needs review.</p><a href="'+url.replaceAll("&","&amp;")+'">Review in Envi</a>'

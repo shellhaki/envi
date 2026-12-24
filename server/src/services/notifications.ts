@@ -3,7 +3,7 @@
 import type { Queryable } from "../db";
 
 export type Notice = {
-  kind: "secret_request" | "task_approval";
+  kind: "secret_request" | "task_approval" | "agent_request";
   title: string;
   body: string;
   projectId: string;
