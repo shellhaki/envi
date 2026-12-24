@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -152,7 +151,7 @@ func TestFetchSnapshotDecryptsLocally(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vbox, err := aesSeal(dek, []byte("v"), []byte("secret|e|K"), rand.Reader)
+	vbox, err := aesSeal(dek, []byte("v"), []byte("secret|e|K"))
 	if err != nil {
 		t.Fatal(err)
 	}

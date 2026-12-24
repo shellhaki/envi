@@ -5,16 +5,17 @@
     "": {
       "name": "envi-server",
       "dependencies": {
+        "@envilabs/crypto": "https://github.com/envilabs/crypto/releases/download/v0.1.0/envilabs-crypto-0.1.0.tgz",
         "@neondatabase/serverless": "^1.2.0",
         "@noble/curves": "^2.5.0",
         "@noble/hashes": "^2.5.0",
-        "@noble/post-quantum": "0.8.1",
         "@upstash/redis": "^1.41.0",
         "hono": "^4.13.18",
         "pg": "^8.23.1",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^5.20261110.1",
+        "@noble/post-quantum": "0.8.1",
         "@types/bun": "^1.4.4",
         "@types/pg": "^8.23.1",
         "typescript": "^7.0.2",
@@ -42,6 +43,8 @@
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+
+    "@envilabs/crypto": ["@envilabs/crypto@https://github.com/envilabs/crypto/releases/download/v0.1.0/envilabs-crypto-0.1.0.tgz", { "dependencies": { "@noble/hashes": "2.5.0", "@noble/post-quantum": "0.8.1" } }, "sha512-jWXPlxaiN8RanGiGvcPHw2vuG7T3CH4vQi0XDH6AzBoQsLWEMzgkxaNBRkJT2vMvCOOWpPtY8YYfHn56ELmmjw=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
 
