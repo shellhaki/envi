@@ -25,7 +25,7 @@
 /* ---- Hero: a headline over three product windows ---- */
 .envi-page main > .hero { padding: clamp(40px, 5vw, 68px) 0 0; overflow: hidden; }
 .envi-page .concept { max-width: 48ch; margin: 20px auto 0; padding-inline: 20px; font-size: 18px; text-align: center; text-wrap: balance; }
-.hero > h1 { max-width: 17ch; margin-inline: auto; padding-inline: 20px; text-align: center; }
+.hero > h1 { max-width: 15ch; margin-inline: auto; padding-inline: 20px; text-align: center; }
 .stage-tabs { position: relative; z-index: 5; display: flex; justify-content: center; gap: 8px; margin-top: clamp(24px, 3vw, 36px); padding-inline: 12px; }
 .stage-tabs button {
   display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 14px; border: 0; border-radius: 14px;
