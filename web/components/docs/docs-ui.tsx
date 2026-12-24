@@ -163,8 +163,8 @@ export function DocsHero() {
           terminal or the dashboard, into a running process without a file on disk.
         </p>
         <div className="doc-hero-actions">
-          <Link className="button accent" href="/quickstart">Quickstart</Link>
-          <Link className="button secondary" href="/installation">Install the CLI</Link>
+          <Link className="button accent" href="/secrets/quickstart">Quickstart</Link>
+          <Link className="button secondary" href="/secrets/installation">Install the CLI</Link>
         </div>
       </div>
       <div className="doc-hero-terminal" aria-label="Example envi commands">

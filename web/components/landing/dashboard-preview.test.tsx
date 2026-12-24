@@ -30,10 +30,10 @@ test("the preview mirrors the current dashboard shell", () => {
 });
 
 test("the wide hero keeps the rail column so main is not clipped under it", () => {
-  // home-story.css loads after landing-hero.css; its wide-screen preview rule
+  // secrets/home-story.css loads after landing-hero.css; its wide-screen preview rule
   // once collapsed the window to one column (the old preview hid its sidebar
   // there), sliding the project page under the absolute rail.
-  const css = readFileSync(new URL("../../app/(app)/home-story.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../app/(app)/secrets/home-story.css", import.meta.url), "utf8");
   const wide = css.slice(css.indexOf("@media (min-width: 1080px)"));
   expect(wide).toContain("grid-template-columns: 48px minmax(0, 1fr)");
   expect(wide).not.toMatch(/\.dp-window \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);

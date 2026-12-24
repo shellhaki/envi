@@ -1,229 +1,105 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import dynamic from "next/dynamic";
-import { ArrowRight, ArrowUpRight, BookOpen, Cloud, CreditCard, FileText, Folder, History, Layers, LockKeyhole, Monitor, Shield, Terminal } from "@/components/icons";
-import { GitHubMark } from "./auth/oauth-buttons";
-import Brand from "@/components/brand";
-import MobileSidebar from "@/components/mobile-sidebar";
-import ThemeToggle from "@/components/theme-toggle";
-import HeroHeadline from "@/components/hero-headline";
-import CookieConsent from "@/components/cookie-consent";
-import PingbackWidget from "@/components/pingback-widget";
-import CloudOffer from "@/components/landing/cloud-offer";
-import DashboardPreview from "@/components/landing/dashboard-preview";
-import ScrollStory from "@/components/landing/scroll-story";
-import "./home-story.css";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { upstream, type Instance } from "@/lib/server-api";
-import { CLOUD_URL, DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
+import { Check } from "@/components/icons";
+import CookieConsent from "@/components/cookie-consent";
+import LiveCode from "@/components/landing/live-code";
+import LockScene from "@/components/landing/lock-scene";
+import OldLinks from "@/components/landing/old-links";
+import ProductStage from "@/components/landing/product-stage";
+import { ApprovalCard, AuthenticatorWindow, SecretsWindow, VaultWindow } from "@/components/landing/product-windows";
+import SiteBadge from "@/components/landing/site-badge";
+import Strands from "@/components/landing/strands";
+import PingbackWidget from "@/components/pingback-widget";
+import ProductMark from "@/components/product-mark";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { PRODUCTS, type ProductId } from "@/lib/products";
+import { isSelfHosted } from "@/lib/self-hosted";
+import { CLOUD_URL } from "@/lib/site";
+import "./envi.css";
 
-// Below the fold: split the install tabs' client JS out of the landing
-// bundle. SSR stays on (the default), so the panel HTML, layout and
-// no-JS content are unchanged -- only its chunk loads separately.
-const InstallTabs = dynamic(() => import("@/components/landing/install-tabs"));
-
-// Instance routing is determined at request time, including on self-hosted installs.
+// Whether this is a self-hosted instance is only known when the page is asked for.
 export const revalidate = 0;
 
-export const metadata = {
-  title: "Envi: secrets manager for your agents and your team",
-  description: "Give each agent its own identity and access. It asks before it uses a secret, every use is recorded, and keys stay out of chat.",
+export const metadata: Metadata = {
+  title: "Envi: one safe place for your passwords, codes and keys",
+  description: "Envi Vault for passwords, Envi Authenticator for sign-in codes and Envi Secrets for API keys. Secrets is available now, the others are coming soon.",
+  alternates: { canonical: "https://envisecrets.com" },
 };
 
-const APPROVALS = [
-  { agent: "coder", task: "npm run dev", state: "Always allowed" },
-  { agent: "reviewer", task: "npm test", state: "Allowed once" },
-  { agent: "deployer", task: "npm run deploy", state: "Waiting" },
-];
-
-const EVENTS = [
-  { label: "Task approved", detail: "coder in development", when: "2m ago" },
-  { label: "Call to api.stripe.com allowed", detail: "coder in production", when: "14m ago" },
-  { label: "Destination blocked", detail: "reviewer in staging", when: "1h ago" },
-  { label: "GitHub credential minted", detail: "deployer in production", when: "3h ago" },
-];
-
-// Bounded stand-in for instance(): the landing page must not hang on a hung
-// upstream, so abort after 2s. The hosted fallback on failure is deliberate
-// and logged, not silent — a self-hosted instance whose API is unreachable
-// briefly gets this marketing page instead of the dashboard.
-async function checkSelfHosted() {
-  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(2000) : undefined;
-  try {
-    const response = await upstream("/instance", { signal });
-    if (!response.ok) {
-      console.error(`[landing] instance check returned ${response.status}; serving hosted landing as degraded fallback`);
-      return false;
-    }
-    return ((await response.json()) as Instance).sign_in === "password";
-  } catch (error) {
-    console.error("[landing] instance check failed; serving hosted landing as degraded fallback", error);
-    return false;
-  }
-}
-
-// The /instance answer is a per-deployment constant, so memoize it across
-// requests for ~60s: without this every landing hit live-fetches through the
-// no-store upstream (up to the 2s abort) and the page stays uncacheable.
-// Concurrent hits share the one in-flight check; the logged hosted fallback
-// in checkSelfHosted() still runs whenever a check actually happens.
-const SELF_HOSTED_TTL_MS = 60_000;
-let selfHostedCheck: { promise: Promise<boolean>; expiresAt: number } | null = null;
-function isSelfHosted() {
-  const now = Date.now();
-  if (!selfHostedCheck || selfHostedCheck.expiresAt <= now) {
-    selfHostedCheck = { promise: checkSelfHosted().catch(() => false), expiresAt: now + SELF_HOSTED_TTL_MS };
-  }
-  return selfHostedCheck.promise;
-}
+const CHAPTERS: Record<ProductId, { title: string; text: string; sight: ReactNode; scene: ReactNode }> = {
+  vault: {
+    title: "Passwords only you can open",
+    text: "Envi Vault will keep your logins, cards and notes. Your device will lock them before they sync.",
+    sight: "Your device will lock everything before it syncs, and we won’t be able to open it.",
+    scene: <LockScene />,
+  },
+  authenticator: {
+    title: "Sign-in codes on the computer you’re using",
+    text: "Envi Authenticator will put the code in the page for you, so your phone stays in your pocket. For Mac, Windows and Linux.",
+    sight: "Your codes stay on your computer. If you turn on sync, your computer locks them first, and we can’t open them.",
+    scene: <div className="scene code-panel" aria-hidden="true"><span className="code-site"><SiteBadge name="GitHub" /><b>GitHub</b>ada@example.com</span><LiveCode /></div>,
+  },
+  secrets: {
+    title: "Your agent asks before it uses a key",
+    text: "Envi Secrets holds the API keys your team and your coding agents need. You allow a task once, always allow it, or deny it.",
+    sight: <>Values are encrypted in our database. Our server opens one only while it answers a person, token or agent with access. To keep them off our servers, <Link href="/secrets#pricing">run Envi on your own</Link>.</>,
+    scene: <div className="scene ember-panel" aria-hidden="true">
+      <div className="shell">
+        <p><i>$</i> envi run -- npm run emails</p>
+        <p className="shell-wait">Waiting for approval</p>
+        <p className="shell-done"><Check />Approved. 1 secret added to this run.</p>
+      </div>
+      <ApprovalCard agent="coder" command="npm run emails" secret="RESEND_API_KEY" site="api.resend.com" />
+    </div>,
+  },
+};
 
 export default async function Home() {
-  // A self-hosted instance has no landing page: its home is the dashboard.
+  // A self-hosted instance has no public pages: its home is the dashboard.
   if (await isSelfHosted()) redirect("/dashboard");
 
-  return <div className="site-page">
-    <a className="lp-skip-link" href="#main">Skip to content</a>
-    <CloudOffer />
-    <header className="site-header">
-      <div className="site-header-inner">
-        <MobileSidebar>
-          <nav aria-label="Primary">
-            <a href="#secrets"><Layers />Product</a>
-            <a href="#pricing"><CreditCard />Pricing</a>
-            <a href={DOCS}><BookOpen />Docs</a>
-            <Link prefetch={false} href="/download"><Monitor />Desktop</Link>
-            <Link prefetch={false} href="/blog"><FileText />Blog</Link>
-            <Link prefetch={false} href="/changelog"><History />Changelog</Link>
-            <a href={CLOUD_URL}><Cloud />Envi Cloud</a>
-          </nav>
-        </MobileSidebar>
-        <Brand />
-        <nav aria-label="Primary"><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Desktop</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
-        <div className="header-actions">
-          <a className="icon-button repo-button" href={GITHUB} aria-label="Envi on GitHub"><GitHubMark /></a>
-          <ThemeToggle />
-          <a className="button ghost" href={CLOUD_URL}>Envi Cloud</a>
-          <a className="button primary" href="#install">Install</a>
-        </div>
-
-      </div>
-    </header>
-
+  return <div className="envi-page">
+    <OldLinks />
+    <SiteHeader />
     <main id="main" tabIndex={-1}>
-      <section className="lp-hero home-hero">
-        <div className="lp-hero-text">
-          <HeroHeadline />
-          <p className="lp-lede">Each agent gets its own identity and asks before it uses a secret. Envi records every use and keeps keys out of chat.</p>
-          <div className="lp-hero-actions">
-            <a className="button accent large" href={CLOUD_URL}>Start with 3 free agents</a>
-            <a className="button secondary large" href="#pricing">Self-host</a>
-          </div>
-        </div>
-        <DashboardPreview />
+      <section className="hero">
+        <h1><mark className="hl">One safe place</mark> for your passwords, codes and keys</h1>
+        <p className="concept">Envi looks after everything you, your team and your AI agents use to sign in. Take one product or all three.</p>
+        <ProductStage windows={{ secrets: <SecretsWindow />, authenticator: <AuthenticatorWindow />, vault: <VaultWindow /> }}>
+          <Strands />
+        </ProductStage>
       </section>
 
-      <ScrollStory>
-        <section className="tour">
-          <h2 data-reveal>Control what each agent can use</h2>
-          <article className="tour-step" id="secrets" tabIndex={-1}>
-            <div data-reveal>
-              <h3>Give each agent its own access</h3>
-              <p>Connect your coder, reviewer and deployer as separate agents. Choose the projects and environments each one needs. Revoke one without rotating keys for the rest.</p>
-            </div>
-            <div className="tour-window" data-reveal aria-hidden="true">
-              <div className="tour-bar"><Folder />northwind-api</div>
-              {["development", "staging", "production"].map((env) => <div className="tour-line" key={env}>
-                {env}<span className="masked">••••••••••</span><LockKeyhole />
-              </div>)}
-              <div className="tour-command"><Terminal />envi run -- npm start</div>
-            </div>
-          </article>
-          <article className="tour-step" id="access" tabIndex={-1}>
-            <div data-reveal>
-              <h3>Approve each task</h3>
-              <p>When an agent needs secrets, allow the task once, always allow it, or deny it. Envi asks again if the code or destination changes. Production always asks.</p>
-            </div>
-            <div className="tour-window" data-reveal aria-hidden="true">
-              <div className="tour-bar"><Shield />Approval requests</div>
-              {APPROVALS.map(({ agent, task, state }) => <div className="tour-line" key={agent}>
-                <span className="tour-task">{agent}<code>{task}</code></span>
-                <span className="tour-state">{state}</span>
-              </div>)}
-            </div>
-          </article>
-          <article className="tour-step" id="audit" tabIndex={-1}>
-            <div data-reveal>
-              <h3>See every use</h3>
-              <p>Envi records approvals, proxy calls, blocked destinations and minted credentials with the agent and time. Secret values never appear in the log.</p>
-            </div>
-            <div className="tour-window" data-reveal aria-hidden="true">
-              <div className="tour-bar"><History />Audit log</div>
-              {EVENTS.map((event) => <div className="tour-event" key={event.when}>
-                <div>{event.label}<small>{event.detail}</small></div><time>{event.when}</time>
-              </div>)}
-            </div>
-          </article>
-        </section>
-
-        <section className="protection">
-          <h2 data-reveal>Limit how keys are used</h2>
-          <ul data-reveal>
-            <li><h3>Secret proxy</h3><p>The agent calls an API through Envi. Envi adds the key and returns only the response.</p></li>
-            <li><h3>Minted credentials</h3><p>For GitHub and AWS, Envi creates a credential limited to the job. It expires within the hour.</p></li>
-            <li><h3>Declared destinations</h3><p>An approved task lists where it may connect. A new destination needs a new approval.</p></li>
-          </ul>
-          <a className="story-link" href={`${DOCS}/agents`}>Read the agent guide <ArrowRight /></a>
-        </section>
-
-        <section className="setup" id="install" tabIndex={-1}>
-          <div className="story-heading" data-reveal>
-            <h2>Connect your first agent</h2>
-            <p>Install the CLI, connect an agent over MCP, and approve its first task.</p>
+      {/* Every product gets the same space: one heading, one paragraph, one button and one scene. */}
+      {PRODUCTS.map((p, i) => {
+        const { title, text, scene } = CHAPTERS[p.id];
+        return <section key={p.id} className={i % 2 ? "split flip" : "split"}>
+          <div className="words">
+            <p className="which"><ProductMark id={p.id} /><strong>{p.name}</strong>{p.live ? "Available now" : "Coming soon"}</p>
+            <h2>{title}</h2>
+            <p>{text}</p>
+            <Link className="button secondary large" href={p.href}>See {p.name}</Link>
           </div>
-          <div data-reveal><InstallTabs /></div>
-          <div className="setup-links">
-            <a className="story-link" href={`${DOCS}/self-hosting`}>Self-hosting guide</a>
-            <a className="story-link" href={`${DOCS}/installation`}>CLI installation</a>
-          </div>
-        </section>
+          {scene}
+        </section>;
+      })}
 
-        <section className="hosting" id="pricing" tabIndex={-1}>
-          <h2 data-reveal>Where should Envi run?</h2>
-          <div className="hosting-options" data-reveal>
-            <div>
-              <h3>Self-hosted</h3>
-              <strong>Free</strong>
-              <p>Run on your own server or deploy on Boxd. Boxd bills separately for the machine.</p>
-              <ul>
-                <li>Unlimited people, projects and agents</li>
-                <li>Data stays on your server</li>
-                <li>CLI commands for updates and backups</li>
-              </ul>
-              <a className="button secondary large" href="/boxd-setup">Self-host with Boxd</a>
-              <a className="story-link" href={`${DOCS}/self-hosting#what-you-need`}>Set up your own server</a>
-            </div>
-            <div>
-              <h3>Envi Cloud</h3>
-              <strong>From $0</strong>
-              <p>Let Envi handle hosting and updates.</p>
-              <dl className="cloud-rates">
-                <div><dt>Individual</dt><dd>$0 for one person and 3 agents</dd></div>
-                <div><dt>PayGo</dt><dd>$0.40 per additional person per month, unlimited agents</dd></div>
-                <div><dt>Team</dt><dd>First month free, then $4/month for unlimited members and agents</dd></div>
-              </dl>
-              <a className="button secondary large" href={`${CLOUD_URL}/auth`}>Start on Envi Cloud</a>
-            </div>
-          </div>
-        </section>
+      <section className="sight">
+        <h2>What Envi can see</h2>
+        <dl>
+          {PRODUCTS.map((p) => <div key={p.id}><dt><ProductMark id={p.id} />{p.name}</dt><dd>{CHAPTERS[p.id].sight}</dd></div>)}
+        </dl>
+      </section>
 
-        <footer className="home-end" data-reveal>
-          <Brand />
-          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Desktop</Link><a href="#pricing">Self-host</a></nav>
-          <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link><Link prefetch={false} href="/support">Support</Link></nav>
-          <a className="story-link" href={GITHUB}>GitHub <ArrowUpRight /></a>
-        </footer>
-      </ScrollStory>
+      <section className="last ember-panel">
+        <h2>One Envi account for all three</h2>
+        <p>Use it for Secrets today, and for Authenticator and Vault when they arrive.</p>
+        <div className="actions"><a className="button primary large" href={`${CLOUD_URL}/auth`}>Create your account</a></div>
+      </section>
     </main>
-
+    <SiteFooter />
     <CookieConsent />
     <PingbackWidget />
   </div>;

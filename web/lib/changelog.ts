@@ -11,6 +11,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24",
+    title: "One home page for every Envi product",
+    summary: "envisecrets.com now shows Vault, Authenticator and Secrets. Each has its own page.",
+    changes: [
+      "The Secrets page moved to envisecrets.com/secrets. Old links to its sections still work.",
+      "Read about Envi Authenticator at envisecrets.com/authenticator. It is coming soon.",
+      "Vault is marked as coming soon, because it is not released yet.",
+      "The Envi logo no longer disappears from public pages after you collapse the dashboard sidebar.",
+      "Docs for Secrets moved to docs.envisecrets.com/secrets. Old addresses take you there.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "One Envi account",
     summary: "Envi Cloud now signs you in at auth.envisecrets.com, with one account for every Envi product.",

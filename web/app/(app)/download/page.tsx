@@ -4,7 +4,7 @@ import { Menu } from "lucide-react";
 import Brand from "@/components/brand";
 import { MobileMenu } from "@/components/theme-toggle";
 import Platforms from "./platforms";
-import { DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
+import { SECRETS_DOCS_URL as DOCS, GITHUB_URL as GITHUB } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Download Envi",

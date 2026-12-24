@@ -74,7 +74,7 @@ curl -fsSL https://install.envisecrets.com | sh
 
 It asks for an admin email and password, an optional domain (HTTPS through Caddy and Let's Encrypt), and whether to run on Docker or pm2. Then it starts Postgres, Redis, the API and the dashboard, and prints where each one is. Everything on an instance is free and needs no email provider: the admin adds people from the dashboard and gives them their passwords.
 
-Point the CLI at it with `envi set-url https://api.your-domain && envi auth`. The [self-hosting docs](https://docs.envisecrets.com/self-hosting) cover users and passwords, backups and updates.
+Point the CLI at it with `envi set-url https://api.your-domain && envi auth`. The [self-hosting docs](https://docs.envisecrets.com/secrets/self-hosting) cover users and passwords, backups and updates.
 
 ## How it fits together
 
@@ -151,7 +151,7 @@ See [Contributing](CONTRIBUTING.md), [Security reporting](SECURITY.md) and the [
 | `envi update` | Check for or install a new version |
 | `envi uninstall` | Remove envi from this machine |
 
-Full reference, including flags and exit codes: [docs.envisecrets.com/cli](https://docs.envisecrets.com/cli).
+Full reference, including flags and exit codes: [docs.envisecrets.com/secrets/cli](https://docs.envisecrets.com/secrets/cli).
 
 ## Development
 
