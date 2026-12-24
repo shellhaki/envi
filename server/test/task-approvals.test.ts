@@ -30,7 +30,7 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
 
   const task = (fingerprint: string, changed_files: string[] = []) => ({
     ...base,
-    task: { name: "dev", argv: ["npm", "run", "dev"], fingerprint, changed_files },
+    task: { name: "dev", argv: ["npm", "run", "dev"], description: "Start the dev server", fingerprint, changed_files },
   });
   const approvals = "/environments/" + env.ID + "/task-approvals";
   const pending = async () => (await call(deps, approvals, { token: owner.token })).json;
@@ -49,8 +49,15 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
   expect(list.pending).toHaveLength(1);
   expect(list.pending[0]).toMatchObject({
     agent: "nikka", task_name: "dev", command: "npm run dev",
-    secret_names: ["DB_URL", "MAIL_KEY"], reason: "new",
+    secret_names: ["DB_URL", "MAIL_KEY"], reason: "new", description: "Start the dev server",
   });
+  // The request lands in the bell, not only in the project.
+  const bell = (await call(deps, "/me/notifications", { token: owner.token })).json;
+  expect(bell.unread).toBeGreaterThan(0);
+  expect(bell.notifications.some((n: any) => n.kind === "task_approval" && n.body === "Start the dev server")).toBe(true);
+  expect(bell.notifications.some((n: any) => n.kind === "secret_request")).toBe(true);
+  expect((await call(deps, "/me/notifications/read", { token: owner.token, method: "POST", body: {} })).status).toBe(204);
+  expect((await call(deps, "/me/notifications", { token: owner.token })).json.unread).toBe(0);
   expect(deps.mailer.sent.some((m) => m.to === owner.email && m.subject.includes("nikka"))).toBe(true);
 
   // Asking again while pending does not create a second request.

@@ -13,6 +13,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import PeopleSearch from "./people-search";
 import ProjectTabs from "./project-tabs";
 import SecretTools from "./secret-tools";
+import Notifications from "./notifications";
 import Palette, { type PaletteSource } from "./palette";
 import { AccessMatrix } from "./agents/presence";
 import Overview, { actionLabel } from "./overview";
@@ -1017,6 +1018,7 @@ export default function Workspace({ billing, myOrg, name, email, initials, insta
         <Search /><span>Search…</span><kbd aria-hidden="true">{shortcut}</kbd>
       </button>
       <a className="icon-btn top-help" href="/docs" aria-label="Help"><span className="help-mark" aria-hidden="true">?</span></a>
+      <Notifications />
       <ProfileMenu variant="topbar" name={name} email={email} initials={initials} />
     </div>
   </header>;

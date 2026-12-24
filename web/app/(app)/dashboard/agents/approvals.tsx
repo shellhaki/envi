@@ -12,7 +12,7 @@ import styles from "./agents.module.css";
 // never secret values, matching what the Secrets tab cards show.
 export type Approval = {
   key: string;
-  kind: "task" | "proxy" | "minted";
+  kind: "task";
   env: string;
   id: string;
   agent_id?: string; agent: string;
@@ -32,17 +32,7 @@ export type Receipt = {
 
 type TaskCard = {
   id: string; agent_id?: string; agent: string; command: string; secret_names: string[];
-  changed_files?: string[]; egress_hosts?: string[]; reason?: string;
-  environment?: string; is_production?: boolean; project?: string;
-};
-type ProxyCard = {
-  id: string; agent_id?: string; agent: string; secret_name: string; host: string;
-  method: string; path: string; reason?: string;
-  environment?: string; is_production?: boolean; project?: string;
-};
-type MintCard = {
-  id: string; agent_id?: string; agent: string; provider: string; name: string;
-  scope: Record<string, unknown>; ttl_seconds: number; reason?: string;
+  changed_files?: string[]; description?: string; reason?: string;
   environment?: string; is_production?: boolean; project?: string;
 };
 
@@ -51,22 +41,12 @@ const taskReason: Record<string, string> = {
   changed: "The code this command runs changed since it was approved.",
   new_secret: "It asks for a secret that was not approved before.",
   production: "Production tasks ask every run. Secrets are exposed to the code as it changes while it runs.",
-  new_destination: "It wants to reach a destination that was not approved before.",
 };
 
-const scopeText = (scope: Record<string, unknown>) =>
-  Object.entries(scope)
-    .map(([k, v]) =>
-      `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" && v
-        ? Object.entries(v as Record<string, unknown>).map(([a, b]) => `${a} ${b}`).join(", ")
-        : String(v)}`)
-    .join("; ");
-
-const providerNames: Record<string, string> = { github: "GitHub", aws: "AWS" };
 const place = (card: { project?: string; environment?: string }) =>
   card.project ? `${card.project} / ${card.environment}` : undefined;
 
-const endpoints = { task: "task-approvals", proxy: "proxy", minted: "minted" } as const;
+const endpoints = { task: "task-approvals" } as const;
 
 // useApprovals gathers pending cards and receipts from every environment in
 // the workspace, using the same endpoints the Secrets tab uses per
@@ -92,77 +72,21 @@ export function useApprovals(envIds: string[]) {
     const nextReceipts: Receipt[] = [];
     let failed = false;
     const jobs = envs.flatMap((env) => [
-      api<{ pending: TaskCard[]; egress_receipts?: { id: string; agent_id?: string; agent: string; task_name: string; host: string; port: number; outcome: string; created_at: string }[] }>(
+      api<{ pending: TaskCard[] }>(
         `/environments/${env}/task-approvals`,
       ).then((data) => {
         for (const card of data.pending ?? [])
           nextCards.push({
             key: `task-${env}-${card.id}`, kind: "task", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
             title: `Allow ${card.agent} to run ${card.command}?`,
-            reason: taskReason[card.reason ?? "new"],
+            reason: card.description || taskReason[card.reason ?? "new"],
             facts: [
+              ["Command", card.command],
               ["Secrets", card.secret_names.join(", ")],
-              ["Destinations", card.egress_hosts?.join(", ") || "None declared"],
               ["Changed", card.changed_files?.slice(0, 4).join(", ")],
               ["Environment", place(card)],
             ],
             production: !!card.is_production,
-          });
-        for (const receipt of data.egress_receipts ?? [])
-          nextReceipts.push({
-            key: `egress-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent,
-            at: receipt.created_at, label: receipt.outcome === "blocked" ? "Destination blocked" : "Destination allowed",
-            detail: `${receipt.host}:${receipt.port} from ${receipt.task_name}`,
-          });
-      }),
-      api<{ pending: ProxyCard[]; receipts: { id: string; agent_id?: string; agent: string; secret_name: string; host: string; method: string; path: string; outcome: string; status_code?: number; created_at: string }[] }>(
-        `/environments/${env}/proxy`,
-      ).then((data) => {
-        for (const card of data.pending ?? [])
-          nextCards.push({
-            key: `proxy-${env}-${card.id}`, kind: "proxy", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
-            title: `Allow ${card.agent} to call ${card.host}?`,
-            reason: card.reason === "production"
-              ? "Production proxy calls need a policy that explicitly allows production."
-              : "This destination is not in the proxy policy for this secret.",
-            facts: [
-              ["Request", `${card.method} ${card.path}`],
-              ["Secret", `${card.secret_name}, never sent to the agent`],
-              ["Environment", place(card)],
-            ],
-            production: !!card.is_production,
-          });
-        for (const receipt of data.receipts ?? [])
-          nextReceipts.push({
-            key: `proxy-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent,
-            label: `Proxy call ${receipt.outcome}${receipt.status_code ? ` (${receipt.status_code})` : ""}`,
-            detail: `${receipt.method} ${receipt.host}${receipt.path}`,
-            at: receipt.created_at,
-          });
-      }),
-      api<{ pending: MintCard[]; receipts: { id: string; agent_id?: string; agent: string; provider: string; name: string; outcome: string; created_at: string }[] }>(
-        `/environments/${env}/minted`,
-      ).then((data) => {
-        for (const card of data.pending ?? [])
-          nextCards.push({
-            key: `minted-${env}-${card.id}`, kind: "minted", env, id: card.id, agent_id: card.agent_id, agent: card.agent,
-            title: `Allow ${card.agent} to mint ${card.name}?`,
-            reason: card.reason === "production"
-              ? "Production credentials need a policy that allows production."
-              : "This scope is outside the policy for this agent.",
-            facts: [
-              ["Provider", providerNames[card.provider] ?? card.provider],
-              ["Scope", scopeText(card.scope)],
-              ["Lifetime", `${Math.round(card.ttl_seconds / 60)} minutes`],
-              ["Environment", place(card)],
-            ],
-            production: !!card.is_production,
-          });
-        for (const receipt of data.receipts ?? [])
-          nextReceipts.push({
-            key: `minted-${receipt.id}`, agent_id: receipt.agent_id, agent: receipt.agent, label: `Credential ${receipt.outcome}`,
-            detail: receipt.name,
-            at: receipt.created_at,
           });
       }),
     ]);
@@ -225,29 +149,6 @@ export function NeedsYou({
       }))
     )
       return;
-    if (
-      decision === "always" &&
-      card.kind === "proxy" &&
-      !(await ask({
-        title: `Always allow ${card.agent} this proxy call?`,
-        description:
-          "Envi seals a copy of the secret to the proxy and attaches it server-side. The agent only receives responses. Rotating the secret later needs a fresh policy.",
-        action: "Always allow",
-        tone: "warning",
-      }))
-    )
-      return;
-    if (
-      decision === "always" &&
-      card.kind === "minted" &&
-      !(await ask({
-        title: `Always allow ${card.agent} to mint this scope?`,
-        description: "The policy widens to cover exactly this scope. Credentials stay short-lived and scoped.",
-        action: "Always allow",
-        tone: "warning",
-      }))
-    )
-      return;
     setBusy(card.key);
     try {
       await api(`/environments/${card.env}/${endpoints[card.kind]}`, {
@@ -307,12 +208,12 @@ export function NeedsYou({
   );
 }
 
-// ReceiptList is one agent's recent proxy calls, credentials and destinations.
+// ReceiptList is one agent's recent activity receipts.
 export function ReceiptList({ receipts }: { receipts: Receipt[] }) {
   if (!receipts.length) return null;
   return (
     <details className={styles.receipts}>
-      <summary>Recent calls and credentials</summary>
+      <summary>Recent activity</summary>
       {receipts.slice(0, 12).map((receipt) => (
         <div key={receipt.key} className={styles.receipt}>
           <div>

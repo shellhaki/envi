@@ -16,7 +16,9 @@ export async function me(c: Ctx) {
               u.password_is_default AS "DefaultPassword",
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
               u.remember_devices AS "RememberDevices",
-              (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks"
+              (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks",
+              COALESCE((to_jsonb(u)->>'email_notifications')::boolean,true) AS "EmailNotifications",
+              COALESCE((to_jsonb(u)->>'push_notifications')::boolean,true) AS "PushNotifications"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
@@ -187,4 +189,46 @@ export async function projectAuditEvents(c: Ctx) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "Project activity is unavailable. Try again.");
   }
+}
+
+// PUT /me/notifications {email?, push?}: notification switches, on by default.
+export async function updateNotifications(c: Ctx) {
+  const user = c.get("userId");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const body = await c.req.json().catch(() => null);
+  if (!body || (typeof body.email !== "boolean" && typeof body.push !== "boolean"))
+    return fail(c, 400, "invalid_request", "email or push required");
+  if (body.email !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET email_notifications=$2 WHERE id=$1", [user, body.email]);
+  if (body.push !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET push_notifications=$2 WHERE id=$1", [user, body.push]);
+  return c.body(null, 204);
+}
+
+// GET /me/notifications: the bell. Latest 50, with unread count.
+export async function listNotifications(c: Ctx) {
+  const user = c.get("userId");
+  if (!user) return fail(c, 403, "forbidden", "Session required");
+  const rows = await c.env.deps.db.query(
+    `SELECT n.id,n.kind,n.title,n.body,n.project_id,n.environment_id,n.agent_id,n.request_id,
+            n.read_at,n.created_at,p.name project,e.name environment,a.name agent
+       FROM notifications n
+       LEFT JOIN projects p ON p.id=n.project_id
+       LEFT JOIN environments e ON e.id=n.environment_id
+       LEFT JOIN agents a ON a.id=n.agent_id
+      WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50`, [user],
+  ).catch(() => []);
+  return c.json({ notifications: rows, unread: rows.filter((r: any) => !r.read_at).length });
+}
+
+// POST /me/notifications/read {id?}: mark one, or all, read.
+export async function readNotifications(c: Ctx) {
+  const user = c.get("userId");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const body = await c.req.json().catch(() => null);
+  if (typeof body?.id === "string" && body.id)
+    await c.env.deps.db.exec("UPDATE notifications SET read_at=now() WHERE id=$1 AND user_id=$2 AND read_at IS NULL", [body.id, user]).catch(() => 0);
+  else
+    await c.env.deps.db.exec("UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL", [user]).catch(() => 0);
+  return c.body(null, 204);
 }

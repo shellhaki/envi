@@ -37,9 +37,9 @@ const APPROVALS = [
 
 const EVENTS = [
   { label: "Task approved", detail: "coder in development", when: "2m ago" },
-  { label: "Call to api.stripe.com allowed", detail: "coder in production", when: "14m ago" },
-  { label: "Destination blocked", detail: "reviewer in staging", when: "1h ago" },
-  { label: "GitHub credential minted", detail: "deployer in production", when: "3h ago" },
+  { label: "Secrets requested", detail: "coder in development", when: "14m ago" },
+  { label: "Command denied", detail: "reviewer in staging", when: "1h ago" },
+  { label: "Task approved", detail: "deployer in production", when: "3h ago" },
 ];
 
 // Bounded stand-in for instance(): the landing page must not hang on a hung
@@ -90,14 +90,14 @@ export default async function Home() {
             <a href="#secrets"><Layers />Product</a>
             <a href="#pricing"><CreditCard />Pricing</a>
             <a href={DOCS}><BookOpen />Docs</a>
-            <Link prefetch={false} href="/download"><Monitor />Desktop</Link>
+            <Link prefetch={false} href="/download"><Monitor />Download</Link>
             <Link prefetch={false} href="/blog"><FileText />Blog</Link>
             <Link prefetch={false} href="/changelog"><History />Changelog</Link>
             <a href={CLOUD_URL}><Cloud />Envi Cloud</a>
           </nav>
         </MobileSidebar>
         <Brand />
-        <nav aria-label="Primary"><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Desktop</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
+        <nav aria-label="Primary"><a href="#secrets">Product</a><a href="#pricing">Pricing</a><a href={DOCS}>Docs</a><Link prefetch={false} href="/download">Download</Link><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link></nav>
         <div className="header-actions">
           <a className="icon-button repo-button" href={GITHUB} aria-label="Envi on GitHub"><GitHubMark /></a>
           <ThemeToggle />
@@ -153,7 +153,7 @@ export default async function Home() {
           <article className="tour-step" id="audit" tabIndex={-1}>
             <div data-reveal>
               <h3>See every use</h3>
-              <p>Envi records approvals, proxy calls, blocked destinations and minted credentials with the agent and time. Secret values never appear in the log.</p>
+              <p>Envi records requests, approvals and denials with the agent and time. Secret values never appear in the log.</p>
             </div>
             <div className="tour-window" data-reveal aria-hidden="true">
               <div className="tour-bar"><History />Audit log</div>
@@ -167,9 +167,9 @@ export default async function Home() {
         <section className="protection">
           <h2 data-reveal>Limit how keys are used</h2>
           <ul data-reveal>
-            <li><h3>Secret proxy</h3><p>The agent calls an API through Envi. Envi adds the key and returns only the response.</p></li>
-            <li><h3>Minted credentials</h3><p>For GitHub and AWS, Envi creates a credential limited to the job. It expires within the hour.</p></li>
-            <li><h3>Declared destinations</h3><p>An approved task lists where it may connect. A new destination needs a new approval.</p></li>
+            <li><h3>Approve the command</h3><p>The agent sends the exact command and what it does in plain English. Approve once, or always allow this command.</p></li>
+            <li><h3>Notifications, not hunting</h3><p>Requests land in the bell beside your profile, with email and push on by default.</p></li>
+            <li><h3>Changed code asks again</h3><p>Approval binds to the code that runs. Edit it, and the next run needs a fresh answer. Production asks every time.</p></li>
           </ul>
           <a className="story-link" href={`${DOCS}/agents`}>Read the agent guide <ArrowRight /></a>
         </section>
@@ -217,7 +217,7 @@ export default async function Home() {
 
         <footer className="home-end" data-reveal>
           <Brand />
-          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Desktop</Link><a href="#pricing">Self-host</a></nav>
+          <nav aria-label="Product links"><strong>Product</strong><a href={CLOUD_URL}>Envi Cloud</a><Link prefetch={false} href="/download">Download</Link><a href="#pricing">Self-host</a></nav>
           <nav aria-label="Resources"><strong>Resources</strong><a href={DOCS}>Docs</a><Link prefetch={false} href="/blog">Blog</Link><Link prefetch={false} href="/changelog">Changelog</Link><Link prefetch={false} href="/support">Support</Link></nav>
           <a className="story-link" href={GITHUB}>GitHub <ArrowUpRight /></a>
         </footer>

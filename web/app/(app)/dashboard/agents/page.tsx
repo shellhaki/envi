@@ -11,6 +11,7 @@ import ProjectTabs from "../project-tabs";
 import { ChevronRight, Search, X } from "lucide-react";
 import RefreshButton from "@/components/refresh-button";
 import { useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Toast, { useNotify } from "@/components/toast";
 import Select from "@/components/select";
 import Link from "next/link";
@@ -674,7 +675,7 @@ export default function Agents() {
                   })}
                 </div>
               )}
-              {drawerOpen && (
+              {drawerOpen && createPortal(
                 <div
                   className={styles.drawerBackdrop}
                   onMouseDown={(event) => {
@@ -1144,8 +1145,7 @@ export default function Agents() {
                   </div>
                 </details>
               </section>
-                </div>
-              )}
+                </div>, document.body)}
             </>
           )}
         </fieldset>

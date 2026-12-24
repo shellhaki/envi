@@ -11,6 +11,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24",
+    title: "A simpler agent workflow, with notifications",
+    summary: "Agents ask for secrets, then ask to run a command. You answer from the bell.",
+    changes: [
+      "When an agent requests secrets or wants to run a command, it shows in the bell beside your profile, with email and push notifications on by default. Turn them off in Settings.",
+      "Commands carry a plain-English description of what they do. Approve once, or always allow this command. Changed code and production still ask.",
+      "Secret proxy and minted credentials are gone. One workflow, nothing else to configure.",
+      "The Envi desktop app for Secrets is retired. The CLI and dashboard cover it.",
+      "The agent drawer now fills the screen properly at every size.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "A simpler dashboard and homepage",
     summary: "Every dashboard screen shows less, with the thing you came to do first.",

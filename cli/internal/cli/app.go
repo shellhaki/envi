@@ -39,10 +39,6 @@ func (a App) Run(args []string) int {
 	switch args[0] {
 	case "mcp":
 		return a.agentMCP()
-	case "proxy":
-		return a.proxyCommand(args[1:])
-	case "mint":
-		return a.mintCommand(args[1:])
 	case "auth":
 		fs := flag.NewFlagSet("auth", flag.ContinueOnError)
 		fs.SetOutput(a.Err)
@@ -548,8 +544,6 @@ func (a App) Run(args []string) int {
 			return ExitAPI
 		}
 		return ExitOK
-	case "desktop":
-		return a.desktop()
 	case "hook", "export":
 		return a.runOldHook(args)
 	case "uninstall":
@@ -706,8 +700,6 @@ Run envi on its own to sign in and see where this folder stands.
 
 Start
   mcp        Start the agent MCP server on stdio (ENVI_AGENT_KEY)
-  proxy      Call an API with a secret Envi attaches server-side (agent)
-  mint       Mint a short-lived scoped credential (agent)
   init       Connect this folder to a project and environment (writes envi.toml)
   project    Create a project (project create <name>)
   auth       Sign in again, or with --key <api-key> or --email <address>
@@ -743,7 +735,6 @@ Team and automation
   activity   Recent activity in your organization
 
 This machine
-  desktop    Open the Envi app for Mac
   update     Check for or install a new version (update check | update now)
   uninstall  Remove envi from this machine
   version    Print the version

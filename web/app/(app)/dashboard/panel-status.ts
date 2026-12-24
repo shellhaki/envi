@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 
-export const sections = ["Requests", "Secret proxy", "Minted credentials"] as const;
+export const sections = ["Requests"] as const;
 export type Section = typeof sections[number];
 export type Status = { count: number; busy: boolean; dirty: boolean; resetOnClose: boolean };
 export type Report = (section: Section, status: Status) => void;

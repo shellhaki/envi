@@ -153,7 +153,6 @@ browser = box(0, 120, 240, 90, "Browser\ndevelopers, teammates", "#e7f5ff")
 boxd = box(0, 740, 240, 120, "Boxd self-hosting\nUser-owned VM\nBun AOT, Next, PG, Redis", "#e5dbff")
 arrow([(0, 165), (-100, 165), (-100, 800), (-4, 800)], "Boxd web SDK", start=browser, end=boxd, color=PURPLE)
 ci = box(0, 330, 240, 90, "CI and servers\nenvi run + service token", "#e7f5ff")
-desk = box(0, 450, 240, 80, "Mac app\ndesktop/ (Tauri)", "#e7f5ff")
 term = box(0, 560, 240, 100, "Terminal or MCP client\nenvi CLI · envi mcp", "#e7f5ff")
 
 frame(340, 40, 560, 960, "Cloudflare Workers", "#fff4e6", size=20)
@@ -163,7 +162,7 @@ dash = box(390, 240, 460, 120, "Landing: envisecrets.com\nEnvi Cloud: cloud.envi
 text(370, 420, "make deploy-web", 16, GREY)
 
 live = box(370, 460, 500, 90, "ProjectLive · Durable Object (server/src/live.ts)\none per project: holds watching apps' WebSockets,\nsays \"changed\" after a write")
-inst = box(370, 890, 500, 80, "envi-install · install/index.ts\ninstall.envisecrets.com · install.sh / .ps1\n/desktop: Mac app download and update feed")
+inst = box(370, 890, 500, 80, "envi-install · install/index.ts\ninstall.envisecrets.com · install.sh / .ps1")
 api = box(370, 620, 500, 150, f"envi-api · server/src/worker.ts\napi.envisecrets.com\n{TOTAL} endpoints, see below\ncron trigger: billing pass, hourly", YELLOW)
 text(370, 800, "the same app runs under Bun.serve\n(server/src/server.ts) for self-hosting", 16, GREY)
 
@@ -182,9 +181,7 @@ arrow([(244, 150), (386, 185)], start=browser, end=docs)
 arrow([(244, 185), (386, 300)], "HTTPS", start=browser, end=dash)
 arrow([(620, 364), (620, 616)], "server-side,\nbearer token", start=dash, end=api)
 arrow([(244, 375), (366, 670)], "service token", start=ci, end=api)
-arrow([(244, 490), (366, 650)], "API calls,\nCLI's session", start=desk, end=api)
 arrow([(244, 610), (366, 710)], "API calls", start=term, end=api)
-arrow([(244, 470), (366, 490)], "WebSocket\n/projects/:id/live", start=desk, end=live, dashed=True)
 arrow([(620, 616), (620, 554)], "after a write", start=api, end=live)
 arrow([(244, 640), (300, 640), (300, 930), (366, 930)], "curl | sh", start=term, end=inst)
 arrow([(874, 690), (981, 435)], "SQL over\nWebSocket", start=api, end=pg, both=True)
@@ -194,7 +191,6 @@ arrow([(874, 630), (940, 630), (940, 170), (1356, 170)], "checkout, charges\nweb
 arrow([(874, 760), (940, 760), (940, 905), (1356, 905)], "login codes, invites,\nwelcome, announcements",
       start=api, end=resend, color=PURPLE)
 arrow([(120, 1056), (120, 664)], "downloads\nbinary", start=gh, end=term, color=PURPLE)
-arrow([(366, 950), (300, 950), (300, 1000), (180, 1000), (180, 1056)], "newest desktop-v\nrelease", start=inst, end=gh, color=PURPLE, dashed=True)
 arrow([(524, 1110), (620, 1110), (620, 1004)], "wrangler deploy\nafter tests pass", start=gh, color=PURPLE, dashed=True)
 
 

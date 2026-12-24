@@ -31,14 +31,6 @@ type writeArgs struct {
 	Grant   string `json:"grant"`
 	Value   string `json:"value"`
 }
-type proxyArgs struct {
-	Environment string            `json:"environment" jsonschema:"Environment ID from envi_connections"`
-	Secret      string            `json:"secret" jsonschema:"Secret name to attach server-side, for example STRIPE_KEY. The value is never returned."`
-	Method      string            `json:"method" jsonschema:"HTTP method: GET, POST, PUT, PATCH, DELETE or HEAD"`
-	URL         string            `json:"url" jsonschema:"Public https URL on port 443"`
-	Headers     map[string]string `json:"headers,omitempty"`
-	Body        string            `json:"body,omitempty"`
-}
 type rotationArgs struct {
 	Grant     string `json:"grant"`
 	Operation string `json:"operation" jsonschema:"status, generate (missing key only), enable, disable or rotate (replace now)"`
@@ -46,20 +38,13 @@ type rotationArgs struct {
 	Interval  int    `json:"interval_days,omitempty" jsonschema:"enable only: 1 to 3650 days"`
 	Request   string `json:"request,omitempty" jsonschema:"Approved request ID for the same operation"`
 }
-type mintArgs struct {
-	Environment string         `json:"environment" jsonschema:"Environment ID from envi_connections"`
-	Provider    string         `json:"provider" jsonschema:"github or aws"`
-	Name        string         `json:"name" jsonschema:"Mint policy name, for example GITHUB_TOKEN"`
-	Scope       map[string]any `json:"scope" jsonschema:"github: repositories and permissions (read/write). aws: actions and resource ARNs. No wildcards."`
-	TTLSeconds  int            `json:"ttl_seconds" jsonschema:"Lifetime in seconds, 60-3600 (aws at least 900)"`
-}
 type deploymentArgs struct {
 	Environment string `json:"environment" jsonschema:"Exact environment ID from envi_connections"`
 	Reason      string `json:"reason" jsonschema:"Short explanation without credentials (80 characters maximum)"`
 }
 type capabilityArgs struct {
 	Environment string `json:"environment"`
-	Capability  string `json:"capability" jsonschema:"task.run, http.proxy, github.token, aws.session or secret.use"`
+	Capability  string `json:"capability" jsonschema:"task.run or secret.use"`
 	Resource    string `json:"resource" jsonschema:"Task, destination, policy or key name only"`
 	Reason      string `json:"reason" jsonschema:"Short reason, no credentials"`
 }
@@ -132,7 +117,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 		return agentResponse{}, errors.New("invalid Envi response")
 	}
 	if res.StatusCode == http.StatusForbidden {
-		if action == "runtime" || action == "proxy" || action == "mint" {
+		if action == "runtime" {
 			return agentResponse{res.StatusCode, data}, nil
 		}
 		switch action {
@@ -155,7 +140,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 
 // This is the Envi tool contract, independent of the MCP wire protocol and
 // the CLI release string (local builds always use dev-envii).
-const agentMCPRevision = 7
+const agentMCPRevision = 8
 
 const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
 
@@ -201,7 +186,7 @@ func (a App) agentMCP() int {
 	agentTool[capabilityArgs](s, client, "capability", "Request a missing capability in one connected environment. Acknowledgement alone does not confer access.")
 	agentTool[struct {
 		Environment string `json:"environment"`
-	}](s, client, "workflows", "List configured GitHub and AWS mint scopes for envi_mint, server-side HTTP policies for envi_proxy and Vercel targets for envi_deploy. Never assume approval.")
+	}](s, client, "workflows", "List Vercel targets for envi_deploy. Never assume approval.")
 	agentTool[requestArgs](s, client, "request", "Send a short access request to the workspace owner. The owner must assign a named grant separately.")
 	agentTool[struct{}](s, client, "requests", "Check request decisions")
 	agentTool[grantArgs](s, client, "activity", "List recent actions for one grant")
@@ -210,9 +195,7 @@ func (a App) agentMCP() int {
 	agentTool[grantArgs](s, client, "delete", "Delete the granted secret")
 	agentTool[writeArgs](s, client, "create", "Create a missing secret")
 	agentTool[writeArgs](s, client, "update", "Replace an existing secret")
-	agentTool[proxyArgs](s, client, "proxy", "Call an https API with a secret Envi attaches server-side; you receive only the response, never the value. Requests outside the proxy policy wait for a person to answer the approval card in Secrets.")
 	agentTool[rotationArgs](s, client, "rotation", "Check or change a named secret. Generate requires create, other operations require update. Changes require one-time approval. Retry identical arguments with request after approval. Never returns the value.")
-	agentTool[mintArgs](s, client, "mint", "Mint a short-lived scoped credential (GitHub App token or AWS session) instead of receiving a long-lived key. Scope outside policy waits for a person to answer the approval card in Secrets.")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := connectionTools(ctx, s, client); err != nil {

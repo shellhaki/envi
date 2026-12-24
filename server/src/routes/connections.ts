@@ -1,5 +1,5 @@
 import { seal } from "../envelope";
-import { autoProxyPolicies } from "./proxy";
+import { notifyManagers } from "../services/notifications";
 import type { Queryable, Row } from "../db";
 import { fail, param, whoOf, type Ctx } from "../http";
 import { allow } from "../services/access";
@@ -21,22 +21,6 @@ const sealedBoxes = (rows: Row[], keys: { runnable: boolean }[]) =>
     name: r.name,
     box: r.sealed_value.toString("base64"),
   }));
-// Egress destinations are exact host:port pairs. No schemes, paths,
-// credentials or wildcards: what a person approves is what the wrapper allows.
-const egressHosts = (v: unknown): string[] | null => {
-  if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > 50) return null;
-  const out = new Set<string>();
-  for (const item of v) {
-    if (typeof item !== "string") return null;
-    const m = item.trim().toLowerCase().match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)(?::([0-9]{1,5}))?$/);
-    if (!m) return null;
-    const port = m[2] ? Number(m[2]) : 443;
-    if (port < 1 || port > 65535) return null;
-    out.add(m[1] + ":" + port);
-  }
-  return [...out].sort();
-};
 
 export async function connections(
   c: Ctx,
@@ -93,19 +77,6 @@ export async function connections(
     [agent.id, env],
   );
   if (!conn) return denied(c);
-  if (action === "egress_receipt") {
-    const hosts = egressHosts([typeof b.host === "string" && b.port ? b.host + ":" + b.port : b.host]);
-    if (!hosts?.length || typeof b.task_name !== "string" || !b.task_name.trim() || b.task_name.length > 128 ||
-        !["allowed", "blocked"].includes(b.outcome))
-      return fail(c, 400, "invalid", "Send task_name, host, port and outcome (allowed or blocked)");
-    const [host, port] = hosts[0].split(":");
-    await tx.exec(
-      "INSERT INTO agent_egress_receipts(connection_id,environment_id,task_name,host,port,outcome) VALUES($1,$2,$3,$4,$5,$6)",
-      [conn.id, env, b.task_name, host, Number(port), b.outcome],
-    );
-    await audit(env + "/" + b.task_name + "/" + b.outcome + "/" + hosts[0]);
-    return c.json({ ok: true });
-  }
   if (action === "placeholders") {
     if (
       !Array.isArray(b.keys) ||
@@ -147,6 +118,31 @@ export async function connections(
         [conn.id, env, k.name, k.description?.trim() ?? "", recipient, k.optional ?? false, k.how_to_get?.trim() ?? ""],
       );
     await audit(env);
+    // Bell + email: a secret request should find the person, not wait in a project.
+    const where = await tx.one(
+      "SELECT e.name environment,p.name project,p.id project_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE e.id=$1", [env]);
+    const unfilled = await tx.query(
+      `SELECT h.key_name FROM agent_placeholders h
+        LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
+       WHERE h.connection_id=$1 AND h.environment_id=$2 AND s.id IS NULL`, [conn.id, env]);
+    if (where && unfilled.length) {
+      const names = unfilled.map((r: Row) => r.key_name);
+      const managers = await notifyManagers(tx, {
+        kind: "secret_request",
+        title: `${agent.name} needs secrets`,
+        body: `${names.join(", ")} for ${where.project} (${where.environment})`,
+        projectId: where.project_id, environmentId: env, agentId: agent.id,
+      });
+      const deps = c.env.deps;
+      const link = deps.config.webUrl.replace(/\/+$/, "") + "/dashboard";
+      deps.background(deps.mailer.sendMany(
+        managers.filter((m: Row) => m.email_notifications !== false).map((m: Row) => ({
+          to: m.email,
+          subject: `${agent.name} needs secrets for ${where.project}`,
+          text: `${agent.name} requested: ${names.join(", ")} (${where.project}, ${where.environment}).\n\nFill them in Envi: ${link}`,
+          html: `<p>${agent.name} requested: <strong>${names.join(", ")}</strong> (${where.project}, ${where.environment}).</p><p><a href="${link}">Fill them in Envi</a></p>`,
+        })) ).catch(() => 0));
+    }
   }
   const rows = await tx.query(
     `SELECT h.key_name name,${optionalField} AS optional,h.description,${guideField} AS how_to_get,
@@ -180,12 +176,13 @@ export async function connections(
     ),
   }));
   if (action === "runtime") {
-    if (!conn.runtime || !keys.length || keys.some((k) => !k.optional && !k.runnable))
+    if (!conn.runtime || !keys.length || keys.some((k) => !k.optional && !k.filled))
       return denied(c);
     // Approval binds to what the task runs, not its name: the wrapper sends a
     // fingerprint of the command and working tree, and secrets only move when
     // that fingerprint is allowlisted, allowed once, or newly approved.
-    const secretNames = keys.filter((k) => k.runnable).map((k) => k.name).sort();
+    const secretNames = keys.filter((k) => k.filled).map((k) => k.name).sort();
+    const allRunnable = keys.every((k) => k.optional || k.runnable);
     if (!secretNames.length) return c.json({ boxes: [] });
     const task = b.task;
     if (
@@ -193,15 +190,14 @@ export async function connections(
       !Array.isArray(task.argv) || !task.argv.length || task.argv.length > 64 ||
       task.argv.some((a: unknown) => typeof a !== "string" || !a || a.length > 512) ||
       typeof task.fingerprint !== "string" || !/^[0-9a-f]{64}$/.test(task.fingerprint) ||
+      (task.description !== undefined &&
+        (typeof task.description !== "string" || task.description.length > 480)) ||
       (task.changed_files !== undefined &&
         (!Array.isArray(task.changed_files) || task.changed_files.length > 100 ||
           task.changed_files.some((f: unknown) => typeof f !== "string" || f.length > 512)))
     )
       return fail(c, 403, "task_approval_required",
         "This task needs approval bound to its code. Update the Envi CLI and run it again.");
-    const egress = egressHosts(task.egress);
-    if (!egress)
-      return fail(c, 400, "invalid", "Egress destinations must be exact host:port pairs, for example api.stripe.com:443");
     const where = await tx.one(
       "SELECT e.name environment,e.is_production,p.name project,p.id project_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE e.id=$1",
       [env],
@@ -212,16 +208,14 @@ export async function connections(
     );
     const sameSecrets = allowed &&
       JSON.stringify([...allowed.secret_names].sort()) === JSON.stringify(secretNames);
-    const approvedEgress: string[] = allowed?.egress_hosts ?? [];
-    const egressOk = egress.every((h) => approvedEgress.includes(h));
-    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && egressOk && !where!.is_production) {
+    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && allRunnable && !where!.is_production) {
       await audit(env);
-      return c.json({ boxes: sealedBoxes(rows, keys), egress: { hosts: egress } });
+      return c.json({ boxes: sealedBoxes(rows, keys) });
     }
     const reason = where!.is_production ? "production"
       : !allowed ? "new"
       : allowed.fingerprint !== task.fingerprint ? "changed"
-      : !sameSecrets ? "new_secret" : "new_destination";
+      : "new_secret";
     // Expire stale open requests so a forgotten card never approves later.
     await tx.exec(
       "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND status IN ('pending','approved_once') AND (expires_at<=now() OR session_id IN (SELECT id FROM agent_sessions WHERE ended_at IS NOT NULL OR seen_at<=now()-interval '60 seconds'))",
@@ -233,8 +227,7 @@ export async function connections(
         ORDER BY created_at DESC LIMIT 1`,
       [conn.id, env, task.name, task.fingerprint],
     );
-    if (open && (JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames) ||
-        JSON.stringify([...(open.egress_hosts ?? [])].sort()) !== JSON.stringify(egress))) {
+    if (open && JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames)) {
       // The secret set changed under an open card: that card no longer
       // describes this run, so it cannot approve or deny it.
       await tx.exec("UPDATE agent_task_requests SET status='expired' WHERE id=$1", [open.id]);
@@ -246,10 +239,11 @@ export async function connections(
         "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
         [open.id,c.req.header("X-Envi-Session") ?? null],
       );
-      if (claimed) {
+      if (claimed && allRunnable) {
         await audit(env);
-        return c.json({ boxes: sealedBoxes(rows, keys), egress: { hosts: egress } });
+        return c.json({ boxes: sealedBoxes(rows, keys) });
       }
+      if (claimed) return fail(c, 403, "task_approval_required", "Approved, but the secrets are not sealed for this session yet. Run the task again.");
       return fail(c, 403, "task_approval_required", "That approval was already used. Run the task again to ask afresh.");
     }
     if (open?.status === "denied")
@@ -264,32 +258,29 @@ export async function connections(
       if (recent!.n >= 20)
         return fail(c, 429, "limited", "Too many task approval requests recently. Answer the pending cards in Secrets first.");
       request = await tx.one(
-        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason,egress_hosts,session_id)
+        `INSERT INTO agent_task_requests(connection_id,environment_id,task_name,argv,fingerprint,secret_names,changed_files,reason,session_id,description)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
          ON CONFLICT (connection_id,environment_id,task_name,fingerprint)
            WHERE status IN ('pending','approved_once','denied') DO NOTHING
          RETURNING *`,
         [conn.id, env, task.name, JSON.stringify(task.argv), task.fingerprint,
-         secretNames, task.changed_files ?? [], reason, egress, c.req.header("X-Envi-Session") ?? null],
+         secretNames, task.changed_files ?? [], reason, c.req.header("X-Envi-Session") ?? null, (task.description ?? "").trim()],
       );
       if (request) {
         await tx.exec(
           "INSERT INTO agent_events(agent_id,action,target) VALUES($1,'task_approval_requested',$2)",
           [agent.id, env + "/" + task.name],
         );
-        const managers = await tx.query(
-          `SELECT DISTINCT u.email FROM users u
-            WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id=m.org_id
-                            WHERE p.id=$1 AND m.role IN ('owner','admin')
-                           UNION SELECT g.subject_user_id FROM active_access_grants g
-                            WHERE g.project_id=$1 AND g.permission='manage'
-                              AND (g.environment_id IS NULL OR g.environment_id=$2))`,
-          [where!.project_id, env],
-        );
+        const managers = await notifyManagers(tx, {
+          kind: "task_approval",
+          title: `Allow ${agent.name} to run a command?`,
+          body: (task.description ?? "").trim() || task.argv.join(" "),
+          projectId: where!.project_id, environmentId: env, agentId: agent.id, requestId: request.id,
+        });
         const deps = c.env.deps;
         const command = task.argv.join(" ");
         deps.background(
-          deps.mailer.sendMany(managers.map((m: Row) => taskApprovalEmail(
+          deps.mailer.sendMany(managers.filter((m: Row) => m.email_notifications !== false).map((m: Row) => taskApprovalEmail(
             m.email, agent.name, command, where!.project, where!.environment,
             secretNames, reason, deps.config.webUrl,
           ))).catch(() => 0),
@@ -425,7 +416,6 @@ export async function fill(c: Ctx) {
       filled = { [h.key_name]: value };
       return c.json({ ok: true });
     });
-    if (filled) await autoProxyPolicies(c, env, filled);
     return result;
   } catch {
     return fail(c, 409, "unavailable", "Unlock the environment and retry");
@@ -445,7 +435,7 @@ export async function taskApprovals(c: Ctx) {
   }
   const pendingRows = await deps.db.query(
     `SELECT r.id,a.id agent_id,a.name agent,r.task_name,r.argv,r.fingerprint,r.secret_names,
-            r.changed_files,r.egress_hosts,r.reason,r.created_at,r.expires_at,
+            r.changed_files,COALESCE(to_jsonb(r)->>'description','') description,r.reason,r.created_at,r.expires_at,
             e.name environment,e.is_production,p.name project
        FROM agent_task_requests r
        JOIN agent_connections ac ON ac.id=r.connection_id
@@ -461,7 +451,7 @@ export async function taskApprovals(c: Ctx) {
     [env],
   );
   const allowedRows = await deps.db.query(
-    `SELECT t.id,a.name agent,t.task_name,t.argv,t.fingerprint,t.secret_names,t.egress_hosts,
+    `SELECT t.id,a.name agent,t.task_name,t.argv,t.fingerprint,t.secret_names,COALESCE(to_jsonb(t)->>'description','') description,
             t.approved_by,t.created_at,t.updated_at
        FROM agent_task_approvals t
        JOIN agent_connections ac ON ac.id=t.connection_id
@@ -469,16 +459,8 @@ export async function taskApprovals(c: Ctx) {
       WHERE t.environment_id=$1 ORDER BY t.task_name`,
     [env],
   );
-  const receipts = await deps.db.query(
-    `SELECT r.id,a.id agent_id,a.name agent,r.task_name,r.host,r.port,r.outcome,r.created_at
-       FROM agent_egress_receipts r
-       JOIN agent_connections ac ON ac.id=r.connection_id
-       JOIN agents a ON a.id=ac.agent_id
-      WHERE r.environment_id=$1 ORDER BY r.created_at DESC LIMIT 50`,
-    [env],
-  );
   const shape = (r: Row) => ({ ...r, command: (r.argv as string[]).join(" ") });
-  return c.json({ pending: pendingRows.map(shape), allowed: allowedRows.map(shape), egress_receipts: receipts });
+  return c.json({ pending: pendingRows.map(shape), allowed: allowedRows.map(shape) });
 }
 
 // decideTaskApproval answers a card: once, always (store the fingerprint),
@@ -533,13 +515,34 @@ export async function decideTaskApproval(c: Ctx) {
     );
     if (b.decision === "always")
       await tx.exec(
-        `INSERT INTO agent_task_approvals(connection_id,environment_id,task_name,argv,fingerprint,secret_names,approved_by,egress_hosts)
+        `INSERT INTO agent_task_approvals(connection_id,environment_id,task_name,argv,fingerprint,secret_names,approved_by,description)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8)
          ON CONFLICT(connection_id,environment_id,task_name) DO UPDATE SET
            argv=excluded.argv,fingerprint=excluded.fingerprint,
-           secret_names=excluded.secret_names,approved_by=excluded.approved_by,egress_hosts=excluded.egress_hosts,updated_at=now()`,
-        [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user, r.egress_hosts ?? []],
+           secret_names=excluded.secret_names,approved_by=excluded.approved_by,description=excluded.description,updated_at=now()`,
+        [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user, r.description ?? ""],
       );
+    if (b.decision !== "deny") {
+      // Approving the command seals its secrets to the agent session, so
+      // there is no separate per-secret runtime approval step.
+      const cipher = await cipherFor(deps, whoOf(c), { kind: "environment", id: env }, true).catch(() => null);
+      if (cipher) {
+        const holders = await tx.query(
+          `SELECT h.id,h.key_name,h.recipient,v.ciphertext,s.current_version_id
+             FROM agent_placeholders h
+             JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
+             JOIN secret_versions v ON v.id=s.current_version_id
+            WHERE h.connection_id=$1 AND h.environment_id=$2 AND h.key_name = ANY($3) AND h.recipient IS NOT NULL`,
+          [r.connection_id, env, r.secret_names],
+        );
+        for (const h of holders) {
+          const value = await cipher.open(h.ciphertext, secretBound(env, h.key_name)).catch(() => null);
+          if (typeof value !== "string") continue;
+          const box = Buffer.from(await seal(h.recipient, new TextEncoder().encode(value), secretBound(env, h.key_name)));
+          await tx.exec("UPDATE agent_placeholders SET sealed_value=$2,version_id=$3 WHERE id=$1", [h.id, box, h.current_version_id]);
+        }
+      }
+    }
     await tx.exec(
       "INSERT INTO agent_events(agent_id,actor_id,action,target) VALUES($1,$2,$3,$4)",
       [r.agent_id, user, "task_" + status, env + "/" + r.task_name],

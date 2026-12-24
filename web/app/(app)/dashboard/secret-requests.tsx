@@ -27,7 +27,7 @@ type TaskCard = {
   fingerprint: string;
   secret_names: string[];
   changed_files?: string[];
-  egress_hosts?: string[];
+  description?: string;
   reason?: string;
   environment?: string;
   is_production?: boolean;
@@ -38,7 +38,6 @@ const reasonText: Record<string, string> = {
   changed: "The code this command runs changed since it was approved.",
   new_secret: "It asks for a secret it was not approved for before.",
   production: "Production tasks ask every run. Secrets are exposed to the code as it changes while it runs.",
-  new_destination: "It wants to reach a destination that was not approved before.",
 };
 type Props = {
   report: Report;
@@ -53,7 +52,6 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
   const [rows, setRows] = useState<Request[]>([]);
   const [cards, setCards] = useState<TaskCard[]>([]);
   const [allowed, setAllowed] = useState<TaskCard[]>([]);
-  const [receipts, setReceipts] = useState<{id:string;agent:string;task_name:string;host:string;port:number;outcome:string}[]>([]);
   const [attempt, retry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [taskError, setTaskError] = useState("");
@@ -73,13 +71,12 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
     const refresh = () => {
       if (document.hidden || pending) return;
       pending = true;
-      const tasks = api<{ pending: TaskCard[]; allowed: TaskCard[]; egress_receipts?: typeof receipts }>(cardsUrl)
+      const tasks = api<{ pending: TaskCard[]; allowed: TaskCard[] }>(cardsUrl)
         .then((data) => {
           if (active) {
             setTaskError("");
             setCards(list(data.pending));
             setAllowed(list(data.allowed));
-            setReceipts(list(data.egress_receipts ?? []));
           }
         })
         .catch(e => {
@@ -87,7 +84,6 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
           if (e.status === 403) {
             setCards([]);
             setAllowed([]);
-            setReceipts([]);
             setTaskError("You don’t have access to task approvals.");
           } else setTaskError("Could not load task approvals.");
         });
@@ -237,10 +233,9 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             label={`Approval request from ${card.agent}`}
             title={<>Allow {card.agent} to run <code>{card.command}</code>?</>}
             production={card.is_production}
-            reason={reasonText[card.reason ?? "new"]}
+            reason={card.description || reasonText[card.reason ?? "new"]}
             facts={[
               ["Secrets", card.secret_names.join(", ")],
-              ["Destinations", card.egress_hosts?.join(", ") || "None declared"],
               ["Changed", card.changed_files?.length
                 ? card.changed_files.slice(0, 8).join(", ") + (card.changed_files.length > 8 ? ` and ${card.changed_files.length - 8} more` : "")
                 : undefined],
@@ -252,16 +247,13 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
           />
         </div>
       ))}
-      {cards.length > 0 && <p className={styles.proxyNote}>
-        Envi blocks undeclared destinations only for clients that follow proxy settings. It is not a firewall.
-      </p>}
       {allowed.length > 0 && (
         <div className={styles.allowedList}>
           <h3>Approved tasks</h3>
           {allowed.map((card) => (
             <div key={card.id} className={styles.allowedRow}>
               <code>{card.command}</code>
-              <span title={card.egress_hosts?.length ? "Destinations: " + card.egress_hosts.join(", ") : undefined}>{card.agent} with {card.secret_names.join(", ")}</span>
+              <span>{card.agent} with {card.secret_names.join(", ")}</span>
               <button type="button" className="button ghost danger-text" disabled={!!busy}
                 onClick={() => decide(card, "revoke")}>
                 Revoke
@@ -269,18 +261,6 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             </div>
           ))}
         </div>
-      )}
-      {receipts.length > 0 && (
-        <details className={styles.allowedList}>
-          <summary>Recent destinations</summary>
-          {receipts.slice(0, 10).map((r) => (
-            <div key={r.id} className={styles.allowedRow}>
-              <code>{r.host}:{r.port}</code>
-              <span>{r.agent}, {r.task_name}</span>
-              <span className={styles.outcome} data-blocked={r.outcome === "blocked" || undefined}>{r.outcome}</span>
-            </div>
-          ))}
-        </details>
       )}
       {pending.length > 1 && (
         <div className={styles.toolbar}>

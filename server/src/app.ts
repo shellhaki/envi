@@ -1,7 +1,5 @@
 import * as vercel from "./routes/vercel";
 import * as connections from "./routes/connections";
-import * as proxy from "./routes/proxy";
-import * as minted from "./routes/minted";
 import * as agents from "./routes/agents";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
@@ -39,10 +37,6 @@ app.get("/environments/:id/placeholders", signedIn, connections.pending);
 app.post("/environments/:id/placeholders", signedIn, connections.fill);
 app.get("/environments/:id/task-approvals", signedIn, connections.taskApprovals);
 app.post("/environments/:id/task-approvals", signedIn, connections.decideTaskApproval);
-app.get("/environments/:id/proxy", signedIn, proxy.listProxy);
-app.post("/environments/:id/proxy", signedIn, proxy.manageProxy);
-app.get("/environments/:id/minted", signedIn, minted.listMinted);
-app.post("/environments/:id/minted", signedIn, minted.manageMinted);
 app.get("/integrations/vercel", signedIn, vercel.dashboard);
 app.post("/integrations/vercel", signedIn, vercel.manage);
 app.get("/agents", signedIn, agents.dashboard);
@@ -89,6 +83,9 @@ app.post("/me/totp/confirm", signedIn, account.confirmTotp);
 app.post("/me/totp/disable", signedIn, account.disableTotp);
 app.put("/me/agent-tasks", signedIn, account.agentTasks);
 app.put("/me/security", signedIn, account.updateSecurity);
+app.get("/me/notifications", signedIn, account.listNotifications);
+app.post("/me/notifications/read", signedIn, account.readNotifications);
+app.put("/me/notifications", signedIn, account.updateNotifications);
 
 // Vault personal workspace
 app.get("/vault/personal/items", signedIn, vault.vaultOwner, vaultPersonal.list);
