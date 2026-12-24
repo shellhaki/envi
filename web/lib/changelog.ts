@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "The CLI opens your secrets again",
+    summary: "After signing in through the browser, envi could refuse with \"the stored key doesn't open this environment\".",
+    changes: [
+      "Fixed on our side, so there is nothing to update. Your secrets were never lost or changed.",
+      "If you run your own Envi server, update it to get the fix.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Envi Vault is open, as a beta",
     summary: "Keep passwords, cards, notes, contacts and secret phrases at vault.envisecrets.com. Only you can open them.",
     changes: [
