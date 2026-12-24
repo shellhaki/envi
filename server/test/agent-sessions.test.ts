@@ -27,7 +27,7 @@ test("session lifecycle, project-isolated requests and approved Vercel queueing"
   expect((await invoke("capability",cap)).json.request).toBe(request);
   expect((await admin("approve",{agent,request,project:other.project.ID})).status).toBe(400);
   expect((await admin("approve",{agent,request,project:project.ID})).status).toBe(200);
-  expect((await invoke("workflows",body)).json.mint).toEqual([]);
+  expect((await invoke("workflows",body)).json.vercel).toBeNull();
   const install=await deps.db.one("INSERT INTO vercel_installations(org_id,installation_id) VALUES($1,$2) RETURNING id",[user.orgId,crypto.randomUUID()]);
   await deps.db.exec("INSERT INTO vercel_projects(installation_id,remote_project_id,project_id) VALUES($1,'demo',$2)",[install!.id,project.ID]);
   await deps.db.exec("INSERT INTO vercel_environments(project_id,environment_id,target,enabled,redeploy) VALUES($1,$2,'preview',true,true)",[project.ID,env.ID]);
