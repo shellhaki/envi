@@ -11,7 +11,7 @@ async function approveTask(deps: any, token: string, env: string) {
   for (const request of list.pending)
     await call(deps, route, { token, method: "POST", body: { id: request.id, decision: "always" } });
 }
-const taskBody = { name: "dev", argv: ["npm", "run", "dev"], fingerprint: "a".repeat(64), changed_files: [] };
+const taskBody = { name: "dev", argv: ["npm", "run", "dev"], description: "Start the dev server", fingerprint: "a".repeat(64), changed_files: [] };
 
 test("project setup leaves values missing until a human fills them and binds task access to a session", async () => {
   const deps = await testDeps(),
@@ -198,14 +198,9 @@ test("optional requests stay visible without blocking approved tasks", async () 
   expect((await tool("runtime")).status).toBe(403); // task card first
   await approveTask(deps, owner.token, env.ID);
   expect((await tool("runtime")).json.boxes).toHaveLength(1);
-  expect((await preference(false)).status).toBe(204);
-  expect((await save({ id: rows[1].id, value: "analytics", runtime: "default" })).status).toBe(200);
-  expect((await tool("runtime")).json.boxes).toHaveLength(1);
-  expect((await preference(true)).status).toBe(204);
-  await tool("placeholders", [{ ...optional, optional: false }]);
-  expect((await tool("runtime")).status).toBe(403);
-  await tool("placeholders", [optional]);
-  expect((await save({ id: rows[1].id, existing: true, runtime: true })).status).toBe(200);
+  // A filled optional secret joins the command approval like any other:
+  // no separate per-secret runtime step.
+  expect((await save({ id: rows[1].id, value: "analytics" })).status).toBe(200);
   expect((await tool("runtime")).status).toBe(403); // new secret on the task
   await approveTask(deps, owner.token, env.ID);
   expect((await tool("runtime")).json.boxes).toHaveLength(2);

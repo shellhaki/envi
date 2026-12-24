@@ -196,7 +196,9 @@ export async function updateNotifications(c: Ctx) {
   const user = c.get("userId");
   if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
   const body = await c.req.json().catch(() => null);
-  if (!body || (typeof body.email !== "boolean" && typeof body.push !== "boolean"))
+  if (!body || (body.email !== undefined && typeof body.email !== "boolean") ||
+      (body.push !== undefined && typeof body.push !== "boolean") ||
+      (body.email === undefined && body.push === undefined))
     return fail(c, 400, "invalid_request", "email or push required");
   if (body.email !== undefined)
     await c.env.deps.db.exec("UPDATE users SET email_notifications=$2 WHERE id=$1", [user, body.email]);
@@ -208,7 +210,7 @@ export async function updateNotifications(c: Ctx) {
 // GET /me/notifications: the bell. Latest 50, with unread count.
 export async function listNotifications(c: Ctx) {
   const user = c.get("userId");
-  if (!user) return fail(c, 403, "forbidden", "Session required");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
   const rows = await c.env.deps.db.query(
     `SELECT n.id,n.kind,n.title,n.body,n.project_id,n.environment_id,n.agent_id,n.request_id,
             n.read_at,n.created_at,p.name project,e.name environment,a.name agent

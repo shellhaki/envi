@@ -15,6 +15,7 @@ export function taskApprovalEmail(
   secretNames: string[],
   reason: string,
   webUrl: string,
+  description = "",
 ): Message {
   const link = webUrl.replace(/\/+$/, "") + "/dashboard";
   const why =
@@ -27,6 +28,7 @@ export function taskApprovalEmail(
           : "This task has not been approved before.";
   const text =
     `Allow ${agent} to run "${command}"?\n\n` +
+    (description ? `Agent says: ${description}\n` : "") +
     `Project: ${projectName} (${envName})\nSecrets: ${secretNames.join(", ")}\n${why}\n\n` +
     `Answer in the Secrets tab: ${link}\n\nIf you don't recognize this, deny it.`;
   const html = layout({
@@ -35,8 +37,9 @@ export function taskApprovalEmail(
     highlight: "approval",
     body: [
       `Allow <strong style="color:#000;">${escapeHtml(agent)}</strong> to run <code style="font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f5f5f5;border:1px solid #e8e8e8;padding:2px 6px;">${escapeHtml(command)}</code> in <strong style="color:#000;">${escapeHtml(projectName)} (${escapeHtml(envName)})</strong>?`,
+      ...(description ? [`Agent says: ${escapeHtml(description)}`] : []),
       `Secrets: ${escapeHtml(secretNames.join(", "))}. ${escapeHtml(why)}`,
-      "Answer in the Secrets tab: allow once, always allow this exact code, or deny. If you don't recognize it, deny it.",
+      "Answer from the bell in Envi: approve once, always allow this command, or deny. If you don't recognize it, deny it.",
     ],
     button: { href: link, label: "Review the request" },
     after: [fallbackLink(link)],

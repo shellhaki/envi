@@ -19,13 +19,13 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
     call(deps, "/agent/" + action, { token, method: "POST", body });
   const recipient = Buffer.from(newKeyPair().publicKey).toString("base64");
   const base = { environment: env.ID, recipient };
-  await tool("placeholders", { ...base, keys: [{ name: "MAIL_KEY" }, { name: "DB_URL" }] });
+  await tool("placeholders", { ...base, keys: [{ name: "MAIL_KEY" }, { name: "DB_URL" }, { name: "OPT_KEY", optional: true }] });
   const route = "/environments/" + env.ID + "/placeholders";
   const rows = (await call(deps, route, { token: owner.token })).json;
   for (const row of rows)
     expect((await call(deps, route, {
       token: owner.token, method: "POST",
-      body: { id: row.id, value: "fixture-" + row.key_name, runtime: true },
+      body: { id: row.id, value: "fixture-" + row.key_name },
     })).status).toBe(200);
 
   const task = (fingerprint: string, changed_files: string[] = []) => ({
@@ -49,7 +49,7 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
   expect(list.pending).toHaveLength(1);
   expect(list.pending[0]).toMatchObject({
     agent: "nikka", task_name: "dev", command: "npm run dev",
-    secret_names: ["DB_URL", "MAIL_KEY"], reason: "new", description: "Start the dev server",
+    secret_names: ["DB_URL", "MAIL_KEY", "OPT_KEY"], reason: "new", description: "Start the dev server",
   });
   // The request lands in the bell, not only in the project.
   const bell = (await call(deps, "/me/notifications", { token: owner.token })).json;
@@ -66,7 +66,7 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
 
   // Always allow stores the fingerprint; the same code then runs with no prompt.
   expect((await decide(list.pending[0].id, "always")).status).toBe(200);
-  expect((await tool("runtime", task(fp("a")))).json.boxes).toHaveLength(2);
+  expect((await tool("runtime", task(fp("a")))).json.boxes).toHaveLength(3);
   expect((await tool("runtime", task(fp("a")))).status).toBe(200);
   list = await pending();
   expect(list.pending).toHaveLength(0);

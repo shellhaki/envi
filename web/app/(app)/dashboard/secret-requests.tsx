@@ -129,7 +129,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
   const drafts = (checked.length ? checked : pending).filter((r) => !r.filled && entered.includes(r.id));
   const allChecked = pending.length > 0 && checked.length === pending.length;
 
-  async function apply(action: "save" | "dismiss" | "approve", targets: Request[]) {
+  async function apply(action: "save" | "dismiss", targets: Request[]) {
     if (busy || !targets.length) return;
     if (action === "save") {
       const names = new Set<string>();
@@ -154,12 +154,6 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
         action: multiple ? "Dismiss requests" : "Dismiss request",
         tone: "danger",
       })) return;
-      if (action === "approve" && !await ask({
-        title: `Allow runtime access to ${first.key_name}?`,
-        description: `Task code running in ${first.agent}’s current session will be able to read this secret’s saved value.`,
-        action: "Approve runtime", tone: "warning",
-      })) return;
-
       // Serialize writes to the same environment. Keep drafts in their password
       // fields and refresh once, after all independent requests have settled.
       const completed = new Set<string>();
@@ -168,8 +162,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
         const field = fields.current.get(id);
         if (action === "save" && !field?.value) continue;
         const body = action === "dismiss" ? { dismiss: true }
-          : action === "approve" ? { existing: true, runtime: true }
-          : { value: field?.value, runtime: "default" };
+          : { value: field?.value, runtime: true };
         try {
           await api(url, { method: "POST", body: JSON.stringify({ id, ...body }) });
           completed.add(id);
@@ -189,7 +182,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
       } else if (multiple) {
         notify(action === "save" ? `${count} secrets saved` : `${count} requests dismissed`);
       } else {
-        notify(action === "dismiss" ? "Request dismissed" : action === "approve" ? "Runtime access approved" : "Secret saved");
+        notify(action === "dismiss" ? "Request dismissed" : "Secret saved");
       }
     } finally {
       setBusy("");
@@ -292,7 +285,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
           key={r.id}
           onSubmit={(e) => {
             e.preventDefault();
-            apply(r.filled ? "approve" : "save", [r]);
+            apply("save", [r]);
           }}
         >
           <div className={styles.identity}>
@@ -342,15 +335,7 @@ export default function SecretRequests({ report, env, revision, api, reload }: P
             <button disabled={!!busy} className="button secondary">
               {busy === r.id ? "Saving…" : "Save value"}
             </button>
-          ) : (
-            <button
-              disabled={!!busy}
-              className="button secondary"
-              type="submit"
-            >
-              {busy === r.id ? "Updating…" : "Approve runtime"}
-            </button>
-          )}
+          ) : null}
           <button
             type="button"
             className="button ghost"

@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -89,7 +91,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		}
 		state["tasks"] = names
 		if len(names) == 0 {
-			state["task_setup"] = "No local tasks configured. Ask the developer to set ENVI_AGENT_TASKS in the MCP client."
+			state["task_setup"] = "Send envi_task start with command (exact argv) and description (plain English, what it does)."
 		}
 		return state, nil
 	}
@@ -133,7 +135,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 					argv = in.Command
 				}
 				if len(argv) == 0 {
-					return nil, nil, errors.New("Task is not configured. Use envi_task with action list")
+					return nil, nil, errors.New("Send command (exact argv) and description (plain English, what it does)")
 				}
 				var keys []struct {
 					Name     string
@@ -163,10 +165,21 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			}
 			return nil, result, nil
 		}
-		mu.Lock()
-		defer mu.Unlock()
+		argv := tasks[in.Task]
+		if len(in.Command) > 0 {
+			argv = in.Command
+			if in.Task == "" {
+				in.Task = strings.Join(in.Command, " ")
+				if len(in.Task) > 128 {
+					sum := sha256.Sum256([]byte(in.Task))
+					in.Task = in.Task[:111] + "-" + hex.EncodeToString(sum[:8])
+				}
+			}
+		}
 		id := [2]string{in.Environment, in.Task}
+		mu.Lock()
 		current := running[id]
+		mu.Unlock()
 		if in.Action == "status" || in.Action == "stop" {
 			if current == nil {
 				return nil, map[string]string{"status": "idle"}, nil
@@ -174,17 +187,13 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			if in.Action == "stop" && current.Status == "running" {
 				_ = current.cmd.Process.Kill()
 			}
-			return nil, map[string]string{"status": current.Status}, nil
+			mu.Lock()
+			status := current.Status
+			mu.Unlock()
+			return nil, map[string]string{"status": status}, nil
 		}
-		argv := tasks[in.Task]
-		if len(in.Command) > 0 {
-			argv = in.Command
-			if in.Task == "" {
-				in.Task = strings.Join(in.Command, " ")
-				if len(in.Task) > 128 {
-					in.Task = in.Task[:128]
-				}
-			}
+		if strings.TrimSpace(in.Description) == "" {
+			return nil, nil, errors.New("Send a plain-English description of what this command does; the person approving it reads that first")
 		}
 		if in.Action != "start" || len(argv) == 0 || current != nil && current.Status == "running" {
 			return nil, nil, errors.New("choose an available idle task")
@@ -292,7 +301,9 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		}
 		cmd.Env = nil
 		job := &taskState{cmd: cmd, Status: "running"}
+		mu.Lock()
 		running[id] = job
+		mu.Unlock()
 		go func() {
 			err := cmd.Wait()
 			mu.Lock()

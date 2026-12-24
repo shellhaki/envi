@@ -6,6 +6,7 @@ import { allow } from "../services/access";
 import { cipherFor, markOf, secretBound } from "../services/keys";
 import { checkSecretMap, writeVersion } from "../services/secrets";
 import { taskApprovalEmail } from "../emails/taskApproval";
+import { escapeHtml } from "../emails/html";
 
 const invalid = (c: Ctx) =>
   fail(c, 400, "invalid", "Check the project, environment and secret names");
@@ -99,8 +100,9 @@ export async function connections(
         ? Buffer.from(b.recipient, "base64")
         : null;
     if (recipient && recipient.length !== 32) return invalid(c);
-    for (const k of b.keys)
-      await tx.exec(
+    const fresh: string[] = [];
+    for (const k of b.keys) {
+      const row = await tx.one(
         `INSERT INTO agent_placeholders AS h
            (connection_id,environment_id,key_name,description,recipient,optional,how_to_get)
          VALUES($1,$2,$3,$4,$5,$6,$7)
@@ -114,17 +116,20 @@ export async function connections(
            sealed_value=CASE WHEN excluded.recipient IS NOT NULL AND h.recipient IS DISTINCT FROM excluded.recipient
                              THEN NULL ELSE h.sealed_value END,
            version_id=CASE WHEN excluded.recipient IS NOT NULL AND h.recipient IS DISTINCT FROM excluded.recipient
-                           THEN NULL ELSE h.version_id END`,
+                           THEN NULL ELSE h.version_id END
+         RETURNING (xmax = 0) AS inserted`,
         [conn.id, env, k.name, k.description?.trim() ?? "", recipient, k.optional ?? false, k.how_to_get?.trim() ?? ""],
       );
+      if ((row as Row)?.inserted) fresh.push(k.name);
+    }
     await audit(env);
     // Bell + email: a secret request should find the person, not wait in a project.
     const where = await tx.one(
       "SELECT e.name environment,p.name project,p.id project_id FROM environments e JOIN projects p ON p.id=e.project_id WHERE e.id=$1", [env]);
-    const unfilled = await tx.query(
+    const unfilled = fresh.length ? await tx.query(
       `SELECT h.key_name FROM agent_placeholders h
         LEFT JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
-       WHERE h.connection_id=$1 AND h.environment_id=$2 AND s.id IS NULL`, [conn.id, env]);
+       WHERE h.connection_id=$1 AND h.environment_id=$2 AND s.id IS NULL AND h.key_name = ANY($3)`, [conn.id, env, fresh]) : [];
     if (where && unfilled.length) {
       const names = unfilled.map((r: Row) => r.key_name);
       const managers = await notifyManagers(tx, {
@@ -140,9 +145,18 @@ export async function connections(
           to: m.email,
           subject: `${agent.name} needs secrets for ${where.project}`,
           text: `${agent.name} requested: ${names.join(", ")} (${where.project}, ${where.environment}).\n\nFill them in Envi: ${link}`,
-          html: `<p>${agent.name} requested: <strong>${names.join(", ")}</strong> (${where.project}, ${where.environment}).</p><p><a href="${link}">Fill them in Envi</a></p>`,
+          html: `<p>${escapeHtml(agent.name)} requested: <strong>${escapeHtml(names.join(", "))}</strong> (${escapeHtml(where.project)}, ${escapeHtml(where.environment)}).</p><p><a href="${link}">Fill them in Envi</a></p>`,
         })) ).catch(() => 0));
     }
+  }
+  if (action === "runtime" && conn.runtime && typeof b.recipient === "string") {
+    const recipient = Buffer.from(b.recipient, "base64");
+    if (recipient.length === 32)
+      await tx.exec(
+        `UPDATE agent_placeholders SET recipient=$3, sealed_value=NULL, version_id=NULL
+          WHERE connection_id=$1 AND environment_id=$2 AND recipient IS DISTINCT FROM $3`,
+        [conn.id, env, recipient],
+      );
   }
   const rows = await tx.query(
     `SELECT h.key_name name,${optionalField} AS optional,h.description,${guideField} AS how_to_get,
@@ -181,8 +195,8 @@ export async function connections(
     // Approval binds to what the task runs, not its name: the wrapper sends a
     // fingerprint of the command and working tree, and secrets only move when
     // that fingerprint is allowlisted, allowed once, or newly approved.
-    const secretNames = keys.filter((k) => k.filled && (!k.optional || k.runnable)).map((k) => k.name).sort();
-    const allRunnable = keys.every((k) => k.optional || k.runnable);
+    const secretNames = keys.filter((k) => k.filled).map((k) => k.name).sort();
+    const allRunnable = keys.filter((k) => k.filled).every((k) => k.runnable);
     if (!secretNames.length) return c.json({ boxes: [] });
     const task = b.task;
     if (
@@ -233,6 +247,8 @@ export async function connections(
       await tx.exec("UPDATE agent_task_requests SET status='expired' WHERE id=$1", [open.id]);
       open = null;
     }
+    if (open?.status === "approved_once" && !allRunnable)
+      return fail(c, 403, "task_approval_required", "Approved, but the secrets are not sealed for this session yet. Declare the secret names again, then run the task.");
     if (open?.status === "approved_once") {
       // Claim the single use atomically: a concurrent retry must not reuse it.
       const claimed = await tx.one(
@@ -243,13 +259,14 @@ export async function connections(
         await audit(env);
         return c.json({ boxes: sealedBoxes(rows, keys) });
       }
-      if (claimed) return fail(c, 403, "task_approval_required", "Approved, but the secrets are not sealed for this session yet. Run the task again.");
       return fail(c, 403, "task_approval_required", "That approval was already used. Run the task again to ask afresh.");
     }
     if (open?.status === "denied")
       return c.json({ error: "task_denied", message: "A person denied this exact task. Change the code or ask them to reconsider in Secrets.",
         approval: { id: open.id, status: "denied", reason: open.reason } }, 403);
     let request: Row | null | undefined = open?.status === "pending" ? open : null;
+    if (!request && !(task.description ?? "").trim())
+      return fail(c, 400, "description_required", "Send a plain-English description of what this command does; the person approving it reads that first.");
     if (!request) {
       const recent = await tx.one(
         "SELECT count(*)::int AS n FROM agent_task_requests WHERE connection_id=$1 AND created_at>now()-interval '1 hour'",
@@ -282,7 +299,7 @@ export async function connections(
         deps.background(
           deps.mailer.sendMany(managers.filter((m: Row) => m.email_notifications !== false).map((m: Row) => taskApprovalEmail(
             m.email, agent.name, command, where!.project, where!.environment,
-            secretNames, reason, deps.config.webUrl,
+            secretNames, reason, deps.config.webUrl, (task.description ?? "").trim(),
           ))).catch(() => 0),
         );
       } else {
@@ -507,6 +524,30 @@ export async function decideTaskApproval(c: Ctx) {
     );
     if (!r) return fail(c, 409, "changed", "This request was already answered or expired. Refresh Secrets.");
     if (r.production && b.decision === "always") return invalid(c);
+    // Seal first: an approval that cannot seal must not be recorded, or the
+    // agent loops on a burned allow-once with no prompt to answer.
+    let sealed: { id: string; box: Buffer; version: string }[] = [];
+    if (b.decision !== "deny") {
+      const cipher = await cipherFor(deps, whoOf(c), { kind: "environment", id: env }, true).catch(() => null);
+      if (!cipher) return fail(c, 409, "unavailable", "Unlock the environment and retry");
+      const holders = await tx.query(
+        `SELECT h.id,h.key_name,h.recipient,v.ciphertext,s.current_version_id
+           FROM agent_placeholders h
+           JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
+           JOIN secret_versions v ON v.id=s.current_version_id
+          WHERE h.connection_id=$1 AND h.environment_id=$2 AND h.key_name = ANY($3) AND h.recipient IS NOT NULL`,
+        [r.connection_id, env, r.secret_names],
+      );
+      if (holders.length !== r.secret_names.length)
+        return fail(c, 409, "changed", "Some requested secrets are no longer filled. Refresh and try again.");
+      for (const h of holders) {
+        const value = await cipher.open(h.ciphertext, secretBound(env, h.key_name)).catch(() => null);
+        if (typeof value !== "string")
+          return fail(c, 409, "unavailable", "Unlock the environment and retry");
+        sealed.push({ id: h.id, version: h.current_version_id,
+          box: Buffer.from(await seal(h.recipient, new TextEncoder().encode(value), secretBound(env, h.key_name))) });
+      }
+    }
     const status = b.decision === "once" ? "approved_once"
       : b.decision === "always" ? "approved_always" : "denied";
     await tx.exec(
@@ -522,27 +563,8 @@ export async function decideTaskApproval(c: Ctx) {
            secret_names=excluded.secret_names,approved_by=excluded.approved_by,description=excluded.description,updated_at=now()`,
         [r.connection_id, env, r.task_name, JSON.stringify(r.argv), r.fingerprint, r.secret_names, user, r.description ?? ""],
       );
-    if (b.decision !== "deny") {
-      // Approving the command seals its secrets to the agent session, so
-      // there is no separate per-secret runtime approval step.
-      const cipher = await cipherFor(deps, whoOf(c), { kind: "environment", id: env }, true).catch(() => null);
-      if (cipher) {
-        const holders = await tx.query(
-          `SELECT h.id,h.key_name,h.recipient,v.ciphertext,s.current_version_id
-             FROM agent_placeholders h
-             JOIN secrets s ON s.environment_id=h.environment_id AND s.key_name=h.key_name AND s.deleted_at IS NULL
-             JOIN secret_versions v ON v.id=s.current_version_id
-            WHERE h.connection_id=$1 AND h.environment_id=$2 AND h.key_name = ANY($3) AND h.recipient IS NOT NULL`,
-          [r.connection_id, env, r.secret_names],
-        );
-        for (const h of holders) {
-          const value = await cipher.open(h.ciphertext, secretBound(env, h.key_name)).catch(() => null);
-          if (typeof value !== "string") continue;
-          const box = Buffer.from(await seal(h.recipient, new TextEncoder().encode(value), secretBound(env, h.key_name)));
-          await tx.exec("UPDATE agent_placeholders SET sealed_value=$2,version_id=$3 WHERE id=$1", [h.id, box, h.current_version_id]);
-        }
-      }
-    }
+    for (const s of sealed)
+      await tx.exec("UPDATE agent_placeholders SET sealed_value=$2,version_id=$3 WHERE id=$1", [s.id, s.box, s.version]);
     await tx.exec(
       "INSERT INTO agent_events(agent_id,actor_id,action,target) VALUES($1,$2,$3,$4)",
       [r.agent_id, user, "task_" + status, env + "/" + r.task_name],
