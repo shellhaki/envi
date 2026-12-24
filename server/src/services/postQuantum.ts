@@ -9,16 +9,16 @@
 import { aesCipher, type Cipher } from "../crypto";
 import type { Queryable } from "../db";
 import type { Deps } from "../deps";
-import { isPostQuantumKey, randomBytes, seal, unwrap } from "../envelope";
+import { randomBytes, seal, unwrap } from "../envelope";
 import {
-  agentBound, classicBoxMade, column, envelopeBound, escrowBox, kvBound, masterBytes, putEnvelope, scopeState,
+  column, envelopeBound, escrowBox, kvBound, masterBytes, putEnvelope, scopeState,
   secretBound, setPostQuantumVersion, shareDataKey, type Scope,
 } from "./keys";
 import { mappingBound, vercelCipher, vercelSettings } from "./vercel";
 
 const BATCH = 200;
 
-export type Replaced = { values: number; people: number; agents: number; waitingAgents: number };
+export type Replaced = { values: number; people: number };
 
 // replaceDataKey does one scope inside the caller's transaction, and checks every value. null: nothing to do.
 export async function replaceDataKey(deps: Deps, tx: Queryable, scope: Scope): Promise<Replaced | null> {
@@ -44,7 +44,6 @@ export async function replaceDataKey(deps: Deps, tx: Queryable, scope: Scope): P
   await setPostQuantumVersion(tx, scope, version);
   await putEnvelope(tx, scope, version, { escrow: true }, await escrowBox(deps, scope, version, dek));
   const people = await shareDataKey(tx, scope, version, dek);
-  const agents = await resealGrants(tx, scope, state.version, version, dek);
 
   for (const mapping of mappings) {
     if (Number(mapping.key_version) !== state.version) continue; // Already stale; the sync asks to be enabled again.
@@ -58,7 +57,7 @@ export async function replaceDataKey(deps: Deps, tx: Queryable, scope: Scope): P
       mapping.id, await cipher.seal(Buffer.from(dek).toString("base64"), mappingBound(mapping.id, version)), version, revision,
     ]);
   }
-  return { values, people, ...agents };
+  return { values, people };
 }
 
 async function openEscrow(deps: Deps, db: Queryable, scope: Scope, version: number): Promise<Uint8Array> {
@@ -97,26 +96,4 @@ async function reencrypt(tx: Queryable, scope: Scope, from: Cipher, to: Cipher):
     if (changed !== ids.length) throw new Error(`${scope.id}: ${ids.length} values sealed but ${changed} stored`);
   }
   return rows.length;
-}
-
-// resealGrants gives agents the new data key. One still on an X25519 key gets an X25519 box, or it would
-// stop working, and the scope stays marked so a later run replaces the key again.
-async function resealGrants(tx: Queryable, scope: Scope, from: number, to: number, dek: Uint8Array) {
-  if (scope.kind !== "environment") return { agents: 0, waitingAgents: 0 };
-  const grants = await tx.query(
-    `SELECT g.agent_id, a.public_key FROM agent_grants g JOIN agents a ON a.id = g.agent_id
-      WHERE g.environment_id = $1 AND g.key_version = $2 AND g.envelope IS NOT NULL AND a.state <> 'revoked'
-      GROUP BY g.agent_id, a.public_key`, [scope.id, from],
-  );
-  let waitingAgents = 0;
-  for (const grant of grants) {
-    if (!isPostQuantumKey(grant.public_key)) waitingAgents++;
-    await tx.exec(`UPDATE agent_grants SET envelope = $4, key_version = $5 WHERE agent_id = $1 AND environment_id = $2 AND key_version = $3`, [
-      grant.agent_id, scope.id, from, Buffer.from(await seal(grant.public_key, dek, agentBound(grant.agent_id, scope.id, to))), to,
-    ]);
-  }
-  // What is left was sealed for revoked agents, or was already stale.
-  await tx.exec(`UPDATE agent_grants SET envelope = NULL WHERE environment_id = $1 AND key_version <> $2`, [scope.id, to]);
-  if (waitingAgents) await classicBoxMade(tx, scope);
-  return { agents: grants.length, waitingAgents };
 }

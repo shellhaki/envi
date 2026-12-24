@@ -15,8 +15,7 @@
 // an older API can't read the new keys, so don't roll the API back past this release.
 //
 // The run can be repeated and stopped at any point: each environment is one transaction, production first, and
-// finished ones are skipped. Run it again later for agents that still had an X25519 key. It has to happen
-// before `reencrypt.ts --cutover`, because it opens the current data keys through escrow.
+// finished ones are skipped. It has to happen before `reencrypt.ts --cutover`, because it opens the current data keys through escrow.
 
 import pg from "pg";
 import { loadConfig } from "../src/config";
@@ -58,8 +57,6 @@ export async function run(deps: Deps, options: Options = {}): Promise<Result> {
       add(`${scope.kind}s given a new data key`);
       add("values encrypted again", done.values);
       add("envelopes sealed to people", done.people);
-      add("agents given the new key", done.agents);
-      add("agents still on X25519", done.waitingAgents);
       log(`${scope.kind} ${scope.id.slice(0, 8)}… ${done.values} values: ok`);
     } catch (err) {
       failed++;
@@ -112,15 +109,12 @@ async function status(deps: Deps, log: (line: string) => void): Promise<Result> 
     (SELECT post_quantum FROM encryption_state WHERE id = 1) AS started,
     (SELECT count(*) FROM user_keys WHERE length(public_key) <> 32) AS "people on X-Wing",
     (SELECT count(*) FROM user_keys WHERE length(public_key) = 32) AS "people still on X25519",
-    (SELECT count(*) FROM agents WHERE length(public_key) <> 32 AND state <> 'revoked') AS "agents on X-Wing",
-    (SELECT count(*) FROM agents WHERE length(public_key) = 32 AND state <> 'revoked') AS "agents still on X25519",
     (SELECT count(*) FROM environments WHERE encryption = 'dek' AND pq_key_version = key_version) AS "environments done",
     (SELECT count(*) FROM environments WHERE encryption = 'dek' AND pq_key_version <> key_version) AS "environments left",
     (SELECT count(*) FROM environments e WHERE encryption = 'master' AND EXISTS (SELECT 1 FROM secrets s WHERE s.environment_id = e.id)) AS "environments still on the server key",
     (SELECT count(*) FROM projects WHERE kv_encryption = 'dek' AND kv_pq_key_version = kv_key_version) AS "key-value stores done",
     (SELECT count(*) FROM projects WHERE kv_encryption = 'dek' AND kv_pq_key_version <> kv_key_version) AS "key-value stores left",
     (SELECT count(*) FROM key_envelopes WHERE user_id IS NOT NULL AND ${isOld("sealed")}) AS "X25519 envelopes for people",
-    (SELECT count(*) FROM agent_grants g JOIN environments e ON e.id = g.environment_id WHERE e.encryption = 'dek' AND ${isOld("envelope")}) AS "X25519 envelopes for agents",
     (SELECT count(*) FROM agent_placeholders WHERE ${isOld("sealed_value")}) AS "X25519 values for agent sessions",
     (SELECT count(*) FROM users WHERE ${isOld("totp_sealed")}) AS "X25519 two-step secrets"`);
   const { started, ...rest } = row!;

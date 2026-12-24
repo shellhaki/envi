@@ -23,7 +23,7 @@ keys keep a comfortable margin. **No key length in Envi had to grow. One algorit
 | # | What | Algorithm | What it protects | Where | Stored? |
 |---|---|---|---|---|---|
 | Q1 | Envelopes for people | X25519 | Every environment and key-value data key | `server/src/envelope.ts`, `cli/internal/cli/envelope.go`, `key_envelopes`, `user_keys` | Yes, for years |
-| Q2 | Envelopes for agents | X25519 | The same data keys | `routes/agents.ts`, `agent_grants` | Yes |
+| Q2 | Envelopes for agents. Removed on 25 December 2026 with secret grants | X25519 | The same data keys | `agent_grants`, no longer read or written | Old rows only |
 | Q3 | Two-step sign-in secrets | X25519 | The secret behind authenticator codes | `services/twoFactor.ts`, `users.totp_sealed` | Yes |
 | Q4 | Values for agent sessions | X25519 | Single values, for one running process | `routes/connections.ts`, `agent_placeholders` | Until replaced |
 | Q5 | CLI sign-in box | X25519 | A person's private key | `services/device.ts` | About 10 minutes |
@@ -121,7 +121,7 @@ Do all of it on a copy of the database first. Take a backup before touching the 
    bun scripts/post-quantum.ts --verify
    bun scripts/post-quantum.ts --status
    ```
-7. Run step 5 again some days later. It finishes environments with agents that hadn't been used yet.
+7. Run step 5 again some days later. It finds any environment that has since been shared with an old key.
 
 It needs `DATABASE_URL`, the API's `ENVI_ENCRYPTION_KEY`, and the `VERCEL_*` settings if environments sync to Vercel. It has
 to run before `reencrypt.ts --cutover`, because it opens the current data keys through escrow. Cutover refuses to run

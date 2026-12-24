@@ -32,9 +32,9 @@
 
 ## Envi Agents
 
-Create an identity in **Dashboard → Agents** and save its one-time key in your MCP client’s secret store as `ENVI_AGENT_KEY`. Create a role and assign it to an environment and exact secret name. Launch `envi mcp` over stdio. Self-hosted clients also need `ENVI_API_URL`.
+Create an identity in **Dashboard → Agents** and save its one-time key in your MCP client’s secret store as `ENVI_AGENT_KEY`. Connect the projects it may use. Launch `envi mcp` over stdio. Self-hosted clients also need `ENVI_API_URL`.
 
-Use checks a configured service without returning the token. Read allows the client to retain the raw credential. Assign it only when needed. See the [setup guide](web/app/docs/agents/page.mdx) and [agent skill](skills/envi-agents/SKILL.md).
+The agent asks for secrets by name and never sees them in chat. To use them, it sends the exact command, and you allow it once, always allow it, or deny it. An allowed command gets the real values, so allow only code you trust. See the [setup guide](web/app/docs/secrets/agents/page.mdx) and [agent skill](skills/envi-agents/SKILL.md).
 
 ## Install the CLI
 
@@ -166,7 +166,7 @@ directory and always connects to the local API. Run `make dev-cli` again after e
 The dashboard and API reload on save. Ctrl+C stops the stack. PostgreSQL on port 55432 keeps
 its data under `.envi/dev/`. New databases use `migrations/schema.sql` and later starts apply
 new numbered migrations. Redis on port 56379 is temporary. Keep the generated keys with the
-database. To enable agent endpoints, add `ENVI_AGENT_ENDPOINTS` to the dev vars file and restart.
+database.
 The local self-hosted profile uses password login with billing and external email off.
 It does not need the root `.env`, Worker credentials or a running database service.
 
@@ -229,4 +229,3 @@ If two-step verification is enabled, enter the current authenticator code in the
 dialog or choose **Use a recovery key**. Escape cancels verification.
 
 See [the deployment guide](docs/release-042.md) for Vercel setup and the access expiry migrations.
-

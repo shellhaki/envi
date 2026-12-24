@@ -36,15 +36,13 @@ test("a shared agent only carries requests in the selected project", () => {
     agents,
     connections: [{ agent_id:"1", project_id:"p" }],
     environments: [{ id:"dev", project_id:"p" }, { id:"prod", project_id:"other" }],
-    grants: [{ id:"g", agent_id:"1", environment_id:"dev" }],
     requests: [
       {id:"general", agent_id:"1"},
       {id:"wrong", agent_id:"1", environment_id:"prod"},
       {id:"right", agent_id:"1", environment_id:"dev"},
-      {id:"named", agent_id:"1", grant_id:"g"},
     ]
   } as unknown as Dashboard, "p");
-  expect(result.requests.map(r => r.id)).toEqual(["right","named"]);
+  expect(result.requests.map(r => r.id)).toEqual(["right"]);
   expect(waitingFor(agents, [], [{agent_id:"3"}]).get("3")).toBe(1);
 });
 
