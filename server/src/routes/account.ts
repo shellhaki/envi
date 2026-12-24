@@ -32,12 +32,6 @@ export async function me(c: Ctx) {
       return undefined;
     });
   if (!row) return fail(c, 500, "internal", "account unavailable");
-  // Older databases may still be rolling out migration 040. Missing consent
-  // must disable automatic task access without blocking account lookup.
-  if (row.AutoApproveAgentTasks == null) {
-    console.warn("account: missing agent task preference (migration 040)");
-    row.AutoApproveAgentTasks = false;
-  }
   // KeyInSession: whether this session holds the user's key (signed in with a password), which opening
   // values under data keys needs.
   const { auth_id: authId, ...account } = row;
