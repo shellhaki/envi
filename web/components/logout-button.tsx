@@ -2,10 +2,8 @@
 import { useNotify } from "@/components/toast";
 import { useState } from "react";
 import { LogOut } from "@/components/icons";
-import { useRouter } from "next/navigation";
 
 export default function LogoutButton({ menuItem = false }: { menuItem?: boolean }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const notify = useNotify();
 
@@ -15,8 +13,9 @@ export default function LogoutButton({ menuItem = false }: { menuItem?: boolean 
     try {
       const res = await fetch("/api/auth/logout", { method: "POST" });
       if (!res.ok) throw new Error("Sign out failed");
-      router.push("/");
-      router.refresh();
+      // A full page load: signing in may live on another site, which the client router can't open.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
     } catch {
       notify("Could not sign out. Try again.", "error");
     } finally {

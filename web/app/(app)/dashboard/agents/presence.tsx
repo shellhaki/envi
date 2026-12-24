@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Clock3, KeyRound, ShieldQuestion } from "lucide-react";
+import { ArrowUpRight, Clock3 } from "lucide-react";
 import { Retry, Skeleton, useResource } from "../resource";
 import { load, type Agent, type Dashboard } from "./model";
 
@@ -37,85 +37,28 @@ export function agentUrl(agent: string) {
   return "/dashboard/agents?agent=" + encodeURIComponent(agent);
 }
 
-export function Attention() {
-  const { data, error, retry } = useResource(load);
-  if (error) return <Retry error={error} retry={retry} />;
-  if (!data) return null;
-  const items = data.agents.flatMap((a) => {
-    const name = (
-      <>
-        <AgentMark id={a.id} />
-        {a.name}
-      </>
-    );
-    return [
-      ...data.requests
-        .filter((r) => r.agent_id === a.id)
-        .map((r) => (
-          <Link
-            key={r.id}
-            className="review-line"
-            href={agentUrl(a.id) + "&request=" + encodeURIComponent(r.id)}
-          >
-            <ShieldQuestion />
-            <span>
-              <b>
-                {name} requested {r.action}
-              </b>
-              <small>{r.reason}</small>
-            </span>
-            <span>
-              Review <ArrowUpRight />
-            </span>
-          </Link>
-        )),
-      ...data.connections
-        .filter((c) => c.agent_id === a.id && c.missing > 0)
-        .map((c) => (
-          <Link
-            key={c.id}
-            className="review-line"
-            href={
-              "/dashboard/secrets?tools=requests&project=" +
-              c.project_id +
-              (c.pending_env ? "&environment=" + c.pending_env : "")
-            }
-          >
-            <KeyRound />
-            <span>
-              <b>
-                {c.missing} required {c.missing === 1 ? "value" : "values"} missing
-              </b>
-              <small>
-                {a.name} in {data.projects.find((p) => p.id === c.project_id)?.name}
-              </small>
-            </span>
-            <span>
-              Fill values <ArrowUpRight />
-            </span>
-          </Link>
-        )),
-      ...(deadline(a) && a.expires_at
-        ? [
-            <Link key={a.id} className="review-line" href={agentUrl(a.id)}>
-              <Clock3 />
-              <span>
-                <b>{name}</b>
-                <small>Key expires {new Date(a.expires_at).toLocaleString()}</small>
-              </span>
-              <span>
-                Manage <ArrowUpRight />
-              </span>
-            </Link>,
-          ]
-        : []),
-    ];
-  });
-  if (!items.length) return null;
+// Agent keys about to expire. Everything an agent asks for is in the bell instead.
+export function ExpiringKeys() {
+  const { data } = useResource(load);
+  const agents = data?.agents.filter(deadline) ?? [];
+  if (!agents.length) return null;
   return (
-    <section className="ov-panel" aria-label="Needs attention">
-      <div className="ov-panel-head"><h2>Needs attention</h2></div>
-      <div className="attention-list">{items}</div>
+    <section className="ov-panel" aria-label="Expiring agent keys">
+      <div className="ov-panel-head"><h2>Expiring agent keys</h2></div>
+      <div className="attention-list">
+        {agents.map((a) => (
+          <Link key={a.id} className="review-line" href={agentUrl(a.id)}>
+            <Clock3 />
+            <span>
+              <b><AgentMark id={a.id} />{a.name}</b>
+              <small>Expires {new Date(a.expires_at!).toLocaleString()}</small>
+            </span>
+            <span>
+              Manage <ArrowUpRight />
+            </span>
+          </Link>
+        ))}
+      </div>
     </section>
   );
 }

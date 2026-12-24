@@ -135,12 +135,6 @@
   .toolbar button { flex: auto; }
 }
 
-.taskCard {
-  border-top: 1px solid var(--line);
-  padding: 16px 0;
-  display: grid;
-  gap: 8px;
-}
 .taskActions {
   display: flex;
   gap: 8px;
@@ -154,9 +148,6 @@
   gap: 8px;
 }
 .allowedList h3 { font-size: 14px; font-weight: 600; }
-.outcome { text-transform: capitalize; }
-.requests .allowedRow .outcome { flex: none; margin: 0; }
-.requests .outcome[data-blocked] { color: var(--danger); }
 .allowedRow {
   display: flex;
   align-items: center;
@@ -167,9 +158,9 @@
 .allowedRow code { font-weight: 600; overflow-wrap: anywhere; }
 .allowedRow span { color: var(--muted); margin-right: auto; }
 @container (max-width: 519px) {
-  .taskCard, .allowedList { padding: 14px 0; }
+  .allowedList { padding: 14px 0; }
 }
-.proxyNote { padding: 12px 0; margin: 0; }
+.note { padding: 12px 0; margin: 0; }
 
 .requests summary { cursor: pointer; font-size: 14px; font-weight: 560; padding-block: 6px; }
 .requests details[open] summary { margin-bottom: 8px; }

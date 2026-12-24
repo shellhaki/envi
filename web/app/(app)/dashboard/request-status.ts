@@ -1,8 +1,8 @@
 type RequestStatus = { filled: boolean; runtime: boolean; authorized: boolean };
 
-// A saved value can still require a separate runtime decision.
+// Filled is done: using the secret is approved per command, not per secret.
 function needsAction(row: RequestStatus) {
-  return !row.filled || (row.runtime && !row.authorized);
+  return !row.filled;
 }
 
 export function groupRequests<T extends RequestStatus>(rows: T[]) {

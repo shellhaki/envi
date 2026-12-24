@@ -33,6 +33,7 @@ export async function provision(deps: Deps, rawEmail: string): Promise<Personal>
   });
 
   if (result.created) {
+    if (deps.countAccount) deps.background(deps.countAccount().catch(() => console.error("the admin page didn't take an event")));
     deps.background(
       deps.mailer.send(welcomeEmail(email, deps.config.webUrl, deps.config.docsUrl)).catch((err) => {
         console.error(`welcome email for user ${result.userId} failed: ${err.message}`);

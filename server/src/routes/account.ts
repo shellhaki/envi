@@ -4,19 +4,23 @@ import { newRecoveryKey } from "../services/keys";
 import * as twoFactor from "../services/twoFactor";
 import { createKey, DEFAULT_LIFETIME_SECONDS, listKeys, revokeKey } from "../services/apiKeys";
 import { listEvents, listProjectEvents } from "../services/audit";
+import { enviAuthOn } from "../services/enviAuth";
 import { roleOf } from "../services/members";
+import { changeProfile, readProfile } from "../services/profile";
 
 // GET /me returns the signed-in user, their personal organization, and their role on a self-hosted instance.
 export async function me(c: Ctx) {
   const row = await c.env.deps.db
     .one(
-      `SELECT u.id AS "ID", u.email AS "Email", o.id AS "OrganizationID",
+      `SELECT u.id AS "ID", u.email AS "Email", u.auth_id, o.id AS "OrganizationID",
               u.onboarded_at IS NOT NULL AS "Onboarded",
               u.password_set_at IS NOT NULL AS "PasswordSet",
               u.password_is_default AS "DefaultPassword",
               u.totp_enabled_at IS NOT NULL AS "TwoFactor",
+              EXISTS (SELECT 1 FROM user_keys k WHERE k.user_id = u.id AND k.private_by_recovery IS NOT NULL) AS "HasRecoveryKey",
               u.remember_devices AS "RememberDevices",
-              (to_jsonb(u)->>'auto_approve_agent_tasks')::boolean AS "AutoApproveAgentTasks"
+              COALESCE((to_jsonb(u)->>'email_notifications')::boolean,true) AS "EmailNotifications",
+              COALESCE((to_jsonb(u)->>'push_notifications')::boolean,true) AS "PushNotifications"
          FROM users u
          JOIN memberships m ON m.user_id = u.id
          JOIN organizations o ON o.id = m.org_id AND o.type = 'personal'
@@ -28,16 +32,45 @@ export async function me(c: Ctx) {
       return undefined;
     });
   if (!row) return fail(c, 500, "internal", "account unavailable");
-  // Older databases may still be rolling out migration 040. Missing consent
-  // must disable automatic task access without blocking account lookup.
-  if (row.AutoApproveAgentTasks == null) {
-    console.warn("account: missing agent task preference (migration 040)");
-    row.AutoApproveAgentTasks = false;
-  }
   // KeyInSession: whether this session holds the user's key (signed in with a password), which opening
   // values under data keys needs.
-  return c.json({ ...row, Role: await roleOf(c.env.deps, c.get("userId")), KeyInSession: Boolean(c.get("userKey")) });
+  const { auth_id: authId, ...account } = row;
+  const { deps } = c.env;
+  const [role, profile] = await Promise.all([roleOf(deps, c.get("userId")), authId && enviAuthOn(deps) ? readProfile(deps, authId as string) : null]);
+  return c.json({ ...account, Username: profile?.username ?? null, Picture: profile?.picture ?? null, Role: role, KeyInSession: Boolean(c.get("userKey")) });
 }
+
+// About 700 KB of picture; the dashboard shrinks pictures well below that before it sends them.
+const MAX_PICTURE_TEXT = 1_000_000;
+
+// saveProfile changes a username or picture at Envi Auth, for a person's own session only.
+async function saveProfile(c: Ctx, what: "username" | "picture", value: string) {
+  const { deps } = c.env;
+  const userId = c.get("userId");
+  if (!userId || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const row = enviAuthOn(deps) ? await deps.db.one(`SELECT auth_id FROM users WHERE id = $1`, [userId]) : null;
+  if (!row?.auth_id) return fail(c, 404, "not_found", "this account has no Envi profile");
+  const refused = await changeProfile(deps, row.auth_id as string, what, value);
+  return refused ? fail(c, refused.status, refused.code, refused.message) : c.body(null, 204);
+}
+
+// PUT /me/username {username}: the name every Envi product shows.
+export async function setUsername(c: Ctx) {
+  const body = await readBody(c, { username: "string" });
+  if (!body?.username) return fail(c, 400, "invalid_request", "username required");
+  return saveProfile(c, "username", body.username);
+}
+
+// PUT /me/picture {picture}: a PNG, JPEG or WebP as base64url.
+export async function setPicture(c: Ctx) {
+  const body = await readBody(c, { picture: "string" });
+  if (!body?.picture) return fail(c, 400, "invalid_request", "picture required");
+  if (body.picture.length > MAX_PICTURE_TEXT) return fail(c, 413, "too_large", "That picture is too big. Choose a smaller one.");
+  return saveProfile(c, "picture", body.picture);
+}
+
+// DELETE /me/picture goes back to initials.
+export const removePicture = (c: Ctx) => saveProfile(c, "picture", "");
 
 function keyFailure(c: Ctx, err: unknown) {
   if (err instanceof KeyMissing) return fail(c, 409, "password_session_required", err.message);
@@ -98,16 +131,6 @@ export async function disableTotp(c: Ctx) {
   } catch (err) {
     return keyFailure(c, err);
   }
-  return c.body(null, 204);
-}
-
-// PUT /me/agent-tasks applies only to newly filled requests.
-export async function agentTasks(c: Ctx) {
-  const user = c.get("userId");
-  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
-  const body = await readBody(c, { enabled: "boolean" });
-  if (!body) return fail(c, 400, "invalid_request", "enabled required");
-  await c.env.deps.db.exec("UPDATE users SET auto_approve_agent_tasks=$2 WHERE id=$1", [user, body.enabled]);
   return c.body(null, 204);
 }
 
@@ -187,4 +210,20 @@ export async function projectAuditEvents(c: Ctx) {
     if (err instanceof Forbidden) return forbidden(c);
     return fail(c, 500, "internal", "Project activity is unavailable. Try again.");
   }
+}
+
+// PUT /me/notifications {email?, push?}: notification switches, on by default.
+export async function updateNotifications(c: Ctx) {
+  const user = c.get("userId");
+  if (!user || c.get("userPermission")) return fail(c, 403, "forbidden", "Session required");
+  const body = await c.req.json().catch(() => null);
+  if (!body || (body.email !== undefined && typeof body.email !== "boolean") ||
+      (body.push !== undefined && typeof body.push !== "boolean") ||
+      (body.email === undefined && body.push === undefined))
+    return fail(c, 400, "invalid_request", "email or push required");
+  if (body.email !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET email_notifications=$2 WHERE id=$1", [user, body.email]);
+  if (body.push !== undefined)
+    await c.env.deps.db.exec("UPDATE users SET push_notifications=$2 WHERE id=$1", [user, body.push]);
+  return c.body(null, 204);
 }

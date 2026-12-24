@@ -3,13 +3,14 @@
 
 import { hashToken, randomBelow, randomToken } from "../crypto";
 import type { Db } from "../db";
-import { deriveKey, open, publicKeyOf, seal } from "../envelope";
-import { PURPOSE } from "./keys";
+import { concat, deriveKey, isPostQuantumBox, isPostQuantumKey, open, publicKeyOf, seal } from "../envelope";
+import { postQuantumOn, PURPOSE } from "./keys";
 import { startSession, type Tokens } from "./sessions";
 
 // The device code also makes a key pair. Approving seals the approver's private key to its public half,
 // so only the CLI holding the device code can hand it to its new session.
-const deviceKey = (deviceCode: string) => deriveKey(deviceCode, PURPOSE.device);
+// The device code is a random secret, so both halves can be derived from it.
+const deviceKey = (deviceCode: string) => concat(deriveKey(deviceCode, PURPOSE.devicePostQuantum), deriveKey(deviceCode, PURPOSE.device));
 const deviceBound = (userId: string) => `device|${userId}`;
 
 export const DEVICE_CODE_SECONDS = 10 * 60;
@@ -28,6 +29,8 @@ export class DevicePending extends Error {
 export async function startDeviceLogin(db: Db) {
   const deviceCode = randomToken();
   const deviceHash = await hashToken(deviceCode);
+  const pair = deviceKey(deviceCode);
+  const publicKey = publicKeyOf((await postQuantumOn(db)) ? pair : pair.subarray(32));
   let lastError: unknown;
   // User codes must be unique among live logins; on the rare clash, try another.
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -36,7 +39,7 @@ export async function startDeviceLogin(db: Db) {
       await db.exec(
         `INSERT INTO device_authorizations (device_code_hash, user_code, expires_at, device_public_key)
          VALUES ($1, $2, now() + make_interval(secs => $3), $4)`,
-        [deviceHash, code, DEVICE_CODE_SECONDS, Buffer.from(publicKeyOf(deviceKey(deviceCode)))],
+        [deviceHash, code, DEVICE_CODE_SECONDS, Buffer.from(publicKey)],
       );
       return { deviceCode, userCode: `${code.slice(0, 4)}-${code.slice(4)}` };
     } catch (err) {
@@ -52,7 +55,9 @@ export async function approveDeviceLogin(db: Db, userCode: string, userId: strin
     `SELECT device_public_key FROM device_authorizations WHERE user_code = $1 AND status = 'pending' AND expires_at > now()`, [code],
   );
   if (!row) return false;
-  const sealed = userKey && row.device_public_key
+  // A post-quantum key never goes into an X25519 box, which a request started before the switch would need.
+  const fits = userKey && row.device_public_key && (userKey.length === 32 || isPostQuantumKey(row.device_public_key));
+  const sealed = fits
     ? Buffer.from(await seal(new Uint8Array(row.device_public_key), userKey, deviceBound(userId))) : null;
   const changed = await db.exec(
     `UPDATE device_authorizations SET status = 'approved', user_id = $2, approved_at = now(), user_key_sealed = $3
@@ -73,8 +78,9 @@ export async function denyDeviceLogin(db: Db, userCode: string): Promise<boolean
 
 // finishDeviceLogin returns tokens once approved, and marks the code used so it signs in only once.
 // With clientCrypto the sealed box goes back to the CLI unopened and the session carries no key: the CLI
-// unwraps its own key instead of the server doing it.
-export async function finishDeviceLogin(db: Db, deviceCode: string, clientCrypto = false): Promise<Tokens & { userId?: string; userKeySealed?: string }> {
+// unwraps its own key instead of the server doing it. A CLI from before X-Wing can't open the box, so the
+// server opens it into the session instead.
+export async function finishDeviceLogin(db: Db, deviceCode: string, clientCrypto = false, knowsXWing = false): Promise<Tokens & { userId?: string; userKeySealed?: string }> {
   const hash = await hashToken(deviceCode);
   const redeemed = await db.transaction(async (tx) => {
     const row = await tx.one(
@@ -90,7 +96,7 @@ export async function finishDeviceLogin(db: Db, deviceCode: string, clientCrypto
     await tx.exec(`UPDATE device_authorizations SET status = 'redeemed', user_key_sealed = NULL WHERE id = $1`, [row.id]);
     return { id: row.user_id as string, sealed: row.user_key_sealed as Uint8Array | null };
   });
-  if (clientCrypto) {
+  if (clientCrypto && (knowsXWing || !redeemed.sealed || !isPostQuantumBox(redeemed.sealed))) {
     const tokens = await startSession(db, redeemed.id);
     return redeemed.sealed
       ? { ...tokens, userId: redeemed.id, userKeySealed: Buffer.from(redeemed.sealed).toString("base64") }

@@ -14,7 +14,7 @@ export const accountStatus = cache(async () => {
   const response = await upstream("/me", { headers: { Authorization: `Bearer ${session.access}` } }).catch(() => null);
   if (response?.status === 401) return null;
   if (!response?.ok) return "unavailable" as const;
-  return response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; AutoApproveAgentTasks: boolean; KeyInSession: boolean; Role: "" | "admin" | "contributor" }>;
+  return response.json() as Promise<{ ID: string; Email: string; OrganizationID: string; Onboarded: boolean; PasswordSet: boolean; DefaultPassword: boolean; TwoFactor: boolean; RememberDevices: boolean; EmailNotifications?: boolean; PushNotifications?: boolean; KeyInSession: boolean; HasRecoveryKey?: boolean; Username?: string | null; Picture?: string | null; Role: "" | "admin" | "contributor" }>;
 });
 
 export async function account() {
@@ -22,8 +22,9 @@ export async function account() {
   return result === "unavailable" ? null : result;
 }
 
-export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean; oauth?: string[] };
+export type Instance = { mode: string; sign_in: "email" | "password"; passwords?: boolean; billing: boolean; oauth?: string[]; auth?: string };
 
+// auth is the address of Envi Auth, when it signs people in.
 // instance says how the API signs people in. A self-hosted instance signs in with a password and has no billing.
 // cache() memoizes for one server request only (discarded afterwards, never shared
 // across requests or users): layouts and their pages both call instance(), so without
@@ -34,4 +35,5 @@ export const instance = cache(async (): Promise<Instance> => {
   if (!response?.ok) return { mode: "hosted", sign_in: "email", billing: true };
   return response.json();
 });
-export function firstName(email: string) { return email.split("@", 1)[0]; }
+// displayName is the username from Envi Auth, or the start of the email without one (self-hosted, or Auth is down).
+export function displayName(user: { Email: string; Username?: string | null }) { return user.Username || user.Email.split("@", 1)[0]; }

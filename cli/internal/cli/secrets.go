@@ -3,7 +3,6 @@ package cli
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -142,6 +141,8 @@ func fetchClientData(ctx context.Context, c Client, envID string) (clientData, e
 		Values     map[string]string `json:"values"`
 		Revision   int64             `json:"revision"`
 		Envelope   string            `json:"envelope"`
+		UserID     string            `json:"user_id"`
+		Previous   string            `json:"previous_key"`
 	}
 	if e := c.Do(ctx, "GET", "/environments/"+envID+"/secrets/client-snapshot", nil, &snap); e != nil {
 		return clientData{}, e
@@ -153,7 +154,14 @@ func fetchClientData(ctx context.Context, c Client, envID string) (clientData, e
 	if err != nil {
 		return clientData{}, errors.New("the server sent a key envelope envi can't read; refusing")
 	}
-	dek, err := sealedOpen(c.UserKey, raw, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, snap.KeyVersion)))
+	userKey := c.UserKey
+	if isPostQuantumBox(raw) && len(userKey) == 32 && snap.Previous != "" {
+		// The account moved to a post-quantum key after this CLI cached the old one.
+		if userKey, err = upgradeUserKey(c, snap.Previous, snap.UserID); err != nil {
+			return clientData{}, err
+		}
+	}
+	dek, err := sealedOpen(userKey, raw, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, snap.KeyVersion)))
 	if err != nil {
 		return clientData{}, errors.New("the stored key doesn't open this environment; run envi auth again, or ask a teammate to share it with you")
 	}
@@ -170,6 +178,22 @@ func fetchClientData(ctx context.Context, c Client, envID string) (clientData, e
 		values[k] = string(plain)
 	}
 	return clientData{values: values, revision: snap.Revision, dek: dek, keyVersion: snap.KeyVersion}, nil
+}
+
+// upgradeUserKey swaps the cached X25519 key for the person's post-quantum one, and keeps it for next time.
+func upgradeUserKey(c Client, box, userID string) ([]byte, error) {
+	sealed, err := base64.StdEncoding.DecodeString(box)
+	if err != nil {
+		return nil, errors.New("the server sent a key envi can't read; refusing")
+	}
+	key, err := currentKey(c.UserKey, sealed, userID)
+	if err != nil {
+		return nil, errors.New("your encryption key changed; run envi auth again")
+	}
+	if c.SaveUserKey != nil {
+		_ = c.SaveUserKey(key) // Best effort: without it, the next read does this again.
+	}
+	return key, nil
 }
 
 // putSnapshot writes a full secret map, sealing it locally when this client holds the private key.
@@ -208,7 +232,7 @@ func putSealedSnapshot(ctx context.Context, c Client, envID string, values map[s
 		end := min(start+sealedChunkSize, len(names))
 		boxes := make(map[string]string, end-start)
 		for _, k := range names[start:end] {
-			box, err := aesSeal(data.dek, []byte(values[k]), []byte("secret|"+envID+"|"+k), rand.Reader)
+			box, err := aesSeal(data.dek, []byte(values[k]), []byte("secret|"+envID+"|"+k))
 			if err != nil {
 				return 0, err
 			}
@@ -288,7 +312,7 @@ func syncKeyCoverage(ctx context.Context, c Client, envID string, dek []byte, ve
 	boxes := make([]envelope, 0, len(rec.Missing))
 	for _, m := range rec.Missing {
 		pub, err := base64.StdEncoding.DecodeString(m.PublicKey)
-		if err != nil || len(pub) != 32 {
+		if err != nil || (len(pub) != 32 && len(pub) != xwingPublic) {
 			return fmt.Errorf("the server sent a public key envi can't use; refusing")
 		}
 		sealed, err := sealedBox(pub, dek, []byte(fmt.Sprintf("envelope|environment|%s|%d", envID, version)))

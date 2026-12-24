@@ -23,11 +23,11 @@ export type Deps = {
   paystack: Paystack | null; // null when billing is off
   users: Users | null; // the users file of a self-hosted instance, or null for email sign-in
   live: Live | null;
+  // Tells the Envi admin page that an account was made, never whose. Only Envi Cloud has it.
+  countAccount?: () => Promise<void>;
   // background keeps work running after the response is sent (waitUntil on Workers).
   background(work: Promise<unknown>): void;
   now(): Date;
-  // fetchFn is how the secret proxy reaches upstream APIs. Tests replace it.
-  fetchFn?: typeof fetch;
 };
 
 export type AppEnv = {

@@ -9,7 +9,7 @@ const optional = { ...setup, optional: true, filled: false };
 test("bulk actions keep pending and completed requests separate", () => {
   const missing = { ...setup, filled: false };
   expect(groupRequests([saved, setup, runtime, optional, missing])).toEqual({
-    pending: [runtime, optional, missing], ready: [saved, setup],
+    pending: [optional, missing], ready: [saved, setup, runtime],
   });
 });
 

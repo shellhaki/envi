@@ -5,13 +5,11 @@ import FormDialog from "@/components/form-dialog";
 import { useConfirmation } from "@/components/confirmation";
 import { ToastProvider } from "@/components/toast";
 import SecretRequests from "./secret-requests";
-import SecretProxy from "./secret-proxy";
-import SecretMinted from "./secret-minted";
 import styles from "./secret-tools.module.css";
 
 import { sections, type Section, type Report, type Status } from "./panel-status";
 
-const params: Record<Section, string> = { "Requests": "requests", "Secret proxy": "proxy", "Minted credentials": "minted" };
+const params: Record<Section, string> = { "Requests": "requests" };
 
 type Props = Omit<ComponentProps<typeof SecretRequests>, "report"> & { scope: string; project: string };
 
@@ -66,21 +64,15 @@ export default function SecretTools({ scope, project, env, api, revision, reload
     </button>
     <FormDialog open={selected !== null} className={styles.dialog} title="Agent tools" busy={busy} close={close}>
       <p className={styles.scope}>{scope}</p>
-      <div role="group" aria-label="Agent tools" className={styles.tabs}>
+      {sections.length > 1 && <div role="group" aria-label="Agent tools" className={styles.tabs}>
         {sections.map(section => <button type="button" key={section} aria-pressed={selected === section}
           onClick={() => show(section)} disabled={busy}>
           {section}{!!pending(section) && <span className={styles.count}>{pending(section)}</span>}
         </button>)}
-      </div>
+      </div>}
       <ToastProvider key={version}>
         <div className={styles.body} hidden={selected !== "Requests"}>
           <SecretRequests {...props} revision={revision} reload={reload} />
-        </div>
-        <div className={styles.body} hidden={selected !== "Secret proxy"}>
-          <SecretProxy {...props} />
-        </div>
-        <div className={styles.body} hidden={selected !== "Minted credentials"}>
-          <SecretMinted {...props} />
         </div>
       </ToastProvider>
     </FormDialog>

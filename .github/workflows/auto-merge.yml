@@ -1,7 +1,7 @@
 name: Auto-merge
 
 # Only Haki's own PRs from branches in this repo (never forks) merge
-# themselves once the required Test checks (test + desktop) pass.
+# themselves once the required Test checks (test) pass.
 # Branch protection on main is what makes auto-merge wait for CI;
 # this workflow only turns auto-merge on for eligible PRs.
 

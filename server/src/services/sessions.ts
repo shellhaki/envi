@@ -4,7 +4,7 @@
 import { hashToken, randomToken } from "../crypto";
 import type { Db, Queryable } from "../db";
 import { deriveKey, unwrap, wrap } from "../envelope";
-import { PURPOSE } from "./keys";
+import { currentUserKey, PURPOSE } from "./keys";
 
 export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
@@ -64,7 +64,7 @@ async function insertSession(db: Queryable, userId: string, permission: string, 
 // locked and rechecked here, and an expired or revoked key ends the session instead of rolling it
 // forward. Revocations on a rejected redemption must commit, so they return null from the
 // transaction and throw only after it has committed (throwing inside would roll them back).
-export async function refreshSession(db: Db, refreshToken: string): Promise<Tokens> {
+export async function refreshSession(db: Db, refreshToken: string): Promise<Tokens & { userId: string; startedAt: Date; fromApiKey: boolean }> {
   const hash = await hashToken(refreshToken);
   const tokens = await db.transaction(async (tx) => {
     const peek = await tx.one(`SELECT api_key_id FROM sessions WHERE refresh_token_hash = $1`, [hash]);
@@ -78,7 +78,7 @@ export async function refreshSession(db: Db, refreshToken: string): Promise<Toke
       keyDead = !key || key.revoked || key.expired;
     }
     const row = await tx.one(
-      `SELECT s.id, s.user_id, s.permission, s.api_key_id, s.revoked_at, s.replaced_by, s.user_key_by_refresh,
+      `SELECT s.id, s.user_id, s.permission, s.api_key_id, s.created_at, s.revoked_at, s.replaced_by, s.user_key_by_refresh,
               (s.revoked_at > now() - make_interval(secs => $2)
                 AND EXISTS (SELECT 1 FROM sessions n WHERE n.id = s.replaced_by AND n.revoked_at IS NULL AND n.expires_at > now())) AS in_grace
          FROM sessions s
@@ -127,14 +127,15 @@ export async function refreshSession(db: Db, refreshToken: string): Promise<Toke
       );
       if (spent?.used) throw new Error("invalid refresh token");
     }
-    const userKey = await userKeyFromToken(row.user_id, refreshToken, row.user_key_by_refresh);
+    const held = await userKeyFromToken(row.user_id, refreshToken, row.user_key_by_refresh);
+    const userKey = held && (await currentUserKey(tx, row.user_id, held));
     const next = await insertSession(tx, row.user_id, row.permission ?? "", row.api_key_id ?? "", userKey);
     if (!row.revoked_at) {
       await tx.exec(`UPDATE sessions SET revoked_at = now(), replaced_by = $2 WHERE id = $1`, [row.id, next.id]);
     } else if (row.replaced_by) {
       await tx.exec(`UPDATE sessions SET replaced_by = $2 WHERE id = $1`, [row.replaced_by, next.id]);
     }
-    return { access: next.access, refresh: next.refresh };
+    return { access: next.access, refresh: next.refresh, userId: row.user_id as string, startedAt: new Date(row.created_at), fromApiKey: Boolean(row.api_key_id) };
   });
   if (!tokens) throw new Error("invalid refresh token");
   return tokens;
@@ -186,10 +187,11 @@ export async function userForAccessToken(db: Db, accessToken: string) {
     [await hashToken(accessToken)],
   );
   if (!row) return undefined;
+  const held = await userKeyFromToken(row.user_id, accessToken, row.user_key_by_access);
   return {
     userId: row.user_id as string,
     permission: (row.permission ?? "") as string,
-    userKey: await userKeyFromToken(row.user_id, accessToken, row.user_key_by_access),
+    userKey: held && (await currentUserKey(db, row.user_id, held)),
   };
 }
 

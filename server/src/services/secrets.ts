@@ -6,9 +6,10 @@ import { randomBytes } from "node:crypto";
 import type { Cipher } from "../crypto";
 import type { Db, Queryable } from "../db";
 import type { Deps } from "../deps";
+import { isPostQuantumBox } from "../envelope";
 import { Conflict, DekRequired, Invalid, KeyMissing, NotFound } from "../errors";
 import { allow } from "./access";
-import { markOf, ScopeMoved, secretBound, withCipher, type ScopeCipher, type Who } from "./keys";
+import { markOf, phase, previousKeyBox, ScopeMoved, secretBound, withCipher, type ScopeCipher, type Who } from "./keys";
 
 const envScope = (envId: string) => ({ kind: "environment" as const, id: envId });
 
@@ -40,13 +41,15 @@ export async function snapshot(deps: Deps, who: Who, envId: string): Promise<Sna
   }));
 }
 
-export type ClientSnapshot = { format: 1; keyVersion: number; values: Record<string, string>; revision: number; envelope: string };
+export type ClientSnapshot = { format: 1; keyVersion: number; values: Record<string, string>; revision: number; envelope: string; userId: string; previousKey?: string };
 
 // clientSnapshot reads every value as ciphertext plus the caller's own DEK envelope, for a client that
 // decrypts locally. The server never opens the envelope; it only hands the caller the box sealed for them,
 // and records the read as usual. Scopes still on the server key have no envelopes (DekRequired); callers
-// with no envelope have KeyMissing, fixed by opening the environment once where the server still decrypts.
-export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promise<ClientSnapshot> {
+// with no envelope get the same while the server can still open the values for them, and KeyMissing after.
+// So does a CLI too old for X-Wing (knowsXWing false) when its envelope is one. previousKey takes a CLI from
+// the X25519 key it cached to the person's current key.
+export async function clientSnapshot(deps: Deps, who: Who, envId: string, knowsXWing = false): Promise<ClientSnapshot> {
   const { db } = deps;
   await allow(db, who.userId, envId, "read");
   return db.transaction(async (tx) => {
@@ -59,7 +62,10 @@ export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promi
       `SELECT sealed FROM key_envelopes WHERE environment_id = $1 AND key_version = $2 AND user_id = $3`,
       [envId, version, who.userId || null],
     );
+    if (!envelope && (await phase(tx)) === "escrow") throw new DekRequired("your key for this environment isn't ready; open it once in the dashboard");
     if (!envelope) throw new KeyMissing("no key envelope for you here yet; open this environment once in the dashboard, then try again");
+    if (!knowsXWing && isPostQuantumBox(envelope.sealed)) throw new DekRequired("update envi, then run envi auth again");
+    const previous = await previousKeyBox(tx, who.userId);
     const rows = await tx.query(
       `SELECT s.key_name, v.ciphertext
          FROM secrets s
@@ -83,6 +89,8 @@ export async function clientSnapshot(deps: Deps, who: Who, envId: string): Promi
       values,
       revision: Number(env.revision),
       envelope: Buffer.from(envelope.sealed as Uint8Array).toString("base64"),
+      userId: who.userId,
+      ...(previous ? { previousKey: Buffer.from(previous).toString("base64") } : {}),
     };
   });
 }

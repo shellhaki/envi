@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { aesCipher } from "../src/crypto";
-import { deriveKey, open } from "../src/envelope";
+import { concat, deriveKey, open } from "../src/envelope";
 import { openUserKey, PURPOSE } from "../src/services/keys";
-import { call, newProject, newUser, testDeps, type TestDeps } from "./helpers";
+import { call, currentCli, newProject, newUser, testDeps, type TestDeps } from "./helpers";
 import { passwordUser } from "./passwords.test";
 
 const setPhase = (deps: TestDeps, phase: string) => deps.db.exec(`UPDATE encryption_state SET phase = $1 WHERE id = 1`, [phase]);
@@ -29,15 +29,17 @@ describe("client-snapshot", () => {
   test("a client decrypts its own snapshot locally, and the read is audited", async () => {
     const deps = await testDeps();
     const { p, env } = await dekEnv(deps);
-    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: p.token });
+    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: p.token });
     expect(snap.status).toBe(200);
+    // The exact names the CLI reads, in cli/internal/cli/secrets.go. A renamed field locks people out.
+    expect(Object.keys(snap.json).sort()).toEqual(["envelope", "format", "key_version", "revision", "user_id", "values"]);
     expect(snap.json.format).toBe(1);
     expect(snap.json.revision).toBe(1);
     // Ciphertext on the wire, not values.
     expect(Object.values(snap.json.values as Record<string, string>).every((v) => v !== "one" && v !== "two")).toBe(true);
 
     const userKey = await openUserKey(deps.db, p.userId, b64url(p.kek));
-    const dek = await open(userKey!, b64(snap.json.envelope), `envelope|environment|${env.ID}|${snap.json.keyVersion}`);
+    const dek = await open(userKey!, b64(snap.json.envelope), `envelope|environment|${env.ID}|${snap.json.key_version}`);
     const cipher = await aesCipher(dek, true);
     const plain: Record<string, string> = {};
     for (const [key, box] of Object.entries(snap.json.values as Record<string, string>)) {
@@ -56,7 +58,7 @@ describe("client-snapshot", () => {
     await setPhase(deps, "master");
     const p = await passwordUser(deps);
     const { env } = await newProject(deps, p);
-    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: p.token });
+    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: p.token });
     expect(snap.status).toBe(409);
     expect(snap.json.code).toBe("dek_required");
   });
@@ -67,9 +69,14 @@ describe("client-snapshot", () => {
     const outsider = await newUser(deps);
     const projectId = (await deps.db.one(`SELECT project_id FROM environments WHERE id = $1`, [env.ID]))!.project_id as string;
     await grant(deps, outsider.userId, projectId);
-    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: outsider.token });
-    expect(snap.status).toBe(403);
-    expect(snap.json.code).toBe("key_required");
+    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: outsider.token });
+    // While escrow exists the CLI falls back to a server-side read, which also gives them an envelope.
+    expect(snap.status).toBe(409);
+    expect(snap.json.code).toBe("dek_required");
+    await setPhase(deps, "keys");
+    const after = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: outsider.token });
+    expect(after.status).toBe(403);
+    expect(after.json.code).toBe("key_required");
   });
 
   test("a service token keeps the server-side read", async () => {
@@ -81,7 +88,7 @@ describe("client-snapshot", () => {
       method: "POST", token: user.token, body: { name: "ci", permission: "read" },
     });
     expect(created.status).toBe(201);
-    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { token: created.json.Value });
+    const snap = await call(deps, `/environments/${env.ID}/secrets/client-snapshot`, { headers: currentCli, token: created.json.Value });
     expect(snap.status).toBe(403);
   });
 });
@@ -94,7 +101,7 @@ describe("device handoff for local clients", () => {
     const approve = await call(deps, "/auth/device/approve", { method: "POST", token: p.token, body: { user_code: start.json.user_code } });
     expect(approve.status).toBe(204);
 
-    const done = await call(deps, "/auth/device/token", { method: "POST", body: { device_code: start.json.device_code, client_crypto: true } });
+    const done = await call(deps, "/auth/device/token", { method: "POST", headers: currentCli, body: { device_code: start.json.device_code, client_crypto: true } });
     expect(done.status).toBe(200);
     expect(done.json.user_id).toBe(p.userId);
     expect(typeof done.json.user_key_sealed).toBe("string");
@@ -106,7 +113,7 @@ describe("device handoff for local clients", () => {
     expect(row!.user_key_by_access).toBeNull();
 
     // The CLI's side: derive the device key from the code it holds and open the box.
-    const deviceKey = deriveKey(start.json.device_code, PURPOSE.device);
+    const deviceKey = concat(deriveKey(start.json.device_code, PURPOSE.devicePostQuantum), deriveKey(start.json.device_code, PURPOSE.device));
     const userKey = await open(deviceKey, b64(done.json.user_key_sealed), `device|${p.userId}`);
     expect(Buffer.from(userKey).toString("hex")).toBe(
       Buffer.from((await openUserKey(deps.db, p.userId, b64url(p.kek)))!).toString("hex"),

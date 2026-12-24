@@ -96,7 +96,7 @@ separately), so a token change goes in both files.
 | Lists | `.data-table` (`.secrets-table` adds the rotation column, `.access-table` the role/scope columns) |
 | Sections inside a project | `ProjectTabs` in `dashboard/project-tabs.tsx`: Secrets, Rotation, Access, Audit log, Insights, Settings, Agents |
 | Project library | Projects has name and description search and a grid/list switch. New project opens a sheet. |
-| Agent approvals | `ApprovalCard` in `dashboard/approval-card.tsx`, on Agents and in Agent tools: the request, why it asks, the facts, then Allow once, Always allow and Deny. |
+| Agent approvals | `ApprovalCard` in `dashboard/approval-card.tsx`, only in the bell (`dashboard/inbox.tsx`): the command, why it asks, the facts, then Allow once, Always allow and Deny. `allow` renames the first button, as in Unlock secrets. |
 | Secrets toolbar | Filter, sort on the Key column heading, Show all, Refresh, Copy all and the Add secrets menu for new keys, uploads and pasted values. |
 | Per-secret rotation | `.rotation-switch` arms the schedule; the Rotation tab lists active schedules by environment with frequency, confirmed replacement and turn-off controls |
 | Sign-in providers | `.oauth-stack` of full-width labeled `.oauth-button` rows, one per row |
@@ -137,14 +137,30 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
   swapped text fades and slides a few pixels.
 - Every animation has a `prefers-reduced-motion: reduce` rule that turns it off.
 
-## The homepage
+## The homepage and product pages
 
-The homepage uses a framed column, a headline beside a masked dashboard preview, and one ember action in the hero.
+`/`, `/authenticator` and `/vault` share `web/app/(app)/envi.css`. They use the look of the Secrets page: one framed 1200px column, one ember phrase in the headline, and product windows over the ember strands.
+
+- Show the product, not a description of it. `components/landing/product-windows.tsx` holds a window for each product, built from markup so it stays sharp. Windows are dark in both themes, hidden from screen readers, and use made-up names and values only.
+- The home headline says what Envi is for, across all products. It never leads with the account or with one product.
+- The home hero has all three windows. `product-stage.tsx` slides the chosen one to the front. To release a product, set `live` in `web/lib/products.ts`.
+- Windows respond to their own width with container queries. A narrow window drops its side parts. Never shrink the text to fit.
+- `components/product-mark.tsx` draws the product marks. Each moves the same bar and three dots: Secrets is the Envi logo, Authenticator a ring, Vault a corner. Use `plain` on ember.
+- Every product gets the same space on the home page: the same section, the same kind of button, a scene of the same size. The order everywhere is the order in `lib/products.ts`: Vault, Authenticator, Secrets.
+- Give each section a different scene. Don't repeat the same card twice on a page.
+- "What Envi can see" says plainly what our servers can and cannot open. Keep it true when a product changes.
+- Say "Coming soon" for anything people cannot use yet, and never describe it as working today.
+- Motion shows how the product works: a code types itself in, a task gets approved. With reduced motion every scene shows its finished state.
+- Check these pages in Safari as well as Chrome, from 320px up, and with the dashboard sidebar collapsed.
+
+## The Secrets page
+
+`/secrets` uses a framed column, a headline beside a masked dashboard preview, and one ember action in the hero.
 
 - Highlight “secrets” with a flat ember fill. Use the dashboard button shapes, navigation icons and selected row in the product preview. The dotted waves pause offscreen and stay static with reduced motion.
 - Place the GitHub mark beside the theme toggle. The dismissible ember banner links to Envi Cloud at /billing. Compare self-hosting with Envi Cloud Individual, PayGo and Team.
 - Three sections pair a short text with a plain product window: access, approvals and audit log. Key limits, installation and hosting follow. No decorative wiring, icons or arrows on links.
-- The homepage reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
+- The page reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
 
 ## Layout
 
@@ -191,7 +207,7 @@ Shared product icons live in `web/components/icons.tsx`. Draw on a 24-unit grid 
 
 Use the Vault type scale, neutral sidebar, raised active row with an ember dot and flat ember actions. At 900px and below, open the same navigation and account controls in a modal left sidebar. Keep the content scrollable at short heights and preserve keyboard focus on dismissal. Hide the duplicate project tabs at this width.
 
-Keep the masked key list first on Secrets. Agent tools groups requests, proxy policies and minted credentials for a single environment in one dialog. Keep completed requests and receipts collapsed and count only outstanding work. The open section is in the URL as `tools=requests`, `proxy` or `minted`.
+Keep the masked key list first on Secrets. The bell beside the profile is the one place to answer agents: commands to allow, secrets to add and access to review, for every project the person manages. Its count is what still waits. Don't show the same request elsewhere. Agent tools holds the values one environment still needs and its always-allowed commands. Keep completed requests collapsed.
 
 Write only what someone needs to act. Say each fact once per screen, keep state in the URL, and make the whole row clickable when it opens something. The dashboard follows the chosen theme. Its light and dark colours are one list of tokens at the top of `dashboard/experiment.css`, shared with dialogs and menus, so never write a colour directly. Use `--accent-text` for ember text: it turns to the normal text colour on light. Account settings live at `/dashboard/account`, inside the sidebar; `/settings` redirects there.
 
@@ -200,13 +216,9 @@ Write only what someone needs to act. Say each fact once per screen, keep state 
 
 Use the topic mapping in `web/components/docs/topic-icon.tsx` for the sidebar and guide cards. Keep topic icons beside their labels, the active row raised with an ember dot, and the search input above the collapsible groups. Below 761px the topic list slides in from the left. Long commands scroll inside their code blocks so the copy control stays visible.
 
-## Mac app
-
-Desktop uses the shared SVG library through the relative link at `desktop/src/icons.tsx`. Vite preserves the link so the Mac build only needs the desktop dependencies. Keep the translucent sidebar, 28px window titles, 17px navigation icons, flat ember actions and the selection dot. Reserve space for the dot in the command menu and menu-bar panel so moving the selection keeps labels aligned.
-
 ### Theme controls
 
-Default to System and follow OS changes live. Only the homepage and docs header show
+Default to System and follow OS changes live. Only the public pages and the docs header show
 the quick theme switch. Settings → Account offers System, Light and Dark. Store
 explicit choices per origin in this browser. Returning to System clears the override.
 
@@ -220,8 +232,10 @@ Dashboard typography uses Inter at 14px with 1.5 line height for body text and 1
 ## Docs redesign (2026-12-21)
 
 The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a centred search pill,
-section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
-and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
+one tab per product under it, a left sidebar that holds only that product's groups, right "On this page" rail with an ember active tick,
+and a Secrets hero (headline, CTAs, dark terminal panel) above Start-here card grids. The first page, "How Envi fits
+together", covers all products. Search looks through every product. The button at the top right opens the product you are
+reading about. A new product adds itself to `DOCS_PRODUCTS` and `docsNav` in `web/lib/docs-nav.ts`. Ember stays
 the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.
 
 ## Account and agent controls

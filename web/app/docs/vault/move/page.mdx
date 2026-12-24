@@ -1,0 +1,31 @@
+## Bring items from another app
+
+Open Settings, then **Import**, and choose the file. Vault reads it on your device and shows what it found before it adds anything. It skips what you already have.
+
+| App | How to get the file |
+| --- | --- |
+| Chrome or Edge | Settings, Google Password Manager (or Passwords), Settings, Download file |
+| Safari or Apple Passwords | On a Mac: Passwords, then File, Export All Items to File |
+| Firefox | Passwords, the menu, then Export Passwords |
+| Bitwarden | Tools, Export vault, file format `.json` |
+| 1Password | In the computer app: File, Export, then 1PUX |
+| Proton Pass | Settings, Export, ZIP or JSON without PGP |
+| LastPass | Account options, Advanced, Export |
+| Dashlane, NordPass, KeePass | Export as CSV |
+| Phone contacts | Share or export them as a `.vcf` file |
+
+<Warning>
+  An export from another app isn't locked. Delete the file, and empty the bin, after you check your items.
+</Warning>
+
+Setup keys for two-step codes are left out, on purpose. [Envi Authenticator](/authenticator/codes#bring-codes-from-another-app) keeps those, so a password and its code don't sit in the same place.
+
+## Back up
+
+Open Settings, then **Backup and export**. A locked backup holds everything, secret phrases too, behind a password you choose. Keep it anywhere you like.
+
+To use it, choose the file under Import and type its password.
+
+## Leave Vault
+
+The same page saves a file that isn't locked, which other password managers can read. Secret phrases are only in it if you ask. You can't be locked in here.

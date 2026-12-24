@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import ProfileMenu from "@/components/profile-menu";
 import OperatorLink from "@/components/operator-link";
 import SidebarNav from "@/components/sidebar-nav";
-import { accountStatus, firstName, instance } from "@/lib/server-api";
+import { accountStatus, displayName, instance } from "@/lib/server-api";
 import { needsSecuring } from "@/lib/secure-account";
 import { initials } from "@/lib/utils";
 import Workspace from "./workspace";
@@ -25,9 +25,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (needsSecuring(user, server)) redirect("/secure-account");
   const admin = user.Role === "admin";
   const operator = <OperatorLink />;
-  const footer = <ProfileMenu name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} />;
+  const profile = { name: displayName(user), email: user.Email, initials: initials(displayName(user)), picture: user.Picture };
+  const footer = <ProfileMenu {...profile} />;
   return (
-    <Workspace billing={server.billing} myOrg={user.OrganizationID} name={firstName(user.Email)} email={user.Email} initials={initials(user.Email)} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
+    <Workspace billing={server.billing} myOrg={user.OrganizationID} {...profile} instance={server.sign_in === "password"} admin={admin} staging={process.env.ENVI_ENVIRONMENT === "staging"}
       navigation={<SidebarNav mobile footer={footer} billing={server.billing} admin={admin}>{operator}</SidebarNav>}>
       {children}
     </Workspace>

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { DOCS_URL } from "@/lib/site";
+import { SECRETS_DOCS_URL } from "@/lib/site";
 import VercelPanel from "./vercel-panel";
 
 const GUIDES = [
@@ -40,7 +40,7 @@ export default async function IntegrationsPage({
         <div className="ig-card-heading">
           <Logo id="vercel" />
           <h2 id="ig-vercel">Vercel</h2>
-          <a href={DOCS_URL + "/vercel"} target="_blank" rel="noreferrer">
+          <a href={SECRETS_DOCS_URL + "/vercel"} target="_blank" rel="noreferrer">
             Read guide
           </a>
         </div>
@@ -52,7 +52,7 @@ export default async function IntegrationsPage({
         <ul>
           {GUIDES.map(({ id, name, path }) => (
             <li key={id}>
-              <a href={DOCS_URL + path} target="_blank" rel="noreferrer">
+              <a href={SECRETS_DOCS_URL + path} target="_blank" rel="noreferrer">
                 <Logo id={id} />
                 <strong>{name}</strong>
                 <span>Read guide</span>

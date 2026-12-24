@@ -32,9 +32,9 @@ export async function keyRecipients(c: Ctx) {
 
 type EnvelopeIn = { user_id: unknown; sealed: unknown };
 
-// Biggest box the server will file: an X25519 ephemeral key plus a wrapped 32-byte data key, with
-// room to spare for other seal shapes. Anything larger is a client bug or a junk drawer, not an envelope.
-const MAX_ENVELOPE_BYTES = 256;
+// Biggest box the server will file: an X-Wing box around a 32-byte data key is 1188 bytes. Anything much
+// larger is a client bug or a junk drawer, not an envelope.
+const MAX_ENVELOPE_BYTES = 1300;
 
 // POST /environments/:id/key-envelopes {version, envelopes: [{user_id, sealed}]} stores client-sealed DEK
 // envelopes for readers. Boxes for people without access are skipped, never stored. Person-only.
