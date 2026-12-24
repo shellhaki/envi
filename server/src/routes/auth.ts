@@ -363,13 +363,13 @@ const stepReply = (c: Ctx, result: enviAuth.Step, extra: Record<string, unknown>
 // POST /auth/refresh {refresh_token}
 export async function refresh(c: Ctx) {
   if (await throttled(c, `refresh:${clientIp(c)}`, 3000, 60 * 60)) return tooMany(c);
-  const body = await readBody(c, { refresh_token: "string" });
+  const body = await readBody(c, { refresh_token: "string", auth_token: "string" });
   if (!body?.refresh_token) return fail(c, 400, "invalid_request", "refresh_token required");
   const deps = c.env.deps;
   try {
     const { userId, startedAt, fromApiKey, ...tokens } = await refreshSession(deps.db, body.refresh_token);
     // Signing out everywhere at Envi Auth leaves API keys alone; disabling the account does not.
-    if (enviAuth.enviAuthOn(deps) && !(await enviAuth.stillAllowed(deps, userId, fromApiKey ? null : startedAt))) {
+    if (enviAuth.enviAuthOn(deps) && !(await enviAuth.stillAllowed(deps, userId, fromApiKey ? null : startedAt, body.auth_token))) {
       await endSession(deps.db, tokens.refresh);
       return fail(c, 401, "invalid_token", "this sign-in was ended at Envi Auth");
     }
@@ -379,7 +379,8 @@ export async function refresh(c: Ctx) {
   }
 }
 
-// POST /auth/logout {refresh_token, auth_token?}: with the auth_token from an Envi Auth sign-in, that ends too.
+// POST /auth/logout {refresh_token, auth_token?}: with the auth_token from an Envi Auth sign-in, that
+// sign-in ends too. Other Envi apps stay signed in.
 export async function logout(c: Ctx) {
   if (await throttled(c, `logout:${clientIp(c)}`, 3000, 60 * 60)) return tooMany(c);
   const body = await readBody(c, { refresh_token: "string", auth_token: "string" });

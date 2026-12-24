@@ -300,10 +300,13 @@ describe("sign in with Envi Auth", () => {
     expect((await call(plain, "/me/username", { method: "PUT", token: (await newUser(plain)).token, body: { username: "ada" } })).status).toBe(404);
   });
 
-  test("signing out ends the Auth session too", async () => {
+  test("signing out ends only the Secrets sign-in, and a refresh asks whether the Envi one was ended", async () => {
     const deps = await testDeps(on);
     const { json } = await signIn(deps, person(`out-${crypto.randomUUID()}@example.com`));
-    expect((await post(deps, "/auth/logout", { refresh_token: json.refresh_token, auth_token: json.auth_token })).status).toBe(204);
-    expect(Object.fromEntries(auth.calls.at(-1)!.form)).toEqual({ token: "auth-refresh", session: "1" });
+    const fresh = await post(deps, "/auth/refresh", { refresh_token: json.refresh_token, auth_token: json.auth_token });
+    expect(fresh.status).toBe(200);
+    expect(auth.calls.at(-1)!.form.get("token")).toBe("auth-refresh");
+    expect((await post(deps, "/auth/logout", { refresh_token: fresh.json.refresh_token, auth_token: json.auth_token })).status).toBe(204);
+    expect(Object.fromEntries(auth.calls.at(-1)!.form)).toEqual({ token: "auth-refresh" });
   });
 });

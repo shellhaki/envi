@@ -1,0 +1,43 @@
+Our sync server works like a post office for locked boxes. It passes them on. It can't look inside.
+
+## One key that we never have
+
+Your first device makes a random **sync key** of 32 bytes. It locks every code with it before sending. Each code goes in its own box with the site name inside, and every box is padded so its size says little.
+
+<Diagram
+  nodes={[
+    { from: "Your phone", label: "locked boxes", to: "Envi" },
+    { from: "Envi", label: "the same locked boxes", to: "Your Mac" },
+  ]}
+  caption="Both devices have the sync key. Envi doesn't."
+/>
+
+## How a new device gets the key
+
+If we sent the key, we would have it. So you carry something across instead.
+
+<Steps>
+  <Step title="The new device shows a short code">It is random and stays on that screen. The server only hears that a device wants to join.</Step>
+  <Step title="You type it on a device you already have">That device locks the sync key with the short code and sends the box.</Step>
+  <Step title="The new device opens the box">Only it and you know the short code.</Step>
+</Steps>
+
+The short code has 60 random bits, works for 10 minutes, and each guess costs 64 MB of memory. A dishonest server can't open the box and can't put its own box in its place.
+
+## The recovery key
+
+The recovery key opens a second box that holds the sync key. That box stays on our server for years, so the recovery key is twice as long: 120 random bits. The app shows it once and doesn't keep it.
+
+## If our server turned against you
+
+| It could | It could not |
+| --- | --- |
+| Hold back changes | Read a code or a site name |
+| Delete its copy | Change a code without your devices noticing |
+| See when you sync | Swap one box for another, or bring back an old one as new |
+
+Each box has its own number and version locked inside. If our server lost data or went back in time, your devices would send their newer codes again.
+
+## Signing in
+
+Signing in only decides which boxes are yours. Every request to the sync server carries a token from Envi Auth that works for a few minutes and only for Authenticator.

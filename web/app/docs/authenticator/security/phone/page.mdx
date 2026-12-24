@@ -1,0 +1,24 @@
+There is no app store version yet. Today, your phone uses the [web app](/authenticator/install) from the home screen.
+
+## Today: the home screen app
+
+It is the web app in its own window, so [everything about the browser](/authenticator/security/web) applies. On a phone, this also matters:
+
+- **Its storage is its own on iPhone.** The home screen app doesn't share codes or sign-in with Safari. That is why you sign in after you add it.
+- **The camera** is used only while you scan. Pictures are read on your phone and aren't sent or saved.
+- **The lock** uses Face ID, your fingerprint or your PIN, through a passkey.
+- **Your phone may clear it.** Systems can remove data from web apps that nobody opens for a long time. Sync brings your codes back, so keep your recovery key.
+
+## Planned: a phone app
+
+<Note>This is a plan. None of it exists yet, and it can change.</Note>
+
+A phone app will use the same Rust code and the same sync. It should add three things a web page can't have:
+
+| | Home screen app | Phone app, planned |
+| --- | --- | --- |
+| Where the key is kept | The browser, or behind a passkey | The phone's own secure storage |
+| Code changes | Whenever our server sends a new page | Only with an update from the app store |
+| Filling codes | Copy and paste | Offered by the keyboard in other apps |
+
+Your codes will move by sync, the same way as to any new device.

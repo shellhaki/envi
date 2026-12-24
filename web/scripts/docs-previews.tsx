@@ -1,12 +1,13 @@
 // Generate static cards at build time so social crawlers never need a running image renderer.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
-import { docsNav } from "../lib/docs-nav";
+import { DOCS_PRODUCTS, docsNav } from "../lib/docs-nav";
 import { docPreviewPath } from "../lib/doc-preview";
 
 const logo = "data:image/png;base64," + await readFile("public/envi-logo-with-text-dark-mode.png", "base64");
 await mkdir("public/docs-preview", { recursive: true });
-for (const { group, pages } of docsNav) {
+for (const { product, group, pages } of docsNav) {
+  const area = DOCS_PRODUCTS.find((p) => p.id === product)?.name ?? group;
   for (const { slug, title, description, topics } of pages) {
     const card = new ImageResponse(
       <div style={{ display: "flex", flexDirection: "column", background: "#101011", color: "#fafafa",
@@ -15,7 +16,7 @@ for (const { group, pages } of docsNav) {
           {/* eslint-disable-next-line @next/next/no-img-element -- Embedded in a generated PNG. */}
           <img src={logo} width={148} height={48} alt="Envi" />
           <span style={{ margin: "0 22px", color: "#68686d" }}>/</span>Docs
-          <span style={{ marginLeft: "auto", fontSize: 26 }}>{group}</span>
+          <span style={{ marginLeft: "auto", fontSize: 26 }}>{area}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: title.length > 20 ? 78 : 94, letterSpacing: "-0.045em",

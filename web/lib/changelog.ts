@@ -11,6 +11,30 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24",
+    title: "Envi Authenticator is here",
+    summary: "Sign-in codes on your Mac, your phone and in any browser. Free and open source.",
+    changes: [
+      "Get the Mac app, or add the web app to your home screen, at envisecrets.com/authenticator. Windows and Linux are coming soon.",
+      "Signing in from the home page now asks which product to open.",
+      "Signing out of one product leaves the others signed in. Envi asks before it signs you in to that product again.",
+      "Signing out of your Envi account now also ends the Secrets dashboard session in that browser, within 15 minutes.",
+      "The docs have a page on how Envi fits together, and a section with its own security pages for each product.",
+      "Tables in the docs show as tables again.",
+    ],
+  },
+  {
+    date: "2026-12-24",
+    title: "One home page for every Envi product",
+    summary: "envisecrets.com now shows Vault, Authenticator and Secrets. Each has its own page.",
+    changes: [
+      "The Secrets page moved to envisecrets.com/secrets. Old links to its sections still work.",
+      "Vault is marked as coming soon, because it is not released yet.",
+      "The Envi logo no longer disappears from public pages after you collapse the dashboard sidebar.",
+      "Docs for Secrets moved to docs.envisecrets.com/secrets. Old addresses take you there.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "One Envi account",
     summary: "Envi Cloud now signs you in at auth.envisecrets.com, with one account for every Envi product.",

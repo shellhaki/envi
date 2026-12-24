@@ -12,7 +12,7 @@ export default function Brand({ priority = false }: { priority?: boolean }) {
   return <Link className="brand" href="/" aria-label="Envi home">
     <svg className="brand-logo" viewBox="0 0 1238 404" width={124} height={42} aria-hidden="true" focusable="false">
       <BrandMark />
-      <text x={443} y={333} fill="currentColor" fontSize={400} fontWeight={700}>env</text>
+      <text x={443} y={333} fill="currentColor" fontSize={400} fontWeight={700} textLength={662} lengthAdjust="spacingAndGlyphs">env</text>
       <rect x={1141} y={114} width={70} height={219} fill="currentColor" />
       <circle cx={1176} cy={55} r={33} fill="currentColor" />
     </svg>

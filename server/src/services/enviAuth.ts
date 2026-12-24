@@ -212,12 +212,13 @@ export async function answerStep(deps: Deps, input: { challenge: string; code: s
 
 // stillAllowed asks Auth whether a session may go on: the account is active, and it wasn't signed out
 // everywhere since `since`. When Auth can't be reached the session goes on, so an outage there doesn't
-// sign everyone out here; the next refresh asks again.
-export async function stillAllowed(deps: Deps, userId: string, since: Date | null): Promise<boolean> {
+// sign everyone out here; the next refresh asks again. With the Auth token a browser session began with, it also
+// ends when that browser signed out of Envi itself.
+export async function stillAllowed(deps: Deps, userId: string, since: Date | null, authToken = ""): Promise<boolean> {
   const user = await deps.db.one(`SELECT auth_id FROM users WHERE id = $1`, [userId]);
   if (!user?.auth_id) return true;
   try {
-    const response = await authApi(deps, "/account-status", [["sub", user.auth_id as string]]);
+    const response = await authApi(deps, "/account-status", [["sub", user.auth_id as string], ...(authToken ? [["token", authToken] as [string, string]] : [])]);
     if (!response.ok) throw new Error(`status ${response.status}`);
     const status = (await response.json()) as { active: boolean; sessions_valid_after: number };
     return status.active && (!since || since.getTime() >= status.sessions_valid_after * 1000);
@@ -227,8 +228,9 @@ export async function stillAllowed(deps: Deps, userId: string, since: Date | nul
   }
 }
 
-// signOut ends the person's Auth session too, so signing out here leaves nothing open on a shared computer.
+// signOut ends the Secrets sign-in at Auth. The person stays signed in to their other Envi apps, and Auth asks them
+// before it signs them in here again.
 export async function signOut(deps: Deps, authToken: string): Promise<void> {
-  const response = await authApi(deps, "/revoke", [["token", authToken], ["session", "1"]]).catch(() => null);
+  const response = await authApi(deps, "/revoke", [["token", authToken]]).catch(() => null);
   if (!response?.ok) console.warn("Envi Auth sign-out failed");
 }

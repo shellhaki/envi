@@ -13,4 +13,5 @@ const nextConfig: NextConfig = {
   redirects: async () => [{ source: "/settings", destination: "/dashboard/account", permanent: false }],
 };
 
-export default createMDX({})(nextConfig);
+// remark-gfm draws the tables. It is named, not imported, because Turbopack takes only plain values.
+export default createMDX({ options: { remarkPlugins: ["remark-gfm"] } })(nextConfig);

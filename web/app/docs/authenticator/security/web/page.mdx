@@ -1,0 +1,38 @@
+The web app at `authenticator.envisecrets.com` uses the same Rust code as the Mac app, turned into WebAssembly. Your codes are locked and unlocked in your browser. Our web server never gets a setup key.
+
+## What the browser keeps
+
+An encrypted copy of your codes stays in the browser, so the app opens without a connection. What protects its key depends on the app lock.
+
+| App lock | Who can open the copy |
+| --- | --- |
+| **On** | Only someone who passes your passkey: face, fingerprint or device PIN |
+| **Off** | Anyone who can use your unlocked browser |
+
+With the lock on, the passkey itself gives the secret that opens the key. This isn't only a screen in front of your codes: without the passkey, our own page can't open them. It needs a browser and device that support this. If yours don't, Settings doesn't show the lock.
+
+<Tip>
+  Turn on the lock on every phone and laptop. Don't use the web app on a computer you share. If you did, sign out: that removes your codes from it.
+</Tip>
+
+## Apart from the page
+
+Setup keys are handled in a separate worker, away from the page you see. The page can ask for names and codes. It can't ask for a saved setup key, except when you export.
+
+The page may only run files from its own address and only talk to its own address. It loads nothing from other companies: no analytics, no chat, no fonts from elsewhere.
+
+## Staying signed in
+
+Your long sign-in is in a cookie that no script can read and that no other site gets. The page itself holds a token that works for a few minutes. Signing in uses a new random secret each time, so a link from someone else can't sign you in to their account.
+
+One browser holds one person's codes. If another person signs in, the app refuses to mix them.
+
+## Signing out
+
+Signing out removes the encrypted copy, its key and the cookie from this browser. If a change hasn't synced yet, the app tells you first. Your other devices keep working.
+
+## What is weaker than the desktop app
+
+A desktop app changes only when you install a new version. A web page comes from our server again and again. Someone who took over that server could send a page that reads your codes while you use it.
+
+The steps above make that harder, but they can't rule it out for any web app, including ours. If that risk matters to you, use the desktop app.

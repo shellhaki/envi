@@ -1,5 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
+import ProductMark from "@/components/product-mark";
 import {
   Accordion, AccordionGroup, Card, CardGroup, Diagram, DocsHero, Note,
   ParamField, Step, Steps, Tab, Tabs, Tip, Warning,
@@ -16,7 +17,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
     },
     // Components usable in .mdx without an import.
     Accordion, AccordionGroup, Card, CardGroup, Diagram, DocsHero, Note,
-    ParamField, Step, Steps, Tab, Tabs, Tip, Warning,
+    ParamField, ProductMark, Step, Steps, Tab, Tabs, Tip, Warning,
     ...components,
   };
 }

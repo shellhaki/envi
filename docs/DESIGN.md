@@ -137,14 +137,30 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
   swapped text fades and slides a few pixels.
 - Every animation has a `prefers-reduced-motion: reduce` rule that turns it off.
 
-## The homepage
+## The homepage and product pages
 
-The homepage uses a framed column, a headline beside a masked dashboard preview, and one ember action in the hero.
+`/`, `/authenticator` and `/vault` share `web/app/(app)/envi.css`. They use the look of the Secrets page: one framed 1200px column, one ember phrase in the headline, and product windows over the ember strands.
+
+- Show the product, not a description of it. `components/landing/product-windows.tsx` holds a window for each product, built from markup so it stays sharp. Windows are dark in both themes, hidden from screen readers, and use made-up names and values only.
+- The home headline says what Envi is for, across all products. It never leads with the account or with one product.
+- The home hero has all three windows. `product-stage.tsx` slides the chosen one to the front. To release a product, set `live` in `web/lib/products.ts`.
+- Windows respond to their own width with container queries. A narrow window drops its side parts. Never shrink the text to fit.
+- `components/product-mark.tsx` draws the product marks. Each moves the same bar and three dots: Secrets is the Envi logo, Authenticator a ring, Vault a corner. Use `plain` on ember.
+- Every product gets the same space on the home page: the same section, the same kind of button, a scene of the same size. The order everywhere is the order in `lib/products.ts`: Vault, Authenticator, Secrets.
+- Give each section a different scene. Don't repeat the same card twice on a page.
+- "What Envi can see" says plainly what our servers can and cannot open. Keep it true when a product changes.
+- Say "Coming soon" for anything people cannot use yet, and never describe it as working today.
+- Motion shows how the product works: a code types itself in, a task gets approved. With reduced motion every scene shows its finished state.
+- Check these pages in Safari as well as Chrome, from 320px up, and with the dashboard sidebar collapsed.
+
+## The Secrets page
+
+`/secrets` uses a framed column, a headline beside a masked dashboard preview, and one ember action in the hero.
 
 - Highlight “secrets” with a flat ember fill. Use the dashboard button shapes, navigation icons and selected row in the product preview. The dotted waves pause offscreen and stay static with reduced motion.
 - Place the GitHub mark beside the theme toggle. The dismissible ember banner links to Envi Cloud at /billing. Compare self-hosting with Envi Cloud Individual, PayGo and Team.
 - Three sections pair a short text with a plain product window: access, approvals and audit log. Key limits, installation and hosting follow. No decorative wiring, icons or arrows on links.
-- The homepage reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
+- The page reveals each illustration or text group once as it enters view. Content stays visible without JavaScript, with reduced motion, and on direct anchor navigation.
 
 ## Layout
 
@@ -206,7 +222,7 @@ Desktop uses the shared SVG library through the relative link at `desktop/src/ic
 
 ### Theme controls
 
-Default to System and follow OS changes live. Only the homepage and docs header show
+Default to System and follow OS changes live. Only the public pages and the docs header show
 the quick theme switch. Settings → Account offers System, Light and Dark. Store
 explicit choices per origin in this browser. Returning to System clears the override.
 
@@ -220,8 +236,10 @@ Dashboard typography uses Inter at 14px with 1.5 line height for body text and 1
 ## Docs redesign (2026-12-21)
 
 The docs follow a Mintlify-style layout in Envi tokens: sticky top bar with a centred search pill,
-section tabs under it, grouped left sidebar, right "On this page" rail with an ember active tick,
-and a docs-home hero (headline, CTAs, dark terminal panel) above Start-here card grids. Ember stays
+one tab per product under it, a left sidebar that holds only that product's groups, right "On this page" rail with an ember active tick,
+and a Secrets hero (headline, CTAs, dark terminal panel) above Start-here card grids. The first page, "How Envi fits
+together", covers all products. Search looks through every product. The button at the top right opens the product you are
+reading about. A new product adds itself to `DOCS_PRODUCTS` and `docsNav` in `web/lib/docs-nav.ts`. Ember stays
 the single accent; both themes work through the same tokens in `web/app/docs/docs.css`.
 
 ## Account and agent controls

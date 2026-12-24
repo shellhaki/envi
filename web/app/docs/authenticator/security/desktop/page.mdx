@@ -1,0 +1,40 @@
+## Two halves
+
+The app is a window and a program behind it, written in Rust. The program makes the codes and holds the setup keys. The window only shows names and codes.
+
+Mistakes in apps like this usually happen in the window, because it shows text from elsewhere. So the window can't ask for a saved setup key. A key passes through it once, when you type or paste it.
+
+## The file on your disk
+
+Codes are in one encrypted file. Its key isn't beside it. Your system keeps the key:
+
+| System | Where the key is |
+| --- | --- |
+| Mac | Keychain |
+| Windows, coming soon | Credential Manager |
+| Linux, coming soon | Secret Service |
+
+A copy of the file alone, such as in a disk backup, can't be opened.
+
+## The app lock
+
+Turn it on in Settings. The app then asks for Touch ID or your Mac password when it starts and after five minutes away. While locked, the key is gone from the app's memory.
+
+It keeps out a person at your computer. It doesn't stop a program that already runs as you.
+
+## The browser extension
+
+Extensions can't talk to apps on your computer by themselves. Browsers offer one official way, and we use it.
+
+<Steps>
+  <Step title="You click the extension">Until then it can't read the page. It never reads your other tabs.</Step>
+  <Step title="It asks the app for one site">The address comes from the browser, not from the page, so a page can't lie about it.</Step>
+  <Step title="The app checks the address">`github.com` matches `login.github.com`. It doesn't match `github.com.sign-in.example` or `notgithub.com`.</Step>
+  <Step title="One code goes back">The extension fills it in. It never gets a setup key. If two accounts match, you choose.</Step>
+</Steps>
+
+The browser lets only our extension start the connection, and other users of your computer can't open it.
+
+## Updates and Apple
+
+The Mac app changes only when you install a new version. Each version is built in public on GitHub from the published code. It isn't registered with Apple yet, which is why macOS warns about a copy from a browser.

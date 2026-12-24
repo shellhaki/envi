@@ -5,10 +5,11 @@ import { upstream } from "@/lib/server-api";
 // The cookies around an Envi Auth sign-in, all out of reach of page scripts.
 // stateCookie: proves the browser that comes back is the one that left.
 // stepCookie: a sign-in still waiting for the recovery key, and where to land.
-// authTokenCookie: lets signing out here end the Envi Auth session too.
+// authTokenCookie: lets signing out here tell Envi Auth, and signing out there end this session.
 export const stateCookie = "envi_auth_state";
 export const stepCookie = "envi_auth_step";
 export const authTokenCookie = "envi_auth_token";
+export const authTokenLife = 30 * 24 * 60 * 60;
 export const cookieFor = (maxAge: number) => ({ ...sessionOptions, path: "/api/auth", maxAge });
 
 type Reply = { access_token?: string; refresh_token?: string; expires_in?: number; challenge?: string; next_step?: string };
@@ -27,7 +28,13 @@ export async function keepSignIn(reply: Reply, next: string): Promise<string | n
   return "";
 }
 
-// signOutUpstream ends the session at the API, and the Envi Auth one it came from.
+// refreshUpstream swaps the refresh token, unless the Envi sign-in behind this session has ended.
+export async function refreshUpstream(refreshToken: string): Promise<Response> {
+  const authToken = (await cookies()).get(authTokenCookie)?.value;
+  return upstream("/auth/refresh", { method: "POST", body: JSON.stringify({ refresh_token: refreshToken, auth_token: authToken }) });
+}
+
+// signOutUpstream ends the session at the API, and the Secrets sign-in at Envi Auth it came from.
 export async function signOutUpstream(refreshToken: string): Promise<Response> {
   const store = await cookies();
   const authToken = store.get(authTokenCookie)?.value ?? "";
