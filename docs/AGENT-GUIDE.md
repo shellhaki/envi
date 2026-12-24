@@ -46,15 +46,10 @@ Connect with the Envi CLI as a local stdio MCP server: `envi mcp`, with `ENVI_AG
 | `envi_placeholders` | Declare needed secret names with `description`, `how_to_get`, and `optional` where true. Never include values. |
 | `envi_readiness` | Check filled vs runnable before running anything. Does not test external services. |
 | `envi_task` | `start` with `command` (exact argv) and `description` (plain English, what it does). A person approves once or always allows this command. `preview` shows names only; `status`/`stop` manage a run. |
-| `envi_discover` | List individual secret grants and permissions. |
-| `envi_use` | Check a configured service status using a grant, without seeing the credential. |
-| `envi_read` | Reveal a raw value. Only when the user explicitly asks and accepts the client may retain it. |
-| `envi_create` / `envi_update` / `envi_delete` | Named secret writes with the matching grant. Confirm ambiguous targets first. |
 | `envi_workflows` | List the eligible Vercel target for one environment. |
 | `envi_capability` | Ask for task.run or secret.use with an environment ID, resource and short reason. Acknowledgement alone changes no permissions. |
 | `envi_deploy` | Request a Vercel redeploy for a mapped environment with a short reason. Check the decision with envi_requests and verify completion in Vercel. |
 | `envi_request` / `envi_requests` | Ask the owner for access once, then check the decision. |
-| `envi_activity` | Recent actions for one grant. Report outcomes without values. |
 
 ## Standard flows
 
@@ -73,6 +68,7 @@ Connect with the Envi CLI as a local stdio MCP server: `envi mcp`, with `ENVI_AG
 
 ## Rules that never bend
 
+- No tool reads, writes or rotates a secret value. Ask for values with `envi_placeholders` and use them with `envi_task`. People rotate values in the dashboard.
 - Never ask a human to paste a secret value into chat, and never paste one yourself.
 - Never print, log, commit or echo secret values or agent keys.
 - Production always asks. Production changes need both the connection's production permission and explicit user authorization.
@@ -90,17 +86,8 @@ Connect with the Envi CLI as a local stdio MCP server: `envi mcp`, with `ENVI_AG
 | Environment unavailable | Wrong environment ID or no permission. Re-check `envi_connections`. |
 | Secret not filled | Owner fills it from the bell notification or Dashboard → Secrets. |
 | `cli_outdated` | The CLI is too old to run commands. Run `envi update now`, then restart the MCP connection. |
+| `Envi request failed (410)` | The tool belonged to secret grants, which are gone. Update the CLI and use `envi_placeholders` and `envi_task`. |
 | Task waits | Approval card filed. Human answers from the bell: approve once, always allow, or deny. |
 | Code changed, asked again | Working tree fingerprint changed. That is the protection working. |
 | `mcp.update_available` | Update the CLI, restart the MCP connection. New tools may be missing until then. |
 | 4th agent refused | Free plan limit. Upgrade, or revoke/delete an agent to free a slot. |
-
-## Secret rotation
-
-With MCP revision 7 or later, use `envi_discover` to find a named grant. Use `envi_rotation` with the grant ID and one operation.
-
-- `generate` creates a missing secret with create permission. Choose a length from 16 to 256 characters. The default is 32.
-- `status` reports eligibility, interval and last rotation with update permission.
-- `enable` starts or changes a schedule with `interval_days` from 1 to 3650. Use `disable` to stop it or `rotate` to replace an eligible value immediately. These operations require update permission.
-
-Every change needs approval. Check `envi_requests`, then repeat the same arguments in the same session with the approved request ID in `request`. The tool returns no plaintext. Only replace locally managed values. Envi cannot rotate a key at its issuing provider.

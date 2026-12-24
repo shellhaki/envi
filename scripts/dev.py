@@ -154,7 +154,6 @@ def serve_api(values, db):
         "DATABASE_URL": db, "REDIS_URL": f"redis://:{values['REDIS_PASSWORD']}@{HOST}:56379",
         "ENVI_ENCRYPTION_KEY": values["ENVI_ENCRYPTION_KEY"], "ENVI_USERS_FILE": str(users),
         "ENVI_API_HOST": HOST, "ENVI_WEB_URL": WEB, "ENVIRONMENT": "development",
-        "ENVI_AGENT_ENDPOINTS": values.get("ENVI_AGENT_ENDPOINTS", ""),
         **integration,
     })
     wait_for(8080)

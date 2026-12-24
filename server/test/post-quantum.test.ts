@@ -280,35 +280,6 @@ describe("scripts/post-quantum.ts", () => {
     await deps.db.exec(`DELETE FROM environments WHERE id = $1`, [env.ID]);
   });
 
-  test("agents keep working, and a second run finishes the ones that were on X25519", async () => {
-    const deps = await testDeps();
-    const { p, env } = await before(deps, { GH: "marker" });
-    const admin = async (action: string, data: object) =>
-      (await call(deps, "/agents", { method: "POST", token: p.token, body: { action, org: p.orgId, ...data } })).json;
-    const { id: agent, key } = await admin("create", { name: "builder" });
-    const role = (await admin("role", { name: "reader", permissions: ["discover", "read"] })).id;
-    expect((await admin("grant", { agent, role, env: env.ID, secret: "GH", repository: "", approval: false, reveal: true })).error).toBeUndefined();
-    const invoke = (action: string, body: object = {}) => call(deps, `/agent/${action}`, { method: "POST", token: key, body });
-    const grant = (await invoke("discover")).json.grants[0].id;
-    const read = async () => (await invoke("read", { grant })).json.value;
-    const onXWing = async () => isPostQuantumBox((await deps.db.one(`SELECT envelope FROM agent_grants WHERE id = $1`, [grant]))!.envelope);
-    expect(await read()).toBe("marker");
-    await setState(deps, "escrow", true);
-
-    const first = await run(deps, { only: env.ID, ...quiet });
-    expect(first.counts["agents still on X25519"]).toBe(1);
-    expect(await onXWing()).toBe(false);
-    expect((await envRow(deps, env.ID)).pq_key_version).toBe(0);
-    expect(await read()).toBe("marker"); // Using the agent gives it its X-Wing key.
-
-    const second = await run(deps, { only: env.ID, ...quiet });
-    expect(second.counts["agents still on X25519"]).toBe(0);
-    expect(await onXWing()).toBe(true);
-    expect(await read()).toBe("marker");
-    const row = await envRow(deps, env.ID);
-    expect(row.pq_key_version).toBe(row.key_version);
-  });
-
   test("a Vercel sync keeps its access to the environment", async () => {
     const deps = await testDeps({ vercel: { clientId: "x", secret: "y", slug: "envi", syncKey: "19".repeat(32), dashboardTeam: "" } } as never);
     const { p, project, env } = await before(deps, { A: "synced" });

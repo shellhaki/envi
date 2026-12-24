@@ -566,7 +566,7 @@ export async function myApprovals(c: Ctx) {
     db.query(
       `SELECT r.id,a.id agent_id,a.name agent,r.reason,coalesce(r.capability,r.action) wants
          FROM agent_requests r JOIN agents a ON a.id=r.agent_id AND a.state='active' AND a.expires_at>now()
-        WHERE r.status='pending' AND r.expires_at>now() AND ${live}
+        WHERE r.status='pending' AND r.expires_at>now()
           AND a.org_id IN (SELECT org_id FROM memberships WHERE user_id=$1 AND role IN ('owner','admin'))
         ORDER BY r.expires_at LIMIT 50`, [user]),
     db.one("SELECT push_notifications push FROM users WHERE id=$1", [user]),

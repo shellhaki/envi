@@ -29,17 +29,14 @@ export function waitingFor(
   return counts;
 }
 
-// A shared agent can have pending approvals in multiple projects. Keep its
-// project-specific grants and requests together, even for legacy direct grants.
+// A shared agent can have pending approvals in several projects. Keep only this project's.
 export function projectFleet(data: Dashboard, projectId: string) {
   const project = data.projects.find(p => p.id === projectId);
   const environments = data.environments.filter(e => e.project_id === projectId);
   const envIds = new Set(environments.map(e => e.id));
   const connections = data.connections.filter(c => c.project_id === projectId);
-  const grants = data.grants.filter(g => envIds.has(g.environment_id));
-  const grantIds = new Set(grants.map(g => g.id));
-  const ids = new Set([...connections, ...grants].map(item => item.agent_id));
+  const ids = new Set(connections.map(c => c.agent_id));
   const agents = data.agents.filter(a => a.org_id === project?.org_id && ids.has(a.id));
-  const requests = data.requests.filter(r => ids.has(r.agent_id) && (r.environment_id ? envIds.has(r.environment_id) : r.grant_id && grantIds.has(r.grant_id)));
-  return { project, agents, connections, environments, grants, requests };
+  const requests = data.requests.filter(r => ids.has(r.agent_id) && r.environment_id && envIds.has(r.environment_id));
+  return { project, agents, connections, environments, requests };
 }

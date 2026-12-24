@@ -174,7 +174,7 @@ export default function Agents() {
   const sessions = data?.sessions?.filter(s => s.agent_id === agent?.id) ?? [];
   const events = (data?.events ?? []).filter(e => !fleet || e.target === scopedId ||
     environments.some(env => env.id === e.target.split("/")[0]) ||
-    fleet.grants.some(g => g.id === e.target) || requests.some(r => r.id === e.target) ||
+    requests.some(r => r.id === e.target) ||
     ["identity","session_started","session_ended"].includes(e.action) || e.target === "identity");
   const prompt = agent && setupPrompt(window.location.hostname, agent.id);
   async function copyPrompt() {
@@ -186,7 +186,6 @@ export default function Agents() {
       setError("Select the prompt and copy it manually.");
     }
   }
-  const roles = data?.roles.filter((r) => r.org_id === org) ?? [];
 
   const links = (fleet?.connections ?? data?.connections)?.filter((l) => l.agent_id === agent?.id) ?? [];
   const secretsLink = (link?: Dashboard["connections"][number]) =>
@@ -198,7 +197,6 @@ export default function Agents() {
   const available = data?.projects.filter((p) => p.org_id === org) ?? [];
   const projects = available.filter(p => !data?.connections.some(l => l.agent_id === agent?.id && l.project_id === p.id));
   const projectId = projects.find((p) => p.id === project)?.id ?? "";
-  const grants = (fleet?.grants ?? data?.grants)?.filter((g) => g.agent_id === agent?.id) ?? [];
   function closeForm() {
     setError("");
     setLimitMessage("");
@@ -272,19 +270,19 @@ export default function Agents() {
       rotate: {
         title: `Rotate the key for ${agent.name}?`,
         description:
-          "The old key will stop working. All connections, requests and grants will be removed. The new key keeps the current expiry setting.",
+          "The old key will stop working. All connections and requests will be removed. The new key keeps the current expiry setting.",
         action: "Rotate key",
       },
       revoke: {
         title: `Revoke ${agent.name}?`,
         description:
-          "This permanently disables the key and removes all connections, requests and grants. The agent and its activity history remain visible.",
+          "This permanently disables the key and removes all connections and requests. The agent and its activity history remain visible.",
         action: "Revoke agent",
       },
       delete_agent: {
         title: `Delete ${agent.name}?`,
         description:
-          "This permanently removes the agent, its key, connections, requests, grants and activity history. Your projects and saved secrets stay in place.",
+          "This permanently removes the agent, its key, connections, requests and activity history. Your projects and saved secrets stay in place.",
         action: "Delete agent",
       },
     } as const;
@@ -329,7 +327,6 @@ export default function Agents() {
             disconnect: "Project disconnected",
             approve: "Request approved",
             deny: "Request denied",
-            ungrant: "Access removed",
             suspend: "Agent suspended",
             end_session: "Session ended",
             resume: "Agent resumed",
@@ -812,7 +809,7 @@ export default function Agents() {
                       </p>)}
                     </section>}
                     <Thread
-                      data={{ ...data, requests, environments, grants, events }}
+                      data={{ ...data, requests, environments, events }}
                       agent={agent}
                       blocked={!!loadError}
                       send={send}
@@ -1073,43 +1070,6 @@ export default function Agents() {
                         </div>
                       </form>
                     </FormDialog>
-                  )}
-                  {grants.length > 0 && (
-                    <details>
-                      <summary>
-                        Secret grants
-                      </summary>
-                      {grants.map((g) => {
-                        const e = environments.find((v) => v.id === g.environment_id);
-                        return (
-                          <article key={g.id}>
-                            <div>
-                              <strong>
-                                {e?.project} / {e?.name} / {g.secret_name}
-                              </strong>
-                              <p>
-                                {roles.find((r) => r.id === g.role_id)?.name}, {g.repository}{g.approval ? ". Approval required" : ""}
-                              </p>
-                            </div>
-                            <button
-                              className="button secondary"
-                              onClick={async () => {
-                                if (
-                                  await ask({
-                                    title: "Remove access for " + agent.name + "?",
-                                    description: "The agent will lose this grant for " + g.secret_name + ".",
-                                    action: "Remove grant",
-                                  })
-                                )
-                                  await send("ungrant", { grant: g.id });
-                              }}
-                            >
-                              Remove
-                            </button>
-                          </article>
-                        );
-                      })}
-                    </details>
                   )}
                 </div>
                 <details className={styles.danger}>

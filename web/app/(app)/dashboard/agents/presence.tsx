@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock3 } from "lucide-react";
 import { Retry, Skeleton, useResource } from "../resource";
-import { load, type Agent, type Dashboard } from "./model";
+import { load, type Agent } from "./model";
 
 export function AgentMark({ id, size = 24 }: { id: string; size?: 16 | 24 | 40 | 64 }) {
   // Mirrored pixels form a stable silhouette, even after a rename.
@@ -104,11 +104,4 @@ export function AccessMatrix({ project }: { project: string }) {
       })}
     </section>
   );
-}
-
-export function scopeFor(data: Dashboard, request: Dashboard["requests"][number]) {
-  const grant = data.grants.find((g) => g.id === request.grant_id && g.agent_id === request.agent_id);
-  const env = data.environments.find((e) => e.id === grant?.environment_id);
-  if (!grant || !env) return null;
-  return { grant, env };
 }

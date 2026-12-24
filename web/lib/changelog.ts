@@ -11,6 +11,17 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-25",
+    title: "One way for agents to use secrets",
+    summary: "Agent roles and individual secret grants are gone. Agents ask for a secret by name and use it in a command you allow.",
+    changes: [
+      "Connected projects, requested secrets and allowed commands work as before.",
+      "Agents can no longer read, write or rotate a secret value directly, or check a GitHub workflow with one. Do that yourself in the dashboard.",
+      "Update the CLI with envi update now, then restart your agent’s connection. The old tools stop working.",
+      "Self-hosting: ENVI_AGENT_ENDPOINTS does nothing any more, and you can delete it.",
+    ],
+  },
+  {
     date: "2026-12-24",
     title: "Secrets are protected against quantum computers",
     summary: "The keys to your environments are now sealed with post-quantum encryption, and every value has been encrypted again.",
