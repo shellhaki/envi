@@ -14,15 +14,20 @@ A **setup key** is the text a site shows under "Can't scan the code?". It looks 
 
 ## Bring codes from another app
 
-Export from your old app, then press **+** and choose the file.
+Press **+**, then **Move from another app**, and choose your old app. You see the steps for it.
 
 | App | What works |
 | --- | --- |
-| Google Authenticator | The transfer QR codes, one or more |
-| 2FAS, Aegis, Proton, Bitwarden, Ente | Their unlocked export file |
+| Google Authenticator | Its transfer QR codes. Hold your phone up to the camera of your computer |
+| Ente Auth | Its export file, encrypted or plain text |
+| Proton Authenticator | Its export file, with or without a password |
+| 2FAS, Aegis, Bitwarden | Their export file without a password |
+| Microsoft Authenticator, Salesforce Authenticator | They can't export codes. Set up each site again |
 | Others | A text file of `otpauth://` links |
 
 Authenticator shows what it found before it saves anything. It tells you if it couldn't read some of them. Delete the export file after you check your codes.
+
+For Microsoft and Salesforce, sign in to each site with your old code, change the authenticator app in its security settings, and scan the new QR code. Keep the old app until every site works. Some work accounts only accept their own app, so ask your IT team first.
 
 ## Use a code
 

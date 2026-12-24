@@ -24,15 +24,15 @@ export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Envi: one safe place for your passwords, codes and keys",
-  description: "Envi Vault for passwords, Envi Authenticator for sign-in codes and Envi Secrets for API keys. Authenticator and Secrets are available now. Vault is coming soon.",
+  description: "Envi Vault for passwords, Envi Authenticator for sign-in codes and Envi Secrets for API keys. Take one or all three.",
   alternates: { canonical: "https://envisecrets.com" },
 };
 
 const CHAPTERS: Record<ProductId, { title: string; text: string; sight: ReactNode; scene: ReactNode }> = {
   vault: {
     title: "Passwords only you can open",
-    text: "Envi Vault will keep your logins, cards and notes. Your device will lock them before they sync.",
-    sight: "Your device will lock everything before it syncs, and we won’t be able to open it.",
+    text: "Envi Vault keeps your logins, cards, notes, contacts and secret phrases. Your device locks them before they sync.",
+    sight: "Your device locks everything before it syncs, and we can’t open it. Your master password never leaves your device.",
     scene: <LockScene />,
   },
   authenticator: {
@@ -95,7 +95,7 @@ export default async function Home() {
 
       <section className="last ember-panel">
         <h2>One Envi account for all three</h2>
-        <p>Use it for Authenticator and Secrets today, and for Vault when it arrives.</p>
+        <p>Sign in once, then open Vault, Authenticator and Secrets. Signing in alone never opens your Vault.</p>
         <div className="actions"><a className="button primary large" href={SIGN_UP_URL}>Create your account</a></div>
       </section>
     </main>

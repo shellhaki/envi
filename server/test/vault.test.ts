@@ -91,7 +91,7 @@ test("a forwarded portal link requires the current invitation and a single-use c
   expect((await request(invites, "POST", { email }, other.token)).status).toBe(404);
   const invite = await sendInvite();
   expect(invite.status).toBe(201);
-  expect(deps.mailer.sent.at(-1)?.text).toContain(`https://vault.envisecrets.com/portal/${website.id}`);
+  expect(deps.mailer.sent.at(-1)?.text).toContain(`https://cloud.envisecrets.com/portal/${website.id}`);
   expect(deps.mailer.sent.at(-1)?.text).not.toContain("old@fieldwork.example");
   expect((await request(portal)).status).toBe(401);
   expect((await request(portal, "GET", undefined, owner.token)).status).toBe(401);

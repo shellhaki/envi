@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accessExpired, readSession, sessionCookie } from "@/lib/web-session";
 import { CLOUD_URL, DOCS_URL } from "@/lib/site";
-import { vaultOrigin } from "@/lib/vault-origin";
 
 const SITE_HOSTS = ["envisecrets.com", "www.envisecrets.com"];
 const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/settings", "/admin", "/api", "/set-password", "/recover", "/secure-account"];
@@ -21,8 +20,7 @@ export function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
 
   const bareHost = host.split(":")[0];
-  if ((bareHost === new URL(vaultOrigin).hostname || bareHost === "vault.localhost") &&
-      (pathname === "/" || pathname === "/app")) {
+  if (bareHost === "vault.localhost" && (pathname === "/" || pathname === "/app")) {
     const url = request.nextUrl.clone();
     url.pathname = "/vault/app";
     return NextResponse.rewrite(url);

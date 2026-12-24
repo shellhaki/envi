@@ -21,6 +21,24 @@ export const docsNav: DocGroup[] = [
     ],
   },
   {
+    product: "vault",
+    group: "Vault",
+    pages: [
+      { slug: "/vault", title: "Envi Vault", description: "Keep passwords, cards, notes, contacts and secret phrases that only you can open.", topics: ["Set up", "Master password", "Beta"] },
+      { slug: "/vault/install", title: "Install", description: "Add Vault to your phone's home screen or your computer.", topics: ["iPhone", "Android", "Computers"] },
+      { slug: "/vault/items", title: "Your items", description: "Add, copy, find and remove what you keep in Vault.", topics: ["Passwords", "Secret phrases", "Trash"] },
+      { slug: "/vault/move", title: "Import and backup", description: "Bring items from another app, and keep a locked copy of your own.", topics: ["Import", "Backup", "Export"] },
+      { slug: "/vault/devices", title: "Devices and recovery", description: "Add a device, use your recovery key and start over when you have to.", topics: ["New device", "Recovery key", "Start over"] },
+    ],
+  },
+  {
+    product: "vault",
+    group: "Security",
+    pages: [
+      { slug: "/vault/security", title: "Security", description: "What we can see, what protects you and what we can't stop.", topics: ["What we see", "Keys", "Limits"] },
+    ],
+  },
+  {
     product: "authenticator",
     group: "Get started",
     pages: [
@@ -101,8 +119,9 @@ export const docsNav: DocGroup[] = [
   },
 ];
 
-/** The products that have docs, in the order of the tabs. Vault joins when it is released. */
+/** The products that have docs, in the order of the tabs. */
 export const DOCS_PRODUCTS: { id: ProductId; name: string; href: string }[] = [
+  { id: "vault", name: "Vault", href: "/vault" },
   { id: "authenticator", name: "Authenticator", href: "/authenticator" },
   { id: "secrets", name: "Secrets", href: "/secrets" },
 ];

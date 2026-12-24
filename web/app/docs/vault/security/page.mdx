@@ -1,0 +1,68 @@
+Vault has one rule: everything is locked on your device, with keys that we never get.
+
+## What Envi can see
+
+| | Can we see it? |
+| --- | --- |
+| Your items, their names and the sites they are for | No |
+| Your master password and recovery key | No |
+| Your email and username | Yes, from your Envi account |
+| How many items you have, roughly how large they are and when they change | Yes |
+| Your internet address | Yes, as with any website |
+
+## What protects you
+
+| If someone | What happens |
+| --- | --- |
+| Steals our database | They get locked boxes. There is nothing in it to guess your master password with |
+| Gets into your Envi account | Nothing opens. They can't change or replace anything either. Deleting takes three days, and you can stop it |
+| Runs our sync server and lies | Your devices notice changed, swapped or old items and refuse them. A server can only hold things back |
+| Picks up your open device | They can read items until it locks. Secret phrases, exports and new devices need your master password again |
+
+## What we can't stop
+
+- **Bad code from our own web server.** Every website sends its code again when you open it. Someone who took over ours could send code that reads what you type. This is the main weakness of any password manager on the web, and installing Vault on your home screen doesn't change it.
+- **A bad program or browser extension on your device.** It can read what you can read. Use a browser profile without extensions for Vault if you can.
+- **A fake website.** Vault doesn't fill passwords in yet, so check the address yourself before you paste.
+- **Losing everything.** Without a device, your recovery key and a backup, nobody can bring your items back.
+
+## What we do about the first one
+
+- Vault has its own address that serves only the app: no analytics, ads or anything from other companies.
+- Your browser refuses to run or contact anything except Vault's own files.
+- The code is [public](https://github.com/envilabs/envi-vault). Anyone can build it and compare.
+- We sign the list of files in every release. The signing key is not on any server.
+- A job outside our servers compares the live website with that list every hour.
+
+These make an attack harder and easier to notice. They don't rule it out. The hourly check can't see code that was sent to one chosen person only.
+
+<Note>
+  For large amounts of cryptocurrency, use a hardware wallet. Keep its words on paper.
+</Note>
+
+## How the keys fit together
+
+<Diagram
+  nodes={[
+    { from: "Master password", label: "opens", to: "Vault key" },
+    { from: "Master password", label: "opens", to: "Phrase key" },
+    { from: "Passkey", label: "opens", to: "Vault key" },
+    { from: "Vault key", label: "opens", to: "Every item" },
+    { from: "Phrase key", label: "opens", to: "Words of secret phrases" },
+  ]}
+  caption="All of this happens on your device. The recovery key opens both keys too."
+/>
+
+A device also has to prove that it has the vault key before our server accepts a change from it. A sign-in alone isn't enough.
+
+## The methods, by name
+
+| Job | Method |
+| --- | --- |
+| Locking items | XChaCha20-Poly1305, with a new random number each time |
+| Turning your master password into a key | Argon2id, 64 MB of memory, three rounds |
+| Recovery key | 120 random bits |
+| Passkey lock | WebAuthn PRF |
+| Signing in | OAuth 2 with PKCE |
+
+Nobody outside Envi has audited this yet. If you find a problem, please [tell us privately](https://github.com/envilabs/envi-vault/security/advisories/new) first.

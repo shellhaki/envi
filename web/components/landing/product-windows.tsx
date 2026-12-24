@@ -1,4 +1,4 @@
-import { Bot, Check, ChevronDown, CreditCard, Eye, FileText, Folder, GitBranch, Home, KeyRound, LockKeyhole, Plus, ScrollText, Search, Settings, SlidersHorizontal, Star } from "lucide-react";
+import { Bot, Check, ChevronDown, CreditCard, Eye, FileText, Folder, GitBranch, Home, KeyRound, LockKeyhole, Plus, ScrollText, Search, Settings, SlidersHorizontal, Wallet } from "lucide-react";
 import { BrandMark } from "@/components/brand";
 import ProductMark from "@/components/product-mark";
 import LiveCode, { TypedCode } from "./live-code";
@@ -87,7 +87,7 @@ export function VaultWindow() {
       <span className="win-pick"><LockKeyhole />Locked on this device</span>
       <span className="win-button"><Plus />New item</span>
     </div>
-    <div className="vault-kinds">{([[KeyRound, "Logins"], [CreditCard, "Cards"], [FileText, "Notes"], [Star, "Favourites"]] as const).map(([Icon, name], i) => <span key={name} className={i ? undefined : "on"}><Icon />{name}</span>)}</div>
+    <div className="vault-kinds">{([[KeyRound, "Logins"], [CreditCard, "Cards"], [FileText, "Notes"], [Wallet, "Phrases"]] as const).map(([Icon, name], i) => <span key={name} className={i ? undefined : "on"}><Icon />{name}</span>)}</div>
     <div className="vault-list">{LOGINS.map(([site, who], i) => <div key={site} className={i ? undefined : "on"}><SiteBadge name={site} /><span><b>{site}</b><small>{who}</small></span></div>)}</div>
     <div className="vault-item">
       <SiteBadge name="GitHub" /><h4>GitHub</h4>
@@ -96,7 +96,7 @@ export function VaultWindow() {
         <div><dt>Password</dt><dd>••••••••••••••<Eye /></dd></div>
         <div><dt>Website</dt><dd>github.com</dd></div>
       </dl>
-      <span className="win-button">Sign in to github.com</span>
+      <span className="win-button">Copy password</span>
     </div>
   </div>;
 }

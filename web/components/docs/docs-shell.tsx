@@ -9,12 +9,13 @@ import TopicIcon from "./topic-icon";
 import ThemeToggle from "@/components/theme-toggle";
 import ProductMark from "@/components/product-mark";
 import { DOCS_PRODUCTS, SITE_URL, docsNav, findDoc } from "@/lib/docs-nav";
-import { AUTHENTICATOR_GITHUB_URL, AUTHENTICATOR_URL, CLOUD_URL, GITHUB_URL, ORG_URL, SIGN_IN_URL } from "@/lib/site";
+import { AUTHENTICATOR_GITHUB_URL, AUTHENTICATOR_URL, CLOUD_URL, GITHUB_URL, ORG_URL, SIGN_IN_URL, VAULT_GITHUB_URL, VAULT_URL } from "@/lib/site";
 
 type Heading = { id: string; text: string };
 
 // The links at the top right follow the product you are reading about.
 const LINKS = {
+  vault: { code: VAULT_GITHUB_URL, app: VAULT_URL, label: "Open app" },
   authenticator: { code: AUTHENTICATOR_GITHUB_URL, app: AUTHENTICATOR_URL, label: "Open app" },
   secrets: { code: GITHUB_URL, app: `${CLOUD_URL}/dashboard`, label: "Envi Cloud" },
   none: { code: ORG_URL, app: SIGN_IN_URL, label: "Sign in" },

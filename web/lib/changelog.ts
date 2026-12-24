@@ -12,10 +12,24 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Envi Vault is open, as a beta",
+    summary: "Keep passwords, cards, notes, contacts and secret phrases at vault.envisecrets.com. Only you can open them.",
+    changes: [
+      "Use it in any modern browser, or add it to your phone or computer. It opens without a connection too.",
+      "Your master password never leaves your device. Neither we nor your Envi account can open your Vault.",
+      "Secret phrases for crypto wallets are locked twice, and need your master password each time.",
+      "Bring items from Chrome, Safari, Firefox, Bitwarden, 1Password, Proton Pass, LastPass and others.",
+      "Vault hasn't had an outside security audit yet. Keep a backup, and a paper copy of any secret phrase.",
+      "Adding Envi Authenticator to your home screen now fits every phone, and shows the steps for iPhone.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Envi Authenticator is here",
     summary: "Sign-in codes on your Mac, your phone and in any browser. Free and open source.",
     changes: [
       "Get the Mac app, or add the web app to your home screen, at envisecrets.com/authenticator. Windows and Linux are coming soon.",
+      "Move your codes from Google Authenticator, Ente Auth, Proton Authenticator and others, with steps for each app.",
       "Signing in from the home page now asks which product to open.",
       "Signing out of one product leaves the others signed in. Envi asks before it signs you in to that product again.",
       "Signing out of your Envi account now also ends the Secrets dashboard session in that browser, within 15 minutes.",
