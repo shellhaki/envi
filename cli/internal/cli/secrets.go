@@ -3,7 +3,6 @@ package cli
 import (
 	"bufio"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -233,7 +232,7 @@ func putSealedSnapshot(ctx context.Context, c Client, envID string, values map[s
 		end := min(start+sealedChunkSize, len(names))
 		boxes := make(map[string]string, end-start)
 		for _, k := range names[start:end] {
-			box, err := aesSeal(data.dek, []byte(values[k]), []byte("secret|"+envID+"|"+k), rand.Reader)
+			box, err := aesSeal(data.dek, []byte(values[k]), []byte("secret|"+envID+"|"+k))
 			if err != nil {
 				return 0, err
 			}

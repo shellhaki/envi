@@ -3,6 +3,7 @@ module shellhaki/envi
 go 1.26.0
 
 require (
+	github.com/envilabs/crypto/go v0.1.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pelletier/go-toml/v2 v2.2.4
 	golang.org/x/crypto v0.61.0

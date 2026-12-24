@@ -13,7 +13,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"flag"
@@ -30,7 +29,7 @@ const envFileBoundPrefix = "envi/env-file/v1:"
 func envFileBound(projectID string) []byte { return []byte(envFileBoundPrefix + projectID) }
 
 func encryptEnvBytes(key, plain []byte, projectID string) ([]byte, error) {
-	box, err := aesSeal(key, plain, envFileBound(projectID), rand.Reader)
+	box, err := aesSeal(key, plain, envFileBound(projectID))
 	if err != nil {
 		return nil, err
 	}
