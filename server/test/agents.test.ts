@@ -47,7 +47,7 @@ test("agents enforce named permissions, one-time decisions and revocation after 
     expect(current.mcp.update_available).toBe(false);
     expect(current.mcp.instructions).toContain("how_to_get");
     expect(current.mcp.instructions).toContain("separate envi_placeholders calls");
-    expect(current.mcp.instructions).toContain("select the matching environment");
+    expect(current.mcp.instructions).toContain("bell, email and push");
     const temporary = (await admin("rotate", { agent: permanent.id, days: 17 })).json;
     const expiry = (await invoke("whoami", {}, temporary.key)).json.agent.expires_at;
     expect(Math.round((Date.parse(expiry) - Date.now()) / 86400000)).toBe(17);

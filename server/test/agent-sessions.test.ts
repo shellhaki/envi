@@ -21,7 +21,7 @@ test("session lifecycle, project-isolated requests and approved Vercel queueing"
   expect((await invoke("workflows",{environment:other.env.ID})).status).toBe(403);
   const body={environment:env.ID,reason:"Preview test"};
   expect((await invoke("deploy",body)).status).toBe(403);
-  const cap={...body,capability:"github.token",resource:"BUILD"};
+  const cap={...body,capability:"task.run",resource:"BUILD"};
   const request=(await invoke("capability",cap)).json.request;
   expect(request).toBeTruthy();
   expect((await invoke("capability",cap)).json.request).toBe(request);
