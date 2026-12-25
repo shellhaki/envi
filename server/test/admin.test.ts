@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { call, newUser, testDeps } from "./helpers";
+import { counts } from "../src/services/admin";
+import { call, newProject, newUser, testDeps } from "./helpers";
 
 async function withAdmin() {
   const base = await testDeps();
@@ -76,6 +77,16 @@ describe("stats and expenses", () => {
     }
     expect(stats.json.mode).toBe("self-hosted");
     expect(stats.json.signups.some((s: any) => s.email === admin.email)).toBe(true);
+  });
+
+  test("the separate admin page gets totals and nothing else", async () => {
+    const deps = await testDeps();
+    const before = await counts(deps.db);
+    const { env } = await newProject(deps, await newUser(deps));
+    await deps.db.query("INSERT INTO secrets (environment_id, key_name, deleted_at) VALUES ($1, 'KEPT', NULL), ($1, 'DELETED', now())", [env.ID]);
+    const after = await counts(deps.db);
+    expect(Object.keys(after!)).toEqual(["people", "projects", "secrets"]);
+    expect([after!.people - before!.people, after!.projects - before!.projects, after!.secrets - before!.secrets]).toEqual([1, 1, 1]);
   });
 
   test("expenses are added and deleted", async () => {

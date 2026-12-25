@@ -81,6 +81,14 @@ export async function snapshot(db: Db, mode: string, currency: string) {
   };
 }
 
+// counts is what the separate Envi admin page may know: how many, never whose.
+export function counts(db: Db) {
+  return db.one(
+    `SELECT (SELECT count(*) FROM users) AS people, (SELECT count(*) FROM projects) AS projects,
+            (SELECT count(*) FROM secrets WHERE deleted_at IS NULL) AS secrets`,
+  );
+}
+
 async function totals(db: Db) {
   return db.one(
     `SELECT
