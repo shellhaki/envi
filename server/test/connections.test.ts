@@ -86,7 +86,7 @@ test("project setup leaves values missing until a human fills them and binds tas
   ).toBe("fixture-marker");
   expect(
     (await tool("runtime", { ...input, recipient: "different" })).status,
-  ).toBe(403);
+  ).toBe(400);
   expect(
     (
       await call(deps, "/environments/" + environment + "/secrets", {

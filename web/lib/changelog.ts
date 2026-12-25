@@ -12,6 +12,14 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Unlocking an agent’s secrets works again",
+    summary: "After an agent restarted, a command you always allow kept asking you to unlock its secrets and never ran.",
+    changes: [
+      "One unlock is enough again. You don’t need to update the CLI or change anything.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Envi Authenticator on Windows, Linux and Android",
     summary: "Get it for your device at envisecrets.com/authenticator, sign in, and your codes are there.",
     changes: [
