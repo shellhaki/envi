@@ -54,12 +54,6 @@ type taskInput struct {
 	Action      string   `json:"action" jsonschema:"list, preview, start, status or stop"`
 }
 
-// Status is waiting (for a person), running, completed or failed.
-type taskState struct {
-	cmd    *exec.Cmd
-	Status string `json:"status"`
-}
-
 // recipientKey is the public key values are sealed to for this process: post-quantum, or X25519 when the
 // server is too old for that. The private key holds both halves, so it opens either.
 type recipientKey struct {
@@ -146,7 +140,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 	})
 	var mu sync.Mutex
 	running := map[[2]string]*taskState{}
-	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "Run a command with this environment\u2019s secrets. Send command (argv array) and description (plain English, what it does); a person approves once or always allows this command from their notifications. Start waits for their decision. Preview reveals variable names only and never runs anything."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "envi_task", Description: "Run a command with this environment\u2019s secrets. Send command (argv array) and description (plain English, what it does); a person approves once or always allows this command from their notifications. Start waits for their decision, then answers with the result: completed, failed with an exit_code, or running if it takes longer. Output is never returned, because it could contain secrets. Status with the same command checks it again; status without a command lists everything this session started. Closing the session stops its commands. Preview reveals variable names only and never runs anything."}, func(ctx context.Context, _ *mcp.CallToolRequest, in taskInput) (*mcp.CallToolResult, any, error) {
 		if in.Action == "list" || in.Action == "preview" {
 			state, err := readiness(ctx, "readiness", in.Environment, nil)
 			if err != nil {
@@ -213,14 +207,28 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		if in.Action == "status" || in.Action == "stop" {
 			mu.Lock()
 			defer mu.Unlock()
+			if in.Task == "" {
+				if in.Action == "stop" {
+					return nil, nil, errors.New("Send the command to stop")
+				}
+				all := reportAll(running, in.Environment)
+				if len(all) == 0 {
+					return nil, (&taskState{Status: "not_started"}).report(""), nil
+				}
+				return nil, map[string]any{"commands": all}, nil
+			}
 			current := running[id]
 			if current == nil {
-				return nil, map[string]string{"status": "idle"}, nil
+				return nil, (&taskState{Status: "not_started"}).report(in.Task), nil
 			}
 			if in.Action == "stop" && current.Status == "running" {
+				current.stopping = true
 				_ = current.cmd.Process.Kill()
+				mu.Unlock()
+				current.settle(ctx, taskPatience)
+				mu.Lock()
 			}
-			return nil, map[string]string{"status": current.Status}, nil
+			return nil, current.report(in.Task), nil
 		}
 		if in.Action != "start" || len(argv) == 0 {
 			return nil, nil, errors.New("Send action start with command (exact argv) and description")
@@ -229,7 +237,7 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 			return nil, nil, errors.New("Send a plain-English description of what this command does; the person approving it reads that first")
 		}
 		// Take the slot before waiting for a person, so the same command can't start twice.
-		job := &taskState{Status: "waiting"}
+		job := &taskState{Status: "waiting", finished: make(chan struct{})}
 		mu.Lock()
 		if current := running[id]; current != nil && (current.Status == "waiting" || current.Status == "running") {
 			mu.Unlock()
@@ -352,17 +360,20 @@ func connectionTools(session context.Context, s *mcp.Server, client agentToolCli
 		go func() {
 			err := cmd.Wait()
 			mu.Lock()
-			job.Status = "completed"
-			if err != nil {
-				job.Status = "failed"
+			job.end(err)
+			result := "completed"
+			if job.Status != "completed" {
+				result = "failed"
 			}
-			result := job.Status
 			mu.Unlock()
 			if client.session != "" {
 				_, _ = client.call(session, "task_result", map[string]string{"environment": in.Environment, "task": in.Task, "result": result})
 			}
 		}()
-		return nil, map[string]string{"status": "started"}, nil
+		job.settle(ctx, taskPatience)
+		mu.Lock()
+		defer mu.Unlock()
+		return nil, job.report(in.Task), nil
 	})
 	return nil
 }

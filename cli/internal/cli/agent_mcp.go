@@ -124,7 +124,7 @@ func (client agentToolClient) do(ctx context.Context, action string, input any) 
 
 // This is the Envi tool contract, independent of the MCP wire protocol and
 // the CLI release string (local builds always use dev-envii).
-const agentMCPRevision = 9
+const agentMCPRevision = 10
 
 const fallbackInstructions = "Verify the agent ID with envi_whoami and check envi_connections before accessing any project. Request names through envi_placeholders with description, how_to_get and optional. Send separate calls for dev and prod using their environment IDs. Tell the owner to switch environments in Dashboard → Secrets to see each set. Check production permission and ask for authorization before making production changes. Never include values. Check envi_readiness before authorized tasks. Never reveal secrets or deploy without explicit permission."
 
