@@ -1,18 +1,64 @@
-.get-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.get-buttons svg { width: 18px; }
-.envi-page .soon { font-size: 15px; }
-.get-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: clamp(32px, 4vw, 48px); }
-.get article { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; padding: 28px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); scroll-margin-top: 96px; }
-.get article > svg { width: 26px; height: 26px; }
-.get h3 { margin: 0; font-size: 21px; font-weight: 550; letter-spacing: -.03em; }
-.envi-page .get article p { font-size: 16px; }
-.get .copy-command { width: 100%; border-radius: 11px; background: var(--surface-2); }
-.get details { width: 100%; margin-top: auto; padding-top: 6px; font-size: 15px; }
-.get summary { width: fit-content; padding: 6px 0; color: var(--text-2); cursor: pointer; }
-.get summary:hover { color: var(--text); }
-.envi-page .get details p { padding-top: 6px; font-size: 15px; }
-.get details a, .pair a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.envi-page .get-note { margin-top: 24px; font-size: 16px; }
+/* ---- The device picker: a switcher, how to get the app there, and what it looks like ---- */
+.envi-page main > .hero { isolation: isolate; }
+.picker { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin-top: clamp(24px, 3vw, 34px); scroll-margin-top: 80px; }
+.picker-tabs { display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.picker-tabs button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 17px; border: 0; border-radius: 12px; background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 550; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.picker-tabs button:hover { color: var(--text); }
+.picker-tabs button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-sm); }
+.picker-tabs svg { width: 17px; height: 17px; flex: none; }
+.picker-get { display: flex; align-items: center; justify-content: center; gap: 40px; width: 100%; min-height: 206px; margin-top: 18px; padding-inline: 20px; }
+.picker-how { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 14px; width: min(620px, 100%); min-width: 0; text-align: center; }
+.picker-code + .picker-how, .picker-how:not(:last-child) { width: min(380px, 100%); }
+.envi-page .picker-how p { max-width: 60ch; text-wrap: balance; font-size: 16px; }
+.envi-page .picker-how .small { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.picker-how .copy-command { width: 100%; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); text-align: left; }
+.picker-how .copy-command code { font-size: 14px; }
+/* PowerShell has another prompt, and neither is part of the command. */
+.picker-how .copy-command code span { display: none; }
+.picker-how ol { display: grid; gap: 6px; margin: 0; padding: 0; color: var(--text-2); font-size: 16px; text-align: left; list-style: decimal inside; }
+.files { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.picker-code { display: grid; justify-items: center; gap: 10px; width: 168px; margin: 0; }
+.picker-code svg { width: 128px; padding: 12px; box-sizing: border-box; border-radius: 16px; background: #fff; color: #000; box-shadow: 0 0 0 1px var(--line-strong); }
+.picker-code figcaption { color: var(--muted); font-size: 13px; line-height: 1.4; text-align: center; }
+.envi-page .picker-web { margin-top: 18px; font-size: 15px; }
+.picker-web a { color: var(--text); font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
+
+.picker-stage { position: relative; width: min(920px, 86%); height: 560px; margin-top: 28px; container-type: inline-size; }
+.picker-stage > * { animation: picker-in .32s cubic-bezier(.22, 1, .36, 1); }
+.picker-stage.computer > .win { height: 600px; }
+@keyframes picker-in { from { opacity: 0; transform: translateY(18px); } }
+
+/* Each system puts its window buttons where people expect them. */
+.win-bar:is(.windows, .linux) { flex-direction: row-reverse; }
+.win-bar.windows i { position: relative; width: 11px; height: 11px; margin-left: 14px; border-radius: 0; background: none; opacity: .75; }
+.win-bar.windows i:first-child::before, .win-bar.windows i:first-child::after { content: ""; position: absolute; top: 5px; left: -1px; width: 13px; height: 1px; background: #f2f2f2; transform: rotate(45deg); }
+.win-bar.windows i:first-child::after { transform: rotate(-45deg); }
+.win-bar.windows i:nth-child(2) { box-shadow: inset 0 0 0 1px #f2f2f2; }
+.win-bar.windows i:nth-child(3) { height: 1px; background: #f2f2f2; }
+.win-bar.linux i { width: 16px; height: 16px; background: #3d3d3d; }
+
+.phone-frame { position: relative; display: flex; flex-direction: column; width: 350px; height: 700px; margin: 0 auto; padding: 0 10px; border-radius: 54px; background: #000; color: #fafafa; box-shadow: inset 0 0 0 2px #4a4a4a, 0 0 0 9px #1b1b1b, 0 0 0 10px #555, 0 40px 80px #0005; font-size: 14px; text-align: left; }
+.phone-frame.android { border-radius: 38px; }
+.phone-status { display: flex; align-items: center; height: 58px; padding: 0 24px; font-size: 14px; }
+.phone-status b { font-weight: 600; }
+.phone-status i { position: absolute; top: 13px; left: 50%; width: 104px; height: 30px; margin-left: -52px; border-radius: 99px; background: #1f1f1f; }
+.android .phone-status i { top: 19px; width: 18px; height: 18px; margin-left: -9px; }
+.phone-frame .codes { width: 100%; box-shadow: none; padding: 6px 6px 0; }
+.phone-frame .codes svg { width: 16px; height: 16px; }
+.phone-frame .codes small { display: block; color: #a6a6a6; font-size: 12px; }
+.phone-frame .codes-now small { color: #000c; }
+.phone-frame .codes b { font-weight: 600; }
+.phone-frame .codes-row { padding-block: 11px; }
+
+/* The sites whose codes it keeps, stuck around the headline and the picture. */
+.stickers .site-badge { position: absolute; z-index: -1; width: 68px; height: 68px; border: 5px solid #fff; border-radius: 22px; background: #000; color: #fff; box-shadow: 0 8px 22px #0002; }
+.stickers .site-badge svg { width: 30px; height: 30px; }
+.stickers .site-badge:nth-child(1) { top: 96px; left: 7%; transform: rotate(-9deg); }
+.stickers .site-badge:nth-child(2) { top: 84px; right: 8%; background: #ff9b3d; color: #000; transform: rotate(8deg); }
+.stickers .site-badge:nth-child(3) { top: 316px; left: 4%; background: #ff9b3d; color: #000; transform: rotate(7deg); }
+.stickers .site-badge:nth-child(4) { top: 340px; right: 5%; transform: rotate(-7deg); }
+.stickers .site-badge:nth-child(5) { top: 540px; left: 9%; transform: rotate(-5deg); }
+.stickers .site-badge:nth-child(6) { top: 560px; right: 10%; background: #ff9b3d; color: #000; transform: rotate(10deg); }
 
 .ways ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 24px; margin: clamp(36px, 4vw, 56px) 0 0; padding: 0; list-style: none; }
 .ways li > div { height: 270px; margin-bottom: 22px; border-radius: 22px; overflow: hidden; }
@@ -50,17 +96,30 @@
 .device + .device { justify-self: end; }
 .device small { color: #a6a6a6; font-size: 13px; }
 .device b { font-size: 15.5px; font-weight: 600; }
-.device strong { margin-top: 10px; font: 600 clamp(20px, 6vw, 28px)/1.2 var(--font-mono), ui-monospace, monospace; letter-spacing: .02em; }
-.device .typed-in { width: 100%; padding: 8px 12px; border-radius: 11px; background: #000; color: #ffc07a; font-size: clamp(18px, 5vw, 23px); }
-.device .win-button { margin-top: 10px; }
+.device .typed-in { width: 100%; margin-top: 10px; padding: 9px 13px; border-radius: 11px; background: #000; color: #ffc07a; letter-spacing: .12em; }
+.device .win-button { margin-top: 8px; }
+.device-code { display: flex; align-items: center; gap: 11px; width: 100%; padding-top: 9px; font-size: 14.5px; }
+.device-code .site-badge { width: 30px; height: 30px; border-radius: 9px; }
+.device-code .site-badge svg { width: 15px; height: 15px; }
+.device-code strong { margin-left: auto; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .last-mark { width: 64px; color: #000; }
 .last p a { text-decoration: underline; text-underline-offset: 3px; }
 .last .button svg { width: 17px; }
 
 @media (max-width: 900px) {
-  .get-grid { grid-template-columns: minmax(0, 1fr); }
   .ways ul { grid-template-columns: minmax(0, 1fr); }
   .ways li > div { height: 230px; }
 }
+@media (max-width: 1000px) { .stickers { display: none; } }
+@media (max-width: 700px) {
+  .picker-tabs { width: calc(100% - 24px); }
+  .picker-tabs button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 5px; min-height: 58px; padding: 0 2px; font-size: 12.5px; }
+  .picker-get { gap: 24px; min-height: 0; }
+  .picker-code { display: none; }
+  .picker-how .copy-command code { font-size: 12.5px; }
+  .picker-stage { width: 90%; height: 520px; margin-top: 34px; }
+  .picker-stage.phone { width: 100%; padding-inline: 16px; }
+  .phone-frame { width: min(330px, calc(100% - 24px)); }
+}
 @media (max-width: 600px) { .sites { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .scan > span::after { animation: none; transform: translateY(76px); } }
+@media (prefers-reduced-motion: reduce) { .picker-stage > * { animation: none; } .scan > span::after { animation: none; transform: translateY(76px); } }

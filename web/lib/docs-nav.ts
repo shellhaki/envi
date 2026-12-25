@@ -42,8 +42,8 @@ export const docsNav: DocGroup[] = [
     product: "authenticator",
     group: "Get started",
     pages: [
-      { slug: "/authenticator", title: "Envi Authenticator", description: "Sign-in codes on your Mac, your phone and in any browser.", topics: ["What it does", "Mac or web", "Your account"] },
-      { slug: "/authenticator/install", title: "Install", description: "Put the app on your Mac, or add the web app to your home screen.", topics: ["Mac", "Phone", "Browser"] },
+      { slug: "/authenticator", title: "Envi Authenticator", description: "Sign-in codes on your computer, your phone and in any browser.", topics: ["What it does", "Which version", "Your account"] },
+      { slug: "/authenticator/install", title: "Install", description: "Mac, Windows, Linux, Android, iPhone or a browser.", topics: ["Mac", "Windows and Linux", "Phone"] },
       { slug: "/authenticator/codes", title: "Add and use codes", description: "Add a site, bring codes from another app and fill them in.", topics: ["Scan or paste", "Import", "Fill"] },
     ],
   },
@@ -63,7 +63,7 @@ export const docsNav: DocGroup[] = [
       { slug: "/authenticator/security/sync", title: "How sync is locked", description: "How codes reach your other devices without us being able to read them.", topics: ["Sync key", "New devices", "Recovery"] },
       { slug: "/authenticator/security/desktop", title: "On your computer", description: "How the desktop app keeps setup keys, and how the browser extension gets a code.", topics: ["Encrypted file", "App lock", "Extension"] },
       { slug: "/authenticator/security/web", title: "In your browser", description: "How the web app keeps codes, and what is weaker than the desktop app.", topics: ["Passkey lock", "Signing in", "Limits"] },
-      { slug: "/authenticator/security/phone", title: "On your phone", description: "How the home screen app works today, and what a phone app will add.", topics: ["Home screen", "Offline", "Planned app"] },
+      { slug: "/authenticator/security/phone", title: "On your phone", description: "How the Android app and the iPhone home screen app keep your codes.", topics: ["Android", "iPhone", "Lock"] },
     ],
   },
   {

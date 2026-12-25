@@ -11,16 +11,16 @@ Codes are in one encrypted file. Its key isn't beside it. Your system keeps the 
 | System | Where the key is |
 | --- | --- |
 | Mac | Keychain |
-| Windows, coming soon | Credential Manager |
-| Linux, coming soon | Secret Service |
+| Windows | Credential Manager |
+| Linux | Secret Service |
 
 A copy of the file alone, such as in a disk backup, can't be opened.
 
 ## The app lock
 
-Turn it on in Settings. The app then asks for Touch ID or your Mac password when it starts and after five minutes away. While locked, the key is gone from the app's memory.
+Turn it on in Settings. The app then asks for Touch ID, Windows Hello or your password when it starts and after five minutes away. While locked, the key is gone from the app's memory.
 
-It keeps out a person at your computer. It doesn't stop a program that already runs as you.
+Linux doesn't have the lock yet. It keeps out a person at your computer. It doesn't stop a program that already runs as you.
 
 ## The browser extension
 
@@ -35,6 +35,8 @@ Extensions can't talk to apps on your computer by themselves. Browsers offer one
 
 The browser lets only our extension start the connection, and other users of your computer can't open it.
 
-## Updates and Apple
+## Updates
 
-The Mac app changes only when you install a new version. Each version is built in public on GitHub from the published code. It isn't registered with Apple yet, which is why macOS warns about a copy from a browser.
+The app changes only when you press Update or install a new version yourself. It looks for one on GitHub when it starts and every six hours, so GitHub sees your internet address, as with any website. It sends nothing about you or your codes.
+
+Each update is signed with a key of ours, and the app refuses one that isn't. Each version is built in public on GitHub from the published code. It isn't registered with Apple or Microsoft yet, which is why macOS and Windows warn about a copy from a browser.

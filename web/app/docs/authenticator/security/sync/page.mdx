@@ -14,7 +14,23 @@ Your first device makes a random **sync key** of 32 bytes. It locks every code w
 
 ## How a new device gets the key
 
-If we sent the key, we would have it. So you carry something across instead.
+If we sent the key, we would have it. So it travels in a box that only you can open.
+
+### With your password
+
+<Steps>
+  <Step title="The new device makes a key pair">It is for this one sign-in. Only the public half leaves the device.</Step>
+  <Step title="You type your password on Envi's sign-in page">The page makes a key for Authenticator from it, locks that key for your new device, and sends the box. The password itself never leaves the page.</Step>
+  <Step title="The new device opens both boxes">First the one from the sign-in page, then the one on our sync server that holds the sync key.</Step>
+</Steps>
+
+Authenticator's key can't sign in to your account and doesn't open Envi Secrets. We store only locked boxes. To open one, someone needs your password, and each guess costs 64 MB of memory and three rounds of Argon2id. A long password makes guessing hopeless.
+
+Being signed in isn't enough: the page asks for the password every time. When you change your password, the page locks the old key with the new one, so nothing breaks. You can [turn this off](/authenticator/sync#use-a-code-instead-of-your-password).
+
+### With a short code
+
+You can also carry something across yourself.
 
 <Steps>
   <Step title="The new device shows a short code">It is random and stays on that screen. The server only hears that a device wants to join.</Step>
@@ -26,7 +42,7 @@ The short code has 60 random bits, works for 10 minutes, and each guess costs 64
 
 ## The recovery key
 
-The recovery key opens a second box that holds the sync key. That box stays on our server for years, so the recovery key is twice as long: 120 random bits. The app shows it once and doesn't keep it.
+The recovery key opens another box that holds the sync key. That box stays on our server for years, so the recovery key is twice as long: 120 random bits. The app shows it once and doesn't keep it.
 
 ## If our server turned against you
 
@@ -34,10 +50,10 @@ The recovery key opens a second box that holds the sync key. That box stays on o
 | --- | --- |
 | Hold back changes | Read a code or a site name |
 | Delete its copy | Change a code without your devices noticing |
-| See when you sync | Swap one box for another, or bring back an old one as new |
+| Offer opening with your password again after you turned it off. That box would still need your password | Swap one box for another, or bring back an old one as new |
 
 Each box has its own number and version locked inside. If our server lost data or went back in time, your devices would send their newer codes again.
 
 ## Signing in
 
-Signing in only decides which boxes are yours. Every request to the sync server carries a token from Envi Auth that works for a few minutes and only for Authenticator.
+Signing in decides which boxes are yours. Only your password, a short code or the recovery key opens them. Every request to the sync server carries a token from Envi Auth that works for a few minutes and only for Authenticator.
