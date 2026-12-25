@@ -219,6 +219,7 @@ app.get("/orgs/:id/audit-events", signedIn, account.listAuditEvents);
 app.get("/billing", signedIn, billing.overview);
 app.post("/billing/invoices/:id/pay", signedIn, billing.payInvoice);
 app.post("/billing/team", signedIn, billing.startTeam);
+app.post("/billing/redeem", signedIn, billing.redeem);
 app.post("/webhooks/paystack", billing.webhook);
 
 // Operators (answers 404 to everyone else)

@@ -71,6 +71,20 @@ describe("billing body", () => {
     expect(active).not.toContain("Start free month");
   });
 
+  test("a coupon shows when Team ends and never asks for money", () => {
+    const render = (cancel: boolean) => markup(
+      <BillingBody overview={overview({ account: account({ currency: "USD", plan: "team", subscription_status: "active", cancel_at_period_end: cancel, current_period_end: "2027-04-15T12:00:00Z" }), prices: { team: 400 } })}
+        onRetry={noop} coupon={<p>coupon form</p>} />,
+    );
+    const free = render(true);
+    expect(free).toContain("Until April 15, 2027");
+    expect(free).toContain("Nothing is charged");
+    expect(free).toContain("coupon form");
+    expect(free).not.toContain("Next billing date");
+    expect(free).not.toContain("$4.00");
+    expect(render(false)).toContain("Next billing date");
+  });
+
   test("free plan with no invoices shows the empty state and no-card line", () => {
     const html = markup(
       <BillingBody overview={overview()} loading={false} error="" onRetry={noop} onPay={noop} />,

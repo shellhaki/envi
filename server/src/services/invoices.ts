@@ -164,7 +164,7 @@ export function publicInvoice(invoice: Invoice): PublicInvoice {
 // addMonths adds calendar months in UTC, clamping the day to the target
 // month's last day (Jan 31 + 1 month is Feb 28), as Postgres interval
 // arithmetic does.
-function addMonths(date: Date, months: number): Date {
+export function addMonths(date: Date, months: number): Date {
   const result = new Date(date);
   const day = result.getUTCDate();
   result.setUTCDate(1);
@@ -259,9 +259,26 @@ async function settleInvoicePaid(db: Queryable, invoiceId: string, at: Date): Pr
   if (!paid) {
     const existing = await invoiceById(db, invoiceId);
     if (existing?.status === "paid") await extendTeamForPeriod(db, existing);
+    if (existing?.status === "void") return settleVoidPaid(db, existing, at);
     return false; // unknown invoice id, or already paid
   }
   await extendTeamForPeriod(db, paid);
+  return true;
+}
+
+// A coupon voids the invoice it replaces, but its checkout page can still be open. If somebody pays there,
+// they get the month they paid for on top of what they have.
+async function settleVoidPaid(db: Queryable, invoice: Invoice, at: Date): Promise<boolean> {
+  const paid = await db.exec(
+    "UPDATE invoices SET status = 'paid', paid_at = $2, updated_at = now() WHERE id = $1 AND status = 'void'",
+    [invoice.id, at],
+  );
+  if (!paid) return false;
+  await db.exec(
+    "UPDATE billing_accounts SET plan = 'team', subscription_status = 'active', trial_ends_at = NULL," +
+      " current_period_end = greatest(current_period_end, $2) + interval '1 month', updated_at = now() WHERE org_id = $1",
+    [invoice.org_id, at],
+  );
   return true;
 }
 

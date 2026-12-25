@@ -1,9 +1,10 @@
 // Billing routes act only on the caller's own personal organization, never one named in the request.
 
-import { fail, type Ctx } from "../http";
+import { fail, throttled, tooMany, type Ctx } from "../http";
 import { PaystackError, paystackInvoiceClient, verifyPaystackWebhook } from "../services/paystack";
 import * as invoices from "../services/invoices";
 import * as billing from "../services/billing";
+import { redeemCoupon } from "../services/coupons";
 import { applyEvent } from "../services/billingWebhook";
 import {
   invoiceForOrg,
@@ -227,6 +228,21 @@ export async function startTeam(c: Ctx) {
     );
     if (result.already) return c.json({ started: false });
     return c.json({ started: true, url: result.url });
+  } catch (err) {
+    return billingError(c, err);
+  }
+}
+
+// POST /billing/redeem turns a coupon code into free months of Team. No card is involved.
+export async function redeem(c: Ctx) {
+  const org = await ownedOrg(c);
+  if (org instanceof Response) return org;
+  const deps = c.env.deps;
+  if (!deps.paystack) return fail(c, 400, "billing", "billing is off here, so there is nothing to redeem");
+  if (await throttled(c, "coupon:" + c.get("userId"), 10, 3600)) return tooMany(c);
+  const body = await c.req.json().catch(() => null);
+  try {
+    return c.json(await redeemCoupon(deps, org.orgId, String(body?.code ?? "")));
   } catch (err) {
     return billingError(c, err);
   }

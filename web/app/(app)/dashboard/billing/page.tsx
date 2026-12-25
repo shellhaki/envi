@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { leaveTo } from "@/lib/redirect";
 import { BillingBody, isPaystackCheckoutUrl, type Invoice, type Overview } from "./billing-body";
+import CouponForm from "./coupon-form";
 
 type PayReply = {
   charged: boolean;
@@ -101,6 +102,7 @@ export default function BillingPage() {
         onPay={(invoice) => void pay(invoice)}
         onStartTeam={() => void startTeam()}
         startingTeam={starting}
+        coupon={<CouponForm onRedeemed={() => void load()} />}
       />
     </main>
   );

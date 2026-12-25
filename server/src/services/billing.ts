@@ -239,6 +239,8 @@ export async function overview(deps: Deps, orgId: string) {
 // lazily to avoid a static cycle (invoices imports loadAccount from here).
 export async function billingPass(deps: Deps): Promise<void> {
   if (!deps.paystack) return;
+  const { endFinishedPlans } = await import("./coupons");
+  await endFinishedPlans(deps);
   const { generateDueInvoices } = await import("./invoices");
   const base = (deps.config.paystack.returnUrl || deps.config.webUrl).replace(/\/+$/, "");
   const urls = { success: `${base}/dashboard/billing`, cancel: `${base}/dashboard/billing?checkout=cancelled` };

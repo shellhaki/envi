@@ -12,6 +12,15 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Coupons",
+    summary: "Redeem a coupon in Billing to get free months of Team.",
+    changes: [
+      "You don’t need a card. When the free months are over, you go back to the Free plan and nothing is charged.",
+      "Already on Team? The months are added to what you have.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Unlocking an agent’s secrets works again",
     summary: "After an agent restarted, a command you always allow kept asking you to unlock its secrets and never ran.",
     changes: [

@@ -102,6 +102,7 @@ export function BillingBody({
   onPay,
   onStartTeam,
   startingTeam = false,
+  coupon,
 }: {
   overview?: Overview | null;
   loading?: boolean;
@@ -113,6 +114,7 @@ export function BillingBody({
   onPay?: (invoice: Invoice) => void;
   onStartTeam?: () => void;
   startingTeam?: boolean;
+  coupon?: React.ReactNode;
 }) {
   if (!overview && loading) {
     return (
@@ -163,8 +165,12 @@ export function BillingBody({
     : account.card_last4
       ? "•••• " + account.card_last4
       : "Card saved";
+  // Free months from a coupon: Team stops at the end, and nothing is charged.
+  const endsQuietly = account.plan === "team" && account.cancel_at_period_end && !!account.current_period_end;
   const canStart = account.plan === "free" && !account.card_saved && !nextInvoice && !!onStartTeam;
-  const nextBillingLine = nextBilling
+  const nextBillingLine = endsQuietly
+    ? "You have nothing to pay."
+    : nextBilling
     ? "Next billing date is " + formatDate(nextBilling) + "."
     : "Your first invoice will appear here after your first month.";
 
@@ -210,15 +216,19 @@ export function BillingBody({
             </p>}
           </div>
           <div className="billing-current-side">
-            {account.plan === "team"
+            {endsQuietly
+              ? <span className="billing-next-billing">Until {formatDate(account.current_period_end)}</span>
+              : account.plan === "team"
               ? <span className="billing-price">{price ?? "—"}<small>/month</small></span>
               : !canStart && <span className="billing-label">Team costs {price ?? "—"} per month</span>}
-            {nextBilling && <span className="billing-next-billing">
+            {nextBilling && !endsQuietly && <span className="billing-next-billing">
               Next billing date: {formatDate(nextBilling)}
             </span>}
           </div>
         </div>
-        {inTrial ? (
+        {endsQuietly ? (
+          <p className="billing-free-note">Team is free until then. Nothing is charged, and you go back to the Free plan afterwards.</p>
+        ) : inTrial ? (
           <p className="billing-free-note">Your free month ends on {formatDate(account.trial_ends_at)}. Pay the {price} invoice here to continue with Team.</p>
         ) : freeInvoice ? (
           <p className="billing-free-note">Your first month was free.</p>
@@ -244,6 +254,8 @@ export function BillingBody({
           </div>
         </section>
       ) : null}
+
+      {coupon}
 
       {nextInvoice ? (
         <section className="panel">

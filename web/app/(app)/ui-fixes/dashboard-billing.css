@@ -46,3 +46,14 @@
 .billing-page .billing-label { font-size: 12px; text-transform: none; letter-spacing: 0; }
 
 .billing-invoices .billing-failed { color: var(--danger); }
+
+/* Coupon: the code and its button share a row; the error takes the next one. */
+.billing-coupon { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; }
+.billing-coupon input {
+  flex: 1 1 220px; max-width: 320px; min-width: 0; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--text); font-size: 14px;
+}
+.billing-coupon input::placeholder { color: var(--faint); }
+.billing-coupon .button { height: 40px; }
+.billing-coupon .form-error { flex: 1 0 100%; margin: 0; }
+@media (pointer: coarse) { .billing-coupon input { font-size: 16px; } }
