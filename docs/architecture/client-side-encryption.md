@@ -1,8 +1,8 @@
 # Client-side encryption: architecture proposal
 
 Status: proposal. Nothing here is implemented. The current design is documented in
-[concepts/secrets-and-encryption](../../web/app/docs/concepts/secrets-and-encryption/page.mdx):
-the server receives the password-derived KEK at sign-in, unwraps the user's X25519
+[concepts/secrets-and-encryption](../../web/app/docs/secrets/concepts/secrets-and-encryption/page.mdx):
+the server receives the password-derived KEK at sign-in, unwraps the user's
 private key, holds it in the session, and decrypts values in memory per request.
 
 This document proposes moving the server to a key-blind role: it stores ciphertext

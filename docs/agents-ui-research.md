@@ -1,5 +1,8 @@
 # Agent presence in Envi
 
+> **A record, not a description.** Research from 21 December 2026. The dashboard has changed since: requests now wait in the
+> bell. [AGENT-GUIDE.md](AGENT-GUIDE.md) says how agents work today.
+
 Research and dashboard audit, 21 December 2026
 
 ## Recommendation

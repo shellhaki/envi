@@ -1,5 +1,8 @@
 # Envi end-to-end encryption
 
+> **Not what runs today.** This is a design for end-to-end encryption, set aside on 10 December 2026. For what is live, read
+> [POST-QUANTUM.md](POST-QUANTUM.md) and the [security docs](https://docs.envisecrets.com/secrets/security).
+
 Status: draft 1, 2026-12-09. For review before any code is built on it.
 
 This document says exactly how Envi encrypts secrets so that its server cannot read them. Anyone should be

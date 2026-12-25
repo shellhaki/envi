@@ -4,7 +4,7 @@ How Envi looks and behaves, for anyone (person or agent) changing the website, t
 The source of truth is the token block at the top of `web/app/(app)/globals.css`. If this file and the
 CSS disagree, the CSS wins and this file needs fixing.
 
-For Vault screens and component references, see [Envi Vault design reference](VAULT-DESIGN.md).
+Envi Vault and Envi Authenticator are separate projects with their own screens. [VAULT-DESIGN.md](VAULT-DESIGN.md) is about an earlier Vault.
 
 ## The idea
 

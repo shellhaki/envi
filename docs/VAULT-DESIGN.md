@@ -1,5 +1,8 @@
 # Envi Vault design reference
 
+> **Replaced.** This describes an earlier Vault that was part of this app. The Vault people use today is its own project:
+> [envilabs/envi-vault](https://github.com/envilabs/envi-vault). The earlier code is still in `web/` and `server/`.
+
 Research and design direction · 2026-12-19
 
 Start here when designing Vault screens. [Envi design](DESIGN.md) and the tokens in `web/app/(app)/globals.css` define the shared visual system. The Envi Vault Product Specification defines ownership, permissions and product scope. The product architecture below reflects the maintainer's decision.

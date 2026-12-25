@@ -14,6 +14,7 @@ visual, read `docs/DESIGN.md` first.
 | `install/` | Install scripts and the Worker that serves them; separate project, no secrets | Shell, TypeScript |
 | `selfhost/` | What a self-hosted instance runs (`compose.yml`, `ecosystem.config.cjs`, `envi-instance`) | Shell, YAML |
 | `migrations/` | Numbered SQL migrations and `schema.sql`, the full current schema | SQL |
+| `skills/` | The skill that teaches an AI agent to use Envi | Markdown |
 | `docs/` | `ENDPOINTS.md`, the diagram (`excalidraw.json`), this file and `DESIGN.md` | Markdown |
 
 The API is the same for the CLI and the dashboard. The dashboard never talks to the database; it calls the
@@ -84,8 +85,9 @@ middleware.
 ## User-facing changes
 
 - Anything a user would notice gets an entry at the top of `web/lib/changelog.ts` with today's date. It is
-  published at envisecrets.com/changelog. `CHANGELOG.md` at the root is generated from it.
-- Self-hosting changes (`install/instance.sh`, `selfhost/`) also update `web/app/docs/self-hosting`, and both
+  published at envisecrets.com/changelog. `CHANGELOG.md` at the root has the same entries,
+  so add it there too.
+- Self-hosting changes (`install/instance.sh`, `selfhost/`) also update `web/app/docs/secrets/self-hosting`, and both
   scripts pass `shellcheck`.
 
 ## Secrets and safety
