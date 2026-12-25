@@ -3,7 +3,7 @@ import { accessExpired, readSession, sessionCookie } from "@/lib/web-session";
 import { CLOUD_URL, DOCS_URL } from "@/lib/site";
 
 const SITE_HOSTS = ["envisecrets.com", "www.envisecrets.com"];
-const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/settings", "/admin", "/api", "/set-password", "/recover", "/secure-account"];
+const CLOUD_PATHS = ["/dashboard", "/auth", "/invite", "/device", "/billing", "/redeem", "/settings", "/admin", "/api", "/set-password", "/recover", "/secure-account"];
 
 const OLD_DOCS = ["agents", "ci-service-tokens", "cli", "cloudflare-workers", "concepts", "docker", "installation", "invitations", "quickstart", "self-hosting", "vercel", "web-dashboard"];
 

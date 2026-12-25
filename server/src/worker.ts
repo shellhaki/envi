@@ -11,6 +11,7 @@ import { durableLive, ProjectLive } from "./live";
 import { upstashRedis } from "./redis";
 import { counts } from "./services/admin";
 import { billingPass } from "./services/billing";
+import { couponDesk } from "./services/coupons";
 import { syncVercelEnvironments } from "./services/vercel";
 import { rotateDueSecrets } from "./services/secrets";
 import { makeDeps } from "./setup";
@@ -52,6 +53,18 @@ export const Counts = {
     const { db } = await depsFor(env, ctx);
     try {
       return Response.json(await counts(db));
+    } finally {
+      ctx.waitUntil(db.end());
+    }
+  },
+};
+
+// Where the Envi admin page makes and cancels coupons. Private in the same way.
+export const Coupons = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const { db } = await depsFor(env, ctx);
+    try {
+      return await couponDesk(db, request);
     } finally {
       ctx.waitUntil(db.end());
     }

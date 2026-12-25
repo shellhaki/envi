@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { afterSetup } from "@/lib/coupon";
 
 // Skipping finishes onboarding: the welcome screen never gates again.
 export default function SkipButton({ billing }: { billing?: boolean }) {
@@ -17,7 +18,7 @@ export default function SkipButton({ billing }: { billing?: boolean }) {
         setBusy(false);
         return;
       }
-      router.push("/dashboard");
+      router.push(afterSetup());
       router.refresh();
     } catch {
       setError("Couldn't reach Envi. Check your connection and try again.");

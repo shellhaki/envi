@@ -1,5 +1,6 @@
 "use client";
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { afterSetup } from "@/lib/coupon";
 import { useRouter } from "next/navigation";
 import { Check, KeyRound, Lock, Smartphone } from "lucide-react";
 import RecoveryKey from "@/components/recovery-key";
@@ -120,7 +121,7 @@ export default function SecureFlow({ needsPassword, needsTwoFactor, needsRecover
         <span className="done-mark"><Check /></span>
         <h1 ref={headingRef} tabIndex={-1}>Your account is secure</h1>
         <p>Next time, sign in with your {needsPassword ? "email" : "email, password"}{needsTwoFactor ? ", the emailed code and a code from your authenticator app" : " and the emailed code"}.</p>
-        <button className="button accent large" onClick={() => { router.push("/dashboard"); router.refresh(); }}>Go to your dashboard</button>
+        <button className="button accent large" onClick={() => { router.push(afterSetup()); router.refresh(); }}>Go to your dashboard</button>
       </div>}
     </section>
   </div>;
