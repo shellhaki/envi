@@ -1,10 +1,10 @@
 Sync keeps the same codes on every device. Your device locks them before they leave, and we can't open them. See [how that works](/authenticator/security/sync).
 
-The web app always syncs. On a Mac, sign in from Settings and press **Turn on** beside Sync.
+The web app always syncs. In the other apps, open Settings and press **Turn on** beside Sync, then sign in.
 
 ## Your first device
 
-The app shows a **recovery key**. Print it, or keep it in a password manager. It is the only way back if you lose every device.
+The app shows a **recovery key**. Print it, or keep it in a password manager. You need it if you lose every device and also reset your password.
 
 <Warning>
   We don't have your recovery key and we can't make a new one for you. Don't keep the only copy on the same device.
@@ -12,9 +12,25 @@ The app shows a **recovery key**. Print it, or keep it in a password manager. It
 
 ## Add another device
 
+Sign in there with your Envi email and password. Your codes appear. We email you each time this happens on a device.
+
+Use your password even if you normally sign in with GitHub. GitHub shows who you are, but it can't unlock your codes.
+
+### Already used sync before this?
+
+Sign in once more with your password on a device that has your codes. From then on, new devices only need the password.
+
+### After a password reset
+
+"Forgot password" makes a new password that doesn't know your codes. Sign in with it once on a device that still has them. With no such device, use your recovery key.
+
+## Use a code instead of your password
+
+Someone who has your password and can read your email could open your codes. To prevent that, open Settings, then Sync, and turn off **Open with your Envi password**. New devices then need a code from one you have:
+
 <Steps>
-  <Step title="Sign in on the new device">Use the same Envi account. It shows a short code.</Step>
-  <Step title="Open the device you already have">Open Settings, press **Manage** beside Sync, and type the code there.</Step>
+  <Step title="Sign in on the new device">It shows a short code.</Step>
+  <Step title="Open the device you already have">Open Settings, then Sync, and type the short code there.</Step>
   <Step title="Wait a moment">Your codes appear on the new device. The short code works for 10 minutes.</Step>
 </Steps>
 
@@ -25,8 +41,9 @@ Only type a short code that you can see on your own screen. Whoever shows it get
 | What happened | What to do |
 | --- | --- |
 | You still have another device | Nothing is lost. [Sign out everywhere](https://auth.envisecrets.com/account) so the lost one can't sync any more |
-| You lost every device | Sign in on a new one, choose **Use your recovery key** and type it |
-| You lost every device and the recovery key | Start over. The synced codes can't be opened by anyone. Use each site's own backup codes |
+| You lost every device | Sign in on a new one with your password |
+| You lost every device and reset your password | Sign in, choose **Use your recovery key** and type it |
+| You lost all of these | Start over. The synced codes can't be opened by anyone. Use each site's own backup codes |
 
 Signing out everywhere stops new changes. It can't take back codes that are already on the lost device. If it wasn't locked, turn two-step sign-in off and on again on your important sites.
 

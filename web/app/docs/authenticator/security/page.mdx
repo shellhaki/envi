@@ -2,7 +2,7 @@ A code is worth little to a thief: it stops working within a minute or so. The *
 
 ## What Envi can see
 
-| | On one Mac, without sync | With sync |
+| | On one device, without sync | With sync |
 | --- | --- | --- |
 | Your setup keys and codes | No | No |
 | Which sites you use | No | No |
@@ -14,8 +14,9 @@ A code is worth little to a thief: it stops working within a minute or so. The *
 
 | If someone | What happens |
 | --- | --- |
-| Steals our database | They get locked boxes. The keys are only on your devices |
-| Takes over your Envi account | They get the same locked boxes. A new device needs a code typed on one you have, or your recovery key |
+| Steals our database | They get locked boxes. The keys are on your devices, or made from your password |
+| Gets into your signed-in Envi account | They get the same locked boxes |
+| Has your Envi password and can read your email | They can open your codes on a new device, and you get an email. [Turn this off](/authenticator/sync#use-a-code-instead-of-your-password) if you prefer a code from another device |
 | Makes a copycat site | The extension reads the real address from your browser. No match, no code |
 | Picks up your open computer | The app lock asks for your face, fingerprint or password after five minutes |
 | Changes or swaps your data on our server | Your devices notice and refuse it |
@@ -25,7 +26,8 @@ A code is worth little to a thief: it stops working within a minute or so. The *
 - **A program running as you.** Software with full access to your computer can read what you can read. No authenticator can fully prevent that.
 - **A site you type the code into yourself.** If you copy a code into a fake page, it can use that one code at once. Filling with the extension avoids this.
 - **An attack on our web server while you use the web app.** A web page is sent again on each visit. The [web page](/authenticator/security/web#what-is-weaker-than-the-desktop-app) explains this.
-- **Losing everything.** If you lose every device, your recovery key and your backup, nobody can bring your codes back.
+- **A copy of our app.** A bad program on your device could open our sign-in page and pretend to be us. Only type your password when you started the sign-in yourself.
+- **Losing everything.** If you lose every device, your password, your recovery key and your backup, nobody can bring your codes back.
 
 ## Go deeper
 
@@ -33,7 +35,7 @@ A code is worth little to a thief: it stops working within a minute or so. The *
   <Card title="How sync is locked" href="/authenticator/security/sync">The sync key, new devices and the recovery key.</Card>
   <Card title="On your computer" href="/authenticator/security/desktop">The encrypted file, the app lock and the extension.</Card>
   <Card title="In your browser" href="/authenticator/security/web">What the browser keeps, and the passkey lock.</Card>
-  <Card title="On your phone" href="/authenticator/security/phone">The home screen app now, and a phone app later.</Card>
+  <Card title="On your phone" href="/authenticator/security/phone">The Android app, and the home screen app on iPhone.</Card>
 </CardGroup>
 
 ## The methods, by name

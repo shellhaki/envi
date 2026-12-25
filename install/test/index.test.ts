@@ -50,3 +50,18 @@ test("/authenticator sends the newest Mac build that has a file, and its script 
   expect((await get("/authenticator", "GET", releases([]))).status).toBe(404);
   expect(await (await get("/authenticator.sh")).text()).toBe(await script("authenticator.sh"));
 });
+
+test("every system gets its own Authenticator file, or a clear no", async () => {
+  const files = {
+    mac: "Envi.Authenticator_1.0.0_universal.dmg", windows: "Envi.Authenticator_1.0.0_x64-setup.exe", android: "Envi.Authenticator_1.0.0_android.apk",
+    deb: "Envi.Authenticator_1.0.0_amd64.deb", rpm: "Envi.Authenticator-1.0.0-1.x86_64.rpm", appimage: "Envi.Authenticator_1.0.0_amd64.AppImage",
+  };
+  const github = releases([{ tag_name: "v1.0.0", draft: false, prerelease: false, assets: Object.values(files).map(asset) }]);
+  for (const [system, name] of Object.entries(files)) {
+    expect((await get(`/authenticator/${system}`, "GET", github)).headers.get("Location")).toBe(`https://github.com/dl/${name}`);
+  }
+  const macOnly = releases([{ tag_name: "v1.0.0", draft: false, prerelease: false, assets: [asset(files.mac)] }]);
+  expect((await get("/authenticator/windows", "GET", macOnly)).status).toBe(404);
+  expect((await get("/authenticator/linux", "GET", github)).status).toBe(404);
+  expect(await (await get("/authenticator.ps1")).text()).toBe(await script("authenticator.ps1"));
+});

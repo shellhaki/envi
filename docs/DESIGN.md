@@ -144,6 +144,7 @@ Do not mix in other icon sets, except brand marks (GitHub, Google) drawn as inli
 - Show the product, not a description of it. `components/landing/product-windows.tsx` holds a window for each product, built from markup so it stays sharp. Windows are dark in both themes, hidden from screen readers, and use made-up names and values only.
 - The home headline says what Envi is for, across all products. It never leads with the account or with one product.
 - The home hero has all three windows. `product-stage.tsx` slides the chosen one to the front. To release a product, set `live` in `web/lib/products.ts`.
+- `/authenticator` opens on the visitor's own system. `components/landing/device-picker.tsx` has the switcher, how to get the app and a picture of it on that system. The command comes first where a downloaded file gets a warning. The stickers around the headline are sites whose codes it keeps, and go away below 1000px.
 - Windows respond to their own width with container queries. A narrow window drops its side parts. Never shrink the text to fit.
 - `components/product-mark.tsx` draws the product marks. Each moves the same bar and three dots: Secrets is the Envi logo, Authenticator a ring, Vault a corner. Use `plain` on ember.
 - Every product gets the same space on the home page: the same section, the same kind of button, a scene of the same size. The order everywhere is the order in `lib/products.ts`: Vault, Authenticator, Secrets.

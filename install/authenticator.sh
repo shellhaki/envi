@@ -1,7 +1,6 @@
 #!/bin/sh
-# Installs Envi Authenticator for Mac: curl -fsSL https://install.envisecrets.com/authenticator.sh | sh
-# A file fetched with curl isn't marked as downloaded from the internet, so macOS opens the app without
-# the "could not verify" prompt a browser download gets. Run it again to update.
+# Installs Envi Authenticator on Mac and Linux: curl -fsSL https://install.envisecrets.com/authenticator.sh | sh
+# Run it again to update.
 set -eu
 
 URL="https://install.envisecrets.com/authenticator"
@@ -11,8 +10,56 @@ fail() {
   exit 1
 }
 
-[ "$(uname -s)" = Darwin ] || fail "the desktop app is only for macOS for now. The web app works here: https://authenticator.envisecrets.com"
+WEB="The web app works here: https://authenticator.envisecrets.com"
+
 command -v curl >/dev/null 2>&1 || fail "'curl' is required but not found on PATH"
+
+download() {
+  echo "envi: downloading Envi Authenticator..."
+  curl -fsSL --proto '=https' --tlsv1.2 "$URL/$1" -o "$2" || fail "couldn't download Envi Authenticator"
+}
+
+# The system's own package manager installs it, with what it needs. It asks for your password.
+install_linux() {
+  [ "$(uname -m)" = x86_64 ] || fail "there is no Linux app for $(uname -m) yet. $WEB"
+  as_root=""
+  if [ "$(id -u)" != 0 ]; then
+    command -v sudo >/dev/null 2>&1 || fail "'sudo' is required to install a package"
+    as_root=sudo
+  fi
+  work=$(mktemp -d)
+  # Where the package manager's own user can read it.
+  chmod 755 "$work"
+  trap 'rm -rf "$work"' EXIT INT TERM
+  if command -v apt-get >/dev/null 2>&1; then
+    download deb "$work/envi-authenticator.deb"
+    $as_root apt-get install -y "$work/envi-authenticator.deb"
+  elif command -v dnf >/dev/null 2>&1; then
+    download rpm "$work/envi-authenticator.rpm"
+    $as_root dnf install -y "$work/envi-authenticator.rpm"
+  elif command -v zypper >/dev/null 2>&1; then
+    download rpm "$work/envi-authenticator.rpm"
+    $as_root zypper --non-interactive install --allow-unsigned-rpm "$work/envi-authenticator.rpm"
+  else
+    folder="$HOME/.local/bin"
+    mkdir -p "$folder"
+    download appimage "$work/envi-authenticator"
+    chmod +x "$work/envi-authenticator"
+    mv "$work/envi-authenticator" "$folder/envi-authenticator"
+    echo "envi: installed. Start it with $folder/envi-authenticator"
+    return
+  fi
+  echo "envi: installed. Open Envi Authenticator from your apps."
+}
+
+case "$(uname -s)" in
+  Darwin) ;;
+  Linux) install_linux; exit 0 ;;
+  *) fail "there is no app for $(uname -s) yet. $WEB" ;;
+esac
+
+# On a Mac, a file fetched with curl isn't marked as downloaded from the internet, so macOS opens the app without
+# the "could not verify" prompt a browser download gets.
 command -v hdiutil >/dev/null 2>&1 || fail "'hdiutil' is required but not found on PATH"
 
 # /Applications when it can be written to, otherwise the user's own Applications folder.
@@ -30,8 +77,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "envi: downloading Envi Authenticator..."
-curl -fsSL --proto '=https' --tlsv1.2 "$URL" -o "$work/Authenticator.dmg" || fail "couldn't download Authenticator.dmg"
+download mac "$work/Authenticator.dmg"
 
 mkdir "$mount"
 hdiutil attach "$work/Authenticator.dmg" -nobrowse -readonly -quiet -mountpoint "$mount" || fail "couldn't open Authenticator.dmg"

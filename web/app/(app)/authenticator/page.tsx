@@ -1,71 +1,47 @@
 import type { Metadata } from "next";
-import { Check, LockKeyhole, Monitor, Smartphone } from "lucide-react";
-import CopyCommand from "../auth/copy-command";
+import { headers } from "next/headers";
+import { Check, LockKeyhole } from "lucide-react";
 import { GitHubMark } from "../auth/oauth-buttons";
 import CookieConsent from "@/components/cookie-consent";
-import { AuthenticatorWindow } from "@/components/landing/product-windows";
+import DevicePicker from "@/components/landing/device-picker";
+import { AuthenticatorPhone, AuthenticatorWindow } from "@/components/landing/product-windows";
 import QrCode from "@/components/landing/qr-code";
-import SiteBadge from "@/components/landing/site-badge";
-import Strands from "@/components/landing/strands";
+import SiteBadge, { type SiteName } from "@/components/landing/site-badge";
 import PingbackWidget from "@/components/pingback-widget";
 import ProductMark from "@/components/product-mark";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { AUTHENTICATOR_GITHUB_URL as GITHUB, AUTHENTICATOR_URL, DOCS_URL, INSTALL_AUTHENTICATOR } from "@/lib/site";
+import { deviceFrom } from "@/lib/devices";
+import { AUTHENTICATOR_GITHUB_URL as GITHUB, DOCS_URL } from "@/lib/site";
 import "../envi.css";
 import "./authenticator.css";
 
 export const metadata: Metadata = {
-  title: "Envi Authenticator: sign-in codes that fill themselves in",
-  description: "A free, open-source authenticator for your Mac and your phone. Windows and Linux are coming soon.",
+  title: "Envi Authenticator: authentication, made effortless",
+  description: "A free, open-source authenticator for Mac, Windows, Linux, Android and iPhone.",
   alternates: { canonical: "https://envisecrets.com/authenticator" },
 };
 
-export default function AuthenticatorPage() {
+const STICKERS: SiteName[] = ["GitHub", "Google", "Figma", "Notion", "Stripe", "Spotify"];
+
+export default async function AuthenticatorPage() {
   return <div className="envi-page">
     <SiteHeader current="authenticator" />
     <main id="main" tabIndex={-1}>
       <section className="hero">
-        <h1>Sign-in codes that <mark className="hl">fill themselves</mark> in</h1>
-        <div className="intro">
-          <p>A free authenticator for the computer you work on. It sees the box asking for a code and offers to fill it.</p>
-          <div className="get-buttons">
-            <a className="button primary large" href="#mac">Download for Mac</a>
-            <a className="button secondary large" href={AUTHENTICATOR_URL}><Smartphone aria-hidden="true" />Add to home screen</a>
-          </div>
-          <p className="soon">Windows and Linux are coming soon</p>
-        </div>
-        <div className="stage solo" aria-hidden="true"><Strands /><div className="stage-window front"><AuthenticatorWindow /></div></div>
-      </section>
-
-      <section className="get" id="get">
-        <h2>Get Envi Authenticator</h2>
-        <div className="get-grid">
-          <article id="mac">
-            <Monitor aria-hidden="true" />
-            <h3>Mac</h3>
-            <p>Paste this in Terminal. It puts the app in Applications and opens it.</p>
-            <CopyCommand command={INSTALL_AUTHENTICATOR} />
-            <details>
-              <summary>Download the file instead</summary>
-              <p><a href="https://install.envisecrets.com/authenticator">Get the .dmg</a>. Apple hasn’t checked this app yet, so macOS blocks a copy from the browser. To allow it, open System Settings, then Privacy &amp; Security, and press Open Anyway.</p>
-            </details>
-          </article>
-          <article>
-            <Smartphone aria-hidden="true" />
-            <h3>Phone or any browser</h3>
-            <p>Open the web app and add it to your home screen. It works without a connection too. You need an Envi account.</p>
-            <a className="button secondary large" href={AUTHENTICATOR_URL}>Open the web app</a>
-            <details>
-              <summary>How to add it on iPhone</summary>
-              <p>Open the web app in Safari, tap Share, then Add to Home Screen. Sign in after you open it from there.</p>
-            </details>
-          </article>
-        </div>
-        <p className="get-note">Windows and Linux are coming soon. The web app works there today.</p>
+        <h1>Authentication, made <mark className="hl">effortless</mark>.</h1>
+        <p className="concept">Your sign-in codes on your computer and your phone. Free, and open source.</p>
+        <div className="stickers" aria-hidden="true">{STICKERS.map((name) => <SiteBadge key={name} name={name} />)}</div>
+        <DevicePicker found={deviceFrom((await headers()).get("user-agent") ?? "")} code={<QrCode text="https://envisecrets.com/authenticator" />} previews={{
+          mac: <AuthenticatorWindow />,
+          windows: <AuthenticatorWindow system="windows" />,
+          linux: <AuthenticatorWindow system="linux" />,
+          android: <AuthenticatorPhone system="android" />,
+          iphone: <AuthenticatorPhone system="iphone" />,
+        }} />
       </section>
 
       <section className="ways">
-        <h2>Add a code without your phone</h2>
+        <h2>Add a code in seconds</h2>
         <ul>
           <li>
             <div className="scan ember-panel" aria-hidden="true"><span><QrCode text="https://envisecrets.com" /></span></div>
@@ -99,22 +75,24 @@ export default function AuthenticatorPage() {
 
       <section className="split">
         <div className="words">
-          <h2>The same codes on your next device</h2>
-          <p>Sync is off on your Mac until you turn it on. The new device shows a short code. Type it on the first one and your codes appear.</p>
-          <p>We only hold a locked copy, and we can’t open it.</p>
+          <h2>New device? Sign in and your codes are there</h2>
+          <p>Use the same Envi account on your computer, your phone and the web. Sync is off in the apps until you turn it on.</p>
+          <p>Your device locks your codes before they leave it. Your password unlocks them on the next one, and we never get that password.</p>
         </div>
         <div className="scene ember-panel two" aria-hidden="true">
-          <div className="device"><small>New device</small><b>Type this on your other device</b><strong>K7QM-2PVD-9XRT</strong></div>
-          <div className="device"><small>First device</small><b>Add a device</b><strong className="typed-in">K7QM-2PVD-9XRT</strong><span className="win-button">Add device</span></div>
+          <div className="device"><small>New phone</small><b>Sign in</b><span className="typed-in">••••••••••••••</span><span className="win-button">Sign in</span></div>
+          <div className="device"><small>A moment later</small><b>Your codes</b>
+            {([["GitHub", "482 913"], ["Google", "285 620"], ["Stripe", "293 539"]] as const).map(([name, code]) => <span className="device-code" key={name}><SiteBadge name={name} />{name}<strong>{code}</strong></span>)}
+          </div>
         </div>
       </section>
 
       <section className="sight">
         <h2>Your codes stay yours</h2>
         <dl>
-          <div><dt>No account needed</dt><dd>The Mac app works without signing in. Your codes sit in an encrypted file there.</dd></div>
+          <div><dt>No account needed</dt><dd>The apps work without signing in. Your codes sit in an encrypted file on your device.</dd></div>
           <div><dt>Locked backups</dt><dd>Keep a locked backup file in any folder. It updates itself when your codes change.</dd></div>
-          <div><dt>Locks when you leave</dt><dd>Ask for your fingerprint, face or password after five minutes away.</dd></div>
+          <div><dt>Locks when you leave</dt><dd>Ask for your fingerprint, face or password after you step away. Linux doesn’t have this yet.</dd></div>
         </dl>
       </section>
 

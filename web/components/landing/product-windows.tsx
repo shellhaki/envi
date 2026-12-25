@@ -62,9 +62,9 @@ export function CodesApp() {
 }
 
 /** A sign-in page asking for a code, with Authenticator in front of it. The code types itself in on a loop. */
-export function AuthenticatorWindow() {
+export function AuthenticatorWindow({ system = "mac" }: { system?: "mac" | "windows" | "linux" }) {
   return <div className="win win-codes">
-    <div className="win-bar"><i /><i /><i /><span><LockKeyhole />github.com</span></div>
+    <div className={`win-bar ${system}`}><i /><i /><i /><span><LockKeyhole />github.com</span></div>
     <div className="login">
       <SiteBadge name="GitHub" />
       <b>Two-factor authentication</b>
@@ -74,6 +74,15 @@ export function AuthenticatorWindow() {
       <div className="login-go"><span>Verify</span><span><Check />Signed in</span></div>
     </div>
     <CodesApp />
+  </div>;
+}
+
+/** The same codes on a phone. */
+export function AuthenticatorPhone({ system }: { system: "android" | "iphone" }) {
+  return <div className={`phone-frame ${system}`}>
+    <div className="phone-status"><b>9:41</b><i /></div>
+    <CodesApp />
+    <div className="phone-end" />
   </div>;
 }
 

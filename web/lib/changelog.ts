@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Envi Authenticator on Windows, Linux and Android",
+    summary: "Get it for your device at envisecrets.com/authenticator, sign in, and your codes are there.",
+    changes: [
+      "New apps for Windows, Linux and Android, beside the Mac app and the web app.",
+      "A new device only needs your Envi email and password. No code from another device any more.",
+      "Already syncing? Sign in once more with your password on a device that has your codes.",
+      "Prefer a code from another device? Turn off Open with your Envi password in Sync.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "One way for agents to use secrets",
     summary: "Agent roles and individual secret grants are gone. Agents ask for a secret by name and use it in a command you allow.",
     changes: [
