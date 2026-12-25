@@ -32,7 +32,7 @@ This repository is Envi Secrets, and the website and docs for all three products
 |---|---|---|
 | **Envi Secrets** | API keys and `.env` values. Hosted at [cloud.envisecrets.com](https://cloud.envisecrets.com) | This repository |
 | **[Envi Vault](https://vault.envisecrets.com)** (beta) | Passwords, cards, notes, contacts and secret phrases that only you can open | [envi-vault](https://github.com/envilabs/envi-vault) |
-| **[Envi Authenticator](https://envisecrets.com/authenticator)** | Sign-in codes that fill themselves in | [envi-authenticator](https://github.com/envilabs/envi-authenticator) |
+| **[Envi Authenticator](https://envisecrets.com/authenticator)** | Sign-in codes, synced so that only you can open them | [envi-authenticator](https://github.com/envilabs/envi-authenticator) |
 
 ## Envi Agents
 
