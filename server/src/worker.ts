@@ -9,6 +9,7 @@ import { readConfig } from "./config";
 import { makeDb, useTypes } from "./db";
 import { durableLive, ProjectLive } from "./live";
 import { upstashRedis } from "./redis";
+import { counts } from "./services/admin";
 import { billingPass } from "./services/billing";
 import { syncVercelEnvironments } from "./services/vercel";
 import { rotateDueSecrets } from "./services/secrets";
@@ -43,6 +44,19 @@ function useLocalProxy(address: string) {
   neonConfig.pipelineTLS = false;
   neonConfig.pipelineConnect = false;
 }
+
+// What the Envi admin page reads, over a private service binding: totals only, never whose. It has no public address,
+// because only the default export below answers the internet.
+export const Counts = {
+  async fetch(_: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const { db } = await depsFor(env, ctx);
+    try {
+      return Response.json(await counts(db));
+    } finally {
+      ctx.waitUntil(db.end());
+    }
+  },
+};
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
