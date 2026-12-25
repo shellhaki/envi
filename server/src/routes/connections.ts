@@ -147,12 +147,13 @@ export async function connections(
   }
   if (action === "runtime" && conn.runtime && typeof b.recipient === "string") {
     const recipient = Buffer.from(b.recipient, "base64");
-    if (recipient.length === 32)
-      await tx.exec(
-        `UPDATE agent_placeholders SET recipient=$3, sealed_value=NULL, version_id=NULL
-          WHERE connection_id=$1 AND environment_id=$2 AND recipient IS DISTINCT FROM $3`,
-        [conn.id, env, recipient],
-      );
+    if (recipient.length !== 32 && !isPostQuantumKey(recipient)) return invalid(c);
+    // Each agent process makes its own key. Values are sealed to the newest, or an approval would never reach it.
+    await tx.exec(
+      `UPDATE agent_placeholders SET recipient=$3, sealed_value=NULL, version_id=NULL
+        WHERE connection_id=$1 AND environment_id=$2 AND recipient IS DISTINCT FROM $3`,
+      [conn.id, env, recipient],
+    );
   }
   const rows = await tx.query(
     `SELECT h.key_name name,${optionalField} AS optional,h.description,${guideField} AS how_to_get,

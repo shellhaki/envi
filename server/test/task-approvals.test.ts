@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { call, newProject, newUser, testDeps } from "./helpers";
+import { ml_kem768_x25519 as xwing } from "@noble/post-quantum/hybrid.js";
 import { newKeyPair } from "../src/envelope";
 
 const fp = (ch: string) => ch.repeat(64);
@@ -89,6 +90,15 @@ test("approved task is bound to its fingerprint: change blocks, deny is remember
   expect((await tool("runtime", restarted)).json.boxes).toHaveLength(3);
   expect((await tool("runtime", restarted)).status).toBe(200);
   expect((await pending()).pending).toHaveLength(0);
+  // The same for a post-quantum key, which today's CLI makes afresh each time it starts. One unlock is enough.
+  const upgraded = { ...task(fp("a")), recipient: Buffer.from(xwing.keygen().publicKey).toString("base64") };
+  const sealedAway = await tool("runtime", upgraded);
+  expect(sealedAway.json.approval).toMatchObject({ status: "pending", reason: "unlock" });
+  expect((await decide(sealedAway.json.approval.id, "once")).status).toBe(200);
+  expect((await tool("runtime", upgraded)).json.boxes).toHaveLength(3);
+  expect((await pending()).pending).toHaveLength(0);
+  // A key that nothing can be sealed to is refused, instead of asking a person again and again.
+  expect((await tool("runtime", { ...task(fp("a")), recipient: "AAAA" })).status).toBe(400);
   // Taking back "always allow" also stops an unlock that is still waiting.
   const later = await tool("runtime", task(fp("a")));
   await deps.db.exec("UPDATE agent_task_approvals SET fingerprint=$1", [fp("9")]);
