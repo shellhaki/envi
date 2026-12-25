@@ -9,6 +9,11 @@ Never ask a customer to paste a secret value, password or agent key into chat.
 Envi is a secrets manager for your agents and your team. Tagline: "Secrets your agent can use. Never see in chat."
 Each AI agent gets its own identity, asks before it runs, and leaves a receipt. Humans manage secrets in the dashboard; agents request names, and values are filled in the dashboard, never pasted into chat.
 
+This file is about Envi Secrets. Envi also makes two other products, with their own docs at docs.envisecrets.com:
+- Envi Vault (beta, vault.envisecrets.com): passwords, cards, notes, contacts and secret phrases that only the customer can open.
+- Envi Authenticator: sign-in codes, on Mac and on the web at authenticator.envisecrets.com.
+One Envi account signs in to all of them. Support can't open or recover what a customer keeps in Vault or Authenticator.
+
 Core pieces:
 - Workspaces, projects and environments (development, preview, production) for team secrets.
 - Agents with individual keys, per-project permissions, optional access expiry, suspend/resume/revoke.
@@ -27,7 +32,7 @@ Core pieces:
 
 ## Getting started
 
-1. Sign up at envisecrets.com or self-host (see Self-hosting).
+1. Sign up at cloud.envisecrets.com or self-host (see Self-hosting).
 2. Create a project and environments.
 3. Add secrets in Dashboard → Secrets, or let an agent request the names and fill them there.
 4. To connect an agent: Dashboard → Agents → New agent, name it, choose projects and permissions, copy the one-time key, store it as `ENVI_AGENT_KEY` in the MCP client's secret settings, configure the local stdio server `envi mcp`.

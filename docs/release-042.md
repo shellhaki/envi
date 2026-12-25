@@ -1,5 +1,7 @@
 # Dashboard and Vercel rollout
 
+> For databases that stopped before migration 043. New databases start from `migrations/schema.sql` and need none of this.
+
 For an existing production database at migration 037 or later, use a direct Neon connection
 to the production branch. Confirm the branch in Neon first. The repository .env
 may point to development. Run from the repository root in zsh.

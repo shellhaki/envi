@@ -2,12 +2,251 @@
 
 What changed in Envi, newest first. The same list is published at https://envisecrets.com/changelog.
 
-## 2026-12-22 · v1.16.0: Self-hosting and secret rotation
+## 2026-12-25: One way for agents to use secrets
 
-- Deploy a separate Envi instance from Cloud to your Boxd account, with initial administrators and contributors.
-- Compile the self-host API with Bun 1.5 and run hourly rotation checks outside Cloudflare.
-- Manage per-environment rotation, generate secrets of a chosen length, and request changes through MCP revision 7.
-- Compact dashboard panels and simplify agent access details.
+Agent roles and individual secret grants are gone. Agents ask for a secret by name and use it in a command you allow.
+
+- Connected projects, requested secrets and allowed commands work as before.
+- Agents can no longer read, write or rotate a secret value directly, or check a GitHub workflow with one. Do that yourself in the dashboard.
+- Update the CLI with envi update now, then restart your agent’s connection. The old tools stop working.
+- Self-hosting: ENVI_AGENT_ENDPOINTS does nothing any more, and you can delete it.
+
+## 2026-12-24: Secrets are protected against quantum computers
+
+The keys to your environments are now sealed with post-quantum encryption, and every value has been encrypted again.
+
+- You don't need to do anything. Your account gets its new key the next time you use Envi.
+- Update the CLI with envi update now. Older versions can still read secrets, but can't change them.
+- Your next envi push may ask you to run envi pull first, once.
+- The inventory of all our cryptography is in the repository, in docs/POST-QUANTUM.md.
+
+## 2026-12-24: Answer your agents from one place
+
+Everything an agent needs from you now waits in the bell beside your profile.
+
+- See the exact command, what the agent says it does and which secrets it gets. Allow it once, always allow it, or deny it.
+- Always allow survives a restart. The agent then only asks you to unlock the secrets again. Changed code and production still ask.
+- Envi emails you and notifies your browser. Turn either off in Settings.
+- Update the CLI with envi update now. Agents on an older version can’t run commands any more.
+- Secret proxy and minted credentials are gone. An allowed command gets the real values, so allow only code you trust.
+- The Envi Secrets Mac app is retired. Use the dashboard and the CLI. Envi Authenticator for Mac isn’t affected.
+
+## 2026-12-24: The CLI opens your secrets again
+
+After signing in through the browser, envi could refuse with "the stored key doesn't open this environment".
+
+- Fixed on our side, so there is nothing to update. Your secrets were never lost or changed.
+- If you run your own Envi server, update it to get the fix.
+
+## 2026-12-24: Envi Vault is open, as a beta
+
+Keep passwords, cards, notes, contacts and secret phrases at vault.envisecrets.com. Only you can open them.
+
+- Use it in any modern browser, or add it to your phone or computer. It opens without a connection too.
+- Your master password never leaves your device. Neither we nor your Envi account can open your Vault.
+- Secret phrases for crypto wallets are locked twice, and need your master password each time.
+- Bring items from Chrome, Safari, Firefox, Bitwarden, 1Password, Proton Pass, LastPass and others.
+- Vault hasn't had an outside security audit yet. Keep a backup, and a paper copy of any secret phrase.
+- Adding Envi Authenticator to your home screen now fits every phone, and shows the steps for iPhone.
+
+## 2026-12-24: Envi Authenticator is here
+
+Sign-in codes on your Mac, your phone and in any browser. Free and open source.
+
+- Get the Mac app, or add the web app to your home screen, at envisecrets.com/authenticator. Windows and Linux are coming soon.
+- Move your codes from Google Authenticator, Ente Auth, Proton Authenticator and others, with steps for each app.
+- Signing in from the home page now asks which product to open.
+- Signing out of one product leaves the others signed in. Envi asks before it signs you in to that product again.
+- Signing out of your Envi account now also ends the Secrets dashboard session in that browser, within 15 minutes.
+- The docs have a page on how Envi fits together, and a section with its own security pages for each product.
+- Tables in the docs show as tables again.
+
+## 2026-12-24: One home page for every Envi product
+
+envisecrets.com now shows Vault, Authenticator and Secrets. Each has its own page.
+
+- The Secrets page moved to envisecrets.com/secrets. Old links to its sections still work.
+- Vault is marked as coming soon, because it is not released yet.
+- The Envi logo no longer disappears from public pages after you collapse the dashboard sidebar.
+- Docs for Secrets moved to docs.envisecrets.com/secrets. Old addresses take you there.
+
+## 2026-12-23: One Envi account
+
+Envi Cloud now signs you in at auth.envisecrets.com, with one account for every Envi product.
+
+- Sign in with your password and an emailed code. Your password never leaves your browser.
+- If you already chose a password, it still works. If you never did, use Forgot password once to set one.
+- Your username and picture show in the dashboard. Change them in Settings.
+- Envi Cloud no longer asks for a code from an authenticator app.
+- Recovery keys, API keys and signed-in terminals work as before.
+- Reset your password? Your recovery key opens your secrets again.
+- envi auth --email no longer works on Envi Cloud. Run envi auth and approve it in your browser.
+- Self-hosted instances keep their own sign-in.
+
+## 2026-12-23: A simpler dashboard and homepage
+
+Every dashboard screen shows less, with the thing you came to do first.
+
+- Agents lists each agent in one row. Click a row to edit, suspend or revoke it.
+- Approval requests look the same on Agents and in Agent tools, and list the secrets, destinations and changed files.
+- Sort secrets from the Key heading. Agent filters and the open Agent tools section stay in the link you share.
+- Settings has four sections. Theme and sign out are under Account.
+- Integrations shows Vercel and the setup guides you can use today.
+- The dashboard now follows your theme, with a full light mode.
+- Settings opens inside the dashboard, with the sidebar in place.
+- Overview shows your total secrets, how many are keys or passwords, and your plan. Envi tells keys from settings by name and never opens a value to count it.
+- Website updates no longer leave pages unstyled for a few minutes while the new version spreads.
+
+## 2026-12-23: Agent tools and project audit history
+
+Secrets opens directly to the masked key list. Agent tools keeps requests and policies together for the selected environment.
+
+- Review pending requests, expand completed requests and manage proxy or mint policies from Agent tools.
+- A project's audit log shows its own latest 100 events, even when other projects are busier.
+- Search people in Access and Users, and see the current plan first in Billing.
+- Each docs link now shows its own title, summary and three topics in the preview image.
+
+## 2026-12-22 · v1.16.0: Self-host on Boxd and manage secret rotation
+
+Set up a separate Envi instance on your own Boxd machine from the Cloud dashboard.
+
+- Choose an organization, name your instance and add administrators and contributors before deployment.
+- Copy team passwords and open your dashboard after the API and dashboard pass health checks.
+- MCP revision 7 adds envi_rotation for scoped generation and rotation requests.
+- The self-host API now uses Bun 1.5 ahead-of-time compilation and checks scheduled rotations hourly.
+
+## 2026-12-22: Manage rotation by environment
+
+Open Rotation in a project to review active schedules, adjust intervals or replace a local secret.
+
+- Choose a length when generating a secret and review the 30-day rotation option before saving.
+- Rotation checks the name and value to exclude ordinary settings and recognized provider credentials.
+- Agents can request generation and rotation with named grants and one-time approval.
+- Agent requests use neutral surfaces and borders.
+
+## 2026-12-22: Review agent work by project
+
+See active sessions, review requests in one inbox and queue Vercel redeploys with approval.
+
+- Review scoped requests, enable browser alerts and end a session or suspend the entire agent.
+- Copy the setup prompt after saving the key. MCP revision 6 adds capability requests and workflow discovery for GitHub, AWS, HTTP and Vercel.
+- Switch between horizontal Settings tabs. The account menu stays on screen and expiry switches keep their shape in dialogs.
+
+## 2026-12-22: Dashboard navigation refinements
+
+Switch projects from the header, keep the current tab and reach project sections on mobile.
+
+- Open Integrations directly from the rail and find account actions even with the rail collapsed.
+- Completed agent requests, policies and encrypted file setup now expand on demand.
+- Use the keyboard to create environments from the picker.
+- Mobile forms keep field text readable on focus and wrap controls on narrow screens.
+
+## 2026-12-22: Dashboard navigation stops repeating itself
+
+Each destination now lives in one place: the icon rail switches product areas, the sidebar holds your projects and administration.
+
+- The sidebar no longer repeats Overview, Secrets, Access, Audit log, Insights, Agents and Integrations next to the icon rail, and New project appears once instead of twice.
+- Agents gets its own bot icon, distinct from Users, and the operator Instance link sits under Administration without its own heading. On mobile the drawer still lists every destination, grouped as Workspace, Project and Administration.
+
+## 2026-12-22: Secret proxy is now the default
+
+Known API keys are proxied automatically. Agent code needs no changes and never sees the value.
+
+- Saving a known-provider API key (OpenAI, Anthropic, Stripe, GitHub and similar) creates its proxy policy automatically; production still asks the first time.
+- Approved agent tasks get a placeholder value plus HTTP(S)_PROXY routing through a local Envi proxy with an ephemeral CA, so normal SDK and curl calls just work.
+- Unknown destinations file an approval card naming the host and secret; always-allow creates the policy. Every call leaves a receipt.
+- A copy of proxied secrets is sealed to the proxy and leaves end-to-end encryption. Opt any secret out in Secrets, under Secret proxy. Database URLs and signing keys are never proxied.
+- New CLI form: envi proxy run --env <id> -- <command>.
+
+## 2026-12-22: Vercel projects get an overview
+
+Linked Vercel projects now open as an overview instead of hiding behind a dropdown.
+
+- Each linked project is a card with its environments, sync status, secret count and last sync. Open a project to see its Development, Preview and Production details, and use View projects to come back.
+- Projects in the sidebar now expands to list every project, so switching is one click from anywhere. Clicking your profile at the bottom left opens Settings and Sign out.
+- Agents in the sidebar opens the whole workspace fleet. Projects are no longer split into Cloud and Local types: create a normal project, then add an encryption key for local .env files whenever you want one. Key creation and fetches appear in the audit log, and existing local projects keep their key and gain the normal secrets view.
+- The sidebar no longer repeats a project dropdown under a Project heading, since Projects already expands to every project. The current page is a neutral raised row instead of an orange-bordered pill.
+
+## 2026-12-22: Agent guide and support knowledge base
+
+Agents now get a dashboard navigation map with their MCP instructions, and the full guide and knowledge base live in the repo.
+
+- MCP instructions now tell agents exactly where to send you in the dashboard for values, approval cards, policies and billing.
+- docs/AGENT-GUIDE.md covers every MCP tool and flow; docs/KNOWLEDGE-BASE.md is a plain-markdown support knowledge base.
+
+## 2026-12-22: Support chat on the homepage and docs
+
+A customer-service chat widget now loads on public pages, so help is one tap away.
+
+- The widget loads in browser idle time, so the homepage stays fast on low-end devices. It never runs in the dashboard or on sign-in pages.
+
+## 2026-12-22: Homepage runs smoother on low-end devices
+
+The hero animation now adapts to the device instead of assuming a fast one, with the same picture everywhere.
+
+- Capable devices keep the moving strands at a capped frame rate and resolution. Low-end hardware, data saver and reduced motion keep the identical static strands, and a device that cannot hold the frame budget switches to them automatically.
+- The strands pause while you scroll, the sticky header drops its backdrop blur on touch screens, and below-fold sections render as you approach them.
+
+## 2026-12-22: Agents page: approvals first, then the fleet
+
+Pending task, proxy and minted-credential approvals now sit at the top of Agents, above agent cards or a table, with detail in a drawer.
+
+- Needs you cards gather approvals from every environment in the workspace, so deciding no longer means hunting through Secrets. The strip disappears when nothing is waiting.
+- Agent cards show state, 7-day activity, scope and waiting count, with search and All, Active, Suspended and Waiting filters. A table view covers larger fleets.
+- Opening an agent slides in a drawer with activity, project access, MCP setup, proxy, minted and egress receipts, and the danger zone.
+
+## 2026-12-22: 3 free agents on Envi Cloud, unlimited on Team
+
+The free plan now includes 3 agents per workspace, matching the pricing page. Team, pay as you go with a saved card, and self-hosted instances have no agent limit.
+
+- The Agents page shows free-plan usage (for example, 2 of 3 free agents). At the limit, New agent offers an upgrade to Team instead of the create form.
+- Revoking or deleting an agent frees its slot. Workspaces already over 3 agents keep using them; only creating another waits for an upgrade or a freed slot.
+
+## 2026-12-22: The homepage now says what Envi is for: agents
+
+Secrets manager for your agents and your team. Secrets your agent can use, never see in chat. The landing page leads with agent identity, approvals and receipts.
+
+- New hero and product walkthrough: each agent gets an identity, tasks are approved on a card, and every use leaves a receipt.
+- The protection section now covers the secret proxy, minted credentials and the egress allowlist. Pricing states 3 free agents on Individual and unlimited agents on Team.
+
+## 2026-12-22: Minted credentials: short-lived GitHub and AWS access for agents
+
+Instead of handing an agent a long-lived key, Envi mints a scoped credential that expires within an hour.
+
+- A manager adds a mint policy in Secrets for a GitHub App or an AWS role, with an exact scope: repositories and read/write permissions, or non-wildcard actions and resource ARNs. Provider config is sealed to the server key by explicit opt-in.
+- Scope outside policy, or production without explicit allowance, shows an approval card in Secrets (allow once, always allow, deny). Every mint leaves a receipt naming agent, provider, scope and outcome, never a value.
+- Active mints are listed with expiry and can be revoked. GitHub tokens are deleted immediately; AWS sessions cannot be invalidated early, so their short expiry is the control. New envi_mint MCP tool and envi mint CLI command.
+
+## 2026-12-22: Egress allowlist for approved agent tasks
+
+An approved task declares the destinations it may reach. A new destination asks again, and other destinations are blocked for clients honouring proxy settings.
+
+- Declare destinations per task with ENVI_AGENT_TASK_EGRESS as exact host:port pairs. They appear on the approval card and in the approved-task list in Secrets.
+- The CLI runs a local filtering proxy for the task and receipts allowed and blocked calls. Raw sockets and clients ignoring proxy settings can bypass it: this is layered enforcement, not a firewall.
+
+## 2026-12-22: Secret proxy: agents use API keys they never see
+
+An agent calls an API through Envi, Envi attaches the secret server-side, and only the response comes back.
+
+- Opt one secret in for one agent with a policy: allowed host, methods and path prefix, header template, rate limit, and an explicit production allowance. Everything else is denied by default.
+- A request outside policy shows an approval card in Secrets (allow once, always allow, deny), and every call leaves a receipt naming the agent, secret, destination and outcome, never a value.
+- New envi_proxy MCP tool and envi proxy CLI command. Private, loopback and metadata addresses are refused and redirects are not followed.
+
+## 2026-12-22: Task approvals bind to the code, not the command name
+
+An approved agent task now carries a fingerprint of what it runs. Change the code and Envi asks again before secrets move.
+
+- Starting an agent task fingerprints the command and working tree. A new task, changed code, a new secret, or any production run shows an approval card in Secrets: allow once, always allow this exact code, or deny.
+- Approved tasks are listed in Secrets with their secret names and can be revoked in one tap. A denial is remembered for that exact code, so a refused task does not keep asking.
+- Project managers get an email when a task needs a decision, naming the agent, command and secret names, never a value.
+
+## 2026-12-21: Docs, redesigned
+
+The documentation home now opens with a hero, start-here cards and section tabs, with search in the top bar.
+
+- New docs home: hero with a terminal preview, Start here and Run your secrets card grids, and a why-teams table.
+- Section tabs (Get Started, Concepts, Guides, Self-Hosting) under the top bar, and a search pill that jumps to the sidebar filter.
+- Cards, tables and code blocks got the same rounded, bordered treatment across every page.
 
 ## 2026-12-21 · v1.12.0: Envi Agents and Vercel sync
 
@@ -23,6 +262,8 @@ Let an agent request the keys your app needs, fill them in Envi and sync the env
 ## 2026-12-21: Vercel setup guide
 
 Open the guide from Integrations to connect a team, sync a Preview environment or push once from the CLI.
+
+
 
 ## 2026-12-21: Manage agents without leaving the roster
 
@@ -79,17 +320,25 @@ Connect selected Vercel projects, import them into Envi, and enable sync for eac
 
 Find documentation, report problems and get directions for private support.
 
+
+
 ## 2026-12-20: Envi integration policies
 
 Added an End User License Agreement and Privacy Policy for the Vercel integration.
+
+
 
 ## 2026-12-20: Integration availability
 
 The catalog adds Pxxl, uses platform logos, and marks each integration Coming soon.
 
+
+
 ## 2026-12-20: Integrations grouped by purpose
 
 Find Vercel first under Deployment platforms, and GitHub Actions and Docker under Workflows.
+
+
 
 ## 2026-12-20: Discover agent requests and preview tasks
 

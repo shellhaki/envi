@@ -1,6 +1,6 @@
 # web
 
-The Next.js app behind envisecrets.com (the self-hosting site), cloud.envisecrets.com (the Envi Cloud
+The Next.js app behind envisecrets.com (the public site for every Envi product), cloud.envisecrets.com (the Envi Cloud
 dashboard) and docs.envisecrets.com (app/docs). `proxy.ts` sends each host to its pages.
 
 ```bash

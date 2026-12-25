@@ -19,7 +19,7 @@
 ## cli/
 - [ ] `gofmt -l internal/` prints nothing; `go vet ./...` and `go test ./...` pass.
 - [ ] Every new error message ends with the fix.
-- [ ] Help text (`help()` in `app.go`) and `web/app/docs/cli/page.mdx` match the commands.
+- [ ] Help text (`help()` in `app.go`) and `web/app/docs/secrets/cli/page.mdx` match the commands.
 - [ ] Tried the real binary against a scratch `ENVI_CONFIG_DIR` for anything interactive.
 
 ## web/
@@ -30,4 +30,4 @@
 ## install/ and selfhost/
 - [ ] `bun test` in `install/`; `shellcheck` on changed scripts (or `sh -n`/`bash -n`, and say so).
 - [ ] Ran the script into scratch folders (`ENVI_INSTALL_DIR`, `ENVI_CONFIG_DIR`), with an explicit version.
-- [ ] `web/app/docs/self-hosting` kept in step.
+- [ ] `web/app/docs/secrets/self-hosting` kept in step.

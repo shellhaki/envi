@@ -1,5 +1,8 @@
 # Vault workspace first build
 
+> **Replaced.** Kept as a record of the earlier Vault in this app. The current one is
+> [envilabs/envi-vault](https://github.com/envilabs/envi-vault).
+
 - [x] Add the Vault-only web route and responsive workspace shell. Verify direct entry on the Vault host and on localhost, and check that the existing Envi routes still resolve.
 - [x] Add the workspace switcher with sample Personal, Business and Agency workspaces. Verify keyboard operation, navigation state and refresh behavior.
 - [x] Build the Agency Clients index with sample clients, website counts, search and client details. Verify that it appears only in Agency and has a clear empty search state.
