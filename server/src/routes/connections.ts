@@ -22,6 +22,18 @@ const sealedBoxes = (rows: Row[], keys: { runnable: boolean }[]) =>
     name: r.name,
     box: r.sealed_value.toString("base64"),
   }));
+// Approval binds to the exact command a person saw, element for element.
+// A matching fingerprint with different argv is a different command.
+const sameArgv = (stored: unknown, argv: string[]) =>
+  Array.isArray(stored) && stored.length === argv.length &&
+  stored.every((a, i) => a === argv[i]);
+// A recipient swap must not inherit cards answered for the old recipient:
+// approving one would seal the secrets to whoever swapped it in.
+const expireOpenRequests = (tx: Queryable, connection: string, env: string) =>
+  tx.exec(
+    "UPDATE agent_task_requests SET status='expired' WHERE connection_id=$1 AND environment_id=$2 AND status IN ('pending','approved_once')",
+    [connection, env],
+  );
 
 export async function connections(
   c: Ctx,
@@ -100,6 +112,10 @@ export async function connections(
         ? Buffer.from(b.recipient, "base64")
         : null;
     if (recipient && recipient.length !== 32 && !isPostQuantumKey(recipient)) return invalid(c);
+    const recipientChanged = recipient && await tx.one(
+      "SELECT 1 FROM agent_placeholders WHERE connection_id=$1 AND environment_id=$2 AND key_name = ANY($3) AND recipient IS DISTINCT FROM $4",
+      [conn.id, env, b.keys.map((k: Row) => k.name), recipient],
+    );
     const fresh: string[] = [];
     for (const k of b.keys) {
       const row = await tx.one(
@@ -122,6 +138,7 @@ export async function connections(
       );
       if ((row as Row)?.inserted) fresh.push(k.name);
     }
+    if (recipientChanged) await expireOpenRequests(tx, conn.id, env);
     await audit(env);
     // Email the managers about names that still need a value. The bell shows them too.
     const where = await tx.one(
@@ -147,12 +164,14 @@ export async function connections(
   }
   if (action === "runtime" && conn.runtime && typeof b.recipient === "string") {
     const recipient = Buffer.from(b.recipient, "base64");
-    if (recipient.length === 32)
-      await tx.exec(
+    if (recipient.length === 32) {
+      const swapped = await tx.exec(
         `UPDATE agent_placeholders SET recipient=$3, sealed_value=NULL, version_id=NULL
           WHERE connection_id=$1 AND environment_id=$2 AND recipient IS DISTINCT FROM $3`,
         [conn.id, env, recipient],
       );
+      if (swapped) await expireOpenRequests(tx, conn.id, env);
+    }
   }
   const rows = await tx.query(
     `SELECT h.key_name name,${optionalField} AS optional,h.description,${guideField} AS how_to_get,
@@ -223,14 +242,14 @@ export async function connections(
     );
     const sameSecrets = allowed &&
       JSON.stringify([...allowed.secret_names].sort()) === JSON.stringify(secretNames);
-    if (allowed && allowed.fingerprint === task.fingerprint && sameSecrets && allRunnable && !where!.is_production) {
+    if (allowed && allowed.fingerprint === task.fingerprint && sameArgv(allowed.argv, task.argv) && sameSecrets && allRunnable && !where!.is_production) {
       await audit(env);
       return c.json({ boxes: sealedBoxes(rows, keys) });
     }
     // "unlock": the command is always allowed, but its secrets are still sealed for an earlier session or value.
     const reason = where!.is_production ? "production"
       : !allowed ? "new"
-      : allowed.fingerprint !== task.fingerprint ? "changed"
+      : allowed.fingerprint !== task.fingerprint || !sameArgv(allowed.argv, task.argv) ? "changed"
       : !sameSecrets ? "new_secret" : "unlock";
     // Expire stale open requests so a forgotten card never approves later.
     await tx.exec(
@@ -243,17 +262,26 @@ export async function connections(
         ORDER BY created_at DESC LIMIT 1`,
       [conn.id, env, task.name, task.fingerprint],
     );
+    if (open?.status === "approved_once" && !sameArgv(open.argv, task.argv))
+      // The single use was granted for a different command. Do not deliver and
+      // do not consume it: an honest retry of the approved command still works.
+      // The open-request unique index leaves no room for a parallel card, so
+      // this command asks afresh once that approval is used or expires.
+      return c.json({ error: "task_approval_required",
+        message: "A person approved a different command for this task. Run that command, or wait for its approval to expire and start this command again.",
+        approval: { id: open.id, status: "approved_once", reason: open.reason } }, 403);
     if (open && (JSON.stringify([...open.secret_names].sort()) !== JSON.stringify(secretNames) ||
-        (open.status === "approved_once" && !allRunnable))) {
-      // The secrets changed under an open card, so it no longer describes this run. Ask again.
+        (open.status === "approved_once" && !allRunnable) ||
+        (open.status === "pending" && !sameArgv(open.argv, task.argv)))) {
+      // The secrets or command changed under an open card, so it no longer describes this run. Ask again.
       await tx.exec("UPDATE agent_task_requests SET status='expired' WHERE id=$1", [open.id]);
       open = null;
     }
     if (open?.status === "approved_once") {
       // Claim the single use atomically: a concurrent retry must not reuse it.
       const claimed = await tx.one(
-        "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
-        [open.id,c.req.header("X-Envi-Session") ?? null],
+        "UPDATE agent_task_requests SET status='consumed' WHERE id=$1 AND status='approved_once' AND argv=$3::jsonb AND expires_at>now() AND session_id IS NOT DISTINCT FROM $2::uuid RETURNING id",
+        [open.id,c.req.header("X-Envi-Session") ?? null, JSON.stringify(task.argv)],
       );
       if (claimed) {
         await audit(env);
@@ -483,8 +511,8 @@ export async function decideTaskApproval(c: Ctx) {
     // Unlocking relies on an earlier "always allow", so it must still stand.
     const unlock = r.reason === "unlock" && b.decision !== "deny";
     if (unlock && !(await tx.one(
-      "SELECT 1 FROM agent_task_approvals WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND fingerprint=$4 FOR SHARE",
-      [r.connection_id, env, r.task_name, r.fingerprint])))
+      "SELECT 1 FROM agent_task_approvals WHERE connection_id=$1 AND environment_id=$2 AND task_name=$3 AND fingerprint=$4 AND argv=$5::jsonb FOR SHARE",
+      [r.connection_id, env, r.task_name, r.fingerprint, JSON.stringify(r.argv)])))
       return fail(c, 409, "changed", "This command is no longer always allowed. Run it again to ask afresh.");
     // Seal first: an approval that cannot seal must not be recorded, or the
     // agent loops on a burned allow-once with no prompt to answer.
