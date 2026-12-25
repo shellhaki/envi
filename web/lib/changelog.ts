@@ -16,6 +16,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     summary: "Get it for your device at envisecrets.com/authenticator, sign in, and your codes are there.",
     changes: [
       "New apps for Windows, Linux and Android, beside the Mac app and the web app.",
+      "The apps tell you when there is a new version, and update with one press. On a Mac, run the install command once more to get this.",
       "A new device only needs your Envi email and password. No code from another device any more.",
       "Already syncing? Sign in once more with your password on a device that has your codes.",
       "Prefer a code from another device? Turn off Open with your Envi password in Sync.",

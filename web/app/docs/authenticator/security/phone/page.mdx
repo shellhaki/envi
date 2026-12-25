@@ -6,7 +6,7 @@ Android has an app. iPhone uses the [web app](/authenticator/install) from the h
 - **The lock** asks for your fingerprint, face or PIN when the app starts and after a minute away. It keeps out someone who holds your unlocked phone. It doesn't stop someone who has broken into the system itself.
 - **The camera** is used only while you scan. Pictures are read on your phone and aren't sent or saved.
 - **Signing in** opens your own browser, so you can see the address you type your password into.
-- **Updates.** The app changes only when you install a new version. Android refuses one that isn't signed with our key.
+- **Updates.** The app changes only when you agree to a new version. It looks for one on GitHub, which sees your internet address but nothing about you or your codes. Android refuses a file that isn't signed with our key.
 
 It follows the same rules as the computer app and is tested against the same samples, but it is written in TypeScript, not Rust. Setup keys can stay in the app's memory a little longer after use.
 
