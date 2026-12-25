@@ -12,6 +12,16 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Approvals now bind to the exact command",
+    summary: "An approved command can no longer be swapped for a different one under the same approval.",
+    changes: [
+      "Always-allowed and allow-once approvals only release secrets for the exact command that was approved. A different command asks again.",
+      "If an agent session changes where its secrets are sealed, waiting approval cards expire and the command asks again.",
+      "You don't need to do anything.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "One way for agents to use secrets",
     summary: "Agent roles and individual secret grants are gone. Agents ask for a secret by name and use it in a command you allow.",
     changes: [
