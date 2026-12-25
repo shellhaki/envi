@@ -12,6 +12,17 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    version: "1.19.0",
+    title: "Agents are told how their command went",
+    summary: "An agent used to hear only that a command had started, so some ran it again and asked you again.",
+    changes: [
+      "Starting a command now answers whether it completed or failed, with its exit code.",
+      "The agent is told that output is hidden to protect your secrets, and to keep one session open.",
+      "Update the CLI with envi update now, then restart your agent’s connection.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Coupons",
     summary: "Redeem a coupon in Billing to get free months of Team.",
     changes: [
