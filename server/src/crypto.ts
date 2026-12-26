@@ -45,7 +45,6 @@ const retiredCipher: Cipher = {
   open: () => Promise.reject(new Error("the server key is retired")),
 };
 
-// randomToken is 32 random bytes as 64 hex characters.
 export function randomToken(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(32)));
 }
@@ -59,33 +58,31 @@ export async function sha256Hex(value: string): Promise<string> {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 }
 
-export async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function hmacHex(hash: string, secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash }, false, ["sign"]);
   return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))));
 }
 
-export async function hmacSha512Hex(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
-  return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))));
-}
+export const hmacSha256Hex = (secret: string, message: string) => hmacHex("SHA-256", secret, message);
+export const hmacSha512Hex = (secret: string, message: string) => hmacHex("SHA-512", secret, message);
 
 // equalHex compares in constant time, so it leaks nothing about how much matched.
-export function equalHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+export function equalHex(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let i = 0; i < left.length; i++) difference |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return difference === 0;
 }
 
 export function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// randomBelow returns a uniform random integer in [0, n).
-export function randomBelow(n: number): number {
-  const limit = Math.floor(0x1_0000_0000 / n) * n;
+// randomBelow returns a uniform random integer in [0, bound).
+export function randomBelow(bound: number): number {
+  const limit = Math.floor(0x1_0000_0000 / bound) * bound;
   for (;;) {
     const value = crypto.getRandomValues(new Uint32Array(1))[0];
-    if (value < limit) return value % n;
+    if (value < limit) return value % bound;
   }
 }
