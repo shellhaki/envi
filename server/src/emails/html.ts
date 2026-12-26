@@ -13,3 +13,6 @@ export function hostOf(url: string): string {
   const end = host.search(/[/:]/);
   return end > 0 ? host.slice(0, end) : host;
 }
+
+// oneLine keeps typed names and commands on one line in subjects and preheaders.
+export const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ").trim();

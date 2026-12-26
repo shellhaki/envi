@@ -1,6 +1,6 @@
 import type { Message } from "../mail";
 import type { Invitation } from "../services/invitations";
-import { escapeHtml } from "./html";
+import { escapeHtml, oneLine } from "./html";
 import { fallbackLink, layout } from "./layout";
 
 export function invitationEmail(invitation: Invitation, projectName: string, webUrl: string): Message {
@@ -11,7 +11,7 @@ export function invitationEmail(invitation: Invitation, projectName: string, web
   // in the subject.
   const name = escapeHtml(projectName);
   const safePermission = escapeHtml(permission);
-  const subjectName = projectName.replace(/[\r\n]+/g, " ").trim();
+  const subjectName = oneLine(projectName);
 
   const text =
     `You've been invited to collaborate on ${projectName} on Envi, with ${permission} access.\n\n` +
@@ -36,7 +36,6 @@ export function invitationEmail(invitation: Invitation, projectName: string, web
   return { to: invitation.Email, subject: `You're invited to ${subjectName} on Envi`, text, html };
 }
 
-// formatExpiry writes a date like "Jan 2, 2006 at 3:04 PM UTC".
 function formatExpiry(date: Date): string {
   const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });

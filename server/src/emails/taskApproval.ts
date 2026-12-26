@@ -1,10 +1,7 @@
 import type { Message } from "../mail";
-import { escapeHtml } from "./html";
+import { escapeHtml, oneLine } from "./html";
 import { fallbackLink, layout } from "./layout";
 
-const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
-
-// taskApprovalEmail tells a project's managers an agent task needs a decision.
 // It names the command and the secret names, never a value.
 export function taskApprovalEmail(
   to: string,
@@ -18,7 +15,7 @@ export function taskApprovalEmail(
   description = "",
 ): Message {
   const link = webUrl.replace(/\/+$/, "") + "/dashboard?inbox=1";
-  const why =
+  const reasonText =
     reason === "changed"
       ? "The code this command runs changed since it was approved."
       : reason === "new_secret"
@@ -31,7 +28,7 @@ export function taskApprovalEmail(
   const text =
     `Allow ${agent} to run "${command}"?\n\n` +
     (description ? `Agent says: ${description}\n` : "") +
-    `Project: ${projectName} (${envName})\nSecrets: ${secretNames.join(", ")}\n${why}\n\n` +
+    `Project: ${projectName} (${envName})\nSecrets: ${secretNames.join(", ")}\n${reasonText}\n\n` +
     `Answer in Envi: ${link}\n\nIf you don't recognize this, deny it.`;
   const html = layout({
     preheader: `${oneLine(agent)} wants to run ${oneLine(command)} in ${oneLine(projectName)}.`,
@@ -40,7 +37,7 @@ export function taskApprovalEmail(
     body: [
       `Allow <strong style="color:#000;">${escapeHtml(agent)}</strong> to run <code style="font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f5f5f5;border:1px solid #e8e8e8;padding:2px 6px;">${escapeHtml(command)}</code> in <strong style="color:#000;">${escapeHtml(projectName)} (${escapeHtml(envName)})</strong>?`,
       ...(description ? [`Agent says: ${escapeHtml(description)}`] : []),
-      `Secrets: ${escapeHtml(secretNames.join(", "))}. ${escapeHtml(why)}`,
+      `Secrets: ${escapeHtml(secretNames.join(", "))}. ${escapeHtml(reasonText)}`,
       "Answer from the bell in Envi: approve once, always allow this command, or deny. If you don't recognize it, deny it.",
     ],
     button: { href: link, label: "Review the request" },
