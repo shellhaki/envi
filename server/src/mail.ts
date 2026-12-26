@@ -26,9 +26,9 @@ export function resendMailer(apiKey: string, from: string): Mailer {
   const post = async (path: string, body: unknown) => {
     if (!apiKey) throw new Error("RESEND_API_KEY is required");
     if (!from) throw new Error("RESEND_FROM is required");
-    let res: Response;
+    let response: Response;
     try {
-      res = await fetch(`https://api.resend.com${path}`, {
+      response = await fetch(`https://api.resend.com${path}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -36,24 +36,24 @@ export function resendMailer(apiKey: string, from: string): Mailer {
     } catch (err) {
       throw new Error(`connect to Resend: ${(err as Error).message}`);
     }
-    if (res.status >= 300) throw new Error(`Resend API error (${res.status}): ${(await res.text()).slice(0, 65536)}`);
+    if (response.status >= 300) throw new Error(`Resend API error (${response.status}): ${(await response.text()).slice(0, 65536)}`);
   };
-  const toResend = (m: Message) => ({
+  const toResend = (message: Message) => ({
     from,
-    to: [m.to],
-    subject: m.subject,
-    text: m.text,
-    html: m.html,
-    ...(m.headers && Object.keys(m.headers).length > 0 ? { headers: m.headers } : {}),
+    to: [message.to],
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    ...(message.headers && Object.keys(message.headers).length > 0 ? { headers: message.headers } : {}),
   });
 
   return {
-    async send(m) {
+    async send(message) {
       let lastError: unknown;
       for (const wait of [0, 1000, 3000]) {
         await sleep(wait);
         try {
-          return await post("/emails", toResend(m));
+          return await post("/emails", toResend(message));
         } catch (err) {
           lastError = err;
         }
@@ -69,9 +69,9 @@ export function resendMailer(apiKey: string, from: string): Mailer {
         } catch (err) {
           // Resend refuses a whole batch for one bad address, so each message is tried on its own.
           console.error(`batch send failed, sending one by one: ${(err as Error).message}`);
-          for (const m of chunk) {
+          for (const message of chunk) {
             try {
-              await post("/emails", toResend(m));
+              await post("/emails", toResend(message));
             } catch {
               failed++;
             }
@@ -84,4 +84,4 @@ export function resendMailer(apiKey: string, from: string): Mailer {
   };
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
