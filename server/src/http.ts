@@ -36,29 +36,28 @@ export async function readBody<S extends Schema>(c: Ctx, schema: S): Promise<{ [
   }
   if (!isObject(body)) return null;
 
-  const out: Record<string, unknown> = {};
+  const parsed: Record<string, unknown> = {};
   for (const [name, type] of Object.entries(schema)) {
     const value = body[name];
     if (value === undefined || value === null) {
-      out[name] = { string: "", number: 0, boolean: false, "number?": null, strings: null }[type];
+      parsed[name] = { string: "", number: 0, boolean: false, "number?": null, strings: null }[type];
       continue;
     }
-    const ok =
+    const matchesType =
       (type === "string" && typeof value === "string") ||
       ((type === "number" || type === "number?") && Number.isInteger(value)) ||
       (type === "boolean" && typeof value === "boolean") ||
-      (type === "strings" && isObject(value) && Object.values(value).every((v) => typeof v === "string"));
-    if (!ok) return null;
-    out[name] = value;
+      (type === "strings" && isObject(value) && Object.values(value).every((entry) => typeof entry === "string"));
+    if (!matchesType) return null;
+    parsed[name] = value;
   }
-  return out as { [K in keyof S]: Value<S[K]> };
+  return parsed as { [K in keyof S]: Value<S[K]> };
 }
 
-// readStringMap parses a body that is itself a {KEY: "value"} object.
 export async function readStringMap(c: Ctx): Promise<Record<string, string> | null> {
   try {
     const body = await c.req.json();
-    if (isObject(body) && Object.values(body).every((v) => typeof v === "string")) return body as Record<string, string>;
+    if (isObject(body) && Object.values(body).every((entry) => typeof entry === "string")) return body as Record<string, string>;
   } catch {}
   return null;
 }
@@ -74,8 +73,8 @@ export function fail(c: Ctx, status: number, code: string, error: string) {
 // clientIp is the caller's address as the edge saw it: Cloudflare's header on Workers, the proxy's
 // X-Forwarded-For on a self-hosted instance (whose app port is never published).
 export function clientIp(c: Ctx): string {
-  const cf = c.req.header("cf-connecting-ip");
-  if (cf) return cf.trim();
+  const cloudflareIp = c.req.header("cf-connecting-ip");
+  if (cloudflareIp) return cloudflareIp.trim();
   const forwarded = c.req.header("x-forwarded-for");
   return forwarded ? forwarded.split(",")[0].trim() : "unknown";
 }
@@ -94,7 +93,6 @@ export function forbidden(c: Ctx) {
   return fail(c, 403, "forbidden", "access denied");
 }
 
-// route returns the matched route pattern, e.g. "/me/api-keys/:id".
 export function route(c: Ctx) {
   return routePath(c, -1);
 }
@@ -103,7 +101,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// param reads a path parameter like :id.
 export function param(c: Ctx, name: string): string {
   return c.req.param(name) ?? "";
 }
