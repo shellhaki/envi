@@ -88,14 +88,14 @@ export function paystackClient(rawKey: string): Paystack {
   async function call<T = Reply>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    const res = await fetch(BASE_URL + path, {
+    const response = await fetch(BASE_URL + path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     });
-    const text = (await res.text()).slice(0, 1 << 20);
-    if (res.status >= 300) throw new PaystackError(res.status, text.trim());
+    const text = (await response.text()).slice(0, 1 << 20);
+    if (response.status >= 300) throw new PaystackError(response.status, text.trim());
     return (text ? JSON.parse(text) : {}) as T;
   }
 
@@ -104,7 +104,7 @@ export function paystackClient(rawKey: string): Paystack {
     async chargeAuthorization(email, authorizationCode, minor, currency, reference) {
       // The reference is the idempotency anchor: a retry charges the same
       // invoice only once. queue:true is Paystack's ask for scheduled charges.
-      const out = await call("POST", "/transaction/charge_authorization", {
+      const reply = await call("POST", "/transaction/charge_authorization", {
         email,
         amount: minor,
         currency,
@@ -112,7 +112,7 @@ export function paystackClient(rawKey: string): Paystack {
         reference,
         queue: true,
       }) as Reply;
-      const data = out.data ?? {};
+      const data = reply.data ?? {};
       return {
         id: String(data.id ?? ""),
         status: String(data.status ?? ""),
@@ -121,7 +121,7 @@ export function paystackClient(rawKey: string): Paystack {
       };
     },
     async initializeTransaction(input) {
-      const out = await call("POST", "/transaction/initialize", {
+      const reply = await call("POST", "/transaction/initialize", {
         email: input.email,
         amount: input.amountMinor,
         currency: input.currency,
@@ -129,9 +129,9 @@ export function paystackClient(rawKey: string): Paystack {
         ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
         metadata: input.metadata,
       }) as Reply;
-      const url = out.data?.authorization_url;
+      const url = reply.data?.authorization_url;
       if (!url) throw new Error("paystack: checkout created with no url in the reply");
-      return { checkout_id: String(out.data?.access_code ?? input.reference), checkout_url: url };
+      return { checkout_id: String(reply.data?.access_code ?? input.reference), checkout_url: url };
     },
   };
 }
@@ -146,7 +146,7 @@ export function paystackInvoiceClient(paystack: Paystack, returnUrls?: { success
       return { id: charge.id, status: charge.paused ? "processing" : charge.status };
     },
     async createHostedCheckout(input) {
-      const out = await paystack.initializeTransaction({
+      const checkout = await paystack.initializeTransaction({
         email: input.email,
         amountMinor: input.amountMinor,
         currency: input.currency,
@@ -154,7 +154,7 @@ export function paystackInvoiceClient(paystack: Paystack, returnUrls?: { success
         metadata: input.metadata,
         callbackUrl: returnUrls?.success,
       });
-      return { checkout_url: out.checkout_url, checkout_id: out.checkout_id, hosted_url: out.checkout_url };
+      return { checkout_url: checkout.checkout_url, checkout_id: checkout.checkout_id, hosted_url: checkout.checkout_url };
     },
   };
 }
@@ -163,8 +163,8 @@ export function paystackInvoiceClient(paystack: Paystack, returnUrls?: { success
 // (Paystack amounts are integer minor units; fakes and call strings still use this.)
 export function money(minor: number): string {
   const sign = minor < 0 ? "-" : "";
-  const abs = Math.abs(minor);
-  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
+  const magnitude = Math.abs(minor);
+  return `${sign}${Math.floor(magnitude / 100)}.${String(magnitude % 100).padStart(2, "0")}`;
 }
 
 // verifyPaystackWebhook checks a delivery and decodes it. The current scheme
@@ -180,30 +180,30 @@ export async function verifyPaystackWebhook(
   body: string,
   now: Date,
 ): Promise<PaymentEvent> {
-  const bad = new Error("paystack: webhook signature does not verify");
+  const badSignature = new Error("paystack: webhook signature does not verify");
   let verified = false;
   const signatureHeader = headers.get("Paystack-Signature") ?? "";
   if (signatureHeader) {
     if (!webhookSecret) throw new Error("paystack: no webhook secret configured");
     const parts = Object.fromEntries(signatureHeader.split(",").map((part) => {
-      const eq = part.indexOf("=");
-      return eq < 0 ? [part.trim(), ""] : [part.slice(0, eq).trim(), part.slice(eq + 1)];
+      const equalsAt = part.indexOf("=");
+      return equalsAt < 0 ? [part.trim(), ""] : [part.slice(0, equalsAt).trim(), part.slice(equalsAt + 1)];
     }));
     const timestamp = parts.t ?? "";
     const v1 = parts.v1 ?? "";
     const hex = v1.includes(":") ? v1.slice(v1.indexOf(":") + 1) : v1;
-    if (!timestamp || !hex || !/^-?\d+$/.test(timestamp)) throw bad;
+    if (!timestamp || !hex || !/^-?\d+$/.test(timestamp)) throw badSignature;
     const ageSeconds = now.getTime() / 1000 - Number(timestamp);
-    if (Math.abs(ageSeconds) > SIGNATURE_TOLERANCE_SECONDS) throw bad;
+    if (Math.abs(ageSeconds) > SIGNATURE_TOLERANCE_SECONDS) throw badSignature;
     const expected = await hmacSha512Hex(webhookSecret, `${timestamp}.${body}`);
     verified = equalHex(hex.trim().toLowerCase(), expected);
   } else {
     const legacy = headers.get("X-Paystack-Signature") ?? "";
-    if (!legacy || !secretKey) throw bad;
+    if (!legacy || !secretKey) throw badSignature;
     const expected = await hmacSha512Hex(secretKey, body);
     verified = equalHex(legacy.trim().toLowerCase(), expected);
   }
-  if (!verified) throw bad;
+  if (!verified) throw badSignature;
 
   const payload = JSON.parse(body) as { event?: string; data?: EventData };
   if (!payload.event || !payload.data) throw new Error("paystack: webhook has no event or data");

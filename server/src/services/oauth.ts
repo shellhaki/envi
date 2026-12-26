@@ -40,7 +40,6 @@ function safeNext(deps: Deps, next: string): string {
   }
 }
 
-// startGitHub stores where to land after sign-in and returns the GitHub page.
 export async function startGitHub(deps: Deps, next: string): Promise<string> {
   const state = crypto.randomUUID().replace(/-/g, "");
   await deps.redis.set(`oauth:${state}`, JSON.stringify({ next: safeNext(deps, next ?? "") }), STATE_SECONDS);
@@ -56,7 +55,7 @@ export async function startGitHub(deps: Deps, next: string): Promise<string> {
 type GitHubError = { error?: string; error_description?: string; access_token?: string };
 
 async function githubCode(deps: Deps, code: string): Promise<string> {
-  const res = await fetch("https://github.com/login/oauth/access_token", {
+  const response = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT },
     body: JSON.stringify({
@@ -67,23 +66,22 @@ async function githubCode(deps: Deps, code: string): Promise<string> {
     }),
     signal: AbortSignal.timeout(20_000),
   });
-  const out = (await res.json().catch(() => ({}))) as GitHubError;
-  if (!res.ok || !out.access_token) throw new Invalid("GitHub refused the sign-in; start again");
-  return out.access_token;
+  const reply = (await response.json().catch(() => ({}))) as GitHubError;
+  if (!response.ok || !reply.access_token) throw new Invalid("GitHub refused the sign-in; start again");
+  return reply.access_token;
 }
 
 type GitHubEmail = { email?: string; primary?: boolean; verified?: boolean };
 
-// primaryVerifiedEmail picks the address GitHub proved belongs to this person.
 async function primaryVerifiedEmail(token: string): Promise<string> {
-  const res = await fetch("https://api.github.com/user/emails", {
+  const response = await fetch("https://api.github.com/user/emails", {
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "User-Agent": USER_AGENT },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Invalid("could not read your GitHub email; start again");
-  const list = (await res.json().catch(() => [])) as GitHubEmail[];
-  const pick = list.find((e) => e.primary && e.verified) ?? list.find((e) => e.verified);
-  const email = pick?.email?.trim().toLowerCase();
+  if (!response.ok) throw new Invalid("could not read your GitHub email; start again");
+  const addresses = (await response.json().catch(() => [])) as GitHubEmail[];
+  const chosen = addresses.find((address) => address.primary && address.verified) ?? addresses.find((address) => address.verified);
+  const email = chosen?.email?.trim().toLowerCase();
   if (!email) throw new Invalid("this GitHub account has no verified email; add one, then try again");
   return email;
 }

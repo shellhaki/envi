@@ -26,16 +26,16 @@ const PRIVATE_BYTES = 64;
 const XWING_HEADER = text.encode("envi-xw1");
 
 export function concat(...parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
+  const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.length;
   }
-  return out;
+  return joined;
 }
 
-export const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+export const randomBytes = (byteCount: number) => crypto.getRandomValues(new Uint8Array(byteCount));
 
 // deriveKey turns a secret (a token, a recovery key) into a 32-byte key for one purpose.
 export function deriveKey(secret: Uint8Array | string, purpose: string): Uint8Array {
@@ -55,12 +55,12 @@ export function newKeyPair(postQuantum = false) {
 export const isPostQuantumKey = (publicKey: Uint8Array) => publicKey.length === XWING_PUBLIC_BYTES;
 export const isPostQuantumBox = (box: Uint8Array) => XWING_HEADER.every((byte, i) => box[i] === byte);
 
-const isPair = (privateKey: Uint8Array) => privateKey.length === PRIVATE_BYTES;
+const isPostQuantumPrivateKey = (privateKey: Uint8Array) => privateKey.length === PRIVATE_BYTES;
 const xwingSeed = (privateKey: Uint8Array) => privateKey.subarray(0, 32);
-const x25519Part = (privateKey: Uint8Array) => (isPair(privateKey) ? privateKey.subarray(32) : privateKey);
+const x25519Part = (privateKey: Uint8Array) => (isPostQuantumPrivateKey(privateKey) ? privateKey.subarray(32) : privateKey);
 
 export const publicKeyOf = (privateKey: Uint8Array): Uint8Array =>
-  isPair(privateKey) ? shared.publicKeyOf(xwingSeed(privateKey)) : x25519.getPublicKey(privateKey);
+  isPostQuantumPrivateKey(privateKey) ? shared.publicKeyOf(xwingSeed(privateKey)) : x25519.getPublicKey(privateKey);
 
 function x25519BoxKey(secret: Uint8Array, ephemeral: Uint8Array, recipient: Uint8Array) {
   return hkdf(sha256, secret, concat(ephemeral, recipient), text.encode("envi/seal/v1"), 32);
@@ -75,13 +75,13 @@ export async function seal(publicKey: Uint8Array, plain: Uint8Array, bound: stri
 }
 
 export async function open(privateKey: Uint8Array, box: Uint8Array, bound: string): Promise<Uint8Array> {
-  const b = new Uint8Array(box);
-  if (isPostQuantumBox(b)) {
-    if (!isPair(privateKey)) throw new Error("this box needs a post-quantum key");
-    return shared.open(xwingSeed(privateKey), b, bound);
+  const boxBytes = new Uint8Array(box);
+  if (isPostQuantumBox(boxBytes)) {
+    if (!isPostQuantumPrivateKey(privateKey)) throw new Error("this box needs a post-quantum key");
+    return shared.open(xwingSeed(privateKey), boxBytes, bound);
   }
-  const own = x25519Part(privateKey);
-  const ephemeral = b.subarray(0, 32);
-  const secret = x25519.getSharedSecret(own, ephemeral);
-  return unwrap(x25519BoxKey(secret, ephemeral, publicKeyOf(own)), b.subarray(32), bound);
+  const ownPrivateKey = x25519Part(privateKey);
+  const ephemeral = boxBytes.subarray(0, 32);
+  const secret = x25519.getSharedSecret(ownPrivateKey, ephemeral);
+  return unwrap(x25519BoxKey(secret, ephemeral, publicKeyOf(ownPrivateKey)), boxBytes.subarray(32), bound);
 }

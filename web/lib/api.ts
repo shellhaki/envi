@@ -12,7 +12,7 @@ let rotating: Promise<boolean> | null = null;
 
 function ensureSession() {
   rotating ??= fetch("/api/auth/refresh", { method: "POST" })
-    .then((r) => r.ok)
+    .then((response) => response.ok)
     .catch(() => false)
     .finally(() => { rotating = null; });
   return rotating;
@@ -20,11 +20,11 @@ function ensureSession() {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = () => fetch("/api/envi" + path, { ...init, headers: { "Content-Type": "application/json", ...init.headers } });
-  let r = await send();
-  if (r.status === 401 && await ensureSession()) r = await send();
-  const b = await r.json().catch(() => ({}));
+  let response = await send();
+  if (response.status === 401 && await ensureSession()) response = await send();
+  const reply = await response.json().catch(() => ({}));
   // Status travels with the error so callers can branch on it rather than
   // matching on message text.
-  if (!r.ok) throw Object.assign(new Error(b.error || "Request failed"), { status: r.status });
-  return b as T;
+  if (!response.ok) throw Object.assign(new Error(reply.error || "Request failed"), { status: response.status });
+  return reply as T;
 }

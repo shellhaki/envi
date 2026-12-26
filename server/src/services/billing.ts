@@ -5,8 +5,6 @@ import type { Deps } from "../deps";
 import type { Queryable } from "../db";
 import { paystackInvoiceClient } from "./paystack";
 
-export const PER_MEMBER: Record<string, number> = { USD: 40, NGN: 60000 }; // $0.40, ₦600 per extra person per month
-export const MINIMUM: Record<string, number> = { USD: 300, NGN: 0 }; // smallest monthly charge worth making
 export const TEAM_PRICE_MINOR: Record<string, number> = { USD: 400, NGN: 10000 }; // $4.00; ₦100.00 TEST price for Paystack testing — restore NGN to 400000 (₦4,000.00) after
 export const MAX_ATTEMPTS = 3; // at once, after 3 days, after 7
 export const FREE_AGENT_LIMIT = 3; // agents included on the free plan

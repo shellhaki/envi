@@ -72,9 +72,7 @@ export const Unlink = glyph("Unlinked", "M7 7A5 5 0 0 0 7 17H9V20H7A8 8 0 0 1 7 
 export const CalendarDays = glyph("Calendar", "M3 5H21V10H3ZM3 12H21V22H3ZM6 14V16H8V14ZM11 14V16H13V14ZM16 14V16H18V14ZM6 18V20H8V18ZM11 18V20H13V18Z", "M7 2V6M17 2V6");
 export const Fingerprint = glyph("Fingerprint", "", "M3 11A9 9 0 0 1 20 7M3 15L2 17M6 19Q7 16 7 11A5 5 0 0 1 17 11Q17 17 15 21M21 11Q21 15 20 18M12 11Q12 18 10 22");
 export const Smartphone = glyph("Phone", "M5 4Q5 1 8 1H16Q19 1 19 4V20Q19 23 16 23H8Q5 23 5 20ZM7 4V17H17V4ZM10 19V21H14V19Z");
-export const Share2 = glyph("Share", "M1 12A4 4 0 1 0 9 12A4 4 0 1 0 1 12M15 5A4 4 0 1 0 23 5A4 4 0 1 0 15 5M15 19A4 4 0 1 0 23 19A4 4 0 1 0 15 19", "M16 6L5 12L16 18");
 export const Timer = glyph("Timer", "M3 14A9 9 0 1 0 21 14A9 9 0 1 0 3 14M5 14A7 7 0 1 0 19 14A7 7 0 1 0 5 14M9 1H15V4H9ZM12 8V14H18A6 6 0 0 0 12 8Z");
-export const WifiOff = glyph("Offline", "M9 18L12 22L15 18Q12 15 9 18ZM1 8L3 10L5 9L3 7ZM8 5Q16 2 23 8L21 10Q16 6 11 8ZM5 13L7 15L10 13L8 11ZM14 10Q17 10 19 13L17 14Z", "M3 2L21 21");
 
 // Dashboard navigation and project controls
 export const Menu = glyph("Menu", "M2 4H22V7H2ZM2 11H17V14H2ZM2 18H22V21H2Z");
@@ -99,7 +97,6 @@ export const Download = glyph("Download", "M4 10H10V2H14V10H20L12 18Z", "M3 17V2
 export const Shield = glyph("Shield", "M12 2L21 5V11Q21 18 12 23Q3 18 3 11V5ZM12 5V20Q18 16 18 11V7Z");
 export const CircleAlert = glyph("Alert", "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M10.5 6L11 14H13L13.5 6ZM10.5 16V19H13.5V16Z");
 export const CircleCheck = glyph("Success", "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M5 12L10 17L19 9L17 7L10 13L7 10Z");
-export const MonitorSmartphone = glyph("Devices", "M2 3H20V8H17V6H5V15H11V21H6V18H2ZM13 10H23V23H13ZM15 12V19H21V12Z");
 export const Palette = glyph("Appearance", "M12 2A10 10 0 1 0 12 22C18 22 11 15 17 15Q23 15 22 10Q20 2 12 2M6 11A2 2 0 1 0 10 11A2 2 0 1 0 6 11M10 7A2 2 0 1 0 14 7A2 2 0 1 0 10 7M15 10A2 2 0 1 0 19 10A2 2 0 1 0 15 10");
 
 // Integration destinations
@@ -109,7 +106,6 @@ export const Server = glyph("Server", "M2 3H22V11H2ZM5 6V8H8V6ZM2 13H22V21H2ZM5 
 export const Container = glyph("Container", "M1 6L15 2L23 6L9 10ZM1 8L8 12V22L1 18ZM10 12L23 8V18L10 22ZM13 13V19L15 18V12ZM18 12V18L20 17V11Z");
 export const Triangle = glyph("Deploy", "M12 2L23 21H1Z");
 export const Send = glyph("Send", "M1 10L23 2L15 23L11 14L19 6L9 12Z");
-export const MessageSquarePlus = glyph("Message", "M2 3H22V18H10L4 23V18H2ZM7 9V12H11V15H14V12H17V9H14V6H11V9Z");
 export const Workflow = glyph("Workflow", "M2 2H11V11H2ZM13 13H22V22H13Z", "M6 14V18H10M14 6H18V10");
 export const Route = glyph("Route", "M2 6A4 4 0 1 0 10 6A4 4 0 1 0 2 6M14 18A4 4 0 1 0 22 18A4 4 0 1 0 14 18", "M9 6H18A3 3 0 0 1 18 12H6A3 3 0 0 0 6 18H14");
 export { Close as X, Globe2 as Globe, ArrowUpRight as ExternalLink, Clipboard as ClipboardList };
@@ -123,14 +119,11 @@ export { Folder as FolderGit2 };
 // Public site and documentation
 export const Terminal = glyph("Terminal", "M2 3H22V21H2ZM5 8L9 12L5 16L7 18L13 12L7 6ZM13 15V17H19V15Z");
 export const Monitor = glyph("Desktop", "M2 3H22V17H14V20H18V22H6V20H10V17H2ZM4 5V14H20V5Z", "", "M4 5H20L4 14Z");
-export const MonitorCheck = glyph("Connected", "M2 3H22V17H14V20H18V22H6V20H10V17H2ZM4 5V15H20V5Z", "M8 10L11 13L16 7");
 export const History = glyph("History", "M1 3L9 11H1Z", "M5 7A9 9 0 1 1 4 16M12 7V12L16 14");
 export const Info = glyph("Info", "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M10.5 6V9H13.5V6ZM9 11V13H11V16H9V18H15V16H13V11Z");
 export const Lightbulb = glyph("Tip", "M8 16C8 13 5 13 5 9A7 7 0 1 1 19 9C19 13 16 13 16 16ZM8 18H16V20H8ZM10 21H14V23H10Z");
 export const Cookie = glyph("Cookie", "M13 2C12 6 14 9 18 8Q18 12 22 12A10 10 0 1 1 13 2M6 9H9V12H6ZM10 15H13V18H10ZM15 12H17V14H15Z");
 export const MessageSquare = glyph("Message bubble", "M2 3H22V18H10L4 23V18H2ZM6 8V10H18V8ZM6 12V14H14V12Z");
-export const StickyNote = glyph("Sticky note", "M3 3H21V13H13V21H3Z", "", "M15 15H21L15 21Z");
-export const NotebookText = glyph("Notebook", "M5 2H21V22H5ZM10 7V9H18V7ZM10 12V14H16V12Z", "M2 7H6M2 12H6M2 17H6");
 export { Terminal as TerminalSquare };
 
 // Dashboard

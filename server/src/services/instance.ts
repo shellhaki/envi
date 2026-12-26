@@ -86,15 +86,15 @@ export function usersFile(path: string): Users {
   // save writes a temp file in the same directory and renames it over the
   // users file, so a crash mid-write cannot leave a truncated file behind.
   async function save(users: FileUser[]) {
-    const body = users.map((u) => `[[user]]\nemail = ${JSON.stringify(u.email)}\nrole = ${JSON.stringify(u.role)}\nhash = ${JSON.stringify(u.hash)}\n`);
+    const body = users.map((user) => `[[user]]\nemail = ${JSON.stringify(user.email)}\nrole = ${JSON.stringify(user.role)}\nhash = ${JSON.stringify(user.hash)}\n`);
     const text = `${HEADER}\n${body.join("\n")}`;
-    const tmp = `${path}.tmp-${process.pid}-${++tmpCounter}`;
+    const tempPath = `${path}.tmp-${process.pid}-${++tmpCounter}`;
     try {
-      await writeFile(tmp, text, { mode: 0o600 });
-      await chmod(tmp, 0o600);
-      await rename(tmp, path);
+      await writeFile(tempPath, text, { mode: 0o600 });
+      await chmod(tempPath, 0o600);
+      await rename(tempPath, path);
     } catch (err) {
-      await unlink(tmp).catch(() => undefined);
+      await unlink(tempPath).catch(() => undefined);
       throw err;
     }
   }
@@ -103,7 +103,7 @@ export function usersFile(path: string): Users {
     return enqueue(async () => {
       const { users, changed } = await loadUnlocked();
       try {
-        const index = users.findIndex((u) => u.email === normalise(email));
+        const index = users.findIndex((user) => user.email === normalise(email));
         change(users, index);
       } catch (err) {
         // Still persist a plaintext rehash picked up by this load, as load() would have.
@@ -117,10 +117,10 @@ export function usersFile(path: string): Users {
   return {
     list: load,
     async find(email) {
-      return (await load()).find((u) => u.email === normalise(email));
+      return (await load()).find((user) => user.email === normalise(email));
     },
     async verify(email, password) {
-      const user = (await load()).find((u) => u.email === normalise(email));
+      const user = (await load()).find((candidate) => candidate.email === normalise(email));
       if (!user?.hash) {
         // Spend the same bcrypt work as a wrong password for a known user, so
         // timing does not reveal which addresses belong to this instance.
@@ -130,13 +130,13 @@ export function usersFile(path: string): Users {
       return (await Bun.password.verify(password, user.hash).catch(() => false)) ? user : undefined;
     },
     async add(email) {
-      const clean = normalise(email);
-      if (!/^[^\s@]+@[^\s@]+$/.test(clean)) throw new Invalid("a valid email address is required");
+      const normalisedEmail = normalise(email);
+      if (!/^[^\s@]+@[^\s@]+$/.test(normalisedEmail)) throw new Invalid("a valid email address is required");
       const password = generatePassword();
       const hash = await Bun.password.hash(password, "bcrypt");
-      await update(clean, (users, index) => {
-        if (index !== -1) throw new Invalid(`${clean} can already sign in`);
-        users.push({ email: clean, role: "contributor", hash });
+      await update(normalisedEmail, (users, index) => {
+        if (index !== -1) throw new Invalid(`${normalisedEmail} can already sign in`);
+        users.push({ email: normalisedEmail, role: "contributor", hash });
       });
       return password;
     },
@@ -166,12 +166,12 @@ export function usersFile(path: string): Users {
 // generatePassword is 16 letters and digits in four groups, easy to read out: "k7qm-2xdp-9fwa-h3nr".
 export function generatePassword(): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
-  let out = "";
+  let password = "";
   for (let i = 0; i < 16; i++) {
-    if (i > 0 && i % 4 === 0) out += "-";
-    out += alphabet[randomBelow(alphabet.length)];
+    if (i > 0 && i % 4 === 0) password += "-";
+    password += alphabet[randomBelow(alphabet.length)];
   }
-  return out;
+  return password;
 }
 
 function normalise(email: string) {

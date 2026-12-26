@@ -12,8 +12,8 @@ const ABOUT_A_KEY = /_(ID|NAME|URL|URI|HOST|PORT|PATH|FILE|DIR|EXPIRY|EXPIRES|EX
 const KEY = /(^|_)(KEY|KEYS|APIKEY|SECRET|SECRETS|TOKEN|PAT|PASSWORD|PASSWD|PASS|PWD|PASSPHRASE|CREDENTIAL|CREDENTIALS|SALT)(_|\d|$)/;
 
 export function isKeyName(name: string): boolean {
-  const n = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
-  if (PUBLIC.test(n)) return false;
-  if (SECRET_URL.test(n)) return true;
-  return KEY.test(n) && !ABOUT_A_KEY.test(n);
+  const normalised = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
+  if (PUBLIC.test(normalised)) return false;
+  if (SECRET_URL.test(normalised)) return true;
+  return KEY.test(normalised) && !ABOUT_A_KEY.test(normalised);
 }

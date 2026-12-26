@@ -142,8 +142,8 @@ export async function removeCollaborator(c: Ctx) {
 export async function requestAccess(c: Ctx) {
   const body = await readBody(c, { environment_id: "string" });
   try {
-    const r = await accessRequests.requestAccess(c.env.deps, c.get("userId"), param(c, "id"), body?.environment_id ?? "");
-    return c.json({ id: r.id, status: "pending" }, r.created ? 201 : 200);
+    const request = await accessRequests.requestAccess(c.env.deps, c.get("userId"), param(c, "id"), body?.environment_id ?? "");
+    return c.json({ id: request.id, status: "pending" }, request.created ? 201 : 200);
   } catch (err) {
     if (err instanceof NotFound) return fail(c, 404, "not_found", "project not found");
     if (err instanceof Conflict) return fail(c, 409, "already_has_access", err.message);

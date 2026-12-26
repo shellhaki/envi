@@ -21,8 +21,8 @@ export async function hotp(secret: Uint8Array, counter: number): Promise<string>
   new DataView(message.buffer).setBigUint64(0, BigInt(counter));
   const key = await crypto.subtle.importKey("raw", secret as BufferSource, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
-  const at = mac[19] & 0x0f;
-  const value = ((mac[at] & 0x7f) << 24) | (mac[at + 1] << 16) | (mac[at + 2] << 8) | mac[at + 3];
+  const offset = mac[19] & 0x0f;
+  const value = ((mac[offset] & 0x7f) << 24) | (mac[offset + 1] << 16) | (mac[offset + 2] << 8) | mac[offset + 3];
   return String(value % 1_000_000).padStart(6, "0");
 }
 
@@ -32,8 +32,8 @@ export async function matchingStep(secret: Uint8Array, code: string, now: Date):
   const typed = code.replace(/\s/g, "");
   if (!/^\d{6}$/.test(typed)) return -1;
   const step = Math.floor(now.getTime() / 1000 / STEP_SECONDS);
-  for (const s of [step, step - 1, step + 1]) {
-    if (equalHex(await sha256Hex(await hotp(secret, s)), await sha256Hex(typed))) return s;
+  for (const candidateStep of [step, step - 1, step + 1]) {
+    if (equalHex(await sha256Hex(await hotp(secret, candidateStep)), await sha256Hex(typed))) return candidateStep;
   }
   return -1;
 }
@@ -48,7 +48,7 @@ export async function totpEnabled(db: Queryable, userId: string): Promise<boolea
   return Boolean(row?.on);
 }
 
-// startTotp makes a new secret, keeps it sealed as pending, and returns it for the authenticator app.
+// The new secret is kept sealed as pending until the first code confirms it.
 export async function startTotp(deps: Deps, userId: string) {
   const publicKey = await userPublicKey(deps.db, userId);
   if (!publicKey) throw new KeyMissing("set a password before turning on two-step sign-in");

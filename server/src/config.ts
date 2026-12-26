@@ -38,7 +38,6 @@ export type Config = {
 
 type Env = Record<string, string | undefined>;
 
-// setting reads a variable, dropping surrounding spaces and one pair of matching quotes.
 export function setting(env: Env, name: string): string {
   let value = (env[name] ?? "").trim();
   const quote = value[0];
@@ -100,36 +99,36 @@ export function loadConfig(env: Env): Config {
   };
 }
 
-// readConfig loads the config and throws the first problem that stops the server starting.
+// readConfig throws the first problem that stops the server starting.
 export function readConfig(env: Env): Config {
-  const c = loadConfig(env);
-  if (!c.databaseUrl) throw new Error("DATABASE_URL is required");
-  if (!c.redisUrl && !(c.upstashUrl && c.upstashToken)) {
+  const config = loadConfig(env);
+  if (!config.databaseUrl) throw new Error("DATABASE_URL is required");
+  if (!config.redisUrl && !(config.upstashUrl && config.upstashToken)) {
     throw new Error("REDIS_URL (or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) is required");
   }
-  if (!c.usersFile && (!c.resendApiKey || !c.resendFrom)) throw new Error("RESEND_API_KEY and RESEND_FROM are required");
-  if (c.fileKeySecret && c.fileKeySecret.length < 32) throw new Error("ENVI_FILE_KEY_SECRET must be at least 32 characters");
-  if (c.masterKeyRetired) {
-    if (c.preloginSecret.length < 32) throw new Error("ENVI_MASTER_KEY=retired needs ENVI_PRELOGIN_SECRET (at least 32 characters)");
+  if (!config.usersFile && (!config.resendApiKey || !config.resendFrom)) throw new Error("RESEND_API_KEY and RESEND_FROM are required");
+  if (config.fileKeySecret && config.fileKeySecret.length < 32) throw new Error("ENVI_FILE_KEY_SECRET must be at least 32 characters");
+  if (config.masterKeyRetired) {
+    if (config.preloginSecret.length < 32) throw new Error("ENVI_MASTER_KEY=retired needs ENVI_PRELOGIN_SECRET (at least 32 characters)");
     // Ignored rather than refused, so the key can be deleted after this is set, with no moment the API
     // can't start.
-    if (c.encryptionKey) {
+    if (config.encryptionKey) {
       console.warn("WARNING: ENVI_MASTER_KEY=retired, so ENVI_ENCRYPTION_KEY is ignored; delete it");
-      c.encryptionKey = "";
+      config.encryptionKey = "";
     }
-  } else if (new TextEncoder().encode(c.encryptionKey).length !== 32) {
+  } else if (new TextEncoder().encode(config.encryptionKey).length !== 32) {
     throw new Error("ENVI_ENCRYPTION_KEY must be exactly 32 bytes");
   }
-  if (isDeployed(c) && isLocalUrl(c.webUrl)) {
+  if (isDeployed(config) && isLocalUrl(config.webUrl)) {
     throw new Error(
-      `ENVI_WEB_URL must be set to the public dashboard URL when ENVIRONMENT is set (got ${c.webUrl}); invitation and device-approval links are built from it`,
+      `ENVI_WEB_URL must be set to the public dashboard URL when ENVIRONMENT is set (got ${config.webUrl}); invitation and device-approval links are built from it`,
     );
   }
-  return c;
+  return config;
 }
 
-export function isDeployed(c: Config): boolean {
-  return !["", "development", "dev", "local", "test"].includes(c.environment.trim().toLowerCase());
+export function isDeployed(config: Config): boolean {
+  return !["", "development", "dev", "local", "test"].includes(config.environment.trim().toLowerCase());
 }
 
 // isLocalUrl reports an address only this machine can reach.

@@ -141,11 +141,11 @@ export async function visibleCounts(db: Db, userId: string): Promise<{ secrets: 
       GROUP BY s.key_name`,
     [userId],
   );
-  const sum = (list: typeof rows) => list.reduce((n, row) => n + row.total, 0);
-  return { secrets: sum(rows), keys: sum(rows.filter((row) => isKeyName(row.name))) };
+  const sumTotals = (list: typeof rows) => list.reduce((total, row) => total + row.total, 0);
+  return { secrets: sumTotals(rows), keys: sumTotals(rows.filter((row) => isKeyName(row.name))) };
 }
 
-// updateProject renames a project / changes description. Owner/admin only, audit-logged.
+// Owner/admin only, audit-logged.
 export async function updateProject(db: Db, userId: string, projectId: string, name: string, description: string): Promise<Project> {
   return db.transaction(async (tx) => {
     const project = await tx.one<Project>(
@@ -160,7 +160,7 @@ export async function updateProject(db: Db, userId: string, projectId: string, n
   });
 }
 
-// deleteProject removes the project and everything in it. Only an org owner or admin may.
+// Only an org owner or admin may delete a project.
 export async function deleteProject(db: Db, userId: string, projectId: string): Promise<void> {
   const changed = await db.exec(
     `DELETE FROM projects p USING memberships m

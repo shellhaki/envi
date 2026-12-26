@@ -1,12 +1,10 @@
 import type { Message } from "../mail";
-import { escapeHtml } from "./html";
+import { escapeHtml, oneLine } from "./html";
 import { fallbackLink, layout } from "./layout";
 
 // The requester's address is a verified sign-in email and the names are typed by project members, so all
 // are escaped in the HTML and kept to one line in subjects.
-const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 
-// accessRequestEmail tells a project's manager that someone asked for access.
 export function accessRequestEmail(to: string, requester: string, projectName: string, envName: string, webUrl: string): Message {
   const link = webUrl.replace(/\/+$/, "") + "/access-requests";
   const where = envName ? `${projectName} (${envName})` : projectName;
@@ -29,7 +27,6 @@ export function accessRequestEmail(to: string, requester: string, projectName: s
   return { to, subject: `${oneLine(requester)} asked for access to ${oneLine(projectName)}`, text, html };
 }
 
-// accessApprovedEmail tells the requester they're in.
 export function accessApprovedEmail(to: string, projectName: string, permission: string): Message {
   const text = `Your request for access to ${projectName} on Envi was approved, with ${permission} access.\n\nRun envi in the project's folder to start.`;
   const html = layout({

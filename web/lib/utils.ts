@@ -12,16 +12,16 @@ export function initials(email = "") {
 // single/double-quoted values (with basic escapes in double quotes). Keys that
 // are not valid env identifiers are skipped so a stray line can't poison the set.
 export function parseDotenv(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
+  const values: Record<string, string> = {};
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
     const body = line.startsWith("export ") ? line.slice(7).trimStart() : line;
-    const eq = body.indexOf("=");
-    if (eq < 1) continue;
-    const key = body.slice(0, eq).trim();
+    const equalsAt = body.indexOf("=");
+    if (equalsAt < 1) continue;
+    const key = body.slice(0, equalsAt).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_.]*$/.test(key)) continue;
-    let value = body.slice(eq + 1).trim();
+    let value = body.slice(equalsAt + 1).trim();
     const quote = value[0];
     if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) {
       value = value.slice(1, -1);
@@ -30,21 +30,17 @@ export function parseDotenv(text: string): Record<string, string> {
       const comment = value.indexOf(" #");
       if (comment >= 0) value = value.slice(0, comment).trimEnd();
     }
-    out[key] = value;
+    values[key] = value;
   }
-  return out;
+  return values;
 }
 
-// formatDotenv is the inverse of parseDotenv: key/value pairs back into a .env
-// file body, keys sorted so the same set always renders the same text. It
-// matches what `envi pull` writes, so a value copied from the dashboard and one
-// pulled by the CLI are byte-identical.
 // generateSecret fills a value field with a random string: letters, digits,
 // hyphen and underscore, so the result pastes anywhere without escaping.
 const SECRET_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 export function generateSecret(length = 32): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (b) => SECRET_ALPHABET[b % SECRET_ALPHABET.length]).join("");
+  return Array.from(bytes, (byte) => SECRET_ALPHABET[byte % SECRET_ALPHABET.length]).join("");
 }
 
 // putSecrets merges pairs into one environment's snapshot, so callers can write
@@ -55,12 +51,16 @@ export async function putSecrets(
   incoming: Record<string, string>,
   rotateKeys: string[] = [],
 ): Promise<number> {
-  const snap = await api<{ values?: Record<string, string>; revision?: number }>(`/environments/${envId}/secrets/snapshot`);
-  const values = { ...(snap.values ?? {}), ...incoming };
-  await api(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snap.revision ?? 0, ...(rotateKeys.length ? {rotate_keys: rotateKeys} : {}) }) });
+  const snapshot = await api<{ values?: Record<string, string>; revision?: number }>(`/environments/${envId}/secrets/snapshot`);
+  const values = { ...(snapshot.values ?? {}), ...incoming };
+  await api(`/environments/${envId}/secrets/snapshot`, { method: "PUT", body: JSON.stringify({ values, expected_revision: snapshot.revision ?? 0, ...(rotateKeys.length ? {rotate_keys: rotateKeys} : {}) }) });
   return Object.keys(incoming).length;
 }
 
+// formatDotenv is the inverse of parseDotenv: key/value pairs back into a .env
+// file body, keys sorted so the same set always renders the same text. It
+// matches what `envi pull` writes, so a value copied from the dashboard and one
+// pulled by the CLI are byte-identical.
 export function formatDotenv(values: Record<string, string>): string {
   return Object.keys(values).sort()
     .map((key) => `${key}=${quoteValue(values[key])}`)
@@ -76,17 +76,16 @@ function quoteValue(value: string): string {
   return JSON.stringify(value);
 }
 
-// relativeTime renders an ISO timestamp as a short "3m ago" style label.
 export function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
   if (!then) return "";
-  const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (secs < 45) return "just now";
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.round(hrs / 24);
+  const seconds = Math.max(0, Math.round((Date.now() - then) / 1000));
+  if (seconds < 45) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
   if (days < 30) return `${days}d ago`;
   const months = Math.round(days / 30);
   if (months < 12) return `${months}mo ago`;

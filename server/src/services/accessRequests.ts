@@ -150,8 +150,8 @@ export async function approveRequest(
 }
 
 export async function denyRequest(deps: Deps, userId: string, requestId: string): Promise<void> {
-  await decide(deps, userId, requestId, "denied", async (tx, r) => {
-    if (!(await canManage(tx, r.project_id, userId, r.environment_id || ""))) throw new Forbidden();
+  await decide(deps, userId, requestId, "denied", async (tx, request) => {
+    if (!(await canManage(tx, request.project_id, userId, request.environment_id || ""))) throw new Forbidden();
     return "";
   });
 }
@@ -161,26 +161,26 @@ type Pending = { id: string; project_id: string; project_name: string; environme
 // decide locks an open request, runs the check (and grant) inside the transaction, then closes it.
 async function decide(
   deps: Deps, userId: string, requestId: string, status: "approved" | "denied",
-  act: (tx: Queryable, r: Pending) => Promise<string>,
+  act: (tx: Queryable, request: Pending) => Promise<string>,
 ): Promise<Pending & { orgId: string }> {
   if (!UUID.test(requestId)) throw new NotFound();
   return deps.db.transaction(async (tx) => {
-    const r = await tx.one<Pending>(
+    const request = await tx.one<Pending>(
       `SELECT r.id, r.project_id, p.name AS project_name, r.environment_id::text AS environment_id, r.user_id, u.email
          FROM access_requests r JOIN projects p ON p.id = r.project_id JOIN users u ON u.id = r.user_id
         WHERE r.id = $1 AND r.status = 'pending'
           FOR UPDATE OF r`,
       [requestId],
     );
-    if (!r) throw new NotFound();
-    const orgId = await act(tx, r);
+    if (!request) throw new NotFound();
+    const orgId = await act(tx, request);
     await tx.exec(`UPDATE access_requests SET status = $2, decided_by = $3, decided_at = now() WHERE id = $1`, [requestId, status, userId]);
-    return { ...r, orgId };
+    return { ...request, orgId };
   });
 }
 
 async function notifyManagers(deps: Deps, requestId: string) {
-  const r = await deps.db.one(
+  const request = await deps.db.one(
     `SELECT p.id AS project_id, p.name AS project_name, r.environment_id::text AS environment_id, COALESCE(e.name, '') AS environment_name, u.email
        FROM access_requests r JOIN projects p ON p.id = r.project_id JOIN users u ON u.id = r.user_id
        LEFT JOIN environments e ON e.id = r.environment_id
@@ -191,10 +191,10 @@ async function notifyManagers(deps: Deps, requestId: string) {
     `SELECT DISTINCT u.email FROM users u
       WHERE u.id IN (SELECT m.user_id FROM memberships m JOIN projects p ON p.org_id = m.org_id WHERE p.id = $1 AND m.role IN ('owner', 'admin')
                      UNION SELECT g.subject_user_id FROM active_access_grants g WHERE g.project_id = $1 AND g.permission = 'manage' AND (g.environment_id IS NULL OR g.environment_id = NULLIF($2::text, '')::uuid))`,
-    [r!.project_id, r!.environment_id ?? ""],
+    [request!.project_id, request!.environment_id ?? ""],
   );
   const failed = await deps.mailer
-    .sendMany(managers.map((m) => accessRequestEmail(m.email, r!.email, r!.project_name, r!.environment_name, deps.config.webUrl)))
+    .sendMany(managers.map((manager) => accessRequestEmail(manager.email, request!.email, request!.project_name, request!.environment_name, deps.config.webUrl)))
     .catch(() => managers.length);
   if (failed > 0) console.error(`access request ${requestId}: ${failed} email(s) failed`); // the request shows in the dashboard either way
 }

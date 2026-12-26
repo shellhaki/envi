@@ -27,13 +27,13 @@ export function slugifyHeading(text: string): string {
 
 // github-slugger semantics: first heading keeps the slug, repeats get -1, -2…
 // and an empty slug (punctuation-only / non-Latin text) falls back to "heading".
-export function headingIdsFor(heads: { id: string; text: string }[]): string[] {
+export function headingIdsFor(headings: { id: string; text: string }[]): string[] {
   const seen = new Set<string>();
-  return heads.map((h) => {
-    const base = h.id || slugifyHeading(h.text) || "heading";
+  return headings.map((heading) => {
+    const base = heading.id || slugifyHeading(heading.text) || "heading";
     let id = base;
-    let n = 0;
-    while (seen.has(id)) { n += 1; id = `${base}-${n}`; }
+    let suffix = 0;
+    while (seen.has(id)) { suffix += 1; id = `${base}-${suffix}`; }
     seen.add(id);
     return id;
   });
@@ -42,12 +42,12 @@ export function headingIdsFor(heads: { id: string; text: string }[]): string[] {
 // Last heading at/above the observer band's bottom line (25% of the viewport,
 // at least the 72px top offset). At page bottom the last heading wins even if
 // it can never scroll into the band.
-export function pickActiveHeadingId(heads: { id: string; top: number }[], viewportHeight: number, atBottom: boolean): string {
-  if (!heads.length) return "";
-  if (atBottom) return heads[heads.length - 1].id;
+export function pickActiveHeadingId(headings: { id: string; top: number }[], viewportHeight: number, atBottom: boolean): string {
+  if (!headings.length) return "";
+  if (atBottom) return headings[headings.length - 1].id;
   const line = Math.max(72, viewportHeight * 0.25);
   let active = "";
-  for (const h of heads) if (h.top <= line) active = h.id;
+  for (const heading of headings) if (heading.top <= line) active = heading.id;
   return active;
 }
 
@@ -91,13 +91,13 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const found: Heading[] = [];
-      const els = Array.from(document.querySelectorAll<HTMLHeadingElement>(".doc-body h2, .doc-body h3"));
-      const ids = headingIdsFor(els.map((h) => ({ id: h.id, text: h.textContent ?? "" })));
-      els.forEach((h, i) => {
-        h.id = ids[i];
+      const elements = Array.from(document.querySelectorAll<HTMLHeadingElement>(".doc-body h2, .doc-body h3"));
+      const ids = headingIdsFor(elements.map((heading) => ({ id: heading.id, text: heading.textContent ?? "" })));
+      elements.forEach((heading, index) => {
+        heading.id = ids[index];
         // Only h2s go in the TOC (and the IntersectionObserver below keys off
         // h2[id]); h3s still get ids so deep links to them resolve.
-        if (h.tagName === "H2") found.push({ id: ids[i], text: h.textContent ?? "" });
+        if (heading.tagName === "H2") found.push({ id: ids[index], text: heading.textContent ?? "" });
       });
       setHeadings(found);
       // Deep link: MDX headings render id-less, so the browser's initial
@@ -117,22 +117,22 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   // Highlights the section being read in the right rail, the way Linear's
   // "on this page" follows the scroll.
   useEffect(() => {
-    const heads = Array.from(document.querySelectorAll<HTMLElement>(".doc-body h2[id]"));
-    if (!heads.length) { queueMicrotask(() => setActiveId("")); return; }
+    const headingElements = Array.from(document.querySelectorAll<HTMLElement>(".doc-body h2[id]"));
+    if (!headingElements.length) { queueMicrotask(() => setActiveId("")); return; }
     const recompute = () => {
       const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      setActiveId(pickActiveHeadingId(heads.map((h) => ({ id: h.id, top: h.getBoundingClientRect().top })), window.innerHeight, atBottom));
+      setActiveId(pickActiveHeadingId(headingElements.map((heading) => ({ id: heading.id, top: heading.getBoundingClientRect().top })), window.innerHeight, atBottom));
     };
     const seen = new IntersectionObserver(
       (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) setActiveId(e.target.id);
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveId(entry.target.id);
           else recompute();
         }
       },
       { rootMargin: "-72px 0px -75% 0px" },
     );
-    heads.forEach((h) => seen.observe(h));
+    headingElements.forEach((heading) => seen.observe(heading));
     // Once on observe: a load scrolled mid-page (or at the bottom, where the
     // last heading may never enter the band) gets the right highlight at once.
     queueMicrotask(recompute);
@@ -144,45 +144,45 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const cleanups: (() => void)[] = [];
     const timers = new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>();
-    const setBtnLabel = (btn: HTMLButtonElement, label: string) => {
+    const setButtonLabel = (button: HTMLButtonElement, label: string) => {
       const icon = copyIcons.current?.querySelector('[data-copy-state="' + label + '"]');
-      btn.replaceChildren(icon?.cloneNode(true) ?? label);
-      btn.title = label === "Copy" ? "Copy code" : label;
-      btn.setAttribute("aria-label", label === "Copy" ? "Copy code block" : label);
+      button.replaceChildren(icon?.cloneNode(true) ?? label);
+      button.title = label === "Copy" ? "Copy code" : label;
+      button.setAttribute("aria-label", label === "Copy" ? "Copy code block" : label);
     };
-    const restoreSoon = (btn: HTMLButtonElement, ms: number) => {
-      const prev = timers.get(btn);
-      if (prev) clearTimeout(prev);
-      timers.set(btn, setTimeout(() => {
-        timers.delete(btn);
-        setBtnLabel(btn, "Copy");
-      }, ms));
+    const restoreSoon = (button: HTMLButtonElement, milliseconds: number) => {
+      const previousTimer = timers.get(button);
+      if (previousTimer) clearTimeout(previousTimer);
+      timers.set(button, setTimeout(() => {
+        timers.delete(button);
+        setButtonLabel(button, "Copy");
+      }, milliseconds));
     };
-    const decorate = (pre: HTMLElement) => {
-      if (pre.querySelector(":scope > .doc-copy-btn")) return;
-      pre.classList.add("has-copy");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "doc-copy-btn";
-      setBtnLabel(btn, "Copy");
+    const decorate = (codeBlock: HTMLElement) => {
+      if (codeBlock.querySelector(":scope > .doc-copy-btn")) return;
+      codeBlock.classList.add("has-copy");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "doc-copy-btn";
+      setButtonLabel(button, "Copy");
       const onClick = async () => {
-        const clone = pre.cloneNode(true) as HTMLElement;
+        const clone = codeBlock.cloneNode(true) as HTMLElement;
         clone.querySelector(".doc-copy-btn")?.remove();
         try {
           await navigator.clipboard.writeText(clone.innerText || clone.textContent || "");
         } catch {
-          setBtnLabel(btn, "Failed");
-          restoreSoon(btn, 4000);
+          setButtonLabel(button, "Failed");
+          restoreSoon(button, 4000);
           notify("Copy failed. Select the code and copy manually.", "error");
           return;
         }
-        setBtnLabel(btn, "Copied");
-        restoreSoon(btn, 1200);
+        setButtonLabel(button, "Copied");
+        restoreSoon(button, 1200);
         notify("Copied code block.");
       };
-      btn.addEventListener("click", onClick);
-      pre.appendChild(btn);
-      cleanups.push(() => { btn.removeEventListener("click", onClick); btn.remove(); });
+      button.addEventListener("click", onClick);
+      codeBlock.appendChild(button);
+      cleanups.push(() => { button.removeEventListener("click", onClick); button.remove(); });
     };
     document.querySelectorAll<HTMLElement>(".doc-body pre").forEach(decorate);
     // Content mounted after this effect ran (e.g. a <pre> revealed by opening
@@ -191,20 +191,20 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
     // button is neither a <pre> nor contains one, so that terminates.
     const article = document.querySelector<HTMLElement>(".doc-body");
     const observer = article ? new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        for (const node of Array.from(m.addedNodes)) {
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) {
           if (!(node instanceof Element)) continue;
           if (node.matches("pre")) decorate(node as HTMLElement);
-          node.querySelectorAll("pre").forEach((p) => decorate(p as HTMLElement));
+          node.querySelectorAll("pre").forEach((nested) => decorate(nested as HTMLElement));
         }
       }
     }) : null;
     if (article && observer) observer.observe(article, { childList: true, subtree: true });
     return () => {
       observer?.disconnect();
-      timers.forEach((t) => clearTimeout(t));
+      timers.forEach((timer) => clearTimeout(timer));
       timers.clear();
-      cleanups.forEach((fn) => fn());
+      cleanups.forEach((cleanup) => cleanup());
     };
   }, [pathname, notify]);
 
@@ -298,22 +298,22 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
   }, [navOpen]);
 
   // The sidebar holds one product. Searching looks through all of them; a group with no matches hides.
-  const q = query.trim().toLowerCase();
+  const search = query.trim().toLowerCase();
   const groups = docsNav
-    .filter((g) => q || g.product === product)
-    .map((g) => ({
-      ...g,
-      id: `${g.product}-${g.group}`,
-      name: q && g.product ? `${DOCS_PRODUCTS.find((p) => p.id === g.product)?.name}: ${g.group}` : g.group,
-      pages: g.pages.filter(
-        (p) => !q || p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
+    .filter((group) => search || group.product === product)
+    .map((group) => ({
+      ...group,
+      id: `${group.product}-${group.group}`,
+      name: search && group.product ? `${DOCS_PRODUCTS.find((productInfo) => productInfo.id === group.product)?.name}: ${group.group}` : group.group,
+      pages: group.pages.filter(
+        (page) => !search || page.title.toLowerCase().includes(search) || page.description.toLowerCase().includes(search),
       ),
     }))
-    .filter((g) => g.pages.length);
+    .filter((group) => group.pages.length);
   // Searching forces every matching group open; collapsing only applies at rest.
-  const shut = (name: string) => q.length === 0 && collapsed.includes(name);
+  const shut = (name: string) => search.length === 0 && collapsed.includes(name);
   function toggleGroup(name: string) {
-    setCollapsed((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+    setCollapsed((previous) => (previous.includes(name) ? previous.filter((entry) => entry !== name) : [...previous, name]));
   }
 
   const sidebar = (
@@ -323,19 +323,19 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
         <input
           ref={searchRef}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
           placeholder="Search docs"
           aria-label="Search docs"
         />
-        {q ? <button className="docs-search-clear" onClick={() => setQuery("")} aria-label="Clear search"><X /></button> : <kbd>⌘K</kbd>}
+        {search ? <button className="docs-search-clear" onClick={() => setQuery("")} aria-label="Clear search"><X /></button> : <kbd>⌘K</kbd>}
       </div>
-      {groups.map((g) => (
-        <div className="docs-nav-group" key={g.id}>
-          <button className="docs-nav-toggle" onClick={() => toggleGroup(g.id)} aria-expanded={!shut(g.id)}>
-            <span className="docs-nav-label">{g.name}</span>
-            <ChevronDown className={shut(g.id) ? "shut" : undefined} />
+      {groups.map((group) => (
+        <div className="docs-nav-group" key={group.id}>
+          <button className="docs-nav-toggle" onClick={() => toggleGroup(group.id)} aria-expanded={!shut(group.id)}>
+            <span className="docs-nav-label">{group.name}</span>
+            <ChevronDown className={shut(group.id) ? "shut" : undefined} />
           </button>
-          {!shut(g.id) && g.pages.map((page) => (
+          {!shut(group.id) && group.pages.map((page) => (
             // Closing on click too, though the pathname render-reset above
             // also closes it — that covers pager links and back/forward.
             <Link
@@ -350,10 +350,10 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       ))}
-      {!q && !product && DOCS_PRODUCTS.map((p) => (
-        <Link key={p.id} href={p.href} className="docs-nav-product" onClick={() => setNavOpen(false)}><ProductMark id={p.id} />{p.name}</Link>
+      {!search && !product && DOCS_PRODUCTS.map((productInfo) => (
+        <Link key={productInfo.id} href={productInfo.href} className="docs-nav-product" onClick={() => setNavOpen(false)}><ProductMark id={productInfo.id} />{productInfo.name}</Link>
       ))}
-      {q && !groups.length && <p className="docs-search-empty">No pages match &ldquo;{query.trim()}&rdquo;.</p>}
+      {search && !groups.length && <p className="docs-search-empty">No pages match &ldquo;{query.trim()}&rdquo;.</p>}
     </nav>
   );
 
@@ -364,7 +364,7 @@ export default function DocsShell({ children }: { children: React.ReactNode }) {
       </span>
       <header ref={headerRef} className="docs-topbar">
         <div className="docs-topbar-left">
-          <button ref={menuButtonRef} className="docs-menu-button" onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-controls="docs-sidebar" aria-label={navOpen ? "Close documentation menu" : "Open documentation menu"}>
+          <button ref={menuButtonRef} className="docs-menu-button" onClick={() => setNavOpen((open) => !open)} aria-expanded={navOpen} aria-controls="docs-sidebar" aria-label={navOpen ? "Close documentation menu" : "Open documentation menu"}>
             {navOpen ? <X /> : <Menu />}
           </button>
           <Brand />

@@ -21,32 +21,32 @@ export class ProjectLive extends DurableObject {
   }
 
   async changed(): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) {
+    for (const socket of this.ctx.getWebSockets()) {
       try {
-        ws.send(CHANGED);
+        socket.send(CHANGED);
       } catch {
         // Already closing; nothing to tell.
       }
     }
   }
 
-  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+  async webSocketClose(socket: WebSocket, code: number): Promise<void> {
     try {
-      ws.close(code, "closing");
+      socket.close(code, "closing");
     } catch {
       // Codes like 1005 can't be sent back; the socket is gone either way.
     }
   }
 }
 
-export function durableLive(ns: DurableObjectNamespace<ProjectLive>): Live {
-  const stub = (projectId: string) => ns.get(ns.idFromName(projectId));
+export function durableLive(namespace: DurableObjectNamespace<ProjectLive>): Live {
+  const stub = (projectId: string) => namespace.get(namespace.idFromName(projectId));
   return {
     changed: (projectId) => stub(projectId).changed(),
     async connect(projectId, request) {
-      const res = await stub(projectId).fetch(request);
+      const response = await stub(projectId).fetch(request);
       // A new Response, because the one from the object has read-only headers and middleware adds some.
-      return new Response(null, { status: res.status, webSocket: res.webSocket });
+      return new Response(null, { status: response.status, webSocket: response.webSocket });
     },
   };
 }

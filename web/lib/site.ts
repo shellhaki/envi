@@ -15,6 +15,4 @@ export const AUTHENTICATOR_URL = "https://authenticator.envisecrets.com";
 
 export const INSTALL_AUTHENTICATOR = "curl -fsSL https://install.envisecrets.com/authenticator.sh | sh";
 export const INSTALL_AUTHENTICATOR_WINDOWS = "irm https://install.envisecrets.com/authenticator.ps1 | iex";
-export const INSTALL_INSTANCE = "curl -fsSL https://install.envisecrets.com | sh -s instance";
 export const INSTALL_CLI = "curl -fsSL https://install.envisecrets.com | sh";
-export const INSTALL_CLI_WINDOWS = "irm https://install.envisecrets.com/install.ps1 | iex";

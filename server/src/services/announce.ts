@@ -41,9 +41,9 @@ function errorText(err: unknown) {
 // The recipient list is snapshotted in Redis (best effort) so a resumed
 // delivery goes to the original list, not whoever subscribed in between.
 // Without a snapshot the current recipients are used.
-async function saveSnapshot(deps: Deps, id: string, to: string[]) {
+async function saveSnapshot(deps: Deps, id: string, recipients: string[]) {
   try {
-    await deps.redis.set(`announcement:${id}:recipients`, JSON.stringify(to), SNAPSHOT_TTL_SECONDS);
+    await deps.redis.set(`announcement:${id}:recipients`, JSON.stringify(recipients), SNAPSHOT_TTL_SECONDS);
   } catch { /* best effort: resume falls back to the current recipients */ }
 }
 
@@ -64,27 +64,27 @@ async function dropSnapshot(deps: Deps, id: string) {
   } catch { /* best effort */ }
 }
 
-async function deliver(deps: Deps, record: AnnouncementRecord, to: string[]) {
+async function deliver(deps: Deps, record: AnnouncementRecord, recipients: string[]) {
   delivering.add(record.id);
   try {
-    await saveSnapshot(deps, record.id, to);
-    const messages = to.map((email) => announcementEmail(email, record.subject, record.body, deps.config.webUrl));
+    await saveSnapshot(deps, record.id, recipients);
+    const messages = recipients.map((email) => announcementEmail(email, record.subject, record.body, deps.config.webUrl));
     let failed: number;
     try {
       failed = await deps.mailer.sendMany(messages);
     } catch (err) {
       console.error(`announcement ${record.id} delivery failed: ${errorText(err)}`);
-      failed = to.length;
+      failed = recipients.length;
     }
     try {
-      await admin.noteFailures(deps.db, record.id, failed, to.length);
+      await admin.noteFailures(deps.db, record.id, failed, recipients.length);
       await dropSnapshot(deps, record.id);
     } catch (err) {
       // Leave the pending marker in place so a replay with the same key resumes delivery.
       console.error(`announcement ${record.id} could not be marked delivered: ${errorText(err)}`);
       return;
     }
-    console.log(`announcement ${record.id} sent to ${to.length} recipients, ${failed} failed`);
+    console.log(`announcement ${record.id} sent to ${recipients.length} recipients, ${failed} failed`);
   } catch (err) {
     console.error(`announcement ${record.id} delivery failed: ${errorText(err)}`);
   } finally {
@@ -155,14 +155,14 @@ export async function sendAnnouncement(
   const key = (idempotencyKey ?? "").trim();
   if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) throw new Invalid("idempotency_key is too long");
 
-  const to = await admin.recipients(deps.db);
+  const recipients = await admin.recipients(deps.db);
   if (!key) {
-    const record = await admin.recordAnnouncement(deps.db, actorId, actorEmail, cleanSubject, cleanBody, to.length);
-    deps.background(deliver(deps, record! as AnnouncementRecord, to));
+    const record = await admin.recordAnnouncement(deps.db, actorId, actorEmail, cleanSubject, cleanBody, recipients.length);
+    deps.background(deliver(deps, record! as AnnouncementRecord, recipients));
     return record;
   }
   const claim = await claimAnnouncement(
-    deps, await announcementIdForKey(key), actorId, actorEmail, cleanSubject, cleanBody, to.length,
+    deps, await announcementIdForKey(key), actorId, actorEmail, cleanSubject, cleanBody, recipients.length,
   );
   if (!claim.claimed) {
     const prior = claim.record as AnnouncementRecord;
@@ -183,6 +183,6 @@ export async function sendAnnouncement(
     }
     return publicRecord(prior);
   }
-  deps.background(deliver(deps, claim.record as AnnouncementRecord, to));
+  deps.background(deliver(deps, claim.record as AnnouncementRecord, recipients));
   return publicRecord(claim.record as AnnouncementRecord);
 }
