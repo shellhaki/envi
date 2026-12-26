@@ -30,12 +30,11 @@ export async function derivePasswordKeys(password: string, salt: Uint8Array, kdf
 export const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export function fromBase64Url(value: string): Uint8Array {
-  const b = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-// newPassword makes a fresh salt, derives the keys and returns the fields the API takes for a new password.
-// The password itself stays here.
+// Returns the fields the API takes for a new password. The password itself stays here.
 export async function newPassword(password: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const keys = await derivePasswordKeys(password, salt, MIN);
@@ -48,7 +47,7 @@ export async function newPassword(password: string) {
 // Passwords protect keys now, so short ones are refused before any work is done.
 export const MIN_PASSWORD_LENGTH = 10;
 
-// postJson posts to one of the web app's routes and throws the API's message on failure.
+// Throws the API's message on failure.
 export async function postJson<T = Record<string, unknown>>(path: string, body: object): Promise<T> {
   let response: Response;
   try {
