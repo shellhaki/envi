@@ -20,14 +20,14 @@ export function validate(name: string, password: string, people: Person[]) {
   if (
     people[0]?.role !== "admin" ||
     people.some(
-      (p) =>
-        !/^\S+@[^\s@]+\.[^\s@]+$/.test(p.email) ||
-        /[\x00-\x1f\x7f]/.test(p.email),
+      (person) =>
+        !/^\S+@[^\s@]+\.[^\s@]+$/.test(person.email) ||
+        /[\x00-\x1f\x7f]/.test(person.email),
     )
   )
     return "Check each email address.";
   if (
-    new Set(people.map((p) => p.email.trim().toLowerCase())).size !==
+    new Set(people.map((person) => person.email.trim().toLowerCase())).size !==
     people.length
   )
     return "Each person needs a unique email address.";
@@ -112,13 +112,13 @@ export async function deploy(
 ) {
   const issue = validate(name, password, people);
   if (issue) throw new Error(issue);
-  const credentials = people.map((p, i) => ({
-    ...p,
-    password: i ? generateSecret(24) : password,
+  const credentials = people.map((person, index) => ({
+    ...person,
+    password: index ? generateSecret(24) : password,
   }));
   const file = await usersFile(credentials);
-  const m = client.machines;
-  const machine = await m.create({
+  const machines = client.machines;
+  const machine = await machines.create({
     org,
     name,
     isolated: true,
@@ -132,37 +132,37 @@ export async function deploy(
   });
   const id = machine.id;
   report(1, machine.name);
-  await m.waitUntilReady(id);
+  await machines.waitUntilReady(id);
   const run = async (command: string[]) => {
-    const result = await m.exec(id, { command, timeout: 30000 });
+    const result = await machines.exec(id, { command, timeout: 30000 });
     if (!result.success) throw new Error("Machine command failed");
     return result.stdout.trim();
   };
-  await m.proxies.setPort(id, 3000);
-  await m.proxies.create(id, "dashboard", 3000);
-  await m.proxies.create(id, "api", 8080);
-  const routes = await m.proxies.list(id);
-  const web = routes.find(
-    (r) => r.name === "dashboard" && r.port === 3000,
+  await machines.proxies.setPort(id, 3000);
+  await machines.proxies.create(id, "dashboard", 3000);
+  await machines.proxies.create(id, "api", 8080);
+  const routes = await machines.proxies.list(id);
+  const dashboardDomain = routes.find(
+    (route) => route.name === "dashboard" && route.port === 3000,
   )?.domain;
-  const api = routes.find((r) => r.name === "api" && r.port === 8080)?.domain;
-  if (!web || !api || ![web, api].every((d) => /^[a-z0-9.-]+$/i.test(d)))
+  const apiDomain = routes.find((route) => route.name === "api" && route.port === 8080)?.domain;
+  if (!dashboardDomain || !apiDomain || ![dashboardDomain, apiDomain].every((domain) => /^[a-z0-9.-]+$/i.test(domain)))
     throw new Error("No HTTPS routes");
   await run([
     "bash",
     "-ec",
     "mkdir -m 700 /home/boxd/.envi-setup && sudo mkdir -m 700 /opt/envi",
   ]);
-  await m.files.upload(id, "/home/boxd/.envi-setup/users.toml", file);
-  await m.files.upload(id, "/home/boxd/.envi-setup/install.sh", install);
+  await machines.files.upload(id, "/home/boxd/.envi-setup/users.toml", file);
+  await machines.files.upload(id, "/home/boxd/.envi-setup/install.sh", install);
   await run([
     "sudo",
     "systemd-run",
     "--unit=envi-install",
     "/bin/bash",
     "/home/boxd/.envi-setup/install.sh",
-    web,
-    api,
+    dashboardDomain,
+    apiDomain,
   ]);
   const deadline = Date.now() + 30 * 60 * 1000;
   let missed = 0;
@@ -177,7 +177,7 @@ export async function deploy(
     }
     missed = 0;
     if (status === "ready")
-      return { web, api, credentials: credentials.slice(1) };
+      return { web: dashboardDomain, api: apiDomain, credentials: credentials.slice(1) };
     if (!/^[1-4]$/.test(status)) throw new Error("Setup failed");
     report(Number(status));
   }
