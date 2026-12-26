@@ -253,9 +253,9 @@ export async function recoverAccount(deps: Deps, input: Recovery): Promise<strin
 // --- checks ------------------------------------------------------------------------------
 
 function checkKdf(kdf: Kdf) {
-  const ok = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
-  if (!ok(kdf.memory, KDF_DEFAULTS.memory, KDF_MAX.memory) || !ok(kdf.passes, KDF_DEFAULTS.passes, KDF_MAX.passes)
-    || !ok(kdf.parallelism, KDF_DEFAULTS.parallelism, KDF_MAX.parallelism)) {
+  const inRange = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
+  if (!inRange(kdf.memory, KDF_DEFAULTS.memory, KDF_MAX.memory) || !inRange(kdf.passes, KDF_DEFAULTS.passes, KDF_MAX.passes)
+    || !inRange(kdf.parallelism, KDF_DEFAULTS.parallelism, KDF_MAX.parallelism)) {
     throw new Invalid(`Argon2id settings must be at least memory ${KDF_DEFAULTS.memory} KiB, ${KDF_DEFAULTS.passes} passes, parallelism ${KDF_DEFAULTS.parallelism}`);
   }
 }
