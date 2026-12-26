@@ -68,14 +68,13 @@ export async function roleOf(deps: Deps, userId: string): Promise<Role | ""> {
   return user?.role ?? "";
 }
 
-// listMembers is everyone in the users file, with the projects each one has been given.
 export async function listMembers(deps: Deps): Promise<Member[]> {
   const users = await usersOf(deps).list();
   const rows = await deps.db.query(
     `SELECT u.id, lower(u.email) AS email FROM users u WHERE lower(u.email) = ANY($1)`,
-    [users.map((u) => u.email)],
+    [users.map((user) => user.email)],
   );
-  const ids = new Map(rows.map((r) => [r.email as string, r.id as string]));
+  const idsByEmail = new Map(rows.map((row) => [row.email as string, row.id as string]));
   const grants = await deps.db.query(
     `SELECT g.id, g.subject_user_id, g.project_id, p.name AS project_name, g.permission,
             COALESCE(g.environment_id::text, '') AS environment_id, COALESCE(e.name, '') AS environment_name
@@ -84,15 +83,15 @@ export async function listMembers(deps: Deps): Promise<Member[]> {
        LEFT JOIN environments e ON e.id = g.environment_id
       WHERE g.subject_user_id = ANY($1)
       ORDER BY p.name, e.name NULLS FIRST`,
-    [[...ids.values()]],
+    [[...idsByEmail.values()]],
   );
-  return users.map((u) => {
-    const id = ids.get(u.email) ?? "";
+  return users.map((user) => {
+    const id = idsByEmail.get(user.email) ?? "";
     return {
       id,
-      email: u.email,
-      role: u.role,
-      grants: grants.filter((g) => g.subject_user_id === id).map(({ subject_user_id, ...g }) => g as Grant),
+      email: user.email,
+      role: user.role,
+      grants: grants.filter((grant) => grant.subject_user_id === id).map(({ subject_user_id, ...grant }) => grant as Grant),
     };
   });
 }
