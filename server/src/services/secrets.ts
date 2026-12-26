@@ -382,20 +382,20 @@ export async function setRotationPolicy(
   if (userId) await allow(db, userId, envId, "write");
   const update = (cipher?: ScopeCipher) => db.transaction(async (tx) => {
     if (userId) await allow(tx, userId, envId, "write");
-    const cur = await tx.one(
+    const current = await tx.one(
       `SELECT id, current_version_id, rotate_enabled, rotate_interval_days FROM secrets
         WHERE environment_id = $1 AND key_name = $2 AND deleted_at IS NULL FOR UPDATE`,
       [envId, key],
     );
-    if (!cur) throw new NotFound("secret not found");
+    if (!current) throw new NotFound("secret not found");
     // Enabling without an explicit interval is refused: the caller must name the new cadence.
     if (enabled === true && intervalDays === null) throw new Invalid("rotation interval must be 1 to 3650 days");
-    const nextEnabled = enabled ?? Boolean(cur.rotate_enabled);
+    const nextEnabled = enabled ?? Boolean(current.rotate_enabled);
     if (nextEnabled) {
-      const v = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [cur.current_version_id]);
-      if (!cipher || !v || !canRotate(key, await cipher.open(v.ciphertext, secretBound(envId,key)))) throw new Invalid("This variable cannot be rotated");
+      const version = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [current.current_version_id]);
+      if (!cipher || !version || !canRotate(key, await cipher.open(version.ciphertext, secretBound(envId,key)))) throw new Invalid("This variable cannot be rotated");
     }
-    const nextInterval = intervalDays ?? Number(cur.rotate_interval_days);
+    const nextInterval = intervalDays ?? Number(current.rotate_interval_days);
     if (nextEnabled && (!Number.isInteger(nextInterval) || nextInterval < 1 || nextInterval > 3650)) {
       throw new Invalid("rotation interval must be 1 to 3650 days");
     }
@@ -403,7 +403,7 @@ export async function setRotationPolicy(
       `UPDATE secrets SET rotate_started_at = CASE WHEN $2 AND NOT rotate_enabled THEN now() ELSE rotate_started_at END,
        rotate_enabled = $2, rotate_interval_days = $3 WHERE id = $1
        RETURNING rotate_enabled, rotate_interval_days, rotated_at`,
-      [cur.id, nextEnabled, nextInterval],
+      [current.id, nextEnabled, nextInterval],
     );
     return {
       enabled: Boolean(row!.rotate_enabled),
@@ -440,8 +440,8 @@ export async function rotateSecret(deps: Deps, who: Who, envId: string, key: str
        AND (NOT $3 OR (rotate_enabled AND ${dueCondition})) FOR UPDATE`, [envId, key, scheduled],
     );
     if (!secret) throw new NotFound("secret not found");
-    const v = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [secret.current_version_id]);
-    const previous = await cipher.open(v!.ciphertext, secretBound(envId,key));
+    const currentVersion = await tx.one("SELECT ciphertext FROM secret_versions WHERE id=$1", [secret.current_version_id]);
+    const previous = await cipher.open(currentVersion!.ciphertext, secretBound(envId,key));
     if (!canRotate(key, previous)) throw new Invalid("This variable cannot be rotated");
     const sealed = await cipher.seal(randomSecret(replacementLength(previous)), secretBound(envId, key));
     const version = await tx.one(
@@ -462,8 +462,8 @@ export async function rotateSecret(deps: Deps, who: Who, envId: string, key: str
   }));
 }
 
-// rotateDueSecrets rotates every secret past its interval. It runs from the cron trigger with no
-// caller, so values open only while escrow lasts; anything else is skipped for the next pass.
+// Runs from the cron trigger with no caller, so values open only while escrow lasts; anything
+// else is skipped for the next pass.
 export async function rotateDueSecrets(deps: Deps): Promise<{ rotated: number; skipped: number }> {
   const due = await deps.db.query(
     `SELECT environment_id, key_name FROM secrets
