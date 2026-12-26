@@ -23,9 +23,9 @@ export function upstashRedis(url: string, token: string): Redis {
       await client.del(key);
     },
     async incr(key, ttlSeconds) {
-      const n = await client.incr(key);
-      if (n === 1) await client.expire(key, ttlSeconds);
-      return n;
+      const count = await client.incr(key);
+      if (count === 1) await client.expire(key, ttlSeconds);
+      return count;
     },
   };
 }
@@ -42,9 +42,9 @@ export function bunRedis(url: string): Redis {
       await client.del(key);
     },
     async incr(key, ttlSeconds) {
-      const n = await client.incr(key);
-      if (n === 1) await client.expire(key, ttlSeconds);
-      return n;
+      const count = await client.incr(key);
+      if (count === 1) await client.expire(key, ttlSeconds);
+      return count;
     },
   };
 }
@@ -52,7 +52,7 @@ export function bunRedis(url: string): Redis {
 // In memory, for tests.
 export function memoryRedis(): Redis {
   const values = new Map<string, { value: string; expires: number }>();
-  const live = (key: string) => {
+  const liveEntry = (key: string) => {
     const entry = values.get(key);
     if (entry && entry.expires > Date.now()) return entry;
     values.delete(key);
@@ -60,7 +60,7 @@ export function memoryRedis(): Redis {
   };
   return {
     async get(key) {
-      return live(key)?.value ?? null;
+      return liveEntry(key)?.value ?? null;
     },
     async set(key, value, ttlSeconds) {
       values.set(key, { value, expires: Date.now() + ttlSeconds * 1000 });
@@ -69,10 +69,10 @@ export function memoryRedis(): Redis {
       values.delete(key);
     },
     async incr(key, ttlSeconds) {
-      const entry = live(key);
-      const n = (entry ? Number(entry.value) : 0) + 1;
-      values.set(key, { value: String(n), expires: entry?.expires ?? Date.now() + ttlSeconds * 1000 });
-      return n;
+      const entry = liveEntry(key);
+      const count = (entry ? Number(entry.value) : 0) + 1;
+      values.set(key, { value: String(count), expires: entry?.expires ?? Date.now() + ttlSeconds * 1000 });
+      return count;
     },
   };
 }
