@@ -34,6 +34,4 @@ export function safeNext(value: unknown, fallback = "/dashboard"): string {
   return parseSafeNext(value) ?? fallback;
 }
 
-export const getSafeNext = safeNext;
-export const safeNextPath = parseSafeNext;
 export default safeNext;
