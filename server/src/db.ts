@@ -49,9 +49,9 @@ export function makeDb(pool: PgPool): Db {
         const result = await work(wrap(client));
         await client.query("COMMIT");
         return result;
-      } catch (err) {
+      } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
-        throw err;
+        throw error;
       } finally {
         client.release();
       }
@@ -72,11 +72,11 @@ type TypeParsers = { setTypeParser(oid: number, parse: (value: string) => unknow
 
 // useTypes makes counts come back as numbers and dates as plain "YYYY-MM-DD" strings.
 export function useTypes(types: TypeParsers) {
-  types.setTypeParser(20, (v) => Number(v)); // int8
-  types.setTypeParser(1700, (v) => Number(v)); // numeric
-  types.setTypeParser(1082, (v) => v); // date
+  types.setTypeParser(20, (value) => Number(value)); // int8
+  types.setTypeParser(1700, (value) => Number(value)); // numeric
+  types.setTypeParser(1082, (value) => value); // date
 }
 
 // isUniqueViolation and isInvalidText recognise two Postgres errors the API maps to replies.
-export const isUniqueViolation = (err: unknown) => (err as { code?: string })?.code === "23505";
-export const isInvalidText = (err: unknown) => (err as { code?: string })?.code === "22P02";
+export const isUniqueViolation = (error: unknown) => (error as { code?: string })?.code === "23505";
+export const isInvalidText = (error: unknown) => (error as { code?: string })?.code === "22P02";
