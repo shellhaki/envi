@@ -19,7 +19,7 @@ const GREETINGS: [string, string, string, string][] = [
   ["Deutsch", "Guten Morgen", "Guten Tag", "Guten Abend"],
   ["日本語", "おはようございます", "こんにちは", "こんばんは"],
 ];
-const COLUMN: Record<Period, 1 | 2 | 3> = { morning: 1, afternoon: 2, evening: 3 };
+const GREETING_COLUMN: Record<Period, 1 | 2 | 3> = { morning: 1, afternoon: 2, evening: 3 };
 const HOLD_MS = 3200;
 
 // The decorative rotation runs only while it is onscreen/visible and the
@@ -44,9 +44,9 @@ export function period(hour: number): Period {
 // re-armed after each firing, so an idle tab does no timer work at all.
 export function msUntilNextPeriod(now: Date) {
   for (const hour of [5, 12, 17]) {
-    const at = new Date(now);
-    at.setHours(hour, 0, 0, 0);
-    if (at.getTime() > now.getTime()) return at.getTime() - now.getTime();
+    const boundary = new Date(now);
+    boundary.setHours(hour, 0, 0, 0);
+    if (boundary.getTime() > now.getTime()) return boundary.getTime() - now.getTime();
   }
   const next = new Date(now);
   next.setDate(next.getDate() + 1);
@@ -88,7 +88,7 @@ const serverReducedMotion = () => false;
  * interval is torn down entirely while the caption is offscreen or the
  * tab is hidden -- an unseen rotation neither re-renders nor repaints.
  */
-function GreetingCaption({ col, reducedMotion }: { col: 1 | 2 | 3 | null; reducedMotion: boolean }) {
+function GreetingCaption({ column, reducedMotion }: { column: 1 | 2 | 3 | null; reducedMotion: boolean }) {
   const [tick, setTick] = useState(0);
   const [active, setActive] = useState(true);
   const captionRef = useRef<HTMLParagraphElement | null>(null);
@@ -121,7 +121,7 @@ function GreetingCaption({ col, reducedMotion }: { col: 1 | 2 | 3 | null; reduce
 
   const index = tick % GREETINGS.length;
   const [language] = GREETINGS[index];
-  const localized = col === null ? null : GREETINGS[index][col];
+  const localized = column === null ? null : GREETINGS[index][column];
 
   return (
     <p ref={captionRef} aria-hidden="true"><span key={index} className="greeting-lang">{language}</span>{index > 0 && localized !== null && <> · {localized}</>}</p>
@@ -138,14 +138,14 @@ export default function Greeting({ name }: { name: string }) {
   const hour = useSyncExternalStore(subscribe, clientHour, serverHour);
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion, clientReducedMotion, serverReducedMotion);
 
-  const p = hour === null ? null : period(hour);
-  const col = p === null ? null : COLUMN[p];
-  const english = col === null ? "Hello" : GREETINGS[0][col];
+  const currentPeriod = hour === null ? null : period(hour);
+  const column = currentPeriod === null ? null : GREETING_COLUMN[currentPeriod];
+  const english = column === null ? "Hello" : GREETINGS[0][column];
 
   return (
     <div className="greeting">
       <h1><span>{english}, <b>{name}</b></span></h1>
-      <GreetingCaption col={col} reducedMotion={reducedMotion} />
+      <GreetingCaption column={column} reducedMotion={reducedMotion} />
     </div>
   );
 }
